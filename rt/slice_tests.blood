@@ -39,7 +39,19 @@ priv fn check_slice() needs { Go, std.test.Asserts } {
     let f = grown.sub3(1, 2, 3)
     assert f.len() == 1 && f.cap() == 2 && f.push(7).at(1) == 7 && grown.at(2) == 7
 
-    // Growing in place never touches what was allocated after the slice.
+    // Nor when `push` made the slice that is used up.
+    let first = nil.push(1).push(2)
+    let second = first.push(3)
+    second.set(0, 100)
+    assert first.at(0) == 1 && second.at(0) == 100
+
+    // Several values at once: none is written if they don't fit.
+    let two = slice_of<i64>([1, 2])
+    let three = two.sub(0, 1).push2(3, 4)
+    assert two.at(1) == 2 && three.len() == 3 && three.at(1) == 3 && three.at(2) == 4
+    assert three.push3(5, 6, 7).at(5) == 7 && three.push3(5, 6, 7).at(3) == 5
+
+    // Growing never touches what was allocated after the slice.
     let g = nil.push(1).push(2)
     let other = Ptr.new(5i64)
     let h = g.push(3)

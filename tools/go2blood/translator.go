@@ -40,6 +40,7 @@ type Translator struct {
 	literals     map[string]string
 	literalOrder []string
 	static       *static
+	boxes        int64 // where the table of boxTable is in the data
 
 	globals  map[*types.Var]string // the Blood constant that holds the handle
 	embedded map[*types.Var]bool   // variables with the text of a file
@@ -137,6 +138,7 @@ func (t *Translator) run(out string) error {
 	t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)) // the runtime calls goroutines with it
 	t.emitSigs()
 	t.emitTypes()
+	t.boxes = t.boxTable()
 	t.emitConsts()
 	t.emitStart()
 	return t.write(out)

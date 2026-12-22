@@ -35,9 +35,9 @@ type fn struct {
 	hoisted  map[ast.Expr]string
 
 	comments    []*ast.CommentGroup // not yet written
-	listsDefers bool                // see defer.go
 	catching    bool                // see recover.go
-	deferred    []string            // for defer inside of a block: declarations at the top of the function
+	deferList   *types.Var          // see defer.go
+	maybeDefers []string            // declarations of the deferred calls in the outer statement that is written now
 	yields      *yield              // set in the body of a loop over a function
 	lifted      []string            // finished functions of the literals inside; only in top
 }
@@ -138,9 +138,6 @@ func (t *Translator) function(f *Func) {
 	}
 	name, results := c.splitResults(&out.body, name, in, append(typs, varTypes(c.sig.Params())...), c.sig)
 	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", ")+results, c.resultText())
-	for _, d := range c.deferred {
-		out.body.WriteString("    " + d + "\n")
-	}
 	out.body.WriteString(c.body.String())
 	out.body.WriteString("}\n")
 	for _, l := range c.lifted {
@@ -280,9 +277,7 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	c.flush()
 	c.catching = c.catches(body)
 	c.outResults = c.catching || c.changesResults(body, typ)
-	if c.listsDefers = c.catching || needsDeferList(body); c.listsDefers {
-		c.startDeferList()
-	}
+	c.startDeferList(body)
 	if typ.Results != nil {
 		for _, field := range typ.Results.List {
 			for _, name := range field.Names {
@@ -322,28 +317,20 @@ func (c *fn) changesResults(body *ast.BlockStmt, typ *ast.FuncType) bool {
 	if typ.Results == nil {
 		return false
 	}
-	named := map[*types.Var]bool{}
+	shared := false
 	for _, field := range typ.Results.List {
 		for _, name := range field.Names {
-			if v, ok := c.info().Defs[name].(*types.Var); ok {
-				named[v] = true
-			}
+			v, ok := c.info().Defs[name].(*types.Var)
+			shared = shared || ok && (c.vars.captured[v] || c.vars.pointed[v])
 		}
 	}
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
-		switch n := n.(type) {
+		switch n.(type) {
 		case *ast.FuncLit:
 			return false
 		case *ast.DeferStmt:
-			ast.Inspect(n.Call, func(n ast.Node) bool {
-				if id, ok := n.(*ast.Ident); ok {
-					if v, ok := c.info().Uses[id].(*types.Var); ok && named[v] && (c.vars.captured[v] || c.vars.pointed[v]) {
-						found = true
-					}
-				}
-				return !found
-			})
+			found = shared
 		}
 		return !found
 	})

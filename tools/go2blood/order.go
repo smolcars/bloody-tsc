@@ -147,6 +147,10 @@ func (o *order) walk(e ast.Expr, before bool) bool {
 		}
 		if id := builtinName(info, e.Fun); id != "" {
 			reads := children(e.Args...)
+			if id == "copy" || id == "append" { // these write
+				o.done(e, before)
+				return false
+			}
 			return reads || id == "len" || id == "cap"
 		}
 		if x, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr); ok {
@@ -163,6 +167,18 @@ func (o *order) walk(e ast.Expr, before bool) bool {
 		return false
 	}
 	return false
+}
+
+// calls says if e runs code: then it can't be left out or moved.
+func (c *fn) calls(e ast.Expr) bool {
+	found := (&order{c: c}).hasCall(e)
+	ast.Inspect(e, func(n ast.Node) bool {
+		if u, ok := n.(*ast.UnaryExpr); ok && u.Op == token.ARROW {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 // walkPlace is walk for something that is written or pointed to: its own value is not read.
@@ -205,8 +221,9 @@ func (o *order) hasCall(e ast.Expr) bool {
 		case *ast.FuncLit:
 			return false
 		case *ast.CallExpr:
-			if !o.c.info().Types[ast.Unparen(n.Fun)].IsType() && builtinName(o.c.info(), n.Fun) == "" {
-				found = true
+			if !o.c.info().Types[ast.Unparen(n.Fun)].IsType() {
+				name := builtinName(o.c.info(), n.Fun)
+				found = found || name == "" || name == "copy" || name == "append"
 			}
 		}
 		return !found

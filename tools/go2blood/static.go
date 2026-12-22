@@ -7,6 +7,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"maps"
 	"math"
 	"strings"
 	"unicode/utf8"
@@ -69,6 +70,7 @@ func (s *static) variable(v *types.Var, init ast.Expr, pkg *Package) bool {
 	at := s.alloc(size)
 	if !s.encode(at, v.Type(), init, pkg) {
 		s.data, s.relocs = s.data[:data], s.relocs[:relocs]
+		maps.DeleteFunc(s.rawAt, func(_ string, at int64) bool { return at >= int64(data) })
 		return false
 	}
 	s.vars[v] = at
@@ -314,7 +316,7 @@ func (s *static) varHandle(v *types.Var) int64 {
 }
 
 // finish fills in the addresses and writes the constants.
-func (s *static) finish(f *File) {
+func (s *static) finish(f *File, boxes int64) {
 	for _, r := range s.relocs {
 		switch r.kind {
 		case relText:
@@ -339,7 +341,8 @@ func (s *static) finish(f *File) {
 	if words == 0 {
 		f.body.WriteString("0")
 	}
-	fmt.Fprintf(&f.body, "\n]\n\n/// Where DATA goes, and the bytes of the variables behind it that start as zero.\npub const DATA_AT: u64 = %d\npub const BSS: u64 = %d\n", s.dataAt(), s.bss)
+	fmt.Fprintf(&f.body, "\n]\n\n/// The table of what boxed values consist of: see box_part in rt/value.blood.\npub const BOXES: u64 = %d\n", s.dataAt()+boxes)
+	fmt.Fprintf(&f.body, "\n/// Where DATA goes, and the bytes of the variables behind it that start as zero.\npub const DATA_AT: u64 = %d\npub const BSS: u64 = %d\n", s.dataAt(), s.bss)
 }
 
 // quote writes a Blood string literal.

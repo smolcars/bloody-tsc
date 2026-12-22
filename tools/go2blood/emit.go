@@ -6,6 +6,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"math/bits"
 	"os"
 	"path/filepath"
 	"sort"
@@ -123,6 +124,10 @@ func (t *Translator) packageVars() {
 			c.sequence(init.Rhs)
 			if len(init.Lhs) == 1 {
 				v := init.Lhs[0]
+				if v.Name() == "_" {
+					c.emit("let _ = %s", c.to(init.Rhs, v.Type(), true))
+					continue
+				}
 				c.emit("%s", c.store(c.varPlace(v), c.to(init.Rhs, v.Type(), true)))
 				continue
 			}
@@ -292,25 +297,10 @@ func (t *Translator) calls(typ types.Type, method *types.Func) bool {
 
 // emitTypes writes the structs, their handles and the comparison of interfaces.
 func (t *Translator) emitTypes() {
-	for _, typ := range t.typeList {
-		if s := t.structOf(typ); s != nil && types.Comparable(typ) {
-			t.needEquality(s)
-		}
-	}
 	for n := 0; n < len(t.structOrder); n++ { // writing one can find others
 		t.emitStruct(t.layout(t.structOrder[n]))
 	}
 	f := t.file("gen", "types")
-	fmt.Fprintf(&f.body, "\n/// Whether two interface values are equal.\n@overflow(wrap)\npub fn iface_eq(a: rt.Iface, b: rt.Iface) -> bool needs { rt.Go } {\n    if a.t != b.t { return false }\n    if a.k != 3 { return rt.iface_eq(a, b) }\n    match a.t {\n")
-	for i, typ := range t.typeList {
-		if t.boxing(typ) != boxCopy || !types.Comparable(typ) {
-			continue
-		}
-		if s := t.structOf(typ); s != nil && s.needEq {
-			fmt.Fprintf(&f.body, "        %d => %s.same(%s, %s)\n", i+1, s.qualified(), t.fromIface(typ, "a"), t.fromIface(typ, "b"))
-		}
-	}
-	f.body.WriteString("        _ => a.d == b.d\n    }\n}\n")
 	f.body.WriteString("\n/// The Go name of a type.\npub fn type_name(t: u32) -> rt.Str {\n    match t {\n")
 	for i, typ := range t.typeList {
 		fmt.Fprintf(&f.body, "        %d => %s\n", i+1, t.literal(typeString(typ)))
@@ -505,7 +495,62 @@ func (t *Translator) emitStart() {
 		}
 	}
 	f.body.WriteString("}\n")
-	t.static.finish(t.file("gen", "data"))
+	t.static.finish(t.file("gen", "data"), t.boxes)
+}
+
+// boxTable lists what the values that interfaces point to consist of, for the runtime: see box_part in
+// rt/value.blood. It gives the place of the table in the data.
+func (t *Translator) boxTable() int64 {
+	table := t.static.alloc(int64(len(t.typeList)+1) * 4)
+	for i, typ := range t.typeList {
+		if t.boxing(typ) != boxCopy || !types.Comparable(typ) {
+			continue
+		}
+		parts := t.boxParts(nil, typ, 0)
+		at := t.static.alloc(int64(len(parts)+1) * 4)
+		t.static.relocs = append(t.static.relocs, reloc{at: table + int64(i+1)*4, kind: relHandle, target: at})
+		t.static.put(at, 4, uint64(len(parts)))
+		for k, p := range parts {
+			t.static.put(at+int64(k+1)*4, 4, uint64(p))
+		}
+	}
+	return table
+}
+
+func (t *Translator) boxParts(parts []int64, typ types.Type, at int64) []int64 {
+	add := func(at, kind int64) { parts = append(parts, at<<3|kind) }
+	switch u := typ.Underlying().(type) {
+	case *types.Struct:
+		for _, f := range t.layout(t.structOf(typ)).fields {
+			if f.v.Name() != "_" {
+				parts = t.boxParts(parts, f.typ, at+f.off)
+			}
+		}
+	case *types.Array:
+		size, _ := t.sizeof(u.Elem())
+		for i := range u.Len() {
+			parts = t.boxParts(parts, u.Elem(), at+i*size)
+		}
+	case *types.Interface:
+		add(at, 2)
+		add(at, 7)
+	case *types.Basic:
+		size, _ := t.sizeof(u)
+		switch {
+		case u.Info()&types.IsString != 0:
+			add(at, 4)
+		case isComplex(u):
+			add(at, 4+size/8)
+			add(at+size/2, 4+size/8)
+		case u.Info()&types.IsFloat != 0:
+			add(at, 4+size/4)
+		default:
+			add(at, int64(bits.TrailingZeros64(uint64(size))))
+		}
+	default: // handles
+		add(at, 2)
+	}
+	return parts
 }
 
 const support = `
@@ -523,6 +568,15 @@ pub fn load_data() needs { rt.Go } {
         rt.store<u64>(DATA_AT + i * 8, words[i])
         i += 1
     }
+    rt.store<u64>(rt.ST_BOXES, BOXES)
+}
+
+/// Whether two interface values are equal.
+pub fn iface_eq(a: rt.Iface, b: rt.Iface) -> bool needs { rt.Go } {
+    if a.k == 3 && a.t == b.t && !rt.has_box_parts(a.t) {
+        rt.panic(rt.Str.of("runtime error: comparing uncomparable type ").concat(type_name(a.t)))
+    }
+    rt.iface_eq(a, b)
 }
 
 @cold

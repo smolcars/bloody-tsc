@@ -113,9 +113,6 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 	bodyName, results := in.splitResults(&b, name, params, typs, sig)
 	fmt.Fprintf(&b, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", bodyName, strings.Join(params, ", ")+results, in.resultText())
 	b.WriteString(environment.loads())
-	for _, d := range in.deferred {
-		b.WriteString("    " + d + "\n")
-	}
 	b.WriteString(in.body.String())
 	b.WriteString("}\n")
 	c.top.lifted = append(c.top.lifted, b.String())
@@ -256,7 +253,7 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 		} else if y.result == nil {
 			c.line("return")
 		} else if c.sig.Results().Len() == 1 {
-			c.line("return %s", c.load(c.varPlace(y.result)))
+			c.returnValues([]string{c.load(c.varPlace(y.result))})
 		} else {
 			r := c.tempName()
 			c.line("let %s = %s", r, c.load(c.varPlace(y.result)))
@@ -264,7 +261,7 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 			for i := range c.sig.Results().Len() {
 				parts = append(parts, fmt.Sprintf("%s.r%d", r, i))
 			}
-			c.line("return (%s)", strings.Join(parts, ", "))
+			c.returnValues(parts)
 		}
 		c.depth--
 		c.line("}")

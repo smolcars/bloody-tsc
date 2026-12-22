@@ -76,7 +76,11 @@ func (c *fn) stmtRange(list []ast.Stmt, from, to int, regions []region) {
 			}
 		}
 		if best < 0 {
+			start := c.body.Len()
 			c.stmt(list[i], "")
+			if c.depth == 1 && len(c.jumps) == 0 {
+				c.declareDefers(start)
+			}
 			continue
 		}
 		r := regions[best]
@@ -312,7 +316,7 @@ func (c *fn) assignPairs(s *ast.AssignStmt) {
 	targets := make([]place, len(s.Lhs))
 	for i, l := range s.Lhs {
 		if c.isNew(l) == nil && !isBlankIdent(l) {
-			targets[i] = c.pin(c.place(l))
+			targets[i] = c.pin(c.place(l), s.Lhs...)
 		}
 	}
 	names := make([]string, len(s.Rhs))
@@ -377,7 +381,7 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 		vars[i] = c.isNew(l)
 		if vars[i] == nil && !isBlankIdent(l) {
 			direct = false
-			targets[i] = c.pin(c.place(l))
+			targets[i] = c.pin(c.place(l), lhs...)
 		} else if v := vars[i]; v != nil && (c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v]) {
 			direct = false
 		}
@@ -441,7 +445,7 @@ var compoundOps = map[token.Token]token.Token{
 
 func (c *fn) compound(s *ast.AssignStmt) {
 	op := compoundOps[s.Tok]
-	c.sequenceStore(s.Lhs, s.Rhs)
+	c.sequence(s.Lhs[0], s.Rhs[0])
 	p := c.pin(c.place(s.Lhs[0]))
 	if op == token.SHL || op == token.SHR {
 		c.emit("%s", c.store(p, c.shift(op, c.load(p), p.typ, s.Rhs[0])))
@@ -820,8 +824,7 @@ type early struct {
 }
 
 func (c *fn) deferStmt(s *ast.DeferStmt) {
-	if c.listsDefers {
-		c.addToDeferList(s)
+	if c.addToDeferList(s) {
 		return
 	}
 	call, pre := c.laterCall(s.Call, false)
@@ -832,9 +835,6 @@ func (c *fn) deferStmt(s *ast.DeferStmt) {
 		c.emit("defer { %s }", call)
 		return
 	}
-	if slices.ContainsFunc(c.jumps, func(j *jump) bool { return j.isLoop }) {
-		c.t.problem(s.Pos(), "defer in a loop")
-	}
 	flag := c.tempName()
 	decl := []string{"let " + flag + " = false"}
 	for _, p := range pre {
@@ -842,7 +842,7 @@ func (c *fn) deferStmt(s *ast.DeferStmt) {
 		c.emit("%s = %s", p.name, p.value)
 	}
 	decl = append(decl, fmt.Sprintf("defer { if %s { %s } }", flag, call))
-	c.deferred = append(c.deferred, decl...)
+	c.maybeDefers = append(c.maybeDefers, decl...)
 	c.emit("%s = true", flag)
 }
 
@@ -901,6 +901,17 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 	case *ast.SelectorExpr:
 		if sel := c.info().Selections[f]; sel != nil && sel.Kind() == types.MethodVal {
 			p := c.place(f.X)
+			obj, index, _ := types.LookupFieldOrMethod(p.typ, true, sel.Obj().Pkg(), sel.Obj().Name())
+			p = c.follow(p, index[:len(index)-1])
+			if recv := obj.(*types.Func).Origin().Signature().Recv().Type(); !isPointer(recv) && !types.IsInterface(recv) {
+				// The method gets a copy, which is made now.
+				if ptr, ok := p.typ.Underlying().(*types.Pointer); ok {
+					p = c.deref(c.load(p), ptr.Elem())
+				}
+				p = place{kind: isValue, text: keepText(c.load(p), p.typ), typ: p.typ}
+				text = c.callMethod(p, sel.Obj().Pkg(), f.Sel.Name, c.instance(f.Sel), args, e.Pos())
+				break
+			}
 			byAddress := p.inHeap() && !isPointer(p.typ) && !types.IsInterface(p.typ)
 			if all || !c.atHand(f.X, p, byAddress) {
 				if byAddress {
@@ -911,6 +922,11 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 				}
 			}
 			text = c.callMethod(p, sel.Obj().Pkg(), f.Sel.Name, c.instance(f.Sel), args, e.Pos())
+			break
+		}
+		if v, ok := c.info().Uses[f.Sel].(*types.Var); ok { // a function in a field or a package variable
+			f0 := keep(fun, v.Type())
+			text = "gen." + c.t.sigOf(sig).name + "(" + strings.Join(append([]string{f0}, args()...), ", ") + ")"
 			break
 		}
 		text = c.invoke(fun, args)

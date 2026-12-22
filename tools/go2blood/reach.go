@@ -36,6 +36,7 @@ type Reach struct {
 	decls    map[*types.Func]*ast.FuncDecl
 	varInits map[*types.Var]*VarInit
 	inits    map[*Package]bool
+	effects  effects
 
 	types      map[string]types.Type // types with methods that appear in reached code
 	typeOrder  []types.Type
@@ -68,6 +69,7 @@ func newReach(prog *Program, skip map[string]string) *Reach {
 		decls:   map[*types.Func]*ast.FuncDecl{}, varInits: map[*types.Var]*VarInit{}, inits: map[*Package]bool{},
 		types: map[string]types.Type{}, seen: map[types.Type]bool{}, ifaceCalls: map[string]*ifaceMethod{},
 	}
+	r.effects = effects{r, map[*types.Func]bool{}}
 	for _, p := range prog.Order {
 		for _, f := range p.Files {
 			for _, d := range f.Decls {
@@ -300,6 +302,7 @@ func (r *Reach) packageInits(p *Package) {
 		return
 	}
 	r.inits[p] = true
+	r.work = append(r.work, func() { r.unread(p) })
 	for _, f := range p.Files {
 		for _, d := range f.Decls {
 			if d, ok := d.(*ast.FuncDecl); ok && d.Recv == nil && d.Name.Name == "init" {

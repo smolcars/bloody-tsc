@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -335,10 +336,21 @@ func simple(text string) bool {
 	return !strings.ContainsAny(text, "({[ ")
 }
 
-// pin evaluates what a place needs once, so that it can be read and written.
-func (c *fn) pin(p place) place {
+// pin evaluates what a place needs once, so that it can be read and written. The variables in moved
+// change before the place is used.
+func (c *fn) pin(p place, moved ...ast.Expr) place {
+	changes := func(text string) bool {
+		return slices.ContainsFunc(moved, func(e ast.Expr) bool {
+			id, ok := ast.Unparen(e).(*ast.Ident)
+			if !ok {
+				return false
+			}
+			v, ok := c.info().ObjectOf(id).(*types.Var)
+			return ok && v.Name() != "_" && c.isNew(e) == nil && v.Parent() != v.Pkg().Scope() && c.lookup(v).name == text
+		})
+	}
 	once := func(text string) string {
-		if text == "" || simple(text) {
+		if text == "" || simple(text) && !changes(text) {
 			return text
 		}
 		name := c.tempName()

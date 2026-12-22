@@ -39,7 +39,7 @@ func (c *fn) forStmt(s *ast.ForStmt, label string) {
 	}
 	c.enter(j)
 	if s.Cond == nil {
-		c.line("loop {")
+		c.line("while true {") // a loop that nothing leaves is an error in Blood
 	} else {
 		cond := c.nested(func() string { c.sequence(s.Cond); return c.cond(s.Cond) })
 		if hasBareBrace(cond) {
@@ -180,6 +180,8 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 			p = c.deref(c.once(c.expr(s.X)), typ)
 		} else if value != nil {
 			p = place{kind: inLocal, text: c.once(c.expr(s.X)), typ: typ}
+		} else if c.calls(s.X) {
+			c.emit("let _ = %s", c.expr(s.X))
 		}
 		i := counter(types.Typ[types.Int])
 		j.post = func() { c.line("%s += 1", i) }

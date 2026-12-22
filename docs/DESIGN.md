@@ -109,12 +109,12 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 
 - **Goroutines** are run by threads that stay. At most GOMAXPROCS goroutines run at once. One that waits for a lock, a
   channel, a wait group or a timer lets another one start, so waiting never blocks the program.
-- `sync.Map` and `map[any]` do not find a key that is a struct: the runtime cannot look into the copy that the interface
-  points to. `collections.SyncMap` has an overlay with a typed map.
+- An interface that holds a struct or an array points to a copy. The translator lists what each such type consists of
+  (`gen.BOXES`), so that the runtime can compare and hash the copies: as keys of `map[any]` and `sync.Map`, and for `==`.
 - Go panics on a bad index. So do `at`, `set` and `sub`: `rt.CHECK` turns the checks off for a release.
 - A map walks in the order of insertion. Entries may be added or deleted during a walk, as Go allows.
-- `push` grows as Go does (double up to 256, then by a quarter), and extends in place when the slice ends at the thread's
-  allocation pointer and `push` itself made it. A slice from `make`, a literal or `s[:n:n]` always moves, as in Go.
+- `push` grows as Go does (double up to 256, then by a quarter) and always moves to a new array, as in Go: code can see
+  the difference when the old slice is still in use.
 
 ## Statements
 

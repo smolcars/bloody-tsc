@@ -258,6 +258,9 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 			typ = ptr.Elem()
 		}
 		if arr, ok := typ.Underlying().(*types.Array); ok {
+			if c.calls(e.Args[0]) {
+				return fmt.Sprintf("{ let _ = %s; %di64 }", c.expr(e.Args[0]), arr.Len())
+			}
 			return fmt.Sprintf("%di64", arr.Len())
 		}
 		return paren(c.expr(e.Args[0])) + "." + name + "()"
@@ -316,7 +319,7 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 		return fmt.Sprintf("rt.str_at(%s, %s)", c.expr(e.Args[0]), c.index(e.Args[1]))
 	case "Slice":
 		if call, ok := ast.Unparen(e.Args[0]).(*ast.CallExpr); ok && builtinName(c.info(), call.Fun) == "StringData" {
-			return paren(c.expr(call.Args[0])) + ".unsafe_bytes()"
+			return paren(c.expr(call.Args[0])) + ".unsafe_bytes().first(" + c.index(e.Args[1]) + ")"
 		}
 		elem := c.typeOf(e.Args[0]).Underlying().(*types.Pointer).Elem()
 		return fmt.Sprintf("rt.slice_at<%s>(%s, %s)", c.t.typ(elem), c.expr(e.Args[0]), c.index(e.Args[1]))
@@ -393,17 +396,24 @@ func (c *fn) appendCall(e *ast.CallExpr) string {
 		}
 		return text + ".push_all(" + c.to(e.Args[1], typ, true) + ")"
 	}
-	if len(e.Args) > 4 {
+	if len(e.Args) > 4 { // see Slice.push3
 		var rest []string
 		for _, a := range e.Args[1:] {
 			rest = append(rest, c.slot(a, elem))
 		}
 		return text + ".push_all(" + c.sliceOf(typ, rest) + ")"
 	}
-	for _, a := range e.Args[1:] {
-		text += ".push(" + c.slot(a, elem) + ")"
+	rest := make([]string, len(e.Args)-1)
+	for i, a := range e.Args[1:] {
+		rest[i] = c.slot(a, elem)
 	}
-	return text
+	switch len(rest) {
+	case 0:
+		return text
+	case 1:
+		return text + ".push(" + rest[0] + ")"
+	}
+	return fmt.Sprintf("%s.push%d(%s)", text, len(rest), strings.Join(rest, ", "))
 }
 
 func (c *fn) makeCall(e *ast.CallExpr) string {
@@ -464,6 +474,9 @@ func (c *fn) convert(to types.Type, arg ast.Expr) string {
 					return "rt.Str.from_runes(" + value + ")"
 				}
 				return "rt.Str.from_bytes(" + value + ")"
+			}
+			if size, _ := c.t.sizeof(from); size == 8 {
+				return "rt.Str.from_rune(rt.rune_of(" + convertNumber(value, src, "u64") + "))"
 			}
 			return "rt.Str.from_rune(" + convertNumber(value, src, "i32") + ")"
 		case fromBasic != nil && fromBasic.Kind() == types.UnsafePointer:
@@ -553,9 +566,16 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 		}
 		return lit.String()
 	case *types.Array:
-		return "[" + joinLong(c.elements(e, u.Elem(), u.Len())) + "]"
+		before, elems := c.elements(e, u.Elem(), u.Len())
+		if before != "" {
+			return "{ " + before + "[" + joinLong(elems) + "] }"
+		}
+		return "[" + joinLong(elems) + "]"
 	case *types.Slice:
-		elems := c.elements(e, u.Elem(), 0)
+		before, elems := c.elements(e, u.Elem(), 0)
+		if before != "" {
+			return "{ " + before + c.sliceOf(typ, elems) + " }"
+		}
 		if len(elems) == 0 {
 			return fmt.Sprintf("rt.Slice.make<%s>(0, 0)", c.t.typ(u.Elem()))
 		}
@@ -624,8 +644,21 @@ func (c *fn) element2(e ast.Expr, typ types.Type) string {
 	return c.slot(e, typ)
 }
 
-func (c *fn) elements(e *ast.CompositeLit, elem types.Type, n int64) []string {
-	at := int64(0)
+// elements gives the elements of a literal in the order of their indexes. If they are written in another
+// order and run code, their values are computed before.
+func (c *fn) elements(e *ast.CompositeLit, elem types.Type, n int64) (before string, list []string) {
+	at, highest := int64(0), int64(-1)
+	for _, x := range e.Elts {
+		if kv, ok := x.(*ast.KeyValueExpr); ok {
+			fmt.Sscan(c.constOf(kv.Key).ExactString(), &at)
+		}
+		if at < highest && c.calls(e) {
+			before = " "
+		}
+		highest = max(highest, at)
+		at++
+	}
+	at = 0
 	values := map[int64]string{}
 	last := n
 	for _, x := range e.Elts {
@@ -634,10 +667,15 @@ func (c *fn) elements(e *ast.CompositeLit, elem types.Type, n int64) []string {
 			x = kv.Value
 		}
 		values[at] = c.slot(x, elem)
+		if before != "" {
+			name := c.tempName()
+			before += fmt.Sprintf("let %s = %s; ", name, values[at])
+			values[at] = name
+		}
 		at++
 		last = max(last, at)
 	}
-	list := make([]string, last)
+	list = make([]string, last)
 	for i := range list {
 		if v, ok := values[int64(i)]; ok {
 			list[i] = v
@@ -645,7 +683,7 @@ func (c *fn) elements(e *ast.CompositeLit, elem types.Type, n int64) []string {
 			list[i] = c.t.zero(elem)
 		}
 	}
-	return list
+	return before, list
 }
 
 func (c *fn) newComposite(e *ast.CompositeLit, typ types.Type) string {

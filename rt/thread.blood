@@ -222,6 +222,9 @@ priv fn start_thread(block: u64, main: u64) needs { Go } {
     let arg = block | main << 32
     let ok = false
     let stack = STACK_BYTES
+    // Not in the thread's scratch space: the first thread of Go code uses that too, and is running
+    // before pthread_create has read all of this.
+    let attr = base() + alloc(512).to_u64() * 8
     // A system with little memory or a limit on address space may refuse the large stack.
     while !ok && stack >= 0x100000 {
         if std.os.target() is .Windows {
@@ -232,7 +235,6 @@ priv fn start_thread(block: u64, main: u64) needs { Go } {
                 let _ = C.close_handle(handle)
             }
         } else {
-            let attr = base() + tb(TB_TEMP)
             if C.attr_init(attr) == 0 {
                 // PTHREAD_CREATE_DETACHED
                 let _ = C.attr_detached(attr, if std.os.target() is .MacOs { 2 } else { 1 })

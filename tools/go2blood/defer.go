@@ -1,57 +1,92 @@
 package main
 
-import "go/ast"
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"strings"
+)
 
-// deferList is the variable with the deferred calls of a function that cannot use Blood's defer, which
-// runs once and at the end of its block. Such a function collects its calls and runs them at the end, the
-// last one first.
-const deferList = "defers_"
+// Blood's defer runs at the end of its block. One in the outer block of a function is a Blood defer. One
+// in an inner block is registered in front of the outer statement it is in, with a flag that says if
+// it was reached. One that can run many times goes on a list that the function works off at its end.
 
-// needsDeferList says if a function has a defer in a loop, or one in a block after one that is not. A
-// defer in a block becomes one at the top of the function, so the other would run before it.
-func needsDeferList(body *ast.BlockStmt) bool {
-	found, before := false, false
-	var walk func(n ast.Node, inLoop bool)
-	walk = func(n ast.Node, inLoop bool) {
+// listsDefers says if a function needs such a list, and if a loop over a function adds to it.
+func (c *fn) listsDefers(body *ast.BlockStmt) (list, captured bool) {
+	hasGoto, hasDefer := false, false
+	var walk func(n ast.Node, inLoop, inFunc bool)
+	walk = func(n ast.Node, inLoop, inFunc bool) {
 		ast.Inspect(n, func(m ast.Node) bool {
 			switch m := m.(type) {
 			case *ast.FuncLit:
 				return false
+			case *ast.BranchStmt:
+				hasGoto = hasGoto || m.Tok == token.GOTO
 			case *ast.DeferStmt:
-				found = found || inLoop || before
+				hasDefer = true
+				list = list || inLoop
+				captured = captured || inFunc
 			case *ast.ForStmt:
-				walk(m.Body, true)
+				walk(m.Body, true, inFunc)
 				return false
 			case *ast.RangeStmt:
-				walk(m.Body, true)
+				_, overFunc := c.typeOf(m.X).Underlying().(*types.Signature)
+				walk(m.Body, true, inFunc || overFunc)
 				return false
 			}
-			return !found
+			return true
 		})
 	}
-	for _, s := range body.List {
-		if _, ok := s.(*ast.DeferStmt); ok {
-			before = true
-		} else {
-			walk(s, false)
-		}
-	}
-	return found
+	walk(body, false, false)
+	return list || hasGoto && hasDefer, captured
 }
 
-func (c *fn) startDeferList() {
+func (c *fn) startDeferList(body *ast.BlockStmt) {
 	if c.catching {
 		return // the list is in the runtime: see recover.go
 	}
-	c.deferred = append(c.deferred,
-		"let "+deferList+" = rt.Slice.nil<rt.Func>()",
-		"defer { let i_ = "+deferList+".len(); while i_ > 0 { i_ -= 1; gen.call("+deferList+".at(i_)) } }")
-}
-
-func (c *fn) addToDeferList(s *ast.DeferStmt) {
-	if c.catching {
-		c.emit("rt.catch_defer(%s)", c.thunk(s.Call))
+	list, captured := c.listsDefers(body)
+	if !list {
 		return
 	}
-	c.emit("%s = %s.push(%s)", deferList, deferList, c.thunk(s.Call))
+	typ := types.NewSlice(types.NewSignatureType(nil, nil, nil, nil, nil, false))
+	c.deferList = types.NewVar(token.NoPos, nil, "defers_", typ)
+	c.locals[c.deferList] = &local{name: "defers_", typ: typ, boxed: captured}
+	value := c.t.zero(typ)
+	if captured {
+		value = c.boxed(value, typ)
+	}
+	c.line("let defers_ = %s", value)
+	c.line("defer { let i_ = %s.len(); while i_ > 0 { i_ -= 1; gen.call(%[1]s.at(i_)) } }", c.load(c.varPlace(c.deferList)))
+}
+
+// addToDeferList reports whether the function keeps a list of its deferred calls.
+func (c *fn) addToDeferList(s *ast.DeferStmt) bool {
+	owner := c
+	for owner.yields != nil {
+		owner = owner.yields.outer
+	}
+	if owner.catching {
+		c.emit("rt.catch_defer(%s)", c.thunk(s.Call))
+		return true
+	}
+	if owner.deferList == nil {
+		return false
+	}
+	call := c.thunk(s.Call)
+	p := c.varPlace(owner.deferList)
+	c.emit("%s", c.store(p, c.load(p)+".push("+call+")"))
+	return true
+}
+
+// declareDefers registers the deferred calls that were found inside of a statement of the outer block.
+// The statement starts at an offset in the body.
+func (c *fn) declareDefers(start int) {
+	if len(c.maybeDefers) == 0 {
+		return
+	}
+	text := c.body.String()
+	c.body.Reset()
+	c.body.WriteString(text[:start] + "    " + strings.Join(c.maybeDefers, "\n    ") + "\n" + text[start:])
+	c.maybeDefers = nil
 }

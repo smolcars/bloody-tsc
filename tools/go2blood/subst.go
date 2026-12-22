@@ -172,8 +172,9 @@ func (p *Program) writeKey(b *strings.Builder, t types.Type) {
 		fmt.Fprintf(b, "[%d]", t.Len())
 		p.writeKey(b, t.Elem())
 	case *types.Chan:
-		b.WriteString("chan ")
+		b.WriteString([]string{"chan(", "chan<-(", "<-chan("}[t.Dir()])
 		p.writeKey(b, t.Elem())
+		b.WriteByte(')')
 	case *types.Map:
 		b.WriteString("map[")
 		p.writeKey(b, t.Key())

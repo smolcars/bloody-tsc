@@ -61,14 +61,14 @@ pub fn Iface.nil() -> Iface { Iface {} }
 @inline(always)
 pub fn Iface.is_nil(i: Iface) -> bool { i.t == 0 }
 
-/// `a == b`. Copies of larger values are different: comparing them takes generated code.
+/// `a == b`
 pub fn iface_eq(a: Iface, b: Iface) -> bool needs { std.Unsafe } {
     if a.t != b.t { return false }
     match a.k {
         KIND_BITS => a.d == b.d
         KIND_STR => Str { v: a.d }.eq(Str { v: b.d })
         KIND_F64 => std.f64.from_bits(a.d) == std.f64.from_bits(b.d)
-        _ => false
+        _ => same_box(a.t.to_u64() << 32 | a.d, b.t.to_u64() << 32 | b.d)
     }
 }
 
@@ -83,6 +83,8 @@ pub enum PartKind {
     Bits
     /// `bits` are a `Str`.
     Text
+    /// `bits` are the type and the handle of a copy that an interface points to.
+    Box
     /// Not equal to anything, not even to itself: NaN.
     Never
 }
@@ -111,6 +113,7 @@ pub fn hash_u64(x: u64) -> u64 { mix(x ^ K0, K1) }
 priv fn hash_part(p: Part) -> u64 needs { std.Unsafe } {
     match p.kind {
         .Text => mem_hash(p.bits >> 28, p.bits & STR_MAX)
+        .Box => hash_box(p.bits)
         _ => hash_u64(p.bits)
     }
 }
@@ -125,14 +128,74 @@ pub fn hash_key<K: Key + std.Copy>(k: K) -> u64 needs { std.Unsafe } {
 @inline(always)
 pub fn same_key<K: Key + std.Copy>(a: K, b: K) -> bool needs { std.Unsafe } {
     for i in 0u64..Key.parts(a) {
-        let x = Key.part(a, i)
-        let y = Key.part(b, i)
-        let same = match x.kind {
-            .Bits => x.bits == y.bits && y.kind is .Bits
-            .Text => y.kind is .Text && Str { v: x.bits }.eq(Str { v: y.bits })
-            .Never => false
-        }
-        if !same { return false }
+        if !same_part(Key.part(a, i), Key.part(b, i)) { return false }
+    }
+    true
+}
+
+@inline(always)
+priv fn same_part(x: Part, y: Part) -> bool needs { std.Unsafe } {
+    match x.kind {
+        .Bits => x.bits == y.bits && y.kind is .Bits
+        .Text => y.kind is .Text && Str { v: x.bits }.eq(Str { v: y.bits })
+        .Box => y.kind is .Box && same_box(x.bits, y.bits)
+        .Never => false
+    }
+}
+
+/// The translator writes a table with an entry for each type: the handle of a list, or 0 if values of
+/// the type can't be compared or are not copied into interfaces. The list has its length and then a
+/// word for each part of the value: where it is, times 8, plus one of these.
+priv const PART_U8: u32 = 0
+priv const PART_U16: u32 = 1
+priv const PART_U32: u32 = 2
+priv const PART_U64: u32 = 3
+priv const PART_STR: u32 = 4
+priv const PART_F32: u32 = 5
+priv const PART_F64: u32 = 6
+/// The value in an interface. Its type is a part of its own, a `u32`.
+priv const PART_IFACE: u32 = 7
+
+@overflow(wrap)
+priv fn box_parts(t: u64) -> u64 needs { std.Unsafe } { load<u32>(load<u64>(ST_BOXES) + t * 4).to_u64() * 8 }
+
+/// Whether `==` works for the type number `t`, whose values interfaces point to.
+pub fn has_box_parts(t: u32) -> bool needs { std.Unsafe } { box_parts(t.to_u64()) != 0 }
+
+@overflow(wrap)
+priv fn box_part(b: u64, what: u32) -> Part needs { std.Unsafe } {
+    let at = (b & 0xffff_ffff) * 8 + (what >> 3).to_u64()
+    match what & 7 {
+        PART_U8 => Part.of_bits(load<u8>(at).to_u64())
+        PART_U16 => Part.of_bits(load<u16>(at).to_u64())
+        PART_U32 => Part.of_bits(load<u32>(at).to_u64())
+        PART_U64 => Part.of_bits(load<u64>(at))
+        PART_STR => Part.of_str(load<Str>(at))
+        PART_F32 => Part.of_f64(load<f32>(at).to_f64())
+        PART_F64 => Part.of_f64(load<f64>(at))
+        _ => Key.part(load<Iface>(at), 0)
+    }
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn hash_box(b: u64) -> u64 needs { std.Unsafe } {
+    let list = box_parts(b >> 32)
+    if list == 0 { return hash_u64(b) }
+    let h = K0
+    for i in 1u64..=load<u32>(list).to_u64() { h = mix(h ^ K1, hash_part(box_part(b, load<u32>(list + i * 4)))) }
+    h
+}
+
+/// Whether two copies of the same type are equal. The bits are those of `PartKind.Box`.
+@inline(never)
+@overflow(wrap)
+priv fn same_box(a: u64, b: u64) -> bool needs { std.Unsafe } {
+    let list = box_parts(a >> 32)
+    if a >> 32 != b >> 32 || list == 0 { return a == b }
+    for i in 1u64..=load<u32>(list).to_u64() {
+        let what = load<u32>(list + i * 4)
+        if !same_part(box_part(a, what), box_part(b, what)) { return false }
     }
     true
 }
@@ -189,7 +252,6 @@ impl<T> Key for Ptr<T> {
     @inline(always) fn parts(_k: Self) -> u64 { 1 }
     @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.h.to_u64()) }
 }
-/// Copies of larger values count as their handles.
 impl Key for Iface {
     @inline(always) fn parts(_k: Self) -> u64 { 2 }
     @inline(always) fn part(k: Self, i: u64) -> Part {
@@ -197,6 +259,7 @@ impl Key for Iface {
         match k.k {
             KIND_STR => Part.of_str(Str { v: k.d })
             KIND_F64 => Part.of_f64(std.f64.from_bits(k.d))
+            KIND_COPY => Part { kind: .Box, bits: k.t.to_u64() << 32 | k.d }
             _ => Part.of_bits(k.d)
         }
     }
@@ -211,7 +274,13 @@ pub trait Int {
     fn quotient(x: Self, y: Self) -> Self;
     fn remainder(x: Self, y: Self) -> Self;
 }
-/// `x << n`. A negative count, where Go panics, counts as a large one.
+/// The count of a shift by a signed number.
+@inline(always)
+pub fn shift_count(n: i64) -> u64 needs { Go } {
+    if n < 0 { panic_runtime(Str.of("negative shift amount")) }
+    n.to_u64()
+}
+/// `x << n`
 @inline(always)
 pub fn shl<T: Int + std.Copy>(x: T, n: u64) -> T { Int.shift_left(x, n) }
 /// `x >> n`

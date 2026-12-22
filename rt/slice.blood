@@ -61,13 +61,15 @@ pub fn Slice.from<T>(s: Slice<T>, i: i64) -> Slice<T> needs { Go } {
     s.sub(i, s.len.to_i64())
 }
 
-/// `s[from:to:max]`. Go code uses it to make the next `append` copy, so `push` must not extend the
-/// result in place.
+/// `s[:n:n]`
+@overflow(wrap)
+pub fn Slice.first<T>(s: Slice<T>, n: i64) -> Slice<T> needs { Go } { s.sub3(0, n, n) }
+
+/// `s[from:to:max]`. Go code uses it to make the next `append` copy.
 @overflow(wrap)
 pub fn Slice.sub3<T>(s: Slice<T>, from: i64, to: i64, max: i64) -> Slice<T> needs { Go } {
     if max.to_u64() > s.cap.to_u64() { panic_slice3(from, to, max, s.cap.to_i64()) }
     if to.to_u64() > max.to_u64() || from.to_u64() > to.to_u64() { panic_slice3(from, to, max, s.cap.to_i64()) }
-    if s.start() + max.to_u64() * std.mem.size_of<T>() == load<u64>(tb(TB_GROWN)) { store<u64>(tb(TB_GROWN), 0) }
     Slice<T> { off: s.off + from.to_u64() * std.mem.size_of<T>(), len: (to - from).to_u32(), cap: (max - from).to_u32() }
 }
 
@@ -109,6 +111,29 @@ pub fn Slice.push<T: std.Copy>(s: Slice<T>, move v: T) -> Slice<T> needs { Go } 
     Slice<T> { off: r.off, len: n + 1, cap: r.cap }
 }
 
+/// `append(s, a, b)`: all values are known before the first one is written.
+@inline(always)
+@overflow(wrap)
+pub fn Slice.push2<T: std.Copy>(s: Slice<T>, move a: T, move b: T) -> Slice<T> needs { Go } {
+    let r = if s.cap - s.len >= 2 { s } else { grow(s, 2) }
+    let at = r.start() + s.len.to_u64() * std.mem.size_of<T>()
+    store<T>(at, move a)
+    store<T>(at + std.mem.size_of<T>(), move b)
+    Slice<T> { off: r.off, len: s.len + 2, cap: r.cap }
+}
+
+/// `append(s, a, b, c)`
+@inline(always)
+@overflow(wrap)
+pub fn Slice.push3<T: std.Copy>(s: Slice<T>, move a: T, move b: T, move c: T) -> Slice<T> needs { Go } {
+    let r = if s.cap - s.len >= 3 { s } else { grow(s, 3) }
+    let at = r.start() + s.len.to_u64() * std.mem.size_of<T>()
+    store<T>(at, move a)
+    store<T>(at + std.mem.size_of<T>(), move b)
+    store<T>(at + 2 * std.mem.size_of<T>(), move c)
+    Slice<T> { off: r.off, len: s.len + 3, cap: r.cap }
+}
+
 /// `append(s, t...)`
 @overflow(wrap)
 pub fn Slice.push_all<T: std.Copy>(s: Slice<T>, t: Slice<T>) -> Slice<T> needs { Go } {
@@ -147,9 +172,8 @@ priv fn grow<T: std.Copy>(s: Slice<T>, more: u32) -> Slice<T> needs { Go } {
 /// Go's rule: double small slices, then go over to a quarter more. The block's size is rounded up to
 /// a multiple of 8, so a slice of handles starts with room for two.
 ///
-/// A slice that `push` enlarged before and that is still the last thing in the thread's chunk keeps
-/// its place. For other slices Go code may count on a copy: a literal, `make([]T, n)` and
-/// `s[:n:n]` are known to be full.
+/// The new slice is always a copy, even where the old one could grow in place: Go code can count on
+/// it, as the old slice may still be in use.
 @inline(never)
 @overflow(wrap)
 priv fn grow_bytes(s: Slice<u8>, more: u32, size: u64) -> Slice<u8> needs { Go } {
@@ -165,15 +189,8 @@ priv fn grow_bytes(s: Slice<u8>, more: u32, size: u64) -> Slice<u8> needs { Go }
     if size != 0 { cap = ((cap * size + 7) & ~7u64) / size }
     if need > 0xffff_ffff { panic(Str.of("runtime error: growslice: len out of range")) }
     if cap > 0xffff_ffff { cap = 0xffff_ffff }
-    let at = s.start()
-    let end = at + old * size
-    if end == load<u64>(tb(TB_GROWN)) && end & 7 == 0 && extend(end, (cap - old) * size) {
-        store<u64>(tb(TB_GROWN), at + cap * size)
-        return Slice<u8> { off: s.off, len: s.len, cap: cap.to_u32() }
-    }
     let h = alloc(cap * size)
-    copy_mem(h.to_u64() * 8, at, s.len.to_u64() * size)
-    store<u64>(tb(TB_GROWN), h.to_u64() * 8 + cap * size)
+    copy_mem(h.to_u64() * 8, s.start(), s.len.to_u64() * size)
     Slice<u8> { off: h.to_u64() * 8, len: s.len, cap: cap.to_u32() }
 }
 

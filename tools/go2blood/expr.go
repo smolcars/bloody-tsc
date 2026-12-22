@@ -351,7 +351,12 @@ func (c *fn) shift(op token.Token, x string, typ types.Type, y ast.Expr) string 
 	if op == token.SHR {
 		fn = "rt.shr"
 	}
-	return fmt.Sprintf("%s<%s>(%s, %s)", fn, name, x, convertNumber(c.expr(y), c.t.typ(c.typeOf(y)), "u64"))
+	from := c.t.typ(c.typeOf(y))
+	count := convertNumber(c.expr(y), from, "u64")
+	if c.constOf(y) == nil && strings.HasPrefix(from, "i") {
+		count = "rt.shift_count(" + convertNumber(c.expr(y), from, "i64") + ")"
+	}
+	return fmt.Sprintf("%s<%s>(%s, %s)", fn, name, x, count)
 }
 
 func (c *fn) equal(e *ast.BinaryExpr) string {
