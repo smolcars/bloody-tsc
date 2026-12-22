@@ -57,6 +57,8 @@ priv const TB_BYTES: u64 = 1024
 
 /// A thread takes this much from the shared heap at a time.
 priv const CHUNK: u64 = 0x100000
+/// The size of a huge page.
+priv const HUGE: u64 = 0x200000
 /// Objects of this size or more come straight from the shared heap.
 priv const LARGE: u64 = 0x10000
 
@@ -210,5 +212,8 @@ priv fn reserve() needs { Early } {
         got = C.mmap(base(), HEAP_BYTES, 3, 0x1042, -1, 0)
     }
     if got != base() { fatal("fatal error: cannot reserve the heap's address range\n") }
+    // Pages of 2 MiB make fresh memory about five times cheaper and later reads a little. The first
+    // 2 MiB stay as they are, so that a small program stays small. A refusal does no harm.
+    if std.os.target() is .Linux { let _ = C.madvise(base() + HUGE, HEAP_BYTES - HUGE, 14) }
     if !(std.os.target() is .Windows) && C.mprotect(base(), NIL_BYTES, 1) != 0 { fatal("fatal error: mprotect failed\n") }
 }

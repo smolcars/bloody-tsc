@@ -47,6 +47,13 @@ priv struct Entry<K, V> { key: K, value: V }
 @derive(Copy)
 priv struct Moved { before: u32, dead: u32 }
 
+/// Where the fields of `Header` lie that `insert` writes.
+priv const AT_COUNT: u64 = 0
+priv const AT_USED: u64 = 4
+priv const AT_CAP: u64 = 8
+priv const AT_ENTRIES: u64 = 12
+priv const AT_TAGS: u64 = 24
+
 priv const SMALL: u32 = 8
 priv const LOW_BITS: u64 = 0x0101010101010101
 priv const HIGH_BITS: u64 = 0x8080808080808080
@@ -135,27 +142,29 @@ priv fn find<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K, h: u64) -> u32 
 /// A deleted slot has 0 in the place of the entry's number, and is not 0 as a whole.
 priv const DELETED: u32 = 0xffff_ffff
 
-/// `m[k]`, or the zero value.
+/// The address of the value of `k`, or 0 if it is missing. Reading at 0 gives the zero value.
 @inline(never)
 @overflow(wrap)
-pub fn Map.get<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> V needs { Go } {
+pub fn Map.lookup<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> u64 needs { Go } {
     let i = find(m, k, hash_key(k))
-    if i == NONE { return zero<V>() }
-    load<V>(entry_addr<K, V>(head(m).entries, i) + value_offset<K, V>())
+    if i == NONE { return 0 }
+    entry_addr<K, V>(head(m).entries, i) + value_offset<K, V>()
 }
 
+/// `m[k]`, or the zero value.
+@inline(always)
+pub fn Map.get<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> V needs { Go } { load<V>(m.lookup(k)) }
+
 /// `v, ok := m[k]`
-@inline(never)
-@overflow(wrap)
+@inline(always)
 pub fn Map.get2<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> (V, bool) needs { Go } {
-    let i = find(m, k, hash_key(k))
-    if i == NONE { return (zero<V>(), false) }
-    (load<V>(entry_addr<K, V>(head(m).entries, i) + value_offset<K, V>()), true)
+    let at = m.lookup(k)
+    (load<V>(at), at != 0)
 }
 
 /// `_, ok := m[k]`
-@inline(never)
-pub fn Map.has<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> bool needs { Go } { find(m, k, hash_key(k)) != NONE }
+@inline(always)
+pub fn Map.has<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> bool needs { Go } { m.lookup(k) != 0 }
 
 /// The address of the value of `k`, which is added as a zero value if it is missing. With it,
 /// `m[k] = append(m[k], v)` and `m[k] += v` hash once. The address is good until the next entry is
@@ -174,28 +183,54 @@ pub fn Map.place<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> u64 need
 pub fn Map.set<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K, move v: V) needs { Go } { store<V>(m.place(k), move v) }
 
 /// Adds an entry for a key that is not there yet, with a zero value.
+///
+/// It writes only the fields of the header that change: writing it as a whole and then reading it
+/// in other pieces makes the processor wait.
 @overflow(wrap)
 priv fn insert<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K, h: u64) -> u32 needs { Go } {
-    if m.h == 0 { panic(Str.of("assignment to entry in nil map")) }
-    let hd = head(m)
-    if hd.used == hd.cap {
-        // With many deleted entries it is enough to drop them.
-        let cap = if hd.count.to_u64() * 4 > hd.cap.to_u64() * 3 || hd.cap == 0 { cap_for(hd.cap.to_u64() + 1) } else { hd.cap }
-        rebuild(m, cap)
-        hd = head(m)
+    let at = m.h.to_u64() * 8
+    let i = head(m).used
+    if i == head(m).cap {
+        make_room(m)
+        i = head(m).used
     }
-    let i = hd.used
-    let e = entry_addr<K, V>(hd.entries, i)
-    store<Entry<K, V>>(e, Entry<K, V> { key: k, value: zero<V>() })
-    if hd.index == 0 {
-        hd.tags = hd.tags | small_tag(h) << (i * 8)
+    store<Entry<K, V>>(entry_addr<K, V>(head(m).entries, i), Entry<K, V> { key: k, value: zero<V>() })
+    if head(m).index == 0 {
+        store<u64>(at + AT_TAGS, head(m).tags | small_tag(h) << (i * 8))
     } else {
-        add_slot(hd.index, hd.mask, h, i)
+        add_slot(head(m).index, head(m).mask, h, i)
     }
-    hd.used = i + 1
-    hd.count += 1
-    store<Header>(m.h.to_u64() * 8, hd)
+    store<u32>(at + AT_COUNT, head(m).count + 1)
+    store<u32>(at + AT_USED, i + 1)
     i
+}
+
+/// The array of entries is full, or there is none yet.
+@inline(never)
+@overflow(wrap)
+priv fn make_room<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>) needs { Go } {
+    if m.h == 0 { panic(Str.of("assignment to entry in nil map")) }
+    let at = m.h.to_u64() * 8
+    let size = std.mem.size_of<Entry<K, V>>()
+    let cap = head(m).cap
+    if cap == 0 {
+        store<u32>(at + AT_ENTRIES, alloc_dirty(4 * size))
+        store<u32>(at + AT_CAP, 4)
+        return
+    }
+    if cap == 4 && head(m).count == 4 {
+        // The tags stay as they are.
+        let old = head(m).entries
+        let new = alloc_dirty(8 * size)
+        copy_mem(new.to_u64() * 8, old.to_u64() * 8, 4 * size)
+        recycle(old, 4 * size)
+        store<u32>(at + AT_ENTRIES, new)
+        store<u32>(at + AT_CAP, 8)
+        return
+    }
+    // With many deleted entries it is enough to drop them.
+    if head(m).count.to_u64() * 4 > cap.to_u64() * 3 { cap = cap_for(cap.to_u64() + 1) }
+    rebuild(m, cap)
 }
 
 @inline(always)

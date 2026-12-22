@@ -90,7 +90,7 @@ Slice: s.len()   s.cap()   s.at(i) -> T   s.set(i, v)   s.addr(i)   s.sub(from, 
        Slice.make<T>(len, cap)   slice_of<T>([a, b, c])   Slice.copy_from(dst, src) -> i64   copy_str(dst, s)
        s.clear()   s.is_nil()
 Map:   Map.make<K, V>(hint)   m.get(k) -> V   m.get2(k) -> (V, bool)   m.has(k)   m.set(k, v)   m.delete(k)
-       m.len()   m.clear()   m.is_nil()   m.place(k) -> addr (of the value, added if missing: `m[k] += 1` looks up once)
+       m.len()   m.clear()   m.is_nil()   m.lookup(k) -> addr (of the value, or 0)   m.place(k) -> addr (of the value, added if missing: `m[k] += 1` looks up once)
        iteration: m.first() -> i64   m.next(i) -> i64   (-1 ends)   m.key_at(i)   m.value_at(i)
        K implements rt.Key { parts(k) -> u64, part(k, i) -> Part }
 Iface: i.is_nil()   iface_eq(a, b) (kinds 0 to 2; the translator compares copies)
