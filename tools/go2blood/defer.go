@@ -32,11 +32,18 @@ func deferInLoop(body *ast.BlockStmt) bool {
 }
 
 func (c *fn) startDeferList() {
+	if c.catching {
+		return // the list is in the runtime: see recover.go
+	}
 	c.deferred = append(c.deferred,
 		"let "+deferList+" = rt.Slice.nil<rt.Func>()",
 		"defer { let i_ = "+deferList+".len(); while i_ > 0 { i_ -= 1; gen.call("+deferList+".at(i_)) } }")
 }
 
 func (c *fn) addToDeferList(s *ast.DeferStmt) {
+	if c.catching {
+		c.emit("rt.catch_defer(%s)", c.thunk(s.Call))
+		return
+	}
 	c.emit("%s = %s.push(%s)", deferList, deferList, c.thunk(s.Call))
 }

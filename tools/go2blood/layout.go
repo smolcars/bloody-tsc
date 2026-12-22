@@ -124,6 +124,8 @@ func (t *Translator) sizeof(typ types.Type) (size, align int64) {
 			return 8, 8
 		case types.Complex64, types.Complex128, types.UntypedComplex:
 			return 16, 8
+		case types.Invalid: // in a package with errors, which are printed
+			return 8, 8
 		}
 	case *types.Pointer, *types.Map, *types.Chan:
 		return 4, 4

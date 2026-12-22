@@ -29,6 +29,8 @@ type Translator struct {
 	sigs     map[string]*Sig
 	sigOrder []*Sig
 
+	usesRecover bool // see recover.go
+
 	methods     map[string]*Dispatch
 	methodOrder []*Dispatch
 

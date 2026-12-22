@@ -36,6 +36,7 @@ type fn struct {
 
 	comments    []*ast.CommentGroup // not yet written
 	listsDefers bool                // see defer.go
+	catching    bool                // see recover.go
 	deferred    []string            // for defer inside of a block: declarations at the top of the function
 	yields      *yield              // set in the body of a loop over a function
 	lifted      []string            // finished functions of the literals inside; only in top
@@ -131,7 +132,11 @@ func (t *Translator) function(f *Func) {
 	c.funcBody(f.Decl.Body, f.Decl.Type)
 	out := t.file(ns, strings.TrimSuffix(filepath.Base(pos.Filename), ".go"))
 	out.body.WriteString(head)
-	name, results := c.splitResults(&out.body, name, in, c.sig)
+	var typs []types.Type
+	if f.Recv != nil {
+		typs = append(typs, f.Recv)
+	}
+	name, results := c.splitResults(&out.body, name, in, append(typs, varTypes(c.sig.Params())...), c.sig)
 	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", ")+results, c.resultText())
 	for _, d := range c.deferred {
 		out.body.WriteString("    " + d + "\n")
@@ -146,22 +151,31 @@ func (t *Translator) function(f *Func) {
 // splitResults deals with functions whose deferred calls may change the results after return. The body
 // becomes a function of its own that writes the results to the heap. The one with the name of the
 // function calls it and reads them.
-func (c *fn) splitResults(out *strings.Builder, name string, in []string, sig *types.Signature) (inner, params string) {
+// typs are the types of the parameters in.
+func (c *fn) splitResults(out *strings.Builder, name string, in []string, typs []types.Type, sig *types.Signature) (inner, params string) {
 	if !c.outResults {
 		return name, ""
 	}
 	inner = c.name + "_body"
-	var args []string
+	var args, names []string
 	for _, p := range in {
 		arg, _, _ := strings.Cut(p, ":")
 		args = append(args, arg)
 	}
-	fmt.Fprintf(out, "@overflow(wrap)\npub fn %s(%s) -> %s needs { rt.Go } {\n", name, strings.Join(in, ", "), c.t.typ(sig.Results()))
+	names = append(names, args...)
+	result := ""
+	if sig.Results().Len() > 0 {
+		result = " -> " + c.t.typ(sig.Results())
+	}
+	head := fmt.Sprintf("@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", "), result)
+	var boxes strings.Builder
 	for _, v := range c.results {
 		l := c.locals[v]
 		name := strings.TrimPrefix(l.name, "r#") + "_out"
-		fmt.Fprintf(out, "    let %s = %s\n", name, c.boxed(c.t.zero(l.typ), l.typ))
+		fmt.Fprintf(&boxes, "    let %s = %s\n", name, c.boxed(c.t.zero(l.typ), l.typ))
 		args = append(args, name)
+		names = append(names, l.name)
+		typs = append(typs, types.NewPointer(l.typ))
 		params += fmt.Sprintf(", %s: %s", l.name, c.t.typ(types.NewPointer(l.typ)))
 	}
 	if len(in) == 0 {
@@ -172,12 +186,24 @@ func (c *fn) splitResults(out *strings.Builder, name string, in []string, sig *t
 		l := c.locals[v]
 		values = append(values, c.load(c.deref(strings.TrimPrefix(l.name, "r#")+"_out", l.typ)))
 	}
-	value := values[0]
+	value := strings.Join(values, ", ")
 	if len(values) > 1 {
-		value = "(" + strings.Join(values, ", ") + ")"
+		value = "(" + value + ")"
 	}
-	fmt.Fprintf(out, "    %s(%s)\n    return %s\n}\n\n", inner, strings.Join(args, ", "), value)
+	call := fmt.Sprintf("%s(%s)", inner, strings.Join(args, ", "))
+	if c.catching {
+		call = c.catchCall(out, inner, names, args, typs)
+	}
+	fmt.Fprintf(out, "%s%s    %s\n    return %s\n}\n\n", head, boxes.String(), call, value)
 	return inner, params
+}
+
+func varTypes(t *types.Tuple) []types.Type {
+	var list []types.Type
+	for v := range t.Variables() {
+		list = append(list, v.Type())
+	}
+	return list
 }
 
 func (c *fn) resultText() string {
@@ -252,8 +278,9 @@ func (c *fn) lookup(v *types.Var) *local {
 // funcBody writes the body of a function or literal.
 func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	c.flush()
-	c.outResults = c.changesResults(body, typ)
-	if c.listsDefers = deferInLoop(body); c.listsDefers {
+	c.catching = c.catches(body)
+	c.outResults = c.catching || c.changesResults(body, typ)
+	if c.listsDefers = c.catching || deferInLoop(body); c.listsDefers {
 		c.startDeferList()
 	}
 	if typ.Results != nil {
@@ -279,6 +306,9 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 				}
 			}
 		}
+	}
+	if c.catching && len(c.results) == 0 {
+		c.nameResults()
 	}
 	c.stmts(body.List)
 	c.writeComments(body.Rbrace)

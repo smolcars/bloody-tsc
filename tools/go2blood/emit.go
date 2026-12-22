@@ -543,7 +543,6 @@ pub fn bad_type(got: u32, want: u32) needs { rt.Go } {
 /// panic(v) for a value that is not a string.
 @cold
 pub fn panic_value(v: rt.Iface) needs { rt.Go } {
-    if v.k == 1 { rt.panic(rt.Str { v: v.d }) }
-    rt.panic(rt.Str.of("panic: ").concat(type_name(v.t)))
+    rt.panic_with(v, if v.k == 1 { rt.Str { v: v.d } } else { type_name(v.t) })
 }
 `

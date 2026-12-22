@@ -109,7 +109,8 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n// Go: line %d\n", c.t.prog.Fset.Position(node.Pos()).Line)
-	bodyName, results := in.splitResults(&b, name, params, sig)
+	typs := append([]types.Type{types.Typ[types.Uint32]}, varTypes(sig.Params())...)
+	bodyName, results := in.splitResults(&b, name, params, typs, sig)
 	fmt.Fprintf(&b, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", bodyName, strings.Join(params, ", ")+results, in.resultText())
 	b.WriteString(environment.loads())
 	for _, d := range in.deferred {

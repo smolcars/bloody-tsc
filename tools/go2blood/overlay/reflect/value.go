@@ -18,6 +18,7 @@ const (
 	flagWord     flag = 1 << iota
 	flagAddr          // a variable, not a copy
 	flagReadOnly      // found through a field that is not exported
+	flagExact         // the address of a small element. No pointer can hold it, so at is the address
 )
 
 // How an interface holds a value: see rt.Iface.
@@ -89,6 +90,9 @@ func inInterface(typ, kind uint32, data uint64) Value {
 
 // word gives a value of up to 8 bytes as an interface holds it.
 func (v Value) word() uint64 {
+	if v.flag&flagExact != 0 {
+		panic("reflect: no pointer can point to this " + v.typ.elem.str + ", its address is not a multiple of 8")
+	}
 	if v.flag&flagWord != 0 {
 		return uint64(v.at)
 	}
@@ -132,7 +136,7 @@ func setWord(at uintptr, t *rtype, x uint64) {
 // copyTo writes the value to a place for its type.
 func (v Value) copyTo(at uintptr) {
 	if v.flag&flagWord != 0 {
-		setWord(at, v.typ, uint64(v.at))
+		setWord(at, v.typ, v.word())
 	} else {
 		copyMemory(at, v.at, v.typ.size)
 	}
@@ -212,12 +216,13 @@ func TypeAssert[T any](v Value) (T, bool) {
 
 // Addr gives the pointer to a variable. A pointer can only point to a multiple of 8. The translator puts
 // fields whose type has methods on its pointer there. Other small fields and elements may be elsewhere.
+// Their Addr is only good for Pointer and Elem.
 func (v Value) Addr() Value {
 	if v.flag&flagAddr == 0 {
 		panic("reflect.Value.Addr of unaddressable value")
 	}
 	if v.at%8 != 0 {
-		panic("reflect.Value.Addr: no pointer can point to this " + v.typ.str + ", its address is not a multiple of 8")
+		return Value{typ: pointerTo(v.typ), flag: flagWord | flagExact | v.flag&flagReadOnly, at: v.at}
 	}
 	return Value{typ: pointerTo(v.typ), flag: flagWord | v.flag&flagReadOnly, at: v.at / 8}
 }
@@ -296,6 +301,9 @@ func (v Value) Bytes() []byte {
 func (v Value) IsNil() bool {
 	switch v.Kind() {
 	case Pointer, Map, Chan, UnsafePointer:
+		if v.flag&flagExact != 0 {
+			return false
+		}
 		return v.word() == 0
 	case Func, Interface:
 		return load32(v.at) == 0
@@ -381,6 +389,9 @@ func (v Value) Elem() Value {
 		x.flag |= v.flag & flagReadOnly
 		return x
 	case Pointer:
+		if v.flag&flagExact != 0 {
+			return Value{typ: v.typ.elem, flag: flagAddr | v.flag&flagReadOnly, at: v.at}
+		}
 		h := v.word()
 		if h == 0 {
 			return Value{}
@@ -474,6 +485,9 @@ func (v Value) Index(i int) Value {
 func (v Value) Pointer() uintptr {
 	switch v.Kind() {
 	case Pointer, Map, Chan, UnsafePointer:
+		if v.flag&flagExact != 0 {
+			return v.at
+		}
 		return uintptr(v.word()) * 8
 	case Slice:
 		return uintptr(load64(v.at))
@@ -654,6 +668,12 @@ func New(t Type) Value {
 // NewAt gives a pointer of type *t to p.
 func NewAt(t Type, p unsafe.Pointer) Value {
 	return Value{typ: pointerTo(t.common()), flag: flagWord, at: uintptr(p) / 8}
+}
+
+// VariableAt gives the variable of type t at an address. Go's package has no such function: there,
+// NewAt(t, p).Elem() is the same.
+func VariableAt(t Type, address uintptr) Value {
+	return Value{typ: t.common(), flag: flagAddr, at: address}
 }
 
 // Zero gives the zero value of a type. The heap is zero at address 0, for more bytes than any type has.

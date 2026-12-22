@@ -300,7 +300,7 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 	case "complex", "real", "imag":
 		return c.complexBuiltin(name, e)
 	case "recover":
-		return "rt.Iface {}"
+		return c.t.recovered()
 	case "print", "println":
 		return "rt.print(2, rt.Str.concat_all(rt.slice_of<rt.Str>([" + strings.Join(c.printed(e.Args, name == "println"), ", ") + "])))"
 	case "Sizeof":
@@ -455,7 +455,7 @@ func (c *fn) convert(to types.Type, arg ast.Expr) string {
 	case *types.Basic:
 		switch {
 		case t.Kind() == types.UnsafePointer && fromBasic != nil: // a uintptr
-			return "rt.Ptr<u8> { h: (" + paren(value) + " >> 3).to_u32() }"
+			return "rt.native.pointer(" + value + ")"
 		case t.Kind() == types.UnsafePointer:
 			return "rt.Ptr<u8> { h: " + paren(value) + ".h }"
 		case t.Info()&types.IsString != 0:
