@@ -127,15 +127,22 @@ func (t *Translator) native(obj *types.Func) string {
 		return name
 	}
 	name := t.reach.skip[t.reach.funcKey(obj)]
-	if d := t.reach.decls[obj]; name == "" && d != nil && d.Doc != nil {
-		for _, line := range d.Doc.List {
-			if rest, ok := strings.CutPrefix(line.Text, "//blood:"); ok {
-				name = strings.TrimSpace(rest)
-			}
-		}
+	if d := t.reach.decls[obj]; name == "" && d != nil {
+		name = bloodName(d)
 	}
 	t.natives[obj] = name
 	return name
+}
+
+func bloodName(d *ast.FuncDecl) string {
+	if d.Doc != nil {
+		for _, line := range d.Doc.List {
+			if rest, ok := strings.CutPrefix(line.Text, "//blood:"); ok {
+				return strings.TrimSpace(rest)
+			}
+		}
+	}
+	return ""
 }
 
 // callMethod calls a method on what is at p. It follows embedded fields to the one with the method.
@@ -258,6 +265,8 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 			return "rt.panic(" + c.expr(e.Args[0]) + ")"
 		}
 		return "gen.panic_value(" + c.slot(e.Args[0], types.NewInterfaceType(nil, nil)) + ")"
+	case "complex", "real", "imag":
+		return c.complexBuiltin(name, e)
 	case "recover":
 		return "rt.Iface {}"
 	case "print", "println":

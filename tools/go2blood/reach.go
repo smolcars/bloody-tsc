@@ -39,6 +39,9 @@ type Reach struct {
 
 	types      map[string]types.Type // types with methods that appear in reached code
 	typeOrder  []types.Type
+	seen       map[types.Type]bool // all types that appear in reached code
+	seenOrder  []types.Type
+	typeTable  *types.Var // reflect.types, if it is reached: see rtti.go
 	ifaceCalls map[string]*ifaceMethod
 	callOrder  []*ifaceMethod
 	work       []func()
@@ -63,7 +66,7 @@ func newReach(prog *Program, skip map[string]string) *Reach {
 		Funcs: map[string]*Func{}, Vars: map[*types.Var]*VarInit{}, Natives: map[string]int{},
 		Skipped: map[string]bool{},
 		decls:   map[*types.Func]*ast.FuncDecl{}, varInits: map[*types.Var]*VarInit{}, inits: map[*Package]bool{},
-		types: map[string]types.Type{}, ifaceCalls: map[string]*ifaceMethod{},
+		types: map[string]types.Type{}, seen: map[types.Type]bool{}, ifaceCalls: map[string]*ifaceMethod{},
 	}
 	for _, p := range prog.Order {
 		for _, f := range p.Files {
@@ -72,6 +75,9 @@ func newReach(prog *Program, skip map[string]string) *Reach {
 				case *ast.FuncDecl:
 					if obj, ok := p.Info.Defs[d.Name].(*types.Func); ok {
 						r.decls[obj] = d
+						if bloodName(d) != "" {
+							d.Body = nil // the body is for Go, when it runs the same test
+						}
 					}
 				case *ast.GenDecl:
 					for _, s := range d.Specs {
@@ -312,6 +318,9 @@ func (r *Reach) pkgVar(v *types.Var) {
 	if init.Value != nil {
 		r.work = append(r.work, func() { r.walk(pkg, nil, init.Value) })
 	}
+	if v.Name() == "types" && pkg.Path == "reflect" {
+		r.reflected(v)
+	}
 }
 
 func (r *Reach) typ(t types.Type) {
@@ -319,6 +328,16 @@ func (r *Reach) typ(t types.Type) {
 		return
 	}
 	t = types.Unalias(t)
+	if r.seen[t] || isGeneric(t) {
+		return
+	}
+	r.seen[t] = true
+	r.seenOrder = append(r.seenOrder, t)
+	if r.typeTable != nil {
+		for _, p := range parts(t) {
+			r.typ(p)
+		}
+	}
 	for {
 		if p, ok := t.(*types.Pointer); ok {
 			t = types.Unalias(p.Elem())

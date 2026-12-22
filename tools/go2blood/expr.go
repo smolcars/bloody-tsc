@@ -99,6 +99,8 @@ func (c *fn) constText(v constant.Value, typ types.Type, suffix bool) string {
 			text += name
 		}
 		return text
+	case b.Info()&types.IsComplex != 0:
+		return c.complexConst(v)
 	}
 	panic(fmt.Sprintf("constText: %s", typ))
 }
@@ -415,6 +417,14 @@ func (c *fn) compare(x, y string, typ types.Type, not bool) string {
 	}
 	if b, ok := typ.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
 		text := "rt.Str.eq(" + x + ", " + y + ")"
+		if not {
+			return "!" + text
+		}
+		return text
+	}
+	if isComplex(typ) {
+		x, y = paren(x), paren(y)
+		text := fmt.Sprintf("(%s.re == %s.re && %s.im == %s.im)", x, y, x, y)
 		if not {
 			return "!" + text
 		}

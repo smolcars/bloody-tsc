@@ -123,6 +123,7 @@ func (t *Translator) run(out string) error {
 		t.guard(f.Key, func() { t.function(f) })
 	}
 	t.packageVars()
+	t.describeTypes()
 	t.emitDispatch()
 	t.emitSigs()
 	t.emitTypes()
@@ -193,6 +194,9 @@ func (t *Translator) funcName(fn *types.Func, args []types.Type, recv types.Type
 		}
 		return ns, t.names.get(ns, clip(t.short(recv)+"_"+fn.Name()+suffix), "func "+key+" "+t.prog.typeKey(recv))
 	}
+	if fn.Name() == "main" {
+		suffix = "_" // Blood reserves main for the start of the program
+	}
 	return ns, escape(t.names.get(ns, clip(fn.Name()+suffix), "func "+key))
 }
 
@@ -223,6 +227,9 @@ func (t *Translator) boxing(typ types.Type) boxing {
 	case *types.Basic:
 		if u.Kind() == types.UnsafePointer {
 			return boxHandle
+		}
+		if isComplex(u) {
+			return boxCopy
 		}
 		return boxBits
 	}

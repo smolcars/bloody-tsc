@@ -122,7 +122,7 @@ func (t *Translator) sizeof(typ types.Type) (size, align int64) {
 		case types.Int, types.Uint, types.Int64, types.Uint64, types.Float64, types.Uintptr, types.String,
 			types.UntypedInt, types.UntypedFloat, types.UntypedString:
 			return 8, 8
-		case types.Complex128:
+		case types.Complex64, types.Complex128, types.UntypedComplex:
 			return 16, 8
 		}
 	case *types.Pointer, *types.Map, *types.Chan:
@@ -179,6 +179,8 @@ func (t *Translator) typ(typ types.Type) string {
 			return "rt.Str"
 		case types.UnsafePointer:
 			return "rt.Ptr<u8>"
+		case types.Complex64, types.Complex128, types.UntypedComplex:
+			return complexType
 		}
 	case *types.Pointer:
 		if s := t.structOf(u.Elem()); s != nil {

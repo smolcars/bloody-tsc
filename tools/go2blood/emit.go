@@ -159,7 +159,7 @@ func (t *Translator) emitSigs() {
 func (t *Translator) implementers(i *types.Interface) []int {
 	var ids []int
 	for n, typ := range t.typeList {
-		if types.Implements(typ, i) {
+		if types.Implements(typ, i) && !types.IsInterface(typ) {
 			ids = append(ids, n+1)
 		}
 	}
@@ -249,6 +249,11 @@ func (t *Translator) calls(typ types.Type, method *types.Func) bool {
 
 // emitTypes writes the structs, their handles and the comparison of interfaces.
 func (t *Translator) emitTypes() {
+	for _, typ := range t.typeList {
+		if s := t.structOf(typ); s != nil && types.Comparable(typ) {
+			t.needEquality(s)
+		}
+	}
 	for n := 0; n < len(t.structOrder); n++ { // writing one can find others
 		t.emitStruct(t.layout(t.structOrder[n]))
 	}
@@ -265,8 +270,7 @@ func (t *Translator) emitTypes() {
 	f.body.WriteString("        _ => a.d == b.d\n    }\n}\n")
 	f.body.WriteString("\n/// The Go name of a type.\npub fn type_name(t: u32) -> rt.Str {\n    match t {\n")
 	for i, typ := range t.typeList {
-		name := types.TypeString(typ, func(p *types.Package) string { return p.Name() })
-		fmt.Fprintf(&f.body, "        %d => %s\n", i+1, t.literal(name))
+		fmt.Fprintf(&f.body, "        %d => %s\n", i+1, t.literal(typeString(typ)))
 	}
 	fmt.Fprintf(&f.body, "        _ => %s\n    }\n}\n", t.literal("<nil>"))
 }
@@ -454,7 +458,7 @@ func (t *Translator) emitStart() {
 	f.body.WriteString("}\n\n/// Runs the main function, if the roots have one.\npub fn start() needs { rt.Go } {\n")
 	for _, fn := range t.reach.FuncOrder {
 		if fn.Obj.Name() == "main" && fn.Obj.Pkg().Name() == "main" {
-			f.body.WriteString("    " + namespace(fn.Pkg.Path) + ".main()\n")
+			f.body.WriteString("    " + namespace(fn.Pkg.Path) + ".main_()\n")
 		}
 	}
 	f.body.WriteString("}\n")

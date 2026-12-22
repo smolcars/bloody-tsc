@@ -29,3 +29,30 @@ pub fn index_rune(s: rt.Str, r: i32) -> i64 needs { rt.Go } {
     if r < 0 || r > 0x10ffff || (r >= 0xd800 && r < 0xe000) { return -1 }
     index_str(s, rt.Str.from_rune(r))
 }
+
+// What package reflect needs to look into values: tools/go2blood/overlay/reflect/memory.go.
+
+pub fn iface_type(i: rt.Iface) -> u32 { i.t }
+pub fn iface_kind(i: rt.Iface) -> u32 { i.k }
+pub fn iface_data(i: rt.Iface) -> u64 { i.d }
+pub fn iface_of(t: u32, k: u32, d: u64) -> rt.Iface { rt.Iface { t: t, k: k, d: d } }
+pub fn str_of_bits(v: u64) -> rt.Str { rt.Str { v: v } }
+pub fn str_bits(s: rt.Str) -> u64 { s.v }
+@overflow(wrap)
+pub fn alloc_at(bytes: u64) -> u64 needs { rt.Go } { rt.alloc(bytes).to_u64() * 8 }
+pub fn ptr_at(at: u64) -> rt.Ptr<u8> { rt.Ptr<u8> { h: (at >> 3).to_u32() } }
+pub fn bytes_at(at: u64, len: i64, cap: i64) -> rt.Slice<u8> { rt.Slice<u8> { off: at, len: len.to_u32(), cap: cap.to_u32() } }
+pub fn lock(p: rt.Ptr<u32>) needs { rt.Go } { rt.lock(p.addr()) }
+pub fn unlock(p: rt.Ptr<u32>) needs { rt.Go } { rt.unlock(p.addr()) }
+/// These read only the head of a map, which is the same for all types of maps.
+pub fn map_len(m: u32) -> i64 needs { rt.Go } { let x = rt.Map<u64, u64> { h: m }; x.len() }
+pub fn map_first(m: u32) -> i64 needs { rt.Go } { let x = rt.Map<u64, u64> { h: m }; x.first() }
+pub fn map_next(m: u32, entry: i64) -> i64 needs { rt.Go } { let x = rt.Map<u64, u64> { h: m }; x.next(entry) }
+
+/// Go's complex64 and complex128. Only fmt and reflect use them.
+@repr(C)
+@derive(Copy)
+pub struct Complex { re: f64 = 0.0, im: f64 = 0.0 }
+
+/// Writes to standard output.
+pub fn write_out(b: rt.Slice<u8>) needs { rt.Go } { rt.print(1, rt.Str.unsafe_of(b)) }
