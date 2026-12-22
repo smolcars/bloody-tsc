@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -76,6 +77,7 @@ func (f *finder) dir(path string) (string, error) {
 
 // add finds a package and what it imports. A package in the overlay replaces the one with its import
 // path. If the overlay has a file named PARTIAL there, only files of the same name are replaced.
+// With a file KEEP, only the original files that it names are used.
 func (f *finder) add(path string) error {
 	if path == "unsafe" || path == "C" || f.found[path] != nil {
 		return nil
@@ -84,19 +86,25 @@ func (f *finder) add(path string) error {
 	f.found[path] = s
 	imports := map[string]bool{}
 	names := map[string]bool{}
+	var keep []string
 	read := func(dir string) error {
 		p, err := f.build.ImportDir(dir, 0)
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
+		used := map[string]bool{}
 		for _, name := range p.GoFiles {
-			if !names[name] {
-				names[name] = true
+			if !names[name] && (len(keep) == 0 || slices.Contains(keep, name)) {
+				names[name], used[name] = true, true
 				s.files = append(s.files, filepath.Join(dir, name))
 			}
 		}
-		for _, i := range p.Imports {
-			imports[i] = true
+		for i, places := range p.ImportPos {
+			for _, at := range places {
+				if used[filepath.Base(at.Filename)] {
+					imports[i] = true
+				}
+			}
 		}
 		f.addTestFiles(s, p, imports)
 		return nil
@@ -110,8 +118,10 @@ func (f *finder) add(path string) error {
 		if err := read(over); err != nil {
 			return err
 		}
+		list, _ := os.ReadFile(filepath.Join(over, "KEEP"))
+		keep = strings.Fields(string(list))
 		_, err := os.Stat(filepath.Join(over, "PARTIAL"))
-		partial = err == nil
+		partial = err == nil || len(keep) > 0
 		break
 	}
 	if partial {

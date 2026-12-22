@@ -495,7 +495,7 @@ priv fn win_set_times(path: Str, access: i64, change: i64) -> i64 needs { Go } {
         let t = os_buffer() + OS_OUT
         store<i64>(t, access / 100 + 116444736000000000)
         store<i64>(t + 8, change / 100 + 116444736000000000)
-        let r = if C.set_file_time(h, 0, base() + t, base() + t + 8) != 0 { 0 } else { win_error() }
+        let r = if C.set_file_time(h, 0, if access == NO_TIME { 0 } else { base() + t }, if change == NO_TIME { 0 } else { base() + t + 8 }) != 0 { 0 } else { win_error() }
         let _ = C.close_handle(h)
         return r
     }
@@ -573,6 +573,26 @@ pub fn win_full_path(path: Str, err: u64) -> Str needs { Go } {
         }
         let at = os_buffer() + OS_PATH2
         return win_string(at, C.full_path(p, 0x7fff, base() + at, 0), err)
+    }
+    Str.empty()
+}
+
+/// The last element of a path as the disk spells it, for filepath.EvalSymlinks.
+pub fn win_found_name(path: Str, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 {
+            store<i64>(err, bad_path(path))
+            return Str.empty()
+        }
+        let raw = os_buffer() + OS_OUT
+        let find = C.find_first(p, 1, base() + raw, 0, 0, 0)
+        if find == NO_HANDLE {
+            store<i64>(err, win_error())
+            return Str.empty()
+        }
+        let _ = C.find_close(find)
+        return from_wide(raw + 44, wide_len(raw + 44))
     }
     Str.empty()
 }

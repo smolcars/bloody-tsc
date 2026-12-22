@@ -116,6 +116,7 @@ priv fn open_once(path: u64, flags: i32, mode: u32) -> i64 needs { Go } {
 }
 
 pub fn file_close(fd: i64) -> i64 needs { Go } {
+    if fd == 1 || fd == 2 { flush() }
     if std.os.target() is .Windows { return if C.close_handle(win_handle(fd)) != 0 { 0 } else { win_error() } }
     try { C.close(fd.to_i32())?.to_i64() } catch { std.os.Errno { code } => error(code) }
 }
@@ -409,7 +410,10 @@ pub fn set_mode(path: Str, mode: u32) -> i64 needs { Go } {
     try { C.chmod(p, mode)?.to_i64() } catch { std.os.Errno { code } => error(code) }
 }
 
-/// Sets the times of the last access and the last change, in nanoseconds since 1970.
+/// Leaves a time as it is.
+pub const NO_TIME: i64 = -0x7fff_ffff_ffff_ffff - 1
+
+/// Sets the times of the last access and the last change, in nanoseconds since 1970 or `NO_TIME`.
 @overflow(wrap)
 pub fn set_times(path: Str, access: i64, change: i64) -> i64 needs { Go } {
     if std.os.target() is .Windows { return win_set_times(path, access, change) }
@@ -425,6 +429,11 @@ pub fn set_times(path: Str, access: i64, change: i64) -> i64 needs { Go } {
 /// A `struct timespec`. The nanoseconds are never negative.
 @overflow(wrap)
 priv fn put_time(at: u64, ns: i64) needs { std.Unsafe } {
+    if ns == NO_TIME {
+        // UTIME_OMIT
+        store<i64>(at + 8, if std.os.target() is .MacOs { -2 } else { 0x3fff_fffe })
+        return
+    }
     let part = ns % 1000000000
     if part < 0 { part += 1000000000 }
     store<i64>(at, (ns - part) / 1000000000)

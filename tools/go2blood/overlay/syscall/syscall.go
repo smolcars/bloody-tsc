@@ -192,6 +192,31 @@ func currentDir(err *int) string
 //blood:rt.native.exit
 func Exit(code int)
 
+//blood:rt.native.make_dir
+func makeDir(path string, mode uint32) int
+
+//blood:rt.native.change_dir
+func changeDir(path string) int
+
+func Mkdir(path string, mode uint32) error {
+	_, err := check(makeDir(path, mode))
+	return err
+}
+
+func Chdir(path string) error {
+	_, err := check(changeDir(path))
+	return err
+}
+
+func Getpagesize() int { return 4096 }
+
+// A RawConn is only a name here: os.File has none.
+type RawConn interface {
+	Control(f func(fd uintptr)) error
+	Read(f func(fd uintptr) (done bool)) error
+	Write(f func(fd uintptr) (done bool)) error
+}
+
 func Open(path string, mode int, perm uint32) (fd int, err error) {
 	return check(fileOpen(path, mode, perm))
 }

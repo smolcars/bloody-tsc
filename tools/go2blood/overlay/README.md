@@ -5,7 +5,8 @@ is translated like the compiler itself. Only what is not plain Go needs a replac
 assembly, system calls, reflection.
 
 - A folder replaces the whole package. With a file named `PARTIAL` in it, only the files of the same
-  name are replaced, and other files are added.
+  name are replaced, and other files are added. With a file named `KEEP`, only the original files that
+  it lists are used, next to those here.
 - Write plain, simple Go. Leave out what the compiler never calls.
 - A function without a body is written in Blood. Its comment names the Blood function, which usually
   lives in [`rt/native.blood`](../../../rt/native.blood):

@@ -6,4 +6,5 @@ func main() {
 	testSync()
 	testChannels()
 	testTime()
+	testOS()
 }
