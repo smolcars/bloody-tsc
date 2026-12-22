@@ -62,14 +62,11 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 `addr` is an address, `h` a handle. All need `rt.Go` unless they only compute. Every type's default value is Go's zero
 value: `rt.Slice<T> {}`.
 
-A program starts like this. Its package says `Dep { name: "rt", allow_ffi: true }` and `ffi: Ffi {}`.
-
-```
-provide { std.Unsafe, rt.C } {
-    let t = rt.boot(CONSTANTS, GLOBAL_BYTES)
-    provide { rt.Thread.Live(t) } { go_main(); rt.exit(0) }     // exit writes out what print holds back
-}
-```
+A program is started, and goroutines are called, like [`tools/try_main.blood`](../tools/try_main.blood) does it: `main`
+calls `rt.boot(constants, zeroed)`, loads its data and calls `rt.run()`. That calls the program's C function
+`rt_call_func0(id, env, block)` on a thread with a stack of 4 GiB (address space, not memory): `id` 0 is the whole program,
+any other a function value of type `func()`. The package of the program needs `Dep { name: "rt", allow_ffi: true }` and
+`ffi: Ffi { symbols: ["rt_call_func0"] }`.
 
 ```
 load<T>(addr) -> T            store<T>(addr, v)           zero<T>() -> T        load, store: aligned for T
@@ -100,6 +97,20 @@ Iface: i.is_nil()   iface_eq(a, b) (kinds 0 to 2; the translator compares copies
   `Str` it does not compile. For the same reason a map key does not hash itself. It lists its parts, and the map hashes
   and compares those: `Part.of_bits(u64)`, `Part.of_str(s)`, `Part.of_f64(x)`. A struct key returns one part for each field.
 - `s.addr(i)` of a slice is only good until the next `push`, as in Go.
+
+```
+go(f: Func)          processors() -> i64      max_running(n) -> i64 (GOMAXPROCS)      sleep(ns)
+monotonic() -> i64   wall_clock() -> i64      (nanoseconds)
+Chan:  Chan.make<T>(size)   c.send(v)   c.receive() -> T   c.receive2() -> (T, bool)   c.close()   c.len()   c.cap()   c.is_nil()
+select: chan_ticket()   c.try_send(v) -> bool   c.try_receive() -> (ready, T, ok)   chan_wait(ticket)
+atomic_load_u32(addr), store, swap, cas, add, and, or, and the same for u64
+mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : each lock is one or two zeroed u32
+```
+
+- **Goroutines** are run by threads that stay. At most GOMAXPROCS goroutines run at once. One that waits for a lock, a
+  channel, a wait group or a timer lets another one start, so waiting never blocks the program.
+- `sync.Map` and `map[any]` do not find a key that is a struct: the runtime cannot look into the copy that the interface
+  points to. `collections.SyncMap` has an overlay with a typed map.
 - Go panics on a bad index. So do `at`, `set` and `sub`: `rt.CHECK` turns the checks off for a release.
 - A map walks in the order of insertion. Entries may be added or deleted during a walk, as Go allows.
 - `push` grows as Go does (double up to 256, then by a quarter), and extends in place when the slice ends at the thread's

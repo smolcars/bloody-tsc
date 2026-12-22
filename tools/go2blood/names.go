@@ -27,6 +27,9 @@ func wordSet(s string) map[string]bool {
 }
 
 func escape(name string) string {
+	if name == "main" {
+		return "main_" // Blood takes x.main for the start of a program, which nothing may call
+	}
 	if bloodKeywords[name] {
 		return "r#" + name
 	}

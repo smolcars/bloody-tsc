@@ -125,6 +125,7 @@ func (t *Translator) run(out string) error {
 	t.packageVars()
 	t.describeTypes()
 	t.emitDispatch()
+	t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)) // the runtime calls goroutines with it
 	t.emitSigs()
 	t.emitTypes()
 	t.emitConsts()

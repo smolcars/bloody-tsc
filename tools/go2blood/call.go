@@ -270,7 +270,7 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 	case "recover":
 		return "rt.Iface {}"
 	case "print", "println":
-		return "rt.panic(rt.Str {})"
+		return "rt.print(2, rt.Str.concat_all(rt.slice_of<rt.Str>([" + strings.Join(c.printed(e.Args, name == "println"), ", ") + "])))"
 	case "Sizeof":
 		size, _ := c.t.sizeof(c.typeOf(e.Args[0]))
 		return fmt.Sprintf("%du64", size)
@@ -296,6 +296,36 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 	}
 	c.t.problem(e.Pos(), "builtin %s", name)
 	return "rt.panic(rt.Str {})"
+}
+
+// printed gives the text of each argument of print or println, as strings in Blood.
+func (c *fn) printed(args []ast.Expr, line bool) []string {
+	list := []string{}
+	for i, a := range args {
+		if i > 0 && line {
+			list = append(list, `rt.Str.of(" ")`)
+		}
+		typ := types.Default(c.typeOf(a))
+		text := `rt.Str.of("(value)")`
+		if b, ok := typ.Underlying().(*types.Basic); ok {
+			x := paren(c.to(a, typ, true))
+			switch {
+			case b.Info()&types.IsString != 0:
+				text = x
+			case b.Info()&types.IsBoolean != 0:
+				text = "if " + x + ` { rt.Str.of("true") } else { rt.Str.of("false") }`
+			case c.t.typ(typ) == "i64":
+				text = "rt.Str.from_i64(" + x + ")"
+			case b.Info()&types.IsInteger != 0:
+				text = "rt.Str.from_i64(" + x + ".to_i64())"
+			}
+		}
+		list = append(list, text)
+	}
+	if line {
+		list = append(list, `rt.Str.of("\n")`)
+	}
+	return list
 }
 
 // firstByteOf gives b for &b[0].
