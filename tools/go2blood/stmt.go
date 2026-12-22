@@ -46,6 +46,9 @@ func gotoRegions(list []ast.Stmt) []region {
 		first, back := -1, false
 		for k, s := range list {
 			ast.Inspect(s, func(n ast.Node) bool {
+				if _, ok := n.(*ast.FuncLit); ok {
+					return false
+				}
 				if b, ok := n.(*ast.BranchStmt); ok && b.Tok == token.GOTO && b.Label.Name == l.Label.Name {
 					if k >= i {
 						back = true
@@ -371,7 +374,14 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 			places = append(places, l)
 		}
 	}
-	c.sequenceStore(places, []ast.Expr{rhs})
+	// The places are found after the call: their own calls run before.
+	o := order{c: c}
+	for _, e := range places {
+		o.walkPlace(e, false)
+	}
+	o.hoist = len(o.calls)
+	o.walk(rhs, false)
+	c.hoistCalls(o)
 	text, from := c.pair(rhs)
 	direct := true
 	names := make([]string, len(lhs))
@@ -381,8 +391,7 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 		vars[i] = c.isNew(l)
 		if vars[i] == nil && !isBlankIdent(l) {
 			direct = false
-			targets[i] = c.pin(c.place(l), lhs...)
-		} else if v := vars[i]; v != nil && (c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v]) {
+		} else if v := vars[i]; v != nil && (c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v] || types.IsInterface(v.Type()) != types.IsInterface(from[i])) {
 			direct = false
 		}
 	}
@@ -399,6 +408,11 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 	c.emit("let (%s) = %s", strings.Join(names, ", "), text)
 	if direct {
 		return
+	}
+	for i, l := range lhs {
+		if vars[i] == nil && !isBlankIdent(l) {
+			targets[i] = c.pin(c.place(l), lhs...)
+		}
 	}
 	for i, l := range lhs {
 		if v := vars[i]; v != nil {
@@ -874,6 +888,25 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 	args := func() []string {
 		var out []string
 		n := sig.Params().Len()
+		if tuple := c.spreads(e); tuple != nil {
+			names, rest := make([]string, tuple.Len()), []string{}
+			for i := range names {
+				names[i] = c.tempName()
+			}
+			c.pre = append(c.pre, fmt.Sprintf("let (%s) = %s", strings.Join(names, ", "), c.value(e.Args[0], true)))
+			for i, name := range names {
+				if sig.Variadic() && i >= n-1 {
+					rest = append(rest, c.converted(name, tuple.At(i).Type(), sig.Params().At(n-1).Type().Underlying().(*types.Slice).Elem()))
+					continue
+				}
+				out = append(out, keepText(c.converted(name, tuple.At(i).Type(), sig.Params().At(i).Type()), sig.Params().At(i).Type()))
+			}
+			if sig.Variadic() {
+				slice := sig.Params().At(n - 1).Type()
+				out = append(out, keepText(c.sliceOf(slice, rest), slice))
+			}
+			return out
+		}
 		for i, a := range e.Args {
 			if sig.Variadic() && !e.Ellipsis.IsValid() && i >= n-1 {
 				break
@@ -942,6 +975,15 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 		text = "let _ = " + text
 	}
 	return text, pre
+}
+
+// spreads gives the results of g in f(g()) where g has several.
+func (c *fn) spreads(e *ast.CallExpr) *types.Tuple {
+	if len(e.Args) != 1 {
+		return nil
+	}
+	tuple, _ := c.typeOf(e.Args[0]).(*types.Tuple)
+	return tuple
 }
 
 // atHand reports whether a deferred call can use the receiver x, or its address, as it is written: it

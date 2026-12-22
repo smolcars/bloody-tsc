@@ -8,6 +8,7 @@ import (
 	"go/types"
 	"math"
 	"math/big"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -297,9 +298,12 @@ func (c *fn) isInteger(typ types.Type) bool {
 	return ok && b.Info()&types.IsInteger != 0
 }
 
+// positiveNumber matches a constant that is safe to divide by.
+var positiveNumber = regexp.MustCompile(`^[1-9][0-9a-fx_]*([iu]\d+)?$`)
+
 // arithTyped is arith, with Go's rules for the division of integers by a variable.
 func (c *fn) arithTyped(op token.Token, x, y string, typ types.Type) string {
-	if (op == token.QUO || op == token.REM) && c.isInteger(typ) && !(y[0] >= '1' && y[0] <= '9') {
+	if (op == token.QUO || op == token.REM) && c.isInteger(typ) && !positiveNumber.MatchString(y) {
 		name := "rt.div"
 		if op == token.REM {
 			name = "rt.rem"
@@ -341,9 +345,9 @@ func (c *fn) concatParts(e ast.Expr, parts *[]string) {
 func (c *fn) shift(op token.Token, x string, typ types.Type, y ast.Expr) string {
 	name := c.t.typ(typ)
 	if v := c.constOf(y); v != nil {
-		n, _ := constant.Int64Val(constant.ToInt(v))
+		n, exact := constant.Int64Val(constant.ToInt(v))
 		size, _ := c.t.sizeof(typ)
-		if n < size*8 {
+		if exact && n < size*8 {
 			return paren(x) + " " + op.String() + " " + strconv.FormatInt(n, 10)
 		}
 	}

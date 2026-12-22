@@ -305,11 +305,17 @@ func (r *Reach) packageInits(p *Package) {
 	r.work = append(r.work, func() { r.unread(p) })
 	for _, f := range p.Files {
 		for _, d := range f.Decls {
-			if d, ok := d.(*ast.FuncDecl); ok && d.Recv == nil && d.Name.Name == "init" {
-				r.work = append(r.work, func() { r.walk(p, nil, d.Body) })
+			if isInit(d) {
+				r.work = append(r.work, func() { r.walk(p, nil, d.(*ast.FuncDecl).Body) })
 			}
 		}
 	}
+}
+
+// isInit says if a declaration is one of the package's init functions.
+func isInit(d ast.Decl) bool {
+	f, ok := d.(*ast.FuncDecl)
+	return ok && f.Recv == nil && f.Name.Name == "init"
 }
 
 func (r *Reach) pkgVar(v *types.Var) {

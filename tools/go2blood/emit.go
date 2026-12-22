@@ -374,9 +374,15 @@ func (t *Translator) emitStruct(s *Struct) {
 	if s.needKey {
 		var parts []string
 		for _, fd := range s.fields {
+			if fd.v.Name() == "_" {
+				continue
+			}
 			for i := range t.keyParts(fd.typ) {
 				parts = append(parts, fmt.Sprintf("rt.Key.part(k.%s, %d)", fd.name, i))
 			}
+		}
+		if len(parts) == 0 {
+			parts = []string{"rt.Part.of_bits(0)"}
 		}
 		fmt.Fprintf(b, "impl rt.Key for %s {\n    @inline(always) fn parts(_k: Self) -> u64 { %d }\n    @inline(always) fn part(k: Self, i: u64) -> rt.Part {\n        match i {\n", s.name, len(parts))
 		for i, p := range parts {
@@ -406,9 +412,11 @@ func (t *Translator) keyParts(typ types.Type) int {
 	case *types.Struct:
 		n := 0
 		for f := range u.Fields() {
-			n += t.keyParts(f.Type())
+			if f.Name() != "_" {
+				n += t.keyParts(f.Type())
+			}
 		}
-		return n
+		return max(n, 1)
 	case *types.Array:
 		return int(u.Len()) * t.keyParts(u.Elem())
 	case *types.Interface:

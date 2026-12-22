@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -32,6 +33,7 @@ type fn struct {
 	temps    int      // only in top
 	lits     int      // only in top
 	jumps    []*jump
+	busy     []string // names that the loops around the current statement use at their end
 	hoisted  map[ast.Expr]string
 
 	comments    []*ast.CommentGroup // not yet written
@@ -240,7 +242,11 @@ func (c *fn) declare(v *types.Var) *local {
 	if c.t.isNamespace(name) || reservedNames[name] {
 		name += "_"
 	}
-	l := &local{name: escape(name), typ: c.t.prog.apply(c.subst, v.Type())}
+	name = escape(name)
+	if slices.Contains(c.busy, name) {
+		name = strings.TrimPrefix(name, "r#") + c.tempName()
+	}
+	l := &local{name: name, typ: c.t.prog.apply(c.subst, v.Type())}
 	l.boxed = c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v]
 	c.locals[v] = l
 	return l

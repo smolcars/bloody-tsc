@@ -195,7 +195,9 @@ func (c *fn) callMethod(p place, pkg *types.Package, name string, own []types.Ty
 	}
 	ns, full := c.t.funcName(origin, own, recvType)
 	if _, isStruct := named.Underlying().(*types.Struct); isStruct && !ambiguousMethods[name] {
-		return paren(self) + full[strings.LastIndexByte(full, '.'):] + "(" + strings.Join(args(), ", ") + ")"
+		if method := full[strings.LastIndexByte(full, '.'):]; !looksLikeType(self, method[1:]) {
+			return paren(self) + method + "(" + strings.Join(args(), ", ") + ")"
+		}
 	}
 	return ns + "." + full + "(" + strings.Join(append([]string{self}, args()...), ", ") + ")"
 }

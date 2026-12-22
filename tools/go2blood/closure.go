@@ -286,7 +286,8 @@ func (y *yield) start(in *fn) []string {
 			if v := in.isNew(e); v != nil {
 				in.let(v, name, false)
 			} else {
-				in.emit("%s", in.store(in.place(e), name))
+				p := in.place(e)
+				in.emit("%s", in.store(p, in.converted(name, typ, p.typ)))
 			}
 		}
 	}

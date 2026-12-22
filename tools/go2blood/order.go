@@ -154,10 +154,12 @@ func (o *order) walk(e ast.Expr, before bool) bool {
 			return reads || id == "len" || id == "cap"
 		}
 		if x, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr); ok {
-			if info.Selections[x] != nil {
+			if sel := info.Selections[x]; sel != nil && sel.Kind() != types.FieldVal {
 				children(x.X)
+			} else {
+				children(x)
 			}
-		} else if _, ok := ast.Unparen(e.Fun).(*ast.Ident); !ok {
+		} else {
 			children(e.Fun)
 		}
 		children(e.Args...)

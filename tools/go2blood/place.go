@@ -308,7 +308,9 @@ func (c *fn) addressOf(p place, pos token.Pos) string {
 		if p.path == "" {
 			return p.text
 		}
-		c.checkAligned(p.off, p.path, pos)
+		if !c.checkAligned(p.off, p.path, pos) {
+			return fmt.Sprintf("%s { h: rt.handle(rt.addr(%s.h) + %d) }", ptr, paren(p.text), p.off) // panics
+		}
 		return fmt.Sprintf("%s { h: %s.h + %d }", ptr, paren(p.text), p.off/8)
 	case inPtr:
 		return p.text
@@ -325,10 +327,11 @@ func (c *fn) addressOf(p place, pos token.Pos) string {
 	panic(fmt.Sprintf("%s: address of a local variable", c.t.prog.Fset.Position(pos)))
 }
 
-func (c *fn) checkAligned(off int64, what string, pos token.Pos) {
+func (c *fn) checkAligned(off int64, what string, pos token.Pos) bool {
 	if off%8 != 0 {
 		c.t.problem(pos, "the address of %s is not a multiple of 8", what)
 	}
+	return off%8 == 0
 }
 
 // simple says that a text can be written twice: a name, or a constant.

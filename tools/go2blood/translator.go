@@ -122,6 +122,15 @@ func (t *Translator) run(out string) error {
 			t.findPointedAt(f, f.Decl.Body)
 		}
 	}
+	for p := range t.reach.inits {
+		for _, f := range p.Files {
+			for _, d := range f.Decls {
+				if isInit(d) {
+					t.findPointedAt(&Func{Pkg: p}, d.(*ast.FuncDecl).Body)
+				}
+			}
+		}
+	}
 	for _, v := range t.reach.VarOrder {
 		if init := t.reach.Vars[v]; init.Value != nil {
 			t.findPointedAt(&Func{Pkg: init.Pkg}, init.Value)
