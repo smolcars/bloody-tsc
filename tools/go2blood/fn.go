@@ -34,10 +34,11 @@ type fn struct {
 	jumps    []*jump
 	hoisted  map[ast.Expr]string
 
-	comments []*ast.CommentGroup // not yet written
-	deferred []string            // for defer inside of a block: declarations at the top of the function
-	yields   *yield              // set in the body of a loop over a function
-	lifted   []string            // finished functions of the literals inside; only in top
+	comments    []*ast.CommentGroup // not yet written
+	listsDefers bool                // see defer.go
+	deferred    []string            // for defer inside of a block: declarations at the top of the function
+	yields      *yield              // set in the body of a loop over a function
+	lifted      []string            // finished functions of the literals inside; only in top
 }
 
 // local is a Go variable in a Blood function. A boxed one lives in the heap.
@@ -252,6 +253,9 @@ func (c *fn) lookup(v *types.Var) *local {
 func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	c.flush()
 	c.outResults = c.changesResults(body, typ)
+	if c.listsDefers = deferInLoop(body); c.listsDefers {
+		c.startDeferList()
+	}
 	if typ.Results != nil {
 		for _, field := range typ.Results.List {
 			for _, name := range field.Names {

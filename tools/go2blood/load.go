@@ -40,6 +40,7 @@ type Program struct {
 	Packages map[string]*Package
 	Order    []*Package // dependencies first
 	ctx      *types.Context
+	local    localTypes
 }
 
 // finder finds the files of packages: in the overlay, in Go's library, in the TypeScript module and
@@ -49,6 +50,7 @@ type finder struct {
 	src     string
 	overlay string            // a list of directories: the first one that has a package wins
 	modules map[string]string // directory by module path
+	tests   []string          // packages to load with their tests, see tests.go
 	found   map[string]*source
 	order   []*source // dependencies first
 }
@@ -96,6 +98,7 @@ func (f *finder) add(path string) error {
 		for _, i := range p.Imports {
 			imports[i] = true
 		}
+		f.addTestFiles(s, p, imports)
 		return nil
 	}
 	partial := true
@@ -158,10 +161,19 @@ func newFinder(src, overlay, goos, goarch string) (*finder, error) {
 }
 
 // load finds the packages that the given ones need for the target system and type-checks them.
-func load(dir, overlay, goos, goarch string, paths ...string) (*Program, error) {
-	f, err := newFinder(dir, overlay, goos, goarch)
+func load(o options, paths ...string) (*Program, error) {
+	goarch := o.arch
+	f, err := newFinder(o.src, o.overlay, o.os, goarch)
 	if err != nil {
 		return nil, err
+	}
+	if o.tests != "" {
+		for _, path := range strings.Split(o.tests, ",") {
+			f.tests = append(f.tests, modulePath+"/"+path)
+		}
+		if err := f.addTests(); err != nil {
+			return nil, err
+		}
 	}
 	for _, path := range paths {
 		if err := f.add(path); err != nil {
@@ -169,7 +181,7 @@ func load(dir, overlay, goos, goarch string, paths ...string) (*Program, error) 
 		}
 	}
 	listed := f.order
-	prog := &Program{Fset: token.NewFileSet(), Packages: map[string]*Package{}, ctx: types.NewContext()}
+	prog := &Program{Fset: token.NewFileSet(), Packages: map[string]*Package{}, ctx: types.NewContext(), local: newLocalTypes()}
 	prog.Packages["unsafe"] = &Package{Path: "unsafe", Types: types.Unsafe}
 
 	// Parsing is most of the work, so do it on every core.
@@ -198,6 +210,13 @@ func load(dir, overlay, goos, goarch string, paths ...string) (*Program, error) 
 	for i, p := range listed {
 		if errs[i] != nil {
 			return nil, errs[i]
+		}
+		if p.path == testMain {
+			f, err := parser.ParseFile(prog.Fset, "main.go", testProgram(prog, f.tests, o.without()), parser.SkipObjectResolution)
+			if err != nil {
+				return nil, err
+			}
+			parsed[i] = []*ast.File{f}
 		}
 		pkg := &Package{Path: p.path, Files: parsed[i]}
 		conf := types.Config{

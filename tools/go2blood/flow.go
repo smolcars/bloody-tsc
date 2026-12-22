@@ -551,6 +551,10 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 		}
 		cases = append(cases, r)
 	}
+	if len(cases) == 0 && def == nil { // select {} never ends
+		c.line("while true { rt.chan_wait(rt.chan_ticket()) }")
+		return
+	}
 	which := c.tempName()
 	c.line("let %s: i64 = -1", which)
 	received := make([]string, len(cases))

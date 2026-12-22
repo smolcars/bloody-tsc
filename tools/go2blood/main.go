@@ -13,7 +13,17 @@ import (
 // options are the flags of the command.
 type options struct {
 	src, overlay, os, arch, roots, skip, out string
+	tests, leaveOut                          string
 	report                                   bool
+}
+
+// without is the set of the tests to leave out.
+func (o options) without() map[string]bool {
+	set := map[string]bool{}
+	for _, name := range strings.Split(o.leaveOut, ",") {
+		set[name] = true
+	}
+	return set
 }
 
 func main() {
@@ -25,6 +35,8 @@ func main() {
 	flag.StringVar(&o.roots, "roots", "cmd/tsc.main", "functions to start from, separated by commas; pkg.* takes all exported ones")
 	flag.StringVar(&o.skip, "skip", "", "file with the functions that Blood code replaces, one per line: name = blood name")
 	flag.StringVar(&o.out, "out", "", "directory for the Blood files. Everything in it is deleted first")
+	flag.StringVar(&o.tests, "tests", "", "packages, separated by commas: write a program that runs their tests, instead of -roots")
+	flag.StringVar(&o.leaveOut, "without", "", "tests to leave out, separated by commas")
 	flag.BoolVar(&o.report, "report", false, "print what the roots reach")
 	flag.Parse()
 	if err := run(o); err != nil {
@@ -35,11 +47,14 @@ func main() {
 
 func run(o options) error {
 	start := time.Now()
+	if o.tests != "" {
+		o.roots = strings.TrimPrefix(testMain, modulePath+"/") + ".main"
+	}
 	patterns := []string{}
 	for _, root := range strings.Split(o.roots, ",") {
 		patterns = append(patterns, modulePath+"/"+root[:strings.LastIndexByte(root, '.')])
 	}
-	prog, err := load(o.src, o.overlay, o.os, o.arch, patterns...)
+	prog, err := load(o, patterns...)
 	if err != nil {
 		return err
 	}

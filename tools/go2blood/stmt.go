@@ -820,6 +820,10 @@ type early struct {
 }
 
 func (c *fn) deferStmt(s *ast.DeferStmt) {
+	if c.listsDefers {
+		c.addToDeferList(s)
+		return
+	}
 	call, pre := c.laterCall(s.Call, false)
 	if c.depth == 1 && len(c.jumps) == 0 {
 		for _, p := range pre {

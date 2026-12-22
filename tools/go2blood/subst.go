@@ -48,7 +48,7 @@ func (p *Program) apply(s Subst, t types.Type) types.Type {
 	case *types.Named:
 		args := t.TypeArgs()
 		if args.Len() == 0 {
-			return t
+			return p.applyLocal(s, t)
 		}
 		changed := false
 		next := make([]types.Type, args.Len())
@@ -116,7 +116,9 @@ func (p *Program) applyVars(s Subst, n int, at func(int) *types.Var) ([]*types.V
 		if r := p.apply(s, v.Type()); r != v.Type() {
 			changed = true
 			if v.IsField() {
-				v = types.NewField(v.Pos(), v.Pkg(), v.Name(), r, v.Embedded())
+				field := types.NewField(v.Pos(), v.Pkg(), v.Name(), r, v.Embedded())
+				p.local.origins[field] = p.origin(v)
+				v = field
 			} else {
 				v = types.NewParam(v.Pos(), v.Pkg(), v.Name(), r)
 			}
@@ -138,6 +140,9 @@ func (p *Program) writeKey(b *strings.Builder, t types.Type) {
 	switch t := types.Unalias(t).(type) {
 	case *types.Named:
 		obj := t.Obj()
+		if key := p.local.keys[t]; key != "" {
+			b.WriteString(key)
+		}
 		if obj.Pkg() != nil {
 			b.WriteString(strings.TrimPrefix(obj.Pkg().Path(), modulePath+"/internal/"))
 			b.WriteByte('.')

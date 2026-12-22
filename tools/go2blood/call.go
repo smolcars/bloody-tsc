@@ -454,6 +454,8 @@ func (c *fn) convert(to types.Type, arg ast.Expr) string {
 	switch t := to.Underlying().(type) {
 	case *types.Basic:
 		switch {
+		case t.Kind() == types.UnsafePointer && fromBasic != nil: // a uintptr
+			return "rt.Ptr<u8> { h: (" + paren(value) + " >> 3).to_u32() }"
 		case t.Kind() == types.UnsafePointer:
 			return "rt.Ptr<u8> { h: " + paren(value) + ".h }"
 		case t.Info()&types.IsString != 0:

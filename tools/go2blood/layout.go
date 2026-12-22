@@ -87,7 +87,7 @@ func (t *Translator) layout(s *Struct) *Struct {
 	for i := range s.typ.NumFields() {
 		v := s.typ.Field(i)
 		size, align := t.sizeof(v.Type())
-		if v.Embedded() || t.pointedAt[v.Origin()] {
+		if v.Embedded() || t.pointedAt[t.prog.origin(v)] {
 			align = 8
 		}
 		name := escape(v.Name())
@@ -303,7 +303,7 @@ func (t *Translator) findPointedAt(f *Func, body ast.Node) {
 			switch x := e.(type) {
 			case *ast.SelectorExpr:
 				if sel := info.Selections[x]; sel != nil && sel.Kind() == types.FieldVal {
-					t.pointedAt[sel.Obj().(*types.Var).Origin()] = true
+					t.pointedAt[t.prog.origin(sel.Obj().(*types.Var))] = true
 				}
 				return
 			case *ast.IndexExpr:

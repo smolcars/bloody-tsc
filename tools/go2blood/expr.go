@@ -414,6 +414,20 @@ func (c *fn) compare(x, y string, typ types.Type, not bool) string {
 			return "!" + text
 		}
 		return text
+	case *types.Array:
+		elem := typ.Underlying().(*types.Array).Elem()
+		if b, ok := elem.Underlying().(*types.Basic); ok && b.Info()&(types.IsInteger|types.IsBoolean) != 0 {
+			break
+		}
+		if typ.Underlying().(*types.Array).Len() == 0 {
+			return fmt.Sprint(!not)
+		}
+		text := fmt.Sprintf("{ let x_ = %s; let y_ = %s; let same_ = true; for i_ in 0..x_.len() { if %s { same_ = false } }; same_ }",
+			x, y, c.compare("x_[i_]", "y_[i_]", elem, true))
+		if not {
+			return "!(" + text + ")"
+		}
+		return text
 	}
 	if b, ok := typ.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
 		text := "rt.Str.eq(" + x + ", " + y + ")"

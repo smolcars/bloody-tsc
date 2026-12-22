@@ -85,7 +85,7 @@ func (t *Translator) alignForReflection() {
 		}
 		for f := range st.Fields() {
 			if onPointer(f.Type()) {
-				t.pointedAt[f.Origin()] = true
+				t.pointedAt[t.prog.origin(f)] = true
 			}
 		}
 	}
