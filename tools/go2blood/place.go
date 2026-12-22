@@ -307,6 +307,8 @@ func (c *fn) addressOf(p place, pos token.Pos) string {
 		c.checkAligned(p.off, "an element", pos)
 		return fmt.Sprintf("%s { h: rt.handle(%s) }", ptr, plus(p.text, p.off))
 	case inSlice:
+		size, _ := c.t.sizeof(p.typ)
+		c.checkAligned(size, "an element", pos)
 		return fmt.Sprintf("%s { h: rt.handle(%s.addr(%s)) }", ptr, paren(p.text), p.index)
 	case isValue: // a value that has no place gets one: a method with a pointer receiver on a result
 		return c.boxed(p.text, p.typ)

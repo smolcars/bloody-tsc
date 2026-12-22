@@ -1,0 +1,29 @@
+/// Runs the translated package parity, like run/main.go.
+namespace app
+
+fn print_all(list: str, verbose: bool) needs { rt.Go, std.sys.Fs } {
+    for name in list.lines() {
+        let data = std.sys.Fs.read(name) catch { std.sys.IoError { .. } => std.Vec.new<u8>() }
+        let text = rt.Str.unsafe_of(rt.slice_of<u8>(data.view_of()))
+        let path = rt.Str.of(name)
+        rt.print(1, path)
+        rt.print(1, rt.Str.of(" "))
+        rt.print(1, parity.Parse(path, text, verbose))
+        rt.print(1, rt.Str.of("\n"))
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.Unsafe, rt.C, std.sys.Host } {
+        let args = std.os.args()
+        let list = std.sys.Fs.read_text(args[0]) catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }
+        let t = rt.boot(gen.TEXT, gen.DATA.len() * 8 + gen.BSS)
+        provide { rt.Thread.Live(t) } {
+            gen.load_data()
+            gen.init_packages()
+            print_all(list, args.len() > 1)
+            rt.exit(0)
+        }
+    }
+    0
+}

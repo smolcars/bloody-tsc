@@ -62,16 +62,17 @@ func typeName(obj *types.TypeName) string {
 	return escape(want)
 }
 
-// namespace of a Go package: internal/ls/lsutil is ls.lsutil, and Go's library starts with "go.".
+// namespace of a Go package: internal/ls/lsutil is ls.lsutil. Go's library starts
+// with "go.", and its internal packages with "go.int.".
 func namespace(path string) string {
 	if isModule(path) {
 		path = strings.TrimPrefix(strings.TrimPrefix(path, modulePath), "/")
 		path = strings.TrimPrefix(path, "internal/")
 	} else {
-		path = "go/" + strings.TrimPrefix(path, "internal/")
-		if strings.HasPrefix(path, "go/internal") {
-			path = "go/int" + strings.TrimPrefix(path, "go/internal")
+		if rest, ok := strings.CutPrefix(path, "internal/"); ok {
+			path = "int/" + rest // strconv and internal/strconv are two packages
 		}
+		path = "go/" + path
 	}
 	parts := strings.Split(path, "/")
 	for i, p := range parts {

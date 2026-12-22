@@ -205,7 +205,10 @@ func (r *Reach) ifaceMethod(i *types.Interface, fn *types.Func) {
 func (r *Reach) funcKey(fn *types.Func) string {
 	pkg := ""
 	if fn.Pkg() != nil {
-		pkg = strings.TrimPrefix(strings.TrimPrefix(fn.Pkg().Path(), modulePath+"/"), "internal/")
+		pkg = fn.Pkg().Path()
+		if rest, ok := strings.CutPrefix(pkg, modulePath+"/"); ok {
+			pkg = strings.TrimPrefix(rest, "internal/")
+		}
 	}
 	recv := fn.Signature().Recv()
 	if recv == nil {

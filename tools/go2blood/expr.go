@@ -365,12 +365,35 @@ func (c *fn) equal(e *ast.BinaryExpr) string {
 		}
 		return text
 	}
+	if a, ok := c.elementAddr(x); ok {
+		if b, ok := c.elementAddr(y); ok {
+			return a + " " + e.Op.String() + " " + b
+		}
+	}
 	tx, ty := c.typeOf(x), c.typeOf(y)
 	typ := tx
 	if types.IsInterface(ty) || c.constOf(x) != nil && !types.IsInterface(tx) {
 		typ = ty
 	}
 	return c.compare(c.to(x, typ, true), c.to(y, typ, c.constOf(x) != nil), typ, not)
+}
+
+// elementAddr gives the address that &s[i] is, to compare it. Not every element can have a handle.
+func (c *fn) elementAddr(e ast.Expr) (string, bool) {
+	e = ast.Unparen(e)
+	u, ok := e.(*ast.UnaryExpr)
+	if !ok || u.Op != token.AND || c.hoisted[e] != "" {
+		return "", false
+	}
+	i, ok := ast.Unparen(u.X).(*ast.IndexExpr)
+	if !ok {
+		return "", false
+	}
+	if _, ok := c.typeOf(i.X).Underlying().(*types.Slice); !ok {
+		return "", false
+	}
+	p := c.place(i)
+	return fmt.Sprintf("%s.addr(%s)", paren(p.text), p.index), true
 }
 
 func (c *fn) compare(x, y string, typ types.Type, not bool) string {
