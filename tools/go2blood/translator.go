@@ -196,9 +196,6 @@ func (t *Translator) funcName(fn *types.Func, args []types.Type, recv types.Type
 		}
 		return ns, t.names.get(ns, clip(t.short(recv)+"_"+fn.Name()+suffix), "func "+key+" "+t.prog.typeKey(recv))
 	}
-	if fn.Name() == "main" {
-		suffix = "_" // Blood reserves main for the start of the program
-	}
 	return ns, escape(t.names.get(ns, clip(fn.Name()+suffix), "func "+key))
 }
 
