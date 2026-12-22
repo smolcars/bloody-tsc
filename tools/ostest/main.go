@@ -7,4 +7,5 @@ func main() {
 	testChannels()
 	testTime()
 	testOS()
+	testExec()
 }

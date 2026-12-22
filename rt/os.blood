@@ -12,6 +12,7 @@ priv const OTHER_ERROR: i64 = 0x10000
 priv const ENOENT: i64 = 2
 priv const EINTR: i64 = 4
 priv const ENOTDIR: i64 = 20
+priv const EAGAIN: i64 = 11
 priv const EISDIR: i64 = 21
 priv const EINVAL: i64 = 22
 priv const EPIPE: i64 = 32
@@ -123,13 +124,25 @@ pub fn file_close(fd: i64) -> i64 needs { Go } {
 }
 
 /// Reads up to `n` bytes to `at`. 0 is the end of the file. If `wait`, the read may take long, as from
-/// a pipe or a terminal, so others can run meanwhile.
+/// a pipe or a terminal, so others can run meanwhile. It then returns EAGAIN from time to time, for the
+/// caller to see whether the file was closed. (Not on Windows, which cannot wait for a pipe.)
 pub fn file_read(fd: i64, at: u64, n: u64, wait: bool) -> i64 needs { Go } {
     if !wait { return read_some(fd, at, n) }
     leave()
-    let got = read_some(fd, at, n)
+    let got = if can_go_on(fd, POLL_IN) { read_some(fd, at, n) } else { 0 - EAGAIN }
     enter()
     got
+}
+
+priv const POLL_IN: u64 = 1
+priv const POLL_OUT: u64 = 4
+
+/// Waits up to 100 ms until a read or a write of up to 4096 bytes would not wait.
+priv fn can_go_on(fd: i64, what: u64) -> bool needs { Go } {
+    if std.os.target() is .Windows { return true }
+    // struct pollfd: the descriptor, and in the upper half what to wait for
+    let file: [u64; 1] = [fd.to_u32().to_u64() | what << 32]
+    C.poll(mut file, 1, 100) != 0
 }
 
 @overflow(wrap)

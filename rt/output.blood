@@ -44,6 +44,29 @@ pub fn flush() needs { Go } {
     unlock(ST_OUT)
 }
 
+/// The same before the end by a signal. A goroutine can hold the lock and wait for a reader that has
+/// stopped to read, and then the program must end all the same.
+@overflow(wrap)
+priv fn flush_or_give_up() needs { Go } {
+    let tries: u64 = 0
+    while !atomic_cas_u32(ST_OUT, 0, 1) {
+        if tries == 100 { return }
+        tries += 1
+        wait_for(ST_OUT, atomic_load_u32(ST_OUT), 1000000)
+    }
+    for fd in 1i32..3 {
+        let at = out_buffer(fd)
+        let end = at + load<u64>(out_len(fd))
+        while at < end && can_go_on(fd.to_i64(), POLL_OUT) {
+            let n = if end - at > 4096 { 4096 } else { end - at }
+            if file_write(fd.to_i64(), at, n) < 0 { break }
+            at += n
+        }
+        store<u64>(out_len(fd), 0)
+    }
+    unlock(ST_OUT)
+}
+
 @overflow(wrap)
 priv fn flush_locked(fd: i32) needs { Go } {
     let n = load<u64>(out_len(fd))

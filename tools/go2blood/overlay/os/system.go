@@ -104,6 +104,8 @@ func IsPathSeparator(c uint8) bool { return filepathlite.IsPathSeparator(c) }
 
 type file struct {
 	sysfd      atomic.Int64 // closed, or noFile
+	users      atomic.Int32 // how many read or write now
+	unclosed   atomic.Int64 // what the last of them has to close, plus 1
 	name       string
 	dirinfo    atomic.Pointer[dirInfo]
 	appendMode bool
@@ -153,15 +155,46 @@ func (f *File) fd() uintptr {
 	return uintptr(f.sysfd.Load())
 }
 
-func (f *File) read(b []byte) (int, error) {
+// begin returns the descriptor for a read or write, which must call end.
+func (f *File) begin() (int, error) {
+	f.users.Add(1)
 	fd := int(f.sysfd.Load())
 	if fd < 0 {
+		f.end()
 		return 0, poll.ErrFileClosing
 	}
+	return fd, nil
+}
+
+func (f *File) end() {
+	if f.users.Add(-1) == 0 {
+		f.closeNow()
+	}
+}
+
+func (f *File) closeNow() int {
+	if fd := f.unclosed.Swap(0) - 1; fd >= 0 {
+		return fileClose(int(fd))
+	}
+	return 0
+}
+
+func (f *File) read(b []byte) (int, error) {
+	fd, err := f.begin()
+	if err != nil {
+		return 0, err
+	}
+	defer f.end()
 	if len(b) == 0 {
 		return 0, nil
 	}
 	n := fileRead(fd, b, f.waits)
+	for n == -int(syscall.EAGAIN) && f.waits {
+		if f.sysfd.Load() < 0 {
+			return 0, poll.ErrFileClosing
+		}
+		n = fileRead(fd, b, true)
+	}
 	if n == 0 {
 		return 0, io.EOF
 	}
@@ -171,10 +204,11 @@ func (f *File) read(b []byte) (int, error) {
 // Standard output and error have buffers, which the runtime writes out before it waits or ends. So
 // errors of these writes are lost, but for that of a closed pipe, which ends the program as in Go.
 func (f *File) write(b []byte) (int, error) {
-	fd := int(f.sysfd.Load())
-	if fd < 0 {
-		return 0, poll.ErrFileClosing
+	fd, err := f.begin()
+	if err != nil {
+		return 0, err
 	}
+	defer f.end()
 	if fd == syscall.Stdout || fd == syscall.Stderr {
 		printTo(fd, b)
 		return len(b), nil
@@ -225,7 +259,11 @@ func (f *File) Close() error {
 	if fd == noFile {
 		return nil
 	}
-	return pathError("close", f.name, fileClose(int(fd)))
+	f.unclosed.Store(fd + 1)
+	if f.users.Load() > 0 {
+		return nil // The last user closes it.
+	}
+	return pathError("close", f.name, f.closeNow())
 }
 
 // Sync does nothing: no caller here needs the file to survive a power failure.

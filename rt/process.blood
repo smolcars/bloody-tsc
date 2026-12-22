@@ -197,6 +197,7 @@ pub fn process_wait(id: i64) -> i64 needs { Go } {
 /// Sends a signal. 0 only asks whether the process is there. Windows knows that and SIGKILL.
 @overflow(wrap)
 pub fn process_signal(pid: i64, sig: i64) -> i64 needs { Go } {
+    if sig != 0 && pid == process_id() { flush() }
     if std.os.target() is .Windows {
         // SYNCHRONIZE, PROCESS_TERMINATE
         let h = C.open_process(if sig == 0 { 0x100000 } else { 1 }, 0, pid.to_u32())
@@ -227,6 +228,8 @@ priv const AT_SIGNALS: u64 = 0
 priv const AT_ARRIVED: u64 = 8
 priv const AT_CAUGHT: u64 = 16
 priv const AT_IGNORED: u64 = 24
+/// 1 while the program works on signals that `signal_wait` returned.
+priv const AT_BUSY: u64 = 32
 /// SIGHUP, SIGINT, SIGQUIT, SIGUSR1, SIGUSR2, SIGALRM and SIGTERM, which the program can catch.
 priv const CATCHABLE: u64 = 0xd40e
 priv const SIGPIPE: i64 = 13
@@ -268,7 +271,7 @@ priv fn watch_signals() needs { Go } {
         if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) >> sig & 1 != 0 {
             note_signal(sig)
         } else {
-            flush()
+            flush_or_give_up()
             die_of(sig.to_i64())
         }
     }
@@ -279,7 +282,7 @@ priv fn watch_signals() needs { Go } {
 priv fn die_of(sig: i64) needs { Go } {
     if std.os.target() is .Windows { return }
     let _ = C.signal_mask(if std.os.target() is .MacOs { 2 } else { 1 }, signal_set(1u64 << sig.to_u64()), 0)
-    let _ = process_signal(process_id(), sig)
+    let _ = try { C.kill(C.getpid(), system_signal(sig))? } catch { std.os.Errno { .. } => 0 }
 }
 
 @overflow(wrap)
@@ -316,6 +319,7 @@ priv fn on_console(kind: u32) -> i32 {
 /// Says what happens on a signal: 0 the system's default, 1 nothing, 2 `signal_wait` gets it.
 @overflow(wrap)
 pub fn signal_action(sig: i64, how: i64) needs { Go } {
+    if sig < 0 || sig > 31 { return }
     let bit = 1u64 << sig.to_u64()
     if std.os.target() is .Windows {
         if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) | atomic_load_u64(ST_SIGNAL + AT_IGNORED) == 0 && how != 0 { let _ = C.console_handler(C.on_console(), 1) }
@@ -327,6 +331,7 @@ pub fn signal_action(sig: i64, how: i64) needs { Go } {
 /// signal.Ignored: by the program, or from the start by its parent.
 @overflow(wrap)
 pub fn signal_ignored(sig: i64) -> bool needs { Go } {
+    if sig < 0 || sig > 31 { return false }
     if atomic_load_u64(ST_SIGNAL + AT_IGNORED) >> sig.to_u64() & 1 != 0 { return true }
     if std.os.target() is .Windows { return false }
     let old = os_buffer() + OS_OUT + 1024
@@ -336,15 +341,25 @@ pub fn signal_ignored(sig: i64) -> bool needs { Go } {
     load<u64>(old) == 1
 }
 
+/// Waits until the program has worked on all signals that came. signal.Stop promises that.
+@overflow(wrap)
+pub fn signal_idle() needs { Go } {
+    while atomic_load_u64(ST_SIGNAL + AT_SIGNALS) != 0 || atomic_load_u32(ST_SIGNAL + AT_BUSY) != 0 { sleep(50000) }
+}
+
 /// Waits for signals and returns the set of those that came: bit n is signal n.
 @overflow(wrap)
 pub fn signal_wait() -> u64 needs { Go } {
+    atomic_store_u32(ST_SIGNAL + AT_BUSY, 0)
     leave()
     let got: u64 = 0
     while true {
         let seen = atomic_load_u32(ST_SIGNAL + AT_ARRIVED)
+        // Set before the signals are taken, so `signal_idle` never sees neither.
+        atomic_store_u32(ST_SIGNAL + AT_BUSY, 1)
         got = atomic_swap_u64(ST_SIGNAL + AT_SIGNALS, 0)
         if got != 0 { break }
+        atomic_store_u32(ST_SIGNAL + AT_BUSY, 0)
         wait(ST_SIGNAL + AT_ARRIVED, seen)
     }
     enter()

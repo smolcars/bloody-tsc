@@ -114,4 +114,20 @@ pub fn process_wait(id: i64) -> i64 needs { rt.Go } { rt.process_wait(id) }
 pub fn process_signal(pid: i64, sig: i64) -> i64 needs { rt.Go } { rt.process_signal(pid, sig) }
 pub fn signal_action(sig: i64, how: i64) needs { rt.Go } { rt.signal_action(sig, how) }
 pub fn signal_ignored(sig: i64) -> bool needs { rt.Go } { rt.signal_ignored(sig) }
+/// Waits until every signal that came was passed on.
+pub fn signal_idle() needs { rt.Go } { rt.signal_idle() }
 pub fn signal_wait() -> u64 needs { rt.Go } { rt.signal_wait() }
+
+// hash/maphash
+pub fn hash_string(s: rt.Str) -> u64 needs { rt.Go } { rt.mem_hash(s.addr(), s.len().to_u64()) }
+
+/// TypeScript's fswatch.isDirectChild, whose Go text needs filepath.Separator to be a constant.
+@overflow(wrap)
+pub fn is_direct_child(dir: rt.Str, path: rt.Str) -> bool needs { rt.Go } {
+    let from = dir.len()
+    let to = path.len()
+    if to < from + 2 || !path.sub(0, from).eq(dir) || !is_separator(path.at(from)) { return false }
+    for i in from + 1..to { if is_separator(path.at(i)) { return false } }
+    true
+}
+priv fn is_separator(c: u8) -> bool { c == '/' || c == 92 && std.os.target() is .Windows }
