@@ -197,6 +197,12 @@ func (p *Program) writeKey(b *strings.Builder, t types.Type) {
 			b.WriteString(f.Name())
 			b.WriteByte(' ')
 			p.writeKey(b, f.Type())
+			if f.Embedded() {
+				b.WriteString(" embedded")
+			}
+			if t.Tag(i) != "" {
+				fmt.Fprintf(b, " %q", t.Tag(i))
+			}
 			b.WriteByte(';')
 		}
 		b.WriteByte('}')
@@ -215,6 +221,8 @@ func (p *Program) writeKey(b *strings.Builder, t types.Type) {
 		b.WriteByte('}')
 	case *types.TypeParam:
 		fmt.Fprintf(b, "$%s", t.Obj().Name())
+	case *types.Basic:
+		b.WriteString(types.Typ[t.Kind()].Name()) // byte is uint8
 	default:
 		b.WriteString(types.TypeString(t, nil))
 	}

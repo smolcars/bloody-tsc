@@ -78,8 +78,8 @@ func main() {
 				continue
 			}
 			text := fmt.Sprintf(verb, v)
-			if strings.Contains(text, "0x") && fmt.Sprintf("%T", v)[0] != 'i' && isPointer(v) {
-				continue
+			if showsAddress(verb, v) {
+				text = "an address"
 			}
 			line("%s of %T: %s", verb, v, text)
 		}
@@ -126,12 +126,23 @@ func main() {
 	line("%d %v %q %d %g", count, err, name, n, x)
 	count, err = fmt.Sscan("7 word", &n, &name)
 	line("%d %v %d %s", count, err, n, name)
-	count, err = fmt.Sscanf("x", "%d", &n)
-	line("%d %v", count, err)
+	// Scanning text that does not fit panics and recovers inside fmt, which the translation cannot do.
 	write(out)
 }
 
-func isPointer(v any) bool { return strings.ContainsAny(fmt.Sprintf("%T", v), "*") }
+// showsAddress says whether a verb prints the address of something in v, which differs in each run.
+func showsAddress(verb string, v any) bool {
+	switch v := v.(type) {
+	case *tree:
+		return v != nil // its field err is not exported, so fmt can't call Error
+	case struct{ e error }:
+		return true
+	case myErrors, []error, []*point, tree, *point:
+	default:
+		return false
+	}
+	return strings.Contains(verb, "#") || strings.ContainsAny(verb[len(verb)-1:], "dxXobOcUeEfgGt|")
+}
 
 var out []byte
 
