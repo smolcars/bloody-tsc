@@ -52,6 +52,16 @@ func (c *fn) spread(e *ast.CallExpr, sig *types.Signature, tuple *types.Tuple) s
 
 // invoke writes a call of whatever fun is.
 func (c *fn) invoke(fun ast.Expr, args func() []string) string {
+	generic := fun // x.method[T](..): the selector has the type arguments
+	switch f := fun.(type) {
+	case *ast.IndexExpr:
+		generic = ast.Unparen(f.X)
+	case *ast.IndexListExpr:
+		generic = ast.Unparen(f.X)
+	}
+	if sel, ok := generic.(*ast.SelectorExpr); ok && c.info().Selections[sel] != nil && c.info().Selections[sel].Kind() == types.MethodVal {
+		fun = sel
+	}
 	switch f := fun.(type) {
 	case *ast.SelectorExpr:
 		if sel := c.info().Selections[f]; sel != nil {
@@ -526,19 +536,20 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 	case *types.Pointer: // &T left out inside of a slice or map
 		return c.newComposite(e, u.Elem())
 	case *types.Struct:
-		s := c.t.layout(c.t.structOf(typ))
-		var fields []string
+		lit := &structLit{t: c.t, s: c.t.layout(c.t.structOf(typ))}
 		for i, x := range e.Elts {
+			path := []int{i}
 			if kv, ok := x.(*ast.KeyValueExpr); ok {
-				x = kv.Value
-				i = fieldIndex(u, kv.Key.(*ast.Ident).Name)
+				path, x = fieldPath(u, c.pkg.Types, kv.Key.(*ast.Ident).Name), kv.Value
 			}
-			fields = append(fields, s.fields[i].name+": "+c.slot(x, s.fields[i].typ))
+			in := lit
+			for _, i := range path[:len(path)-1] {
+				in = in.embedded(i)
+			}
+			f := in.s.fields[path[len(path)-1]]
+			in.fields = append(in.fields, litField{f.name, c.slot(x, f.typ), nil})
 		}
-		if len(fields) == 0 {
-			return s.qualified() + " {}"
-		}
-		return s.qualified() + " { " + strings.Join(fields, ", ") + " }"
+		return lit.String()
 	case *types.Array:
 		return "[" + joinLong(c.elements(e, u.Elem(), u.Len())) + "]"
 	case *types.Slice:
@@ -560,13 +571,51 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 	panic("composite " + typ.String())
 }
 
-func fieldIndex(s *types.Struct, name string) int {
-	for i := range s.NumFields() {
-		if s.Field(i).Name() == name {
-			return i
+// structLit is a struct literal. Its keys can be fields of embedded structs, which get literals too.
+type structLit struct {
+	t      *Translator
+	s      *Struct
+	fields []litField
+}
+
+type litField struct {
+	name, text string
+	lit        *structLit
+}
+
+func (l *structLit) embedded(i int) *structLit {
+	f := l.s.fields[i]
+	for _, have := range l.fields {
+		if have.name == f.name {
+			return have.lit
 		}
 	}
-	panic("no field " + name)
+	in := &structLit{t: l.t, s: l.t.layout(l.t.structOf(f.typ))}
+	l.fields = append(l.fields, litField{f.name, "", in})
+	return in
+}
+
+func (l *structLit) String() string {
+	if len(l.fields) == 0 {
+		return l.s.qualified() + " {}"
+	}
+	var parts []string
+	for _, f := range l.fields {
+		if f.lit != nil {
+			f.text = f.lit.String()
+		}
+		parts = append(parts, f.name+": "+f.text)
+	}
+	return l.s.qualified() + " { " + strings.Join(parts, ", ") + " }"
+}
+
+// fieldPath finds a field of a struct, or of one that is embedded in it.
+func fieldPath(s *types.Struct, pkg *types.Package, name string) []int {
+	obj, path, _ := types.LookupFieldOrMethod(s, false, pkg, name)
+	if _, ok := obj.(*types.Var); !ok {
+		panic("no field " + name)
+	}
+	return path
 }
 
 func (c *fn) element2(e ast.Expr, typ types.Type) string {

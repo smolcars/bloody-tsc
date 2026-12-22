@@ -1,4 +1,4 @@
-// Runs the Go build of package parity: parse|check, a file with a list of files, and "all" to write
+// Runs the Go build of package parity: parse, check or emit, a file with a list of files, and "all" to write
 // everything and not only a hash.
 package main
 
@@ -18,10 +18,7 @@ func main() {
 	}
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()
-	run := parity.Parse
-	if os.Args[1] == "check" {
-		run = parity.Check
-	}
+	run := map[string]func(name string, text string, verbose bool) string{"parse": parity.Parse, "check": parity.Check, "emit": parity.Emit}[os.Args[1]]
 	for _, name := range strings.Fields(string(list)) {
 		text, err := os.ReadFile(name)
 		if err != nil {

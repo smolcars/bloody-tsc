@@ -246,7 +246,7 @@ func (t *Translator) zero(typ types.Type) string {
 }
 
 // Lengths of the arrays that can be keys of maps, see rt/array_key.blood.
-var keyArrays = []int64{11, 16, 20, 32}
+var keyArrays = []int64{2, 11, 16, 20, 32}
 
 func (t *Translator) needKey(typ types.Type) {
 	if ptr, ok := typ.Underlying().(*types.Pointer); ok {

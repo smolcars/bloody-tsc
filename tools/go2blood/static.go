@@ -236,10 +236,17 @@ func (s *static) composite(at int64, typ types.Type, e *ast.CompositeLit, pkg *P
 	case *types.Struct:
 		st := s.t.layout(s.t.structOf(typ))
 		for i, x := range e.Elts {
+			path := []int{i}
 			if kv, ok := x.(*ast.KeyValueExpr); ok {
-				i, x = fieldIndex(u, kv.Key.(*ast.Ident).Name), kv.Value
+				path, x = fieldPath(u, pkg.Types, kv.Key.(*ast.Ident).Name), kv.Value
 			}
-			if !value(at+st.fields[i].off, st.fields[i].typ, x) {
+			in, to := st, at
+			for _, i := range path[:len(path)-1] {
+				to += in.fields[i].off
+				in = s.t.layout(s.t.structOf(in.fields[i].typ))
+			}
+			f := in.fields[path[len(path)-1]]
+			if !value(to+f.off, f.typ, x) {
 				return false
 			}
 		}

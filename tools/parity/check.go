@@ -62,35 +62,63 @@ func (h *libHost) GetSourceFile(opts ast.SourceFileParseOptions) *ast.SourceFile
 	return libs[name]
 }
 
-// Check type-checks a program of one file and gives its errors.
-func Check(name string, text string, verbose bool) string {
+// newProgram makes a program of one file.
+func newProgram(name string, text string, options *core.CompilerOptions) (*compiler.Program, *ast.SourceFile) {
 	name = "/src/" + name[strings.LastIndexByte(name, '/')+1:]
 	fs := bundled.WrapFS(&oneFile{name, text})
 	host := &libHost{compiler.NewCompilerHost(fs, tspath.RootedDirectoryPath(bundled.LibPath()), nil, nil, nil)}
-	options := &core.CompilerOptions{
-		Target: core.ScriptTargetESNext, Module: core.ModuleKindESNext, Jsx: core.JsxEmitPreserve, AllowJs: core.TSTrue, CheckJs: core.TSTrue,
-		Declaration: core.TSTrue, NoUnusedLocals: core.TSTrue, ExperimentalDecorators: core.TSTrue,
-	}
 	config := tsoptions.NewParsedCommandLine(options, []tspath.RootedFilePath{tspath.RootedFilePath(name)}, nil, "/src", tspath.CaseSensitive)
-	ctx := context.Background()
-	program, err := compiler.NewProgram(ctx, compiler.ProgramOptions{
+	program, err := compiler.NewProgram(context.Background(), compiler.ProgramOptions{
 		ProgramConfig: compiler.ProgramConfig{Config: config, SingleThreaded: core.TSTrue},
 		ProgramHosts:  compiler.ProgramHosts{Host: host},
 	})
 	if err != nil {
 		panic(err)
 	}
-	var b strings.Builder
-	d := &dump{verbose: true}
-	list := program.GetSyntacticDiagnostics(ctx, nil)
-	n := len(list)
-	d.diagnostics(list)
-	for _, list := range [][]*ast.Diagnostic{program.GetProgramDiagnostics(), program.GetGlobalDiagnostics(ctx), program.GetSemanticDiagnostics(ctx, program.GetSourceFile(tspath.RootedFilePath(name)))} {
+	return program, program.GetSourceFile(tspath.RootedFilePath(name))
+}
+
+// Check type-checks a program of one file and gives its errors.
+func Check(name string, text string, verbose bool) string {
+	ctx := context.Background()
+	program, file := newProgram(name, text, &core.CompilerOptions{
+		Target: core.ScriptTargetESNext, Module: core.ModuleKindESNext, Jsx: core.JsxEmitPreserve, AllowJs: core.TSTrue, CheckJs: core.TSTrue,
+		Declaration: core.TSTrue, NoUnusedLocals: core.TSTrue, ExperimentalDecorators: core.TSTrue,
+	})
+	d := &dump{verbose: verbose}
+	n := 0
+	for _, list := range [][]*ast.Diagnostic{program.GetSyntacticDiagnostics(ctx, nil), program.GetProgramDiagnostics(), program.GetGlobalDiagnostics(ctx), program.GetSemanticDiagnostics(ctx, file)} {
 		n += len(list)
 		d.diagnostics(list)
 	}
 	if verbose {
-		return d.b.String() + "\n" + b.String()
+		return d.b.String()
 	}
 	return fmt.Sprintf("%d errors, %s", n, strconv.FormatUint(d.hash, 16))
+}
+
+// Emit compiles a file to an old and to a new version of JavaScript, with declarations and source maps.
+func Emit(name string, text string, verbose bool) string {
+	d := &dump{verbose: verbose}
+	files := 0
+	for _, options := range []*core.CompilerOptions{
+		{Target: core.ScriptTargetES2015, Module: core.ModuleKindCommonJS, Jsx: core.JsxEmitReact, ExperimentalDecorators: core.TSTrue, EmitDecoratorMetadata: core.TSTrue},
+		{Target: core.ScriptTargetESNext, Module: core.ModuleKindESNext, Jsx: core.JsxEmitReactJSX, RemoveComments: core.TSTrue},
+	} {
+		options.AllowJs, options.Declaration, options.SourceMap, options.OutDir = core.TSTrue, core.TSTrue, core.TSTrue, "/out"
+		program, _ := newProgram(name, text, options)
+		program.Emit(context.Background(), compiler.EmitOptions{WriteFile: func(fileName tspath.RootedFilePath, text string, data *compiler.WriteFileData) error {
+			files++
+			d.text(string(fileName))
+			if d.verbose {
+				d.b.WriteString("\n" + text)
+			}
+			d.text(text)
+			return nil
+		}})
+	}
+	if verbose {
+		return d.b.String()
+	}
+	return fmt.Sprintf("%d files, %s", files, strconv.FormatUint(d.hash, 16))
 }
