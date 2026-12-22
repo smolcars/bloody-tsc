@@ -1,0 +1,84 @@
+namespace rt
+
+@repr(C)
+@derive(Copy)
+priv struct Triple { a: u32, b: u32, c: u32 }
+
+@overflow(wrap)
+priv fn check_slice() needs { Go, std.test.Asserts } {
+    let nil = Slice<i64> {}
+    assert nil.is_nil() && nil.len() == 0 && nil.sub(0, 0).is_nil() && nil.from(0).is_nil() && nil.push_all(nil).is_nil()
+    assert !Slice.make<i64>(0, 0).is_nil() && !Slice.make<i64>(3, 3).sub(3, 3).is_nil()
+
+    let s = nil
+    for i in 0i64..100000 { s = s.push(i) }
+    let wrong: u64 = 0
+    for i in 0i64..100000 {
+        if s.at(i) != i { wrong += 1 }
+    }
+    assert wrong == 0 && s.len() == 100000 && s.cap() >= 100000
+
+    // As in Go, two slices share memory while there is capacity.
+    let a = Slice.make<i64>(3, 5)
+    let b = a.push(1)
+    let c = a.push(2)
+    assert b.at(3) == 2 && c.at(3) == 2 && b.start() == a.start()
+    b.set(0, 9)
+    assert a.at(0) == 9 && a.len() == 3 && a.sub(1, 5).len() == 4 && a.sub(1, 5).at(2) == 2 && a.sub(1, 2).cap() == 4
+
+    // And not when it is used up: `make`, literals and `s[:n:n]` are known to be full.
+    let full = slice_of<i64>([1, 2, 3])
+    let d = full.push(4)
+    d.set(0, 100)
+    assert full.at(0) == 1 && d.at(3) == 4 && full.push(5).at(0) == 1
+    let grown = nil.push(1).push(2).push(3).push(4)
+    assert grown.cap() == 4
+    let e = grown.sub3(0, 4, 4).push(5)
+    e.set(0, 100)
+    assert grown.at(0) == 1 && e.at(4) == 5
+    let f = grown.sub3(1, 2, 3)
+    assert f.len() == 1 && f.cap() == 2 && f.push(7).at(1) == 7 && grown.at(2) == 7
+
+    // Growing in place never touches what was allocated after the slice.
+    let g = nil.push(1).push(2)
+    let other = Ptr.new(5i64)
+    let h = g.push(3)
+    assert other.get() == 5 && h.at(2) == 3 && h.start() != g.start()
+
+    // Overlapping copies.
+    let o = slice_of<i64>([1, 2, 3, 4, 5])
+    assert o.from(1).copy_from(o) == 4 && o.at(1) == 1 && o.at(4) == 4
+    assert o.copy_from(o.from(2)) == 3 && o.at(0) == 2 && o.at(2) == 4 && o.at(4) == 4
+    o.clear()
+    assert o.at(0) == 0 && o.at(4) == 0
+
+    let self_add = nil.push(1).push(2).push(3)
+    for _ in 0u64..10 { self_add = self_add.push_all(self_add) }
+    assert self_add.len() == 3072 && self_add.at(3071) == 3 && self_add.at(1500) == 1
+
+    // An odd element size.
+    let t = Slice<Triple> {}
+    for i in 0u32..5000 { t = t.push(Triple { a: i, b: i + 1, c: i + 2 }) }
+    for i in 0u32..5000 {
+        if t.at(i.to_i64()).a != i || t.at(i.to_i64()).c != i + 2 || t.addr(i.to_i64()) != t.start() + i.to_u64() * 12 { wrong += 1 }
+    }
+    let bytes = Slice<u8> {}
+    for i in 0i64..1000 { bytes = push_str(bytes, Str.from_i64(i)) }
+    assert wrong == 0 && bytes.len() == 2890 && bytes.at(2889) == '9' && copy_str(bytes, Str.of("xyz")) == 3 && bytes.at(2) == 'z'
+    assert index(2, 3) == 2
+
+    assert index_message(3, 3).to_str() == "index out of range [3] with length 3" && index_message(-1, 3).to_str() == "index out of range [-1]"
+    assert slice_message(0, 6, 5, "capacity").to_str() == "slice bounds out of range [:6] with capacity 5"
+    assert slice_message(4, 2, 5, "capacity").to_str() == "slice bounds out of range [4:2]" && slice_message(-1, 3, 5, "length").to_str() == "slice bounds out of range [-1:]"
+    assert slice_message(0, -1, 5, "length").to_str() == "slice bounds out of range [:-1]"
+    assert slice3_message(0, 1, 6, 5).to_str() == "slice bounds out of range [::6] with capacity 5" && slice3_message(0, 4, 3, 5).to_str() == "slice bounds out of range [:4:3]"
+    assert slice3_message(3, 2, 3, 5).to_str() == "slice bounds out of range [3:2:]" && slice3_message(0, 1, -1, 5).to_str() == "slice bounds out of range [::-1]"
+    assert slice3_message(-1, 1, 2, 5).to_str() == "slice bounds out of range [-1::]" && slice3_message(0, -1, 2, 5).to_str() == "slice bounds out of range [:-1:]"
+}
+
+test "slices" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 0)
+        provide { Thread.Live(t) } { check_slice() }
+    }
+}

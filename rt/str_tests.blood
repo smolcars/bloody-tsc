@@ -1,0 +1,125 @@
+namespace rt
+
+/// A string of `n` bytes that does not start at a multiple of 8.
+@overflow(wrap)
+priv fn odd(n: u64, seed: u64) -> Str needs { Go } {
+    let at = addr(alloc(n + 16)) + 1 + seed % 7
+    for i in 0..n { store<u8>(at + i, ((i * 7 + i / 3) % 251).to_u8()) }
+    Str.lit(at, n)
+}
+
+@overflow(wrap)
+priv fn check_compare() needs { Go, std.test.Asserts } {
+    let wrong: u64 = 0
+    for n in 0u64..100 {
+        let a = odd(n, n)
+        let b = odd(n, n + 3)
+        if !a.eq(b) || a.cmp(b) != 0 || mem_hash(a.addr(), n) != mem_hash(b.addr(), n) { wrong += 1 }
+        // What lies behind a string must not matter.
+        store<u8>(b.addr() + n, 0xee)
+        if !a.eq(b) || mem_hash(a.addr(), n) != mem_hash(b.addr(), n) || a.cmp(b) != 0 { wrong += 1 }
+        for i in 0..n {
+            let old = load<u8>(b.addr() + i)
+            store<u8>(b.addr() + i, old + 1)
+            if a.eq(b) || a.cmp(b) != -1 || b.cmp(a) != 1 || mem_hash(a.addr(), n) == mem_hash(b.addr(), n) { wrong += 1 }
+            if a.sub(0, i.to_i64()).cmp(b) != -1 || !a.sub(0, i.to_i64()).eq(b.sub(0, i.to_i64())) { wrong += 1 }
+            store<u8>(b.addr() + i, 255)
+            if mem_index_byte(b.addr(), n, 255) != i.to_i64() || mem_last_index_byte(b.addr(), n, 255) != i.to_i64() { wrong += 1 }
+            if mem_count_byte(b.addr(), n, 255) != 1 { wrong += 1 }
+            store<u8>(b.addr() + i, old)
+        }
+        if mem_index_byte(b.addr(), n, 255) != -1 || mem_last_index_byte(b.addr(), n, 0xee) != -1 || mem_count_byte(b.addr(), n, 0xee) != 0 { wrong += 1 }
+        if mem_index(a.addr(), n, a.addr(), n) != 0 || mem_index(a.addr(), n, a.addr(), n + 1) != -1 { wrong += 1 }
+        if n > 5 && mem_index(a.addr(), n, a.addr() + n - 5, 5) != (n - 5).to_i64() { wrong += 1 }
+    }
+    assert wrong == 0
+    assert Str.of("a").cmp(Str.of("\u{e9}")) == -1 && Str.of("").cmp(Str.of("a")) == -1 && Str.empty().eq(Str.of(""))
+    let text = Str.of("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab-aab")
+    let find = Str.of("aab")
+    assert mem_index(text.addr(), 53, find.addr(), 3) == 46 && mem_index(text.addr(), 48, find.addr(), 3) == -1
+}
+
+@overflow(wrap)
+priv fn check_build() needs { Go, std.test.Asserts } {
+    let a = Str.of("abc")
+    let ab = a.concat(Str.of("de"))
+    let abf = ab.concat(Str.of("f"))
+    let abg = ab.concat(Str.of("g"))
+    // Two strings grown from the same one do not touch each other.
+    assert ab.to_str() == "abcde" && abf.to_str() == "abcdef" && abg.to_str() == "abcdeg" && a.to_str() == "abc"
+    assert ab.sub(1, 5).concat(Str.of("!")).to_str() == "bcde!" && abg.to_str() == "abcdeg"
+    assert a.concat(Str.empty()).v == a.v && Str.empty().concat(a).v == a.v
+
+    let s = Str.empty()
+    let before = alloc(0)
+    for i in 0i64..20000 { s = s.concat(Str.of("x")).concat(Str.lit(DATA, 1)) }
+    assert s.len() == 40000 && s.at(0) == 'x' && s.at(39999) == 'h' && s.at(39998) == 'x'
+    let t = Str.lit(DATA, 1)
+    let u = Str.empty()
+    for i in 0i64..40000 { u = u.concat(t) }
+    // Grown in place: 40,000 copies would take 800 MB.
+    assert u.len() == 40000 && (alloc(0) - before).to_u64() * 8 < 0x2000_0000
+
+    assert Str.concat3(a, ab, a).to_str() == "abcabcdeabc"
+    let parts = Slice.make<Str>(0, 0).push(a).push(Str.empty()).push(ab)
+    assert Str.concat_all(parts).to_str() == "abcabcde"
+    assert Str.concat_all(Slice<Str> {}).len() == 0
+
+    let b = ab.bytes()
+    b.set(0, 'X')
+    assert ab.to_str() == "abcde" && Str.from_bytes(b).to_str() == "Xbcde" && Str.unsafe_of(b).to_str() == "Xbcde"
+    let copy = Str.from_bytes(b)
+    b.set(1, 'Y')
+    assert copy.to_str() == "Xbcde" && Str.unsafe_of(b).at(1) == 'Y'
+    assert ab.from(2).to_str() == "cde" && ab.sub(5, 5).len() == 0 && Str.empty().from(0).len() == 0
+    assert Str.from_i64(0).to_str() == "0" && Str.from_i64(-120).to_str() == "-120" && Str.from_i64(std.i64.MIN).to_str() == "-9223372036854775808"
+}
+
+@overflow(wrap)
+priv fn check_runes() needs { Go, std.test.Asserts } {
+    // Every rune survives the way to UTF-8 and back.
+    let wrong: u64 = 0
+    let r: i32 = 0
+    while r < 0x110000 {
+        let at = tb(TB_TEMP)
+        let s = Str.lit(at, put_rune(at, r))
+        let (q, w) = s.rune_at(0)
+        let surrogate = r >= 0xd800 && r < 0xe000
+        if w != s.len() || q != (if surrogate { RUNE_ERROR } else { r }) { wrong += 1 }
+        r += 1
+    }
+    assert wrong == 0
+    assert Str.from_rune(-1).to_str() == "\u{fffd}" && Str.from_rune(0x110000).to_str() == "\u{fffd}"
+
+    // Broken text: every bad byte is one error. The list is what Go prints for the same bytes.
+    let bad = Str.from_bytes(slice_of<u8>(b"a\xffb\xc3\xe2\x82x\xe2\x82\xac\xed\xa0\x80\xf0\x90\x8d\x88\xf4\x90\x80\x80\xc0\x80\xf0\x80\x80\x80\xe0\x80\x80\xc3"))
+    let want: [i32; 26] = [0x61, 0xfffd, 0x62, 0xfffd, 0xfffd, 0xfffd, 0x78, 0x20ac, 0xfffd, 0xfffd, 0xfffd, 0x10348, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0xfffd]
+    let runes = bad.runes()
+    assert runes.len() == 26
+    for i in 0u64..26 {
+        if runes.at(i.to_i64()) != want[i] { wrong += 1 }
+    }
+    assert wrong == 0
+    let (e, w) = bad.rune_at(bad.len())
+    assert e == RUNE_ERROR && w == 0
+    assert Str.from_runes(Str.of("h\u{e9}\u{20ac}\u{10348}").runes()).to_str() == "h\u{e9}\u{20ac}\u{10348}"
+}
+
+test "string compare, hash and search" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 0)
+        provide { Thread.Live(t) } { check_compare() }
+    }
+}
+test "strings are built" {
+    provide { std.Unsafe, C } {
+        let t = boot("h", 0)
+        provide { Thread.Live(t) } { check_build() }
+    }
+}
+test "runes" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 0)
+        provide { Thread.Live(t) } { check_runes() }
+    }
+}

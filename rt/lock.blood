@@ -1,0 +1,45 @@
+/// Waiting on a 32-bit word in the heap, and the simple lock that the runtime uses itself.
+namespace rt
+
+/// Sleeps while the word is `expected`, until `wake`. It can also return early, so callers check again.
+@overflow(wrap)
+pub fn wait(addr: u64, expected: u32) needs { Early } {
+    if std.os.target() is .Linux {
+        // SYS_futex on x86-64; FUTEX_WAIT | FUTEX_PRIVATE_FLAG
+        let _ = C.futex(202, base() + addr, 128, expected, 0, 0, 0)
+    } else if std.os.target() is .MacOs {
+        // UL_COMPARE_AND_WAIT | ULF_NO_ERRNO
+        let _ = C.ulock_wait(0x1000001, base() + addr, expected.to_u64(), 0)
+    }
+}
+
+/// Wakes one thread that waits on the word, or all of them.
+@overflow(wrap)
+pub fn wake(addr: u64, all: bool) needs { Early } {
+    if std.os.target() is .Linux {
+        let _ = C.futex(202, base() + addr, 129, if all { 0x7fff_ffff } else { 1 }, 0, 0, 0)
+    } else if std.os.target() is .MacOs {
+        // ULF_WAKE_ALL is 0x100
+        let _ = C.ulock_wake(if all { 0x1000101 } else { 0x1000001 }, base() + addr, 0)
+    }
+}
+
+/// A lock is a `u32`: 0 is free, 1 is held, 2 is held while others may wait.
+@inline(always)
+pub fn lock(addr: u64) needs { Early } {
+    if !atomic_cas_u32(addr, 0, 1) { lock_slow(addr) }
+}
+
+@cold
+priv fn lock_slow(addr: u64) needs { Early } {
+    // Most locks are held for a few instructions, so look a few times before going to sleep.
+    for _ in 0u64..100 {
+        if atomic_load_u32(addr) == 0 && atomic_cas_u32(addr, 0, 1) { return }
+    }
+    while atomic_swap_u32(addr, 2) != 0 { wait(addr, 2) }
+}
+
+@inline(always)
+pub fn unlock(addr: u64) needs { Early } {
+    if atomic_swap_u32(addr, 0) == 2 { wake(addr, false) }
+}

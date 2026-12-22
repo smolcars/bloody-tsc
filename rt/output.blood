@@ -1,0 +1,120 @@
+/// Standard output and error, and the ways a program ends.
+namespace rt
+
+/// Both streams have a buffer. Writing to one flushes the other, so the order that a terminal shows
+/// is the order of the writes.
+///
+/// State of stream `fd` (1 or 2), at `ST_OUT + fd * 16`: bytes in its buffer (u64).
+/// `ST_OUT`: a lock (u32).
+priv const OUT_BUFFER: u64 = 0x10000
+
+@overflow(wrap)
+priv fn out_len(fd: i32) -> u64 { ST_OUT + fd.to_u64() * 16 }
+@overflow(wrap)
+priv fn out_buffer(fd: i32) -> u64 { ST_OUT_BUFFER + (fd.to_u64() - 1) * OUT_BUFFER }
+
+/// Writes bytes to standard output (1) or standard error (2) through the buffer.
+@overflow(wrap)
+pub fn print(fd: i32, s: Str) needs { Go } {
+    lock(ST_OUT)
+    flush_locked(3 - fd)
+    let n = s.v & STR_MAX
+    if load<u64>(out_len(fd)) + n > OUT_BUFFER { flush_locked(fd) }
+    if n > OUT_BUFFER {
+        write_all(fd, bytes(s.addr(), n))
+    } else {
+        let have = load<u64>(out_len(fd))
+        copy_mem(out_buffer(fd) + have, s.addr(), n)
+        store<u64>(out_len(fd), have + n)
+    }
+    unlock(ST_OUT)
+}
+
+/// Writes out what `print` holds back. Call it before the program waits for a person.
+pub fn flush() needs { Go } {
+    lock(ST_OUT)
+    flush_locked(1)
+    flush_locked(2)
+    unlock(ST_OUT)
+}
+
+@overflow(wrap)
+priv fn flush_locked(fd: i32) needs { Go } {
+    let n = load<u64>(out_len(fd))
+    if n == 0 { return }
+    store<u64>(out_len(fd), 0)
+    write_all(fd, bytes(out_buffer(fd), n))
+}
+
+/// Writes everything, or gives up on an error: there is nobody left to tell.
+@overflow(wrap)
+priv fn write_all(fd: i32, data: [u8]) needs { C } {
+    let at: u64 = 0
+    let failures: u64 = 0
+    while at < data.len() {
+        let n = C.write(fd, data[at..])
+        if n > 0 {
+            at += n.to_u64()
+            failures = 0
+        } else {
+            // A signal can interrupt a write. Anything else keeps failing.
+            failures += 1
+            if failures > 100 { return }
+        }
+    }
+}
+
+/// `os.Exit`.
+@cold
+pub fn exit(code: i64) needs { Go } {
+    flush()
+    C.exit_now(code.to_i32())
+}
+
+/// Go's `panic` with text, for a program that does not recover: prints it and exits with status 2.
+/// Blood has no type for "does not return", so the caller returns a zero value after it.
+@cold
+pub fn panic(msg: Str) needs { Go } {
+    print(2, Str.of("panic: "))
+    print(2, msg)
+    print(2, Str.of("\n\ngoroutine "))
+    print(2, Str.from_i64(load<u64>(tb(TB_ID)).to_i64()))
+    print(2, Str.of(" [running]:\n"))
+    exit(2)
+}
+
+/// `panic` for the errors that Go's runtime finds.
+@cold
+priv fn panic_runtime(msg: Str) needs { Go } { panic(Str.of("runtime error: ").concat(msg)) }
+
+@cold
+pub fn panic_index(i: i64, len: i64) needs { Go } { panic_runtime(index_message(i, len)) }
+
+priv fn index_message(i: i64, len: i64) -> Str needs { Go } {
+    let m = Str.of("index out of range [").concat(Str.from_i64(i))
+    if i < 0 { return m.concat(Str.of("]")) }
+    m.concat(Str.of("] with length ")).concat(Str.from_i64(len))
+}
+
+/// `what` is "length" or "capacity", the limit that `to` broke.
+@cold
+pub fn panic_slice(from: i64, to: i64, limit: i64, what: str) needs { Go } { panic_runtime(slice_message(from, to, limit, what)) }
+
+priv fn slice_message(from: i64, to: i64, limit: i64, what: str) -> Str needs { Go } {
+    let m = Str.of("slice bounds out of range [")
+    if to < 0 || to > limit {
+        m = m.concat(Str.of(":")).concat(Str.from_i64(to)).concat(Str.of("]"))
+        if to < 0 { return m }
+        return m.concat(Str.of(" with $what ")).concat(Str.from_i64(limit))
+    }
+    m = m.concat(Str.from_i64(from)).concat(Str.of(":"))
+    if from >= 0 { m = m.concat(Str.from_i64(to)) }
+    m.concat(Str.of("]"))
+}
+
+/// Ends the program when there is no heap to work with.
+@cold
+priv fn fatal(text: str) needs { C } {
+    write_all(2, text)
+    C.exit_now(2)
+}

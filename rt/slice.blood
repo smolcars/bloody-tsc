@@ -1,0 +1,202 @@
+/// Go's slices.
+namespace rt
+
+/// Whether indexes are checked. A release that has passed all tests can turn it off.
+pub const CHECK: bool = true
+
+/// `off` is the address of the first element. 0 is the nil slice.
+@repr(C)
+@derive(Copy)
+pub struct Slice<T> { off: u64 = 0, len: u32 = 0, cap: u32 = 0 }
+
+/// A slice in the program's constant data or global variables.
+@inline(always)
+@overflow(wrap)
+pub fn Slice.lit<T>(addr: u64, len: u32) -> Slice<T> { Slice<T> { off: addr, len: len, cap: len } }
+
+@inline(always)
+pub fn Slice.nil<T>() -> Slice<T> { Slice<T> { off: 0, len: 0, cap: 0 } }
+@inline(always)
+pub fn Slice.is_nil<T>(s: Slice<T>) -> bool { s.off == 0 }
+@inline(always)
+pub fn Slice.len<T>(s: Slice<T>) -> i64 { s.len.to_i64() }
+@inline(always)
+pub fn Slice.cap<T>(s: Slice<T>) -> i64 { s.cap.to_i64() }
+/// The address of the first element. 0 for nil.
+///
+/// The mask changes nothing, but it tells LLVM that `base() + address` is not 0. Without it the null
+/// check in `MutPtr.read` stays in every loop, which costs more than the mask in front of the loop.
+@inline(always)
+pub fn Slice.start<T>(s: Slice<T>) -> u64 { s.off & 0xf_ffff_ffff }
+
+/// `&s[i]`, as an address.
+@inline(always)
+@overflow(wrap)
+pub fn Slice.addr<T>(s: Slice<T>, i: i64) -> u64 needs { Go } {
+    if !CHECK { return s.start() + i.to_u32().to_u64() * std.mem.size_of<T>() }
+    if i.to_u64() >= s.len.to_u64() { panic_index(i, s.len.to_i64()) }
+    s.start() + i.to_u64() * std.mem.size_of<T>()
+}
+
+/// `s[i]`
+@inline(always)
+pub fn Slice.at<T: std.Copy>(s: Slice<T>, i: i64) -> T needs { Go } { load<T>(s.addr(i)) }
+
+/// `s[i] = v`
+@inline(always)
+pub fn Slice.set<T: std.Copy>(s: Slice<T>, i: i64, move v: T) needs { Go } { store<T>(s.addr(i), move v) }
+
+/// `s[from:to]`
+@inline(always)
+@overflow(wrap)
+pub fn Slice.sub<T>(s: Slice<T>, from: i64, to: i64) -> Slice<T> needs { Go } {
+    if CHECK && (to.to_u64() > s.cap.to_u64() || from.to_u64() > to.to_u64()) { panic_slice(from, to, s.cap.to_i64(), "capacity") }
+    Slice<T> { off: s.off + from.to_u64() * std.mem.size_of<T>(), len: (to - from).to_u32(), cap: s.cap - from.to_u32() }
+}
+
+/// `s[from:]`
+@inline(always)
+pub fn Slice.from<T>(s: Slice<T>, i: i64) -> Slice<T> needs { Go } {
+    if CHECK && i.to_u64() > s.len.to_u64() { panic_slice(i, s.len.to_i64(), s.cap.to_i64(), "capacity") }
+    s.sub(i, s.len.to_i64())
+}
+
+/// `s[from:to:max]`. Go code uses it to make the next `append` copy, so `push` must not extend the
+/// result in place.
+@overflow(wrap)
+pub fn Slice.sub3<T>(s: Slice<T>, from: i64, to: i64, max: i64) -> Slice<T> needs { Go } {
+    if max.to_u64() > s.cap.to_u64() { panic_slice3(from, to, max, s.cap.to_i64()) }
+    if to.to_u64() > max.to_u64() || from.to_u64() > to.to_u64() { panic_slice3(from, to, max, s.cap.to_i64()) }
+    if s.start() + max.to_u64() * std.mem.size_of<T>() == load<u64>(tb(TB_GROWN)) { store<u64>(tb(TB_GROWN), 0) }
+    Slice<T> { off: s.off + from.to_u64() * std.mem.size_of<T>(), len: (to - from).to_u32(), cap: (max - from).to_u32() }
+}
+
+/// `make([]T, len, cap)`
+@inline(always)
+@overflow(wrap)
+pub fn Slice.make<T>(len: i64, cap: i64) -> Slice<T> needs { Go } {
+    if len.to_u64() > cap.to_u64() || cap.to_u64() > 0xffff_ffff { panic_make(len, cap) }
+    let h = alloc(cap.to_u64() * std.mem.size_of<T>())
+    Slice<T> { off: h.to_u64() * 8, len: len.to_u32(), cap: cap.to_u32() }
+}
+
+/// `[]T{..}`: a new slice with these elements.
+@overflow(wrap)
+pub fn slice_of<T: std.Copy>(xs: [T]) -> Slice<T> needs { Go } {
+    let n = xs.len()
+    let s = Slice.make<T>(n.to_i64(), n.to_i64())
+    for i in 0..n {
+        let x: T = xs[i]
+        store<T>(s.start() + i * std.mem.size_of<T>(), move x)
+    }
+    s
+}
+
+/// The index of an element of an array with `n` elements.
+@inline(always)
+pub fn index(i: i64, n: i64) -> u64 needs { Go } {
+    if CHECK && i.to_u64() >= n.to_u64() { panic_index(i, n) }
+    i.to_u64()
+}
+
+/// `append(s, v)`
+@inline(always)
+@overflow(wrap)
+pub fn Slice.push<T: std.Copy>(s: Slice<T>, move v: T) -> Slice<T> needs { Go } {
+    let n = s.len
+    let r = if n < s.cap { s } else { grow(s, 1) }
+    store<T>(r.start() + n.to_u64() * std.mem.size_of<T>(), move v)
+    Slice<T> { off: r.off, len: n + 1, cap: r.cap }
+}
+
+/// `append(s, t...)`
+@overflow(wrap)
+pub fn Slice.push_all<T: std.Copy>(s: Slice<T>, t: Slice<T>) -> Slice<T> needs { Go } {
+    if t.len == 0 { return s }
+    let r = if t.len <= s.cap - s.len { s } else { grow(s, t.len) }
+    copy_mem(r.start() + s.len.to_u64() * std.mem.size_of<T>(), t.start(), t.len.to_u64() * std.mem.size_of<T>())
+    Slice<T> { off: r.off, len: s.len + t.len, cap: r.cap }
+}
+
+/// `append(b, s...)` with a string.
+@overflow(wrap)
+pub fn push_str(b: Slice<u8>, s: Str) -> Slice<u8> needs { Go } { b.push_all(s.unsafe_bytes()) }
+
+/// `copy(dst, src)`. Blood reserves the name `copy`.
+@overflow(wrap)
+pub fn Slice.copy_from<T: std.Copy>(dst: Slice<T>, src: Slice<T>) -> i64 needs { Go } {
+    let n = if dst.len < src.len { dst.len } else { src.len }
+    copy_mem(dst.start(), src.start(), n.to_u64() * std.mem.size_of<T>())
+    n.to_i64()
+}
+
+/// `copy(dst, s)` with a string.
+pub fn copy_str(dst: Slice<u8>, s: Str) -> i64 needs { Go } { dst.copy_from(s.unsafe_bytes()) }
+
+/// `clear(s)`
+@overflow(wrap)
+pub fn Slice.clear<T: std.Copy>(s: Slice<T>) needs { Go } { zero_mem(s.start(), s.len.to_u64() * std.mem.size_of<T>()) }
+
+/// The same elements with room for `more` of them.
+@inline(always)
+priv fn grow<T: std.Copy>(s: Slice<T>, more: u32) -> Slice<T> needs { Go } {
+    let r = grow_bytes(Slice<u8> { off: s.off, len: s.len, cap: s.cap }, more, std.mem.size_of<T>())
+    Slice<T> { off: r.off, len: r.len, cap: r.cap }
+}
+
+/// Go's rule: double small slices, then go over to a quarter more. The block's size is rounded up to
+/// a multiple of 8, so a slice of handles starts with room for two.
+///
+/// A slice that `push` enlarged before and that is still the last thing in the thread's chunk keeps
+/// its place. For other slices Go code may count on a copy: a literal, `make([]T, n)` and
+/// `s[:n:n]` are known to be full.
+@inline(never)
+@overflow(wrap)
+priv fn grow_bytes(s: Slice<u8>, more: u32, size: u64) -> Slice<u8> needs { Go } {
+    let need = s.len.to_u64() + more.to_u64()
+    let old = s.cap.to_u64()
+    let cap = old * 2
+    if need > cap {
+        cap = need
+    } else if old >= 256 {
+        cap = old
+        while cap < need { cap += (cap + 768) >> 2 }
+    }
+    if size != 0 { cap = ((cap * size + 7) & ~7u64) / size }
+    if need > 0xffff_ffff { panic(Str.of("runtime error: growslice: len out of range")) }
+    if cap > 0xffff_ffff { cap = 0xffff_ffff }
+    let at = s.start()
+    let end = at + old * size
+    if end == load<u64>(tb(TB_GROWN)) && end & 7 == 0 && extend(end, (cap - old) * size) {
+        store<u64>(tb(TB_GROWN), at + cap * size)
+        return Slice<u8> { off: s.off, len: s.len, cap: cap.to_u32() }
+    }
+    let h = alloc(cap * size)
+    copy_mem(h.to_u64() * 8, at, s.len.to_u64() * size)
+    store<u64>(tb(TB_GROWN), h.to_u64() * 8 + cap * size)
+    Slice<u8> { off: h.to_u64() * 8, len: s.len, cap: cap.to_u32() }
+}
+
+@cold
+priv fn panic_make(len: i64, cap: i64) needs { Go } {
+    if len < 0 || len > 0xffff_ffff { panic_runtime(Str.of("makeslice: len out of range")) }
+    panic_runtime(Str.of("makeslice: cap out of range"))
+}
+
+@cold
+priv fn panic_slice3(from: i64, to: i64, max: i64, cap: i64) needs { Go } { panic_runtime(slice3_message(from, to, max, cap)) }
+
+@overflow(wrap)
+priv fn slice3_message(from: i64, to: i64, max: i64, cap: i64) -> Str needs { Go } {
+    let m = Str.of("slice bounds out of range [")
+    if max < 0 { return m.concat(Str.of("::")).concat(Str.from_i64(max)).concat(Str.of("]")) }
+    if max > cap { return m.concat(Str.of("::")).concat(Str.from_i64(max)).concat(Str.of("] with capacity ")).concat(Str.from_i64(cap)) }
+    if to.to_u64() > max.to_u64() {
+        m = m.concat(Str.of(":")).concat(Str.from_i64(to)).concat(Str.of(":"))
+        if to >= 0 { m = m.concat(Str.from_i64(max)) }
+        return m.concat(Str.of("]"))
+    }
+    m = m.concat(Str.from_i64(from)).concat(Str.of(":"))
+    if from >= 0 { m = m.concat(Str.from_i64(to)) }
+    m.concat(Str.of(":]"))
+}

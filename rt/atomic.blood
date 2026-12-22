@@ -1,0 +1,105 @@
+/// Atomic operations on heap addresses, for Go's `sync/atomic` and for the runtime's own locks.
+///
+/// Blood only has atomics inside of an `Atomic<T>`, and cannot make a view of one from an address.
+/// So `boot` writes the parts of a slice of `Atomic<T>` that covers the whole heap to memory, once
+/// for each size, and every operation reads that slice back and indexes it. The code is one `lock`
+/// instruction and a few loads. Signed numbers and `bool` use the same functions with a conversion.
+namespace rt
+
+@repr(C)
+@derive(Copy)
+priv struct Parts { start: u64, len: u64 }
+
+priv fn atomics_boot() needs { std.Unsafe } {
+    for k in 0u64..4 {
+        store<Parts>(ST_ATOMICS + k * 16, Parts { start: base(), len: HEAP_BYTES >> k })
+    }
+}
+
+/// `addr` is a multiple of the size of the word. All are sequentially consistent.
+@inline(always)
+pub fn atomic_load_u32(addr: u64) -> u32 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].load(std.sync.Ordering.SeqCst)
+}
+@inline(always)
+pub fn atomic_store_u32(addr: u64, v: u32) needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].store(v, std.sync.Ordering.SeqCst)
+}
+/// Returns the old value.
+@inline(always)
+pub fn atomic_swap_u32(addr: u64, v: u32) -> u32 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].swap(v, std.sync.Ordering.SeqCst)
+}
+/// Stores `new` if the value is `old`. Returns whether it did.
+@inline(always)
+pub fn atomic_cas_u32(addr: u64, old: u32, new: u32) -> bool needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    let (_, done) = c[addr >> 2].compare_exchange(old, new, std.sync.Ordering.SeqCst, std.sync.Ordering.SeqCst)
+    done
+}
+/// Adds and returns the new value, like Go.
+@inline(always)
+@overflow(wrap)
+pub fn atomic_add_u32(addr: u64, v: u32) -> u32 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    let old = c[addr >> 2].fetch_add(v, std.sync.Ordering.SeqCst)
+    old + v
+}
+/// Returns the old value, like Go.
+@inline(always)
+pub fn atomic_and_u32(addr: u64, v: u32) -> u32 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].fetch_and(v, std.sync.Ordering.SeqCst)
+}
+/// Returns the old value, like Go.
+@inline(always)
+pub fn atomic_or_u32(addr: u64, v: u32) -> u32 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].fetch_or(v, std.sync.Ordering.SeqCst)
+}
+@inline(always)
+pub fn atomic_load_u64(addr: u64) -> u64 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].load(std.sync.Ordering.SeqCst)
+}
+@inline(always)
+pub fn atomic_store_u64(addr: u64, v: u64) needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].store(v, std.sync.Ordering.SeqCst)
+}
+/// Returns the old value.
+@inline(always)
+pub fn atomic_swap_u64(addr: u64, v: u64) -> u64 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].swap(v, std.sync.Ordering.SeqCst)
+}
+/// Stores `new` if the value is `old`. Returns whether it did.
+@inline(always)
+pub fn atomic_cas_u64(addr: u64, old: u64, new: u64) -> bool needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    let (_, done) = c[addr >> 3].compare_exchange(old, new, std.sync.Ordering.SeqCst, std.sync.Ordering.SeqCst)
+    done
+}
+/// Adds and returns the new value, like Go.
+@inline(always)
+@overflow(wrap)
+pub fn atomic_add_u64(addr: u64, v: u64) -> u64 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    let old = c[addr >> 3].fetch_add(v, std.sync.Ordering.SeqCst)
+    old + v
+}
+/// Returns the old value, like Go.
+@inline(always)
+pub fn atomic_and_u64(addr: u64, v: u64) -> u64 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].fetch_and(v, std.sync.Ordering.SeqCst)
+}
+/// Returns the old value, like Go.
+@inline(always)
+pub fn atomic_or_u64(addr: u64, v: u64) -> u64 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].fetch_or(v, std.sync.Ordering.SeqCst)
+}

@@ -1,0 +1,341 @@
+/// Pointers, functions, interfaces, map keys, and the operators that Go defines differently.
+namespace rt
+
+/// Go's `*T` when `T` is not a named struct. A pointer to a named struct is a type of its own that
+/// the translator writes, with the same layout.
+@repr(C)
+@derive(Copy, Eq)
+pub struct Ptr<T> { h: u32 = 0 }
+
+/// `&v`, with `v` moved to the heap.
+@inline(always)
+pub fn Ptr.new<T: std.Copy>(move v: T) -> Ptr<T> needs { Go } {
+    let h = alloc(std.mem.size_of<T>())
+    store<T>(h.to_u64() * 8, move v)
+    Ptr<T> { h: h }
+}
+@inline(always)
+pub fn Ptr.nil<T>() -> Ptr<T> { Ptr<T> { h: 0 } }
+@inline(always)
+pub fn Ptr.is_nil<T>(p: Ptr<T>) -> bool { p.h == 0 }
+@inline(always)
+@overflow(wrap)
+pub fn Ptr.addr<T>(p: Ptr<T>) -> u64 { p.h.to_u64() * 8 }
+/// `*p`
+@inline(always)
+pub fn Ptr.get<T: std.Copy>(p: Ptr<T>) -> T needs { Go } { load<T>(p.addr()) }
+/// `*p = v`
+@inline(always)
+pub fn Ptr.set<T: std.Copy>(p: Ptr<T>, move v: T) needs { Go } { store<T>(p.addr(), move v) }
+
+/// Any function value: the number of a function in the program and its captured variables.
+@repr(C)
+@derive(Copy, Eq)
+pub struct Func { id: u32 = 0, env: u32 = 0 }
+@inline(always)
+pub fn Func.nil() -> Func { Func { id: 0, env: 0 } }
+@inline(always)
+pub fn Func.is_nil(f: Func) -> bool { f.id == 0 }
+
+/// Any interface value: the number of its dynamic type, and the value itself or, if it needs more
+/// than 8 bytes, the handle of a copy. `==` compares these bits, `iface_eq` the values.
+@repr(C)
+@derive(Copy, Eq)
+pub struct Iface {
+    t: u32 = 0
+    /// What `d` is: one of the constants below.
+    k: u32 = 0
+    d: u64 = 0
+}
+/// The value itself: a handle, an integer or `bool`.
+pub const KIND_BITS: u32 = 0
+/// The `v` of a string.
+pub const KIND_STR: u32 = 1
+/// The bits of an `f64`.
+pub const KIND_F64: u32 = 2
+/// The handle of a copy.
+pub const KIND_COPY: u32 = 3
+
+@inline(always)
+pub fn Iface.nil() -> Iface { Iface {} }
+@inline(always)
+pub fn Iface.is_nil(i: Iface) -> bool { i.t == 0 }
+
+/// `a == b`. Copies of larger values are different: comparing them takes generated code.
+pub fn iface_eq(a: Iface, b: Iface) -> bool needs { std.Unsafe } {
+    if a.t != b.t { return false }
+    match a.k {
+        KIND_BITS => a.d == b.d
+        KIND_STR => Str { v: a.d }.eq(Str { v: b.d })
+        KIND_F64 => std.f64.from_bits(a.d) == std.f64.from_bits(b.d)
+        _ => false
+    }
+}
+
+/// One part of a map key. Blood's traits cannot read the heap, so a key does not hash itself: it
+/// lists what it consists of, and the map reads the strings.
+@derive(Copy)
+pub struct Part { kind: PartKind, bits: u64 }
+@derive(Copy, Eq)
+@repr(u8)
+pub enum PartKind {
+    /// `bits` are the value: a number, `bool`, handle or function.
+    Bits
+    /// `bits` are a `Str`.
+    Text
+    /// Not equal to anything, not even to itself: NaN.
+    Never
+}
+@inline(always)
+pub fn Part.of_bits(x: u64) -> Part { Part { kind: .Bits, bits: x } }
+@inline(always)
+pub fn Part.of_str(s: Str) -> Part { Part { kind: .Text, bits: s.v } }
+/// 0 and -0 are the same key.
+@inline(always)
+pub fn Part.of_f64(x: f64) -> Part {
+    if x == 0.0 { Part.of_bits(0) } else { Part { kind: if x == x { .Bits } else { .Never }, bits: x.to_bits() } }
+}
+
+/// What a type needs to be the key of a map.
+pub trait Key {
+    /// How many parts there are: a constant.
+    fn parts(k: Self) -> u64;
+    fn part(k: Self, i: u64) -> Part;
+}
+
+/// The hash of a number or handle.
+@inline(always)
+pub fn hash_u64(x: u64) -> u64 { mix(x ^ K0, K1) }
+
+@inline(always)
+priv fn hash_part(p: Part) -> u64 needs { std.Unsafe } {
+    match p.kind {
+        .Text => mem_hash(p.bits >> 28, p.bits & STR_MAX)
+        _ => hash_u64(p.bits)
+    }
+}
+
+@inline(always)
+pub fn hash_key<K: Key + std.Copy>(k: K) -> u64 needs { std.Unsafe } {
+    let h = hash_part(Key.part(k, 0))
+    for i in 1u64..Key.parts(k) { h = mix(h ^ K1, hash_part(Key.part(k, i))) }
+    h
+}
+
+@inline(always)
+pub fn same_key<K: Key + std.Copy>(a: K, b: K) -> bool needs { std.Unsafe } {
+    for i in 0u64..Key.parts(a) {
+        let x = Key.part(a, i)
+        let y = Key.part(b, i)
+        let same = match x.kind {
+            .Bits => x.bits == y.bits && y.kind is .Bits
+            .Text => y.kind is .Text && Str { v: x.bits }.eq(Str { v: y.bits })
+            .Never => false
+        }
+        if !same { return false }
+    }
+    true
+}
+
+impl Key for bool {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(if k { 1 } else { 0 }) }
+}
+impl Key for u8 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for u16 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for u32 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for u64 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k) }
+}
+impl Key for i8 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for i16 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for i32 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for i64 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.to_u64()) }
+}
+impl Key for f32 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_f64(k.to_f64()) }
+}
+impl Key for f64 {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_f64(k) }
+}
+impl Key for Str {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_str(k) }
+}
+impl<T> Key for Ptr<T> {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> Part { Part.of_bits(k.h.to_u64()) }
+}
+/// Copies of larger values count as their handles.
+impl Key for Iface {
+    @inline(always) fn parts(_k: Self) -> u64 { 2 }
+    @inline(always) fn part(k: Self, i: u64) -> Part {
+        if i == 1 { return Part.of_bits(k.t.to_u64()) }
+        match k.k {
+            KIND_STR => Part.of_str(Str { v: k.d })
+            KIND_F64 => Part.of_f64(std.f64.from_bits(k.d))
+            _ => Part.of_bits(k.d)
+        }
+    }
+}
+
+/// Go's shifts, where a count of the width or more shifts everything out, and its division, where
+/// the lowest number divided by -1 is itself.
+pub trait Int {
+    fn shift_left(x: Self, n: u64) -> Self;
+    fn shift_right(x: Self, n: u64) -> Self;
+    fn is_zero(x: Self) -> bool;
+    fn quotient(x: Self, y: Self) -> Self;
+    fn remainder(x: Self, y: Self) -> Self;
+}
+/// `x << n`. A negative count, where Go panics, counts as a large one.
+@inline(always)
+pub fn shl<T: Int + std.Copy>(x: T, n: u64) -> T { Int.shift_left(x, n) }
+/// `x >> n`
+@inline(always)
+pub fn shr<T: Int + std.Copy>(x: T, n: u64) -> T { Int.shift_right(x, n) }
+/// `x / y` when `y` may be 0 or -1.
+@inline(always)
+pub fn div<T: Int + std.Copy>(x: T, y: T) -> T needs { Go } {
+    if Int.is_zero(y) { return panic_divide<T>() }
+    Int.quotient(x, y)
+}
+/// `x % y` when `y` may be 0 or -1.
+@inline(always)
+pub fn rem<T: Int + std.Copy>(x: T, y: T) -> T needs { Go } {
+    if Int.is_zero(y) { return panic_divide<T>() }
+    Int.remainder(x, y)
+}
+@cold
+priv fn panic_divide<T: std.Copy>() -> T needs { Go } {
+    panic_runtime(Str.of("integer divide by zero"))
+    zero<T>()
+}
+
+impl Int for u8 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 8 { x << n.to_u8() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { if n < 8 { x >> n.to_u8() } else { 0 } }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { x / y }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { x % y }
+}
+impl Int for u16 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 16 { x << n.to_u16() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { if n < 16 { x >> n.to_u16() } else { 0 } }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { x / y }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { x % y }
+}
+impl Int for u32 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 32 { x << n.to_u32() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { if n < 32 { x >> n.to_u32() } else { 0 } }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { x / y }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { x % y }
+}
+impl Int for u64 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 64 { x << n } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { if n < 64 { x >> n } else { 0 } }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { x / y }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { x % y }
+}
+impl Int for i8 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 8 { x << n.to_i8() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { x >> (if n < 8 { n.to_i8() } else { 7 }) }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { if y == -1 { 0 - x } else { x / y } }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { if y == -1 { 0 } else { x % y } }
+}
+impl Int for i16 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 16 { x << n.to_i16() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { x >> (if n < 16 { n.to_i16() } else { 15 }) }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { if y == -1 { 0 - x } else { x / y } }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { if y == -1 { 0 } else { x % y } }
+}
+impl Int for i32 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 32 { x << n.to_i32() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { x >> (if n < 32 { n.to_i32() } else { 31 }) }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { if y == -1 { 0 - x } else { x / y } }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { if y == -1 { 0 } else { x % y } }
+}
+impl Int for i64 {
+    @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 64 { x << n.to_i64() } else { 0 } }
+    @inline(always) @overflow(wrap) fn shift_right(x: Self, n: u64) -> Self { x >> (if n < 64 { n.to_i64() } else { 63 }) }
+    @inline(always) fn is_zero(x: Self) -> bool { x == 0 }
+    @inline(always) @overflow(wrap) fn quotient(x: Self, y: Self) -> Self { if y == -1 { 0 - x } else { x / y } }
+    @inline(always) @overflow(wrap) fn remainder(x: Self, y: Self) -> Self { if y == -1 { 0 } else { x % y } }
+}
+
+/// Go's `min` and `max`. A NaN wins, and -0 is less than 0.
+pub fn min_f64(a: f64, b: f64) -> f64 {
+    if a != a || b != b { return a + b }
+    if a == 0.0 && b == 0.0 { return std.f64.from_bits(a.to_bits() | b.to_bits()) }
+    if a < b { a } else { b }
+}
+pub fn max_f64(a: f64, b: f64) -> f64 {
+    if a != a || b != b { return a + b }
+    if a == 0.0 && b == 0.0 { return std.f64.from_bits(a.to_bits() & b.to_bits()) }
+    if a > b { a } else { b }
+}
+pub fn min_f32(a: f32, b: f32) -> f32 { min_f64(a.to_f64(), b.to_f64()).to_f32() }
+pub fn max_f32(a: f32, b: f32) -> f32 { max_f64(a.to_f64(), b.to_f64()).to_f32() }
+pub fn min_Str(a: Str, b: Str) -> Str needs { std.Unsafe } { if b.cmp(a) < 0 { b } else { a } }
+pub fn max_Str(a: Str, b: Str) -> Str needs { std.Unsafe } { if b.cmp(a) > 0 { b } else { a } }
+@inline(always)
+pub fn min_u8(a: u8, b: u8) -> u8 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_u8(a: u8, b: u8) -> u8 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_u16(a: u16, b: u16) -> u16 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_u16(a: u16, b: u16) -> u16 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_u32(a: u32, b: u32) -> u32 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_u32(a: u32, b: u32) -> u32 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_u64(a: u64, b: u64) -> u64 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_u64(a: u64, b: u64) -> u64 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_i8(a: i8, b: i8) -> i8 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_i8(a: i8, b: i8) -> i8 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_i16(a: i16, b: i16) -> i16 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_i16(a: i16, b: i16) -> i16 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_i32(a: i32, b: i32) -> i32 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_i32(a: i32, b: i32) -> i32 { if b > a { b } else { a } }
+@inline(always)
+pub fn min_i64(a: i64, b: i64) -> i64 { if b < a { b } else { a } }
+@inline(always)
+pub fn max_i64(a: i64, b: i64) -> i64 { if b > a { b } else { a } }

@@ -1,0 +1,162 @@
+namespace rt
+
+/// The next number of a simple generator.
+@overflow(wrap)
+priv fn next_random(seed: Ptr<u64>) -> u64 needs { Go } {
+    seed.set(seed.get() * 6364136223846793005 + 1442695040888963407)
+    seed.get() >> 33
+}
+
+@repr(C)
+@derive(Copy)
+priv struct NameKey { id: u32, name: Str }
+impl Key for NameKey {
+    @inline(always) fn parts(_k: Self) -> u64 { 2 }
+    @inline(always) fn part(k: Self, i: u64) -> Part { if i == 0 { Part.of_bits(k.id.to_u64()) } else { Part.of_str(k.name) } }
+}
+
+/// Random operations on a map with keys below `range`, compared with a plain table.
+@overflow(wrap)
+priv fn check_random(range: u64, steps: u64) -> u64 needs { Go } {
+    let seed = Ptr.new(range)
+    let m = Map.make<u32, i64>(0)
+    // For each key the value plus 1, and the time when it was added.
+    let values = Slice.make<i64>(range.to_i64(), range.to_i64())
+    let added = Slice.make<u64>(range.to_i64(), range.to_i64())
+    let count: i64 = 0
+    let wrong: u64 = 0
+    for step in 0..steps {
+        let k = (next_random(seed) % range).to_i64()
+        let op = next_random(seed) % 100
+        if op < 45 {
+            if values.at(k) == 0 {
+                count += 1
+                added.set(k, step + 1)
+            }
+            values.set(k, step.to_i64() + 1)
+            m.set(k.to_u32(), step.to_i64())
+        } else if op < 85 {
+            if values.at(k) != 0 { count -= 1 }
+            values.set(k, 0)
+            m.delete(k.to_u32())
+        } else {
+            let (v, ok) = m.get2(k.to_u32())
+            if ok != (values.at(k) != 0) || (ok && v != values.at(k) - 1) || (!ok && v != 0) { wrong += 1 }
+        }
+        if m.len() != count { wrong += 1 }
+        if step % 997 == 0 {
+            let seen: i64 = 0
+            let last: u64 = 0
+            let i = m.first()
+            while i >= 0 {
+                let key = m.key_at(i).to_i64()
+                if m.value_at(i) != values.at(key) - 1 || added.at(key) <= last { wrong += 1 }
+                last = added.at(key)
+                seen += 1
+                i = m.next(i)
+            }
+            if seen != count { wrong += 1 }
+        }
+        if step % 9973 == 9972 {
+            m.clear()
+            values.clear()
+            count = 0
+        }
+    }
+    wrong
+}
+
+/// Walks over `n` entries while the loop deletes and adds others. Go promises that an entry that
+/// stays is seen once, and one that is deleted before its turn is not seen.
+@overflow(wrap)
+priv fn check_walk(n: i64) -> u64 needs { Go } {
+    let m = Map.make<i64, i64>(0)
+    for i in 0..n { m.set(i, i) }
+    let seen = Slice.make<i64>(n, n)
+    let wrong: u64 = 0
+    let more = n
+    let steps: i64 = 0
+    let i = m.first()
+    while i >= 0 {
+        let k = m.key_at(i)
+        steps += 1
+        if k < n {
+            seen.set(k, seen.at(k) + 1)
+            // Entries that end in 3 or 7 go away before their turn, and the current one if it is even.
+            if k % 10 == 3 && k + 4 < n { m.delete(k + 4) }
+            if k + 13 < n && k % 10 == 0 { m.delete(k + 13) }
+            if k % 2 == 0 { m.delete(k) }
+        }
+        // Enough new ones to rebuild the map several times.
+        if steps < n * 2 {
+            m.set(more, 0)
+            if more - 5 >= n { m.delete(more - 5 + more % 3) }
+            more += 1
+        }
+        i = m.next(i)
+    }
+    // The walk really went on across rebuilds.
+    if n >= 100 && head(m).moves == 0 { wrong += 1 }
+    for k in 0..n {
+        let gone = k % 10 == 7 && k >= 4 && seen.at(k - 4) == 1 || k % 10 == 3 && k >= 13
+        if seen.at(k) != (if gone { 0 } else { 1 }) { wrong += 1 }
+    }
+    wrong
+}
+
+@overflow(wrap)
+priv fn check_map() needs { Go, std.test.Asserts } {
+    let nil = Map<Str, i64> {}
+    let (v, ok) = nil.get2(Str.of("x"))
+    assert v == 0 && !ok && nil.len() == 0 && nil.is_nil() && nil.first() == -1 && !nil.has(Str.of("x"))
+    nil.delete(Str.of("x"))
+    nil.clear()
+
+    for range in [1u64, 5, 9, 40, 3000] { assert check_random(range, 60000) == 0 }
+    for n in [1i64, 5, 8, 9, 30, 100, 1000, 20000] { assert check_walk(n) == 0 }
+
+    // The keys are texts, not addresses.
+    let m = Map.make<Str, i64>(100)
+    for i in 0i64..5000 { m.set(Str.of("key").concat(Str.from_i64(i)), i) }
+    let wrong: u64 = 0
+    for i in 0i64..5000 {
+        if m.get(Str.of("key").concat(Str.from_i64(i))) != i { wrong += 1 }
+    }
+    assert wrong == 0 && !m.has(Str.of("key5000")) && !m.has(Str.empty())
+    m.set(Str.empty(), 7)
+    assert m.get(Str.empty()) == 7 && m.len() == 5001
+
+    let p = Map.make<NameKey, Str>(0)
+    for i in 0u32..50 { p.set(NameKey { id: i % 10, name: Str.from_i64(i.to_i64()) }, Str.from_i64(i.to_i64() * 2)) }
+    assert p.len() == 50 && p.get(NameKey { id: 7, name: Str.of("37") }).to_str() == "74" && !p.has(NameKey { id: 8, name: Str.of("37") })
+
+    let f = Map.make<f64, i64>(0)
+    let nan = std.f64.from_bits(0x7ff8_0000_0000_0001)
+    f.set(0.0, 1)
+    f.set(-0.0, 2)
+    f.set(nan, 3)
+    f.set(nan, 4)
+    assert f.len() == 3 && f.get(0.0) == 2 && !f.has(nan)
+
+    // `place` counts without a second lookup.
+    let c = Map.make<bool, i64>(0)
+    for i in 0i64..10 {
+        let at = c.place(i % 3 == 0)
+        store<i64>(at, load<i64>(at) + 1)
+    }
+    assert c.get(true) == 4 && c.get(false) == 6
+
+    let big = Map.make<u32, u32>(0)
+    for i in 0u32..1000000 { big.set(i * 8, i) }
+    for i in 0u32..1000000 {
+        if big.get(i * 8) != i || big.has(i * 8 + 1) { wrong += 1 }
+    }
+    assert wrong == 0 && big.len() == 1000000
+}
+
+test "maps" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 0)
+        provide { Thread.Live(t) } { check_map() }
+    }
+}

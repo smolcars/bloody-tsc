@@ -1,0 +1,214 @@
+/// The heap: one range of addresses that is the same in every run, and a bump allocator for each
+/// thread. docs/DESIGN.md describes the layout.
+///
+/// An address is a byte offset from `base()`, a handle is an address divided by 8.
+namespace rt
+
+/// Where the calling thread keeps its data: the handle of its block (the `TB_` constants below).
+pub service Thread { fn block() -> u32; }
+pub layer Thread.Live(h: u32): Thread { fn block() -> u32 { h } }
+
+/// What every generated function needs.
+pub bundle Go = { std.Unsafe, C, Thread }
+/// What the code that runs before a thread has its block needs.
+pub bundle Early = { std.Unsafe, C }
+
+/// 32 GiB, the reach of a handle.
+pub const HEAP_BYTES: u64 = 0x800000000
+/// Bytes at the end that are never handed out, so that reading a whole vector at the last
+/// object stays inside of the heap.
+priv const HEAP_SLACK: u64 = 0x10000
+/// Zero and read-only: handle 0 points here.
+pub const NIL_BYTES: u64 = 0x10000
+/// The runtime's own global state (the `ST_` constants).
+pub const STATE: u64 = 0x10000
+/// Where the program's constant data starts. Its global variables follow.
+pub const DATA: u64 = 0x40000
+
+/// The lowest free unit of the shared part of the heap (`u64`, in handles).
+priv const ST_NEXT: u64 = 0x10000
+/// Slices over the whole heap that turn an address into an atomic cell: see atomic.blood.
+pub const ST_ATOMICS: u64 = 0x10010
+/// The number of threads started so far.
+pub const ST_THREADS: u64 = 0x10080
+/// The end of the program's constants and global variables.
+priv const ST_DATA_END: u64 = 0x10088
+/// The state of the output buffers: see output.blood.
+pub const ST_OUT: u64 = 0x10100
+pub const ST_OUT_BUFFER: u64 = 0x20000
+
+/// The thread's block. The next free unit and the end of its chunk, as handles (`u32`).
+priv const TB_NEXT: u64 = 0
+priv const TB_END: u64 = 4
+/// The address just after the last string that `Str.concat` built, which can grow in place.
+pub const TB_TAIL: u64 = 8
+/// The address just after the last slice that `push` enlarged, which can grow in place too.
+pub const TB_GROWN: u64 = 40
+/// Scratch space for `bytes`, one pair of words.
+pub const TB_PAIR: u64 = 16
+/// The number of the thread. The main thread is 1.
+pub const TB_ID: u64 = 32
+/// Scratch space for number formatting and small C structs.
+pub const TB_TEMP: u64 = 64
+pub const TB_TEMP_BYTES: u64 = 512
+/// Free blocks of the hash tables, one list for each power of two.
+priv const TB_FREE: u64 = 576
+priv const TB_BYTES: u64 = 1024
+
+/// A thread takes this much from the shared heap at a time.
+priv const CHUNK: u64 = 0x100000
+/// Objects of this size or more come straight from the shared heap.
+priv const LARGE: u64 = 0x10000
+
+/// Address 0 of the heap. On Linux it is below 2 GiB, so x86-64 can add it to a handle inside of
+/// the memory operand: reading a field is one instruction without a base register. macOS and
+/// Windows keep their own things there.
+@inline(always)
+pub fn base() -> u64 { if std.os.linux() { 0x40000000 } else { 0x100000000000 } }
+
+/// Reads the `T` at an address that is aligned for it.
+@inline(always)
+@overflow(wrap)
+pub fn load<T: std.Copy>(addr: u64) -> T needs { std.Unsafe } { std.ffi.MutPtr.from_raw<T>(base() + addr).read() }
+
+/// Writes a `T` at an address that is aligned for it.
+@inline(always)
+@overflow(wrap)
+pub fn store<T: std.Copy>(addr: u64, move v: T) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<T>(base() + addr).write(move v) }
+
+/// The address of a handle.
+@inline(always)
+@overflow(wrap)
+pub fn addr(h: u32) -> u64 { h.to_u64() * 8 }
+
+/// The handle of an address, which must be a multiple of 8.
+@inline(always)
+pub fn handle(addr: u64) -> u32 needs { Go } {
+    if CHECK && addr & 7 != 0 { panic(Str.of("rt: a pointer to an address that is not a multiple of 8")) }
+    (addr >> 3).to_u32()
+}
+
+/// The zero value of any type. Address 0 is zero for 64 KiB, larger types do not occur.
+@inline(always)
+pub fn zero<T: std.Copy>() -> T needs { std.Unsafe } { load<T>(0) }
+
+/// The address of a field of the thread's block.
+@inline(always)
+@overflow(wrap)
+pub fn tb(field: u64) -> u64 needs { Thread } { Thread.block().to_u64() * 8 + field }
+
+/// Allocates zeroed memory and returns its handle. Zero bytes give a valid handle too.
+@inline(always)
+@overflow(wrap)
+pub fn alloc(bytes: u64) -> u32 needs { Go } {
+    let at: u64 = load<u32>(tb(TB_NEXT)).to_u64()
+    let next: u64 = at + ((bytes + 7) >> 3)
+    if next > load<u32>(tb(TB_END)).to_u64() { return alloc_slow(bytes) }
+    store<u32>(tb(TB_NEXT), next.to_u32())
+    at.to_u32()
+}
+
+/// The chunk is full, or the object is large.
+@cold
+@overflow(wrap)
+priv fn alloc_slow(bytes: u64) -> u32 needs { Go } {
+    if bytes >= LARGE { return take(bytes) }
+    let h = take(CHUNK)
+    let next = h.to_u64() + ((bytes + 7) >> 3)
+    store<u32>(tb(TB_NEXT), next.to_u32())
+    store<u32>(tb(TB_END), h + (CHUNK >> 3).to_u32())
+    h
+}
+
+/// Takes memory from the shared heap.
+@overflow(wrap)
+priv fn take(bytes: u64) -> u32 needs { Early } {
+    let units: u64 = (bytes + 7) >> 3
+    let at = atomic_add_u64(ST_NEXT, units) - units
+    if bytes > HEAP_BYTES || at + units > (HEAP_BYTES - HEAP_SLACK) >> 3 { fatal("fatal error: out of memory\n") }
+    at.to_u32()
+}
+
+/// Grows the block that ends at `end` to `more` further bytes, if it is the last one in the thread's
+/// chunk. Whoever owns it keeps its address.
+@inline(always)
+@overflow(wrap)
+pub fn extend(end: u64, more: u64) -> bool needs { Go } {
+    let at: u64 = load<u32>(tb(TB_NEXT)).to_u64()
+    if end != at << 3 { return false }
+    let next: u64 = at + ((more + 7) >> 3)
+    if next > load<u32>(tb(TB_END)).to_u64() { return false }
+    store<u32>(tb(TB_NEXT), next.to_u32())
+    true
+}
+
+/// Memory that a hash table gave back with `recycle`, or new memory. It is not zeroed.
+/// `bytes` is rounded up to a power of two.
+@overflow(wrap)
+pub fn alloc_dirty(bytes: u64) -> u32 needs { Go } {
+    let k = size_class(bytes)
+    let list = tb(TB_FREE) + k * 4
+    let h = load<u32>(list)
+    if h == 0 { return alloc(1u64 << k) }
+    store<u32>(list, load<u32>(h.to_u64() * 8))
+    h
+}
+
+/// Gives back a block of `alloc_dirty(bytes)` that nothing points to anymore.
+@overflow(wrap)
+pub fn recycle(h: u32, bytes: u64) needs { Go } {
+    let list = tb(TB_FREE) + size_class(bytes) * 4
+    store<u32>(h.to_u64() * 8, load<u32>(list))
+    store<u32>(list, h)
+}
+
+/// The power of two that holds `bytes`, at least 8.
+@inline(always)
+@overflow(wrap)
+priv fn size_class(bytes: u64) -> u64 { 64 - ((bytes - 1) | 7).leading_zeros() }
+
+/// Reserves the heap, copies the program's constants to `DATA`, and leaves `zeroed` bytes of zeros
+/// after them (at the next multiple of 8) for its global variables. Returns the main thread's block:
+///
+///     provide { std.Unsafe, rt.C } {
+///         let t = rt.boot(CONSTANTS, GLOBALS)
+///         provide { rt.Thread.Live(t) } { .. }
+///     }
+@overflow(wrap)
+pub fn boot(constants: [u8], zeroed: u64) -> u32 needs { Early } {
+    reserve()
+    let end = DATA + ((constants.len() + 7) & ~7u64) + zeroed
+    store<u64>(ST_NEXT, (end + 7) >> 3)
+    store<u64>(ST_DATA_END, end)
+    atomics_boot()
+    copy_in(DATA, constants)
+    thread_block()
+}
+
+/// The block of a new thread.
+@overflow(wrap)
+pub fn thread_block() -> u32 needs { Early } {
+    let h = take(CHUNK)
+    let at = h.to_u64() * 8
+    store<u32>(at + TB_NEXT, h + (TB_BYTES >> 3).to_u32())
+    store<u32>(at + TB_END, h + (CHUNK >> 3).to_u32())
+    store<u64>(at + TB_ID, atomic_add_u64(ST_THREADS, 1))
+    h
+}
+
+/// Whether an address lies in the program's constants or global variables.
+pub fn is_static(addr: u64) -> bool needs { std.Unsafe } { addr >= DATA && addr < load<u64>(ST_DATA_END) }
+
+priv fn reserve() needs { Early } {
+    let got: u64 = 0
+    if std.os.target() is .Linux {
+        // PROT_READ | PROT_WRITE; MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE
+        got = C.mmap(base(), HEAP_BYTES, 3, 0x104022, -1, 0)
+    } else if std.os.target() is .MacOs {
+        // MAP_PRIVATE | MAP_ANON | MAP_NORESERVE. Without MAP_FIXED the address is a wish, which
+        // the kernel grants when the range is free.
+        got = C.mmap(base(), HEAP_BYTES, 3, 0x1042, -1, 0)
+    }
+    if got != base() { fatal("fatal error: cannot reserve the heap's address range\n") }
+    if !(std.os.target() is .Windows) && C.mprotect(base(), NIL_BYTES, 1) != 0 { fatal("fatal error: mprotect failed\n") }
+}

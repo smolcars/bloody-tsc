@@ -1,0 +1,311 @@
+/// Go's `string`: one word with the address and the length of bytes that never change.
+namespace rt
+
+/// The address is in the high 36 bits, the length in the low 28. So one shift gives the address,
+/// one mask the length, and LLVM can prove that the address is in range.
+@repr(C)
+@derive(Copy)
+pub struct Str { v: u64 = 0 }
+
+/// The longest string: 256 MiB - 1.
+pub const STR_MAX: u64 = 0xfff_ffff
+
+/// A string in the program's constant data.
+@inline(always)
+@overflow(wrap)
+pub fn Str.lit(addr: u64, len: u64) -> Str { Str { v: (addr << 28) | len } }
+
+@inline(always)
+@overflow(wrap)
+priv fn str_new(addr: u64, len: u64) -> Str needs { Go } {
+    if len > STR_MAX { panic(Str.of("string is longer than 256 MiB")) }
+    Str { v: (addr << 28) | len }
+}
+
+@inline(always)
+pub fn Str.empty() -> Str { Str { v: 0 } }
+
+/// A copy of Blood text.
+pub fn Str.of(s: str) -> Str needs { Go } {
+    let h = alloc(s.len())
+    copy_in(h.to_u64() * 8, s)
+    str_new(h.to_u64() * 8, s.len())
+}
+
+@inline(always)
+pub fn Str.len(s: Str) -> i64 { (s.v & STR_MAX).to_i64() }
+@inline(always)
+pub fn Str.is_empty(s: Str) -> bool { s.v & STR_MAX == 0 }
+/// The address of the first byte.
+@inline(always)
+pub fn Str.addr(s: Str) -> u64 { s.v >> 28 }
+
+/// `s[i]`
+@inline(always)
+@overflow(wrap)
+pub fn Str.at(s: Str, i: i64) -> u8 needs { Go } {
+    if CHECK && i.to_u64() >= s.v & STR_MAX { panic_index(i, s.len()) }
+    load<u8>((s.v >> 28) + i.to_u32().to_u64())
+}
+
+/// `s[from:to]`
+@inline(always)
+@overflow(wrap)
+pub fn Str.sub(s: Str, from: i64, to: i64) -> Str needs { Go } {
+    if CHECK && (to.to_u64() > s.v & STR_MAX || from.to_u64() > to.to_u64()) { panic_slice(from, to, s.len(), "length") }
+    Str { v: ((s.v & ~STR_MAX) + (from.to_u64() << 28)) | (to - from).to_u64() }
+}
+
+/// `s[from:]`
+@inline(always)
+pub fn Str.from(s: Str, i: i64) -> Str needs { Go } { s.sub(i, s.len()) }
+
+/// `s == t`. Blood's own `==` cannot read the heap.
+@inline(always)
+pub fn Str.eq(a: Str, b: Str) -> bool needs { std.Unsafe } {
+    let x = a.v ^ b.v
+    if x == 0 { return true }
+    if x & STR_MAX != 0 { return false }
+    mem_eq(a.v >> 28, b.v >> 28, a.v & STR_MAX)
+}
+
+/// The order of the bytes: -1, 0 or 1.
+pub fn Str.cmp(a: Str, b: Str) -> i64 needs { std.Unsafe } {
+    if a.v == b.v { return 0 }
+    mem_cmp(a.v >> 28, a.v & STR_MAX, b.v >> 28, b.v & STR_MAX)
+}
+
+/// `s + t`. When `s` is the string that was built last, `t` is added behind it: building a string
+/// with `+=` copies each part once.
+@overflow(wrap)
+pub fn Str.concat(s: Str, t: Str) -> Str needs { Go } {
+    let n = s.v & STR_MAX
+    let m = t.v & STR_MAX
+    if m == 0 { return s }
+    if n == 0 { return t }
+    let total = n + m
+    let end = (s.v >> 28) + n
+    if end == load<u64>(tb(TB_TAIL)) {
+        // The unit that holds the last byte is ours, up to the next multiple of 8.
+        let limit = (end + 7) & ~7u64
+        let more = if end + m > limit { end + m - limit } else { 0 }
+        if more == 0 || extend(limit, more) {
+            copy_mem(end, t.v >> 28, m)
+            store<u64>(tb(TB_TAIL), end + m)
+            return str_new(s.v >> 28, total)
+        }
+    }
+    let at = alloc(total).to_u64() * 8
+    copy_mem(at, s.v >> 28, n)
+    copy_mem(at + n, t.v >> 28, m)
+    store<u64>(tb(TB_TAIL), at + total)
+    str_new(at, total)
+}
+
+/// `a + b + c` with one allocation.
+@overflow(wrap)
+pub fn Str.concat3(a: Str, b: Str, c: Str) -> Str needs { Go } {
+    let an = a.v & STR_MAX
+    let bn = b.v & STR_MAX
+    let cn = c.v & STR_MAX
+    let at = alloc(an + bn + cn).to_u64() * 8
+    copy_mem(at, a.v >> 28, an)
+    copy_mem(at + an, b.v >> 28, bn)
+    copy_mem(at + an + bn, c.v >> 28, cn)
+    store<u64>(tb(TB_TAIL), at + an + bn + cn)
+    str_new(at, an + bn + cn)
+}
+
+/// All parts in a row, with one allocation.
+@overflow(wrap)
+pub fn Str.concat_all(parts: Slice<Str>) -> Str needs { Go } {
+    let total: u64 = 0
+    let n = parts.len()
+    let i: i64 = 0
+    while i < n {
+        total += parts.at(i).v & STR_MAX
+        i += 1
+    }
+    let at = alloc(total).to_u64() * 8
+    let to = at
+    i = 0
+    while i < n {
+        let s = parts.at(i)
+        copy_mem(to, s.v >> 28, s.v & STR_MAX)
+        to += s.v & STR_MAX
+        i += 1
+    }
+    store<u64>(tb(TB_TAIL), to)
+    str_new(at, total)
+}
+
+/// `string(b)`
+@overflow(wrap)
+pub fn Str.from_bytes(b: Slice<u8>) -> Str needs { Go } {
+    let n = b.len.to_u64()
+    if n == 0 { return Str.empty() }
+    let at = alloc(n).to_u64() * 8
+    copy_mem(at, b.start(), n)
+    str_new(at, n)
+}
+
+/// The same bytes as a string, without a copy: `unsafe.String`. Nobody may change them anymore.
+@inline(always)
+pub fn Str.unsafe_of(b: Slice<u8>) -> Str needs { Go } {
+    if b.len.to_u64() > STR_MAX { panic(Str.of("string is longer than 256 MiB")) }
+    Str { v: (b.off << 28) | b.len.to_u64() }
+}
+
+/// `[]byte(s)`
+pub fn Str.bytes(s: Str) -> Slice<u8> needs { Go } {
+    let n = s.v & STR_MAX
+    let at = alloc(n).to_u64() * 8
+    copy_mem(at, s.v >> 28, n)
+    Slice<u8> { off: at, len: n.to_u32(), cap: n.to_u32() }
+}
+
+/// The same bytes as a slice, without a copy: `unsafe.Slice`. Nobody may change them.
+@inline(always)
+pub fn Str.unsafe_bytes(s: Str) -> Slice<u8> {
+    let n = (s.v & STR_MAX).to_u32()
+    Slice<u8> { off: s.v >> 28, len: n, cap: n }
+}
+
+/// What Go puts in the place of broken UTF-8.
+pub const RUNE_ERROR: i32 = 0xfffd
+
+/// `string(r)`
+@overflow(wrap)
+pub fn Str.from_rune(r: i32) -> Str needs { Go } {
+    let at = alloc(4).to_u64() * 8
+    Str { v: (at << 28) | put_rune(at, r) }
+}
+
+/// Writes a rune as UTF-8 and returns its length. There must be room for 4 bytes.
+@overflow(wrap)
+pub fn put_rune(at: u64, r: i32) -> u64 needs { std.Unsafe } {
+    let c = r.to_u32()
+    if c < 0x80 {
+        store<u8>(at, c.to_u8())
+        return 1
+    }
+    if c < 0x800 {
+        store<u8>(at, (0xc0 | c >> 6).to_u8())
+        store<u8>(at + 1, (0x80 | c & 0x3f).to_u8())
+        return 2
+    }
+    if c > 0x10ffff || c & 0xffff_f800 == 0xd800 { c = 0xfffd }
+    if c < 0x10000 {
+        store<u8>(at, (0xe0 | c >> 12).to_u8())
+        store<u8>(at + 1, (0x80 | c >> 6 & 0x3f).to_u8())
+        store<u8>(at + 2, (0x80 | c & 0x3f).to_u8())
+        return 3
+    }
+    store<u8>(at, (0xf0 | c >> 18).to_u8())
+    store<u8>(at + 1, (0x80 | c >> 12 & 0x3f).to_u8())
+    store<u8>(at + 2, (0x80 | c >> 6 & 0x3f).to_u8())
+    store<u8>(at + 3, (0x80 | c & 0x3f).to_u8())
+    4
+}
+
+/// The rune that starts at byte `i`, and its length: one step of `for i, r := range s`, and
+/// `utf8.DecodeRuneInString(s[i:])`. Broken UTF-8 gives `RUNE_ERROR` and 1, the end of the string
+/// `RUNE_ERROR` and 0.
+@inline(always)
+@overflow(wrap)
+pub fn Str.rune_at(s: Str, i: i64) -> (i32, i64) needs { Go } {
+    if i.to_u64() < s.v & STR_MAX {
+        let c = load<u8>((s.v >> 28) + i.to_u64())
+        if c < 0x80 { return (c.to_i32(), 1) }
+    }
+    decode_rune(s, i)
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn decode_rune(s: Str, i: i64) -> (i32, i64) needs { Go } {
+    let n = s.len() - i
+    if i < 0 { panic_slice(i, s.len(), s.len(), "length") }
+    if n <= 0 { return (RUNE_ERROR, 0) }
+    let at = (s.v >> 28) + i.to_u64()
+    let c = load<u8>(at).to_u32()
+    if c < 0x80 { return (c.to_i32(), 1) }
+    let bad: (i32, i64) = (RUNE_ERROR, 1)
+    if n < 2 || c < 0xc2 || c > 0xf4 { return bad }
+    let d = load<u8>(at + 1).to_u32() ^ 0x80
+    if d >= 0x40 { return bad }
+    if c < 0xe0 { return (((c & 0x1f) << 6 | d).to_i32(), 2) }
+    if n < 3 { return bad }
+    let e = load<u8>(at + 2).to_u32() ^ 0x80
+    if e >= 0x40 { return bad }
+    if c < 0xf0 {
+        let r = (c & 0xf) << 12 | d << 6 | e
+        // Too short for three bytes, or half of a surrogate pair.
+        if r < 0x800 || r & 0xf800 == 0xd800 { return bad }
+        return (r.to_i32(), 3)
+    }
+    if n < 4 { return bad }
+    let f = load<u8>(at + 3).to_u32() ^ 0x80
+    if f >= 0x40 { return bad }
+    let r = (c & 7) << 18 | d << 12 | e << 6 | f
+    if r < 0x10000 || r > 0x10ffff { return bad }
+    (r.to_i32(), 4)
+}
+
+/// `[]rune(s)`
+@overflow(wrap)
+pub fn Str.runes(s: Str) -> Slice<i32> needs { Go } {
+    let count: i64 = 0
+    let i: i64 = 0
+    while i < s.len() {
+        let (_, w) = s.rune_at(i)
+        i += w
+        count += 1
+    }
+    let out = Slice.make<i32>(count, count)
+    count = 0
+    i = 0
+    while i < s.len() {
+        let (r, w) = s.rune_at(i)
+        out.set(count, r)
+        i += w
+        count += 1
+    }
+    out
+}
+
+/// `string(runes)`
+@overflow(wrap)
+pub fn Str.from_runes(r: Slice<i32>) -> Str needs { Go } {
+    let at = alloc(r.len.to_u64() * 4).to_u64() * 8
+    let to = at
+    let i: i64 = 0
+    while i < r.len() {
+        to += put_rune(to, r.at(i))
+        i += 1
+    }
+    str_new(at, to - at)
+}
+
+/// `strconv.FormatInt(n, 10)`
+@overflow(wrap)
+pub fn Str.from_i64(n: i64) -> Str needs { Go } {
+    let at = alloc(24).to_u64() * 8
+    let end = at + 24
+    let to = end
+    let x = if n < 0 { (0 - n).to_u64() } else { n.to_u64() }
+    loop {
+        to -= 1
+        store<u8>(to, (x % 10).to_u8() + '0')
+        x = x / 10
+        if x == 0 { break }
+    }
+    if n < 0 {
+        to -= 1
+        store<u8>(to, '-')
+    }
+    Str { v: (to << 28) | (end - to) }
+}
+
+/// A copy as Blood text, for the few places that need one.
+pub fn Str.to_str(s: Str) -> str needs { Go } { std.text.from_utf8_lossy(bytes(s.addr(), s.v & STR_MAX)) }

@@ -16,14 +16,17 @@ Names stay as in Go, so upstream code and ours can be searched side by side.
 
 ## Heap
 
-- One range of 32 GiB at the fixed address `rt.BASE`. An **address** is a `u64` byte offset from `BASE`. A **handle** is
-  a `u32`: the address divided by 8. Every object starts at a multiple of 8.
+- One range of 32 GiB at a fixed place, `rt.base()`: `0x40000000` on Linux, where it fits in the instruction itself, and
+  `0x100000000000` on macOS and Windows, which keep the low 4 GiB for themselves. An **address** is a `u64` byte offset
+  from there. A **handle** is a `u32`: the address divided by 8. Every object starts at a multiple of 8.
 - The first 64 KiB are zero and read-only. So handle 0 is nil, reading through nil gives zeros, and writing through nil
   stops the program.
 - New memory is always zero. `rt.zero<T>()` is the zero value of any type.
 - Each thread allocates by moving a pointer in its own chunk. Nothing is freed one by one.
-- Generated functions say `needs { rt.Go }`. It bundles `std.Unsafe` with `rt.Thread`, the address of the thread's block.
-  It costs nothing at run time.
+- From 64 KiB to `rt.DATA` (256 KiB) the runtime keeps its own state. The constants start at `rt.DATA`, and the zeroed
+  global variables follow at the next multiple of 8.
+- Generated functions say `needs { rt.Go }`. It bundles `std.Unsafe` and `rt.C` with `rt.Thread`, the handle of the
+  thread's block, which is one hidden argument.
 - Generated and runtime functions use `@overflow(wrap)`, because Go's integers wrap.
 
 ## Types
@@ -34,18 +37,19 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 |---|---|---|
 | `bool`, `intN`, `uintN`, `floatN` | the same | the same |
 | `int`, `uint`, `uintptr` | `i64`, `u64`, `u64` | 8, 8 |
-| `string` | `rt.Str { v: u64 }`: address in the low 36 bits, length in the high 28 | 8, 8 |
+| `string` | `rt.Str { v: u64 }`: address in the high 36 bits, length in the low 28, so each takes one instruction | 8, 8 |
 | `[]T` | `rt.Slice<T> { off: u64, len: u32, cap: u32 }`: address of the first element. `off == 0` is nil | 16, 8 |
 | `*T`, T a named struct | `TPtr { h: u32 }`, one type for each struct | 4, 4 |
 | `*T`, any other T | `rt.Ptr<T> { h: u32 }` | 4, 4 |
 | `map[K]V` | `rt.Map<K, V> { h: u32 }` | 4, 4 |
 | `func(..) ..` | `rt.Func { id: u32, env: u32 }`. `id == 0` is nil | 8, 4 |
-| any interface | `rt.Iface { t: u32, _p: u32, d: u64 }`. `t == 0` is nil | 16, 8 |
+| any interface | `rt.Iface { t: u32, k: u32, d: u64 }`. `t == 0` is nil | 16, 8 |
 | `chan T` | `rt.Chan<T> { h: u32 }` | 4, 4 |
 | `[N]T` | `[T; N]` | as in C |
 
 - **Interfaces:** `t` is the number of the dynamic type. `d` holds the value if it fits in 8 bytes (handles, numbers,
-  strings), else the handle of a copy. Methods are called through generated functions that `match` on `t`.
+  strings), else the handle of a copy. `k` says which: 0 plain bits, 1 a string, 2 the bits of an `f64`, 3 a copy.
+  Methods are called through generated functions that `match` on `t`.
 - **Functions:** `id` is the number of a function in the program, `env` the handle of its captured variables. For each
   signature the translator writes one function that calls by `match` on `id`.
 - **Generics:** one copy of a function or type for each set of types.
@@ -55,29 +59,51 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 
 ## Runtime interface
 
-`addr` is an address, `h` a handle. All need `rt.Go` unless they only compute.
+`addr` is an address, `h` a handle. All need `rt.Go` unless they only compute. Every type's default value is Go's zero
+value: `rt.Slice<T> {}`.
+
+A program starts like this. Its package says `Dep { name: "rt", allow_ffi: true }` and `ffi: Ffi {}`.
 
 ```
-load<T>(addr) -> T            store<T>(addr, v)           zero<T>() -> T
-alloc(bytes) -> h             copy_mem(dst, src, bytes)   panic(msg: Str)        exit(code: i64)
-Ptr.new<T>(v) -> Ptr<T>       p.get()   p.set(v)
+provide { std.Unsafe, rt.C } {
+    let t = rt.boot(CONSTANTS, GLOBAL_BYTES)
+    provide { rt.Thread.Live(t) } { go_main(); rt.exit(0) }     // exit writes out what print holds back
+}
+```
 
-Str:   s.len() -> i64   s.at(i) -> u8   s.sub(from, to) -> Str   s.concat(t) -> Str   ==   s.cmp(t) -> i64
+```
+load<T>(addr) -> T            store<T>(addr, v)           zero<T>() -> T        load, store: aligned for T
+alloc(bytes) -> h             copy_mem(dst, src, bytes)   addr(h) -> addr       handle(addr) -> h
+load_u32, load_u64, store_u32, store_u64 (addr): any alignment
+panic(msg: Str)               exit(code: i64)             print(fd, s: Str)     flush()
+index(i, n) -> u64            the index, or Go's panic
+shl(x, n)   shr(x, n)   div(a, b)   rem(a, b)             min_i64(a, b), max_f64, min_Str...
+Ptr.new<T>(v) -> Ptr<T>       p.get()   p.set(v)   p.addr()   p.is_nil()
+
+Str:   s.len() -> i64   s.at(i) -> u8   s.sub(from, to)   s.from(from)   s.concat(t)   concat3(a, b, c)
+       concat_all(parts)   s.eq(t) -> bool   s.cmp(t) -> i64   s.addr()   s.is_empty()
        Str.lit(addr, len)  (a constant)   s.bytes() -> Slice<u8> (copy)   Str.from_bytes(b) (copy)
        Str.from_rune(r: i32)   s.rune_at(i) -> (i32, i64) (rune and its width)   Str.unsafe_of(b) (no copy)
-Slice: s.len()   s.cap()   s.at(i) -> T   s.set(i, v)   s.addr(i)   s.sub(from, to)   s.sub3(from, to, max)
-       s.push(v) -> Slice<T>   s.push_all(t) -> Slice<T>   Slice.make<T>(len, cap)   Slice.copy(dst, src) -> i64
-       s.is_nil()
-Map:   Map.make<K, V>(hint)   m.get(k) -> V   m.get2(k) -> (V, bool)   m.set(k, v)   m.delete(k)   m.len()   m.clear()
+       s.unsafe_bytes() (no copy)   s.runes()   Str.from_runes(r)   Str.of(a Blood str)   s.to_str()
+Slice: s.len()   s.cap()   s.at(i) -> T   s.set(i, v)   s.addr(i)   s.sub(from, to)   s.from(from)
+       s.sub3(from, to, max)   s.push(v) -> Slice<T>   s.push_all(t) -> Slice<T>   push_str(b, s)
+       Slice.make<T>(len, cap)   slice_of<T>([a, b, c])   Slice.copy_from(dst, src) -> i64   copy_str(dst, s)
+       s.clear()   s.is_nil()
+Map:   Map.make<K, V>(hint)   m.get(k) -> V   m.get2(k) -> (V, bool)   m.has(k)   m.set(k, v)   m.delete(k)
+       m.len()   m.clear()   m.is_nil()   m.place(k) -> addr (of the value, added if missing: `m[k] += 1` looks up once)
        iteration: m.first() -> i64   m.next(i) -> i64   (-1 ends)   m.key_at(i)   m.value_at(i)
-       K implements rt.Key { hash(k) -> u64, same(a, b) -> bool }
-Iface: i.is_nil()   ==  (the translator writes the comparison of values that are not plain bits)
+       K implements rt.Key { parts(k) -> u64, part(k, i) -> Part }
+Iface: i.is_nil()   iface_eq(a, b) (kinds 0 to 2; the translator compares copies)
 ```
 
+- **Strings compare with `s.eq(t)`.** A trait function in Blood may not need `Unsafe`, so `==` cannot read the heap: on a
+  `Str` it does not compile. For the same reason a map key does not hash itself. It lists its parts, and the map hashes
+  and compares those: `Part.of_bits(u64)`, `Part.of_str(s)`, `Part.of_f64(x)`. A struct key returns one part for each field.
+- `s.addr(i)` of a slice is only good until the next `push`, as in Go.
 - Go panics on a bad index. So do `at`, `set` and `sub`: `rt.CHECK` turns the checks off for a release.
 - A map walks in the order of insertion. Entries may be added or deleted during a walk, as Go allows.
 - `push` grows as Go does (double up to 256, then by a quarter), and extends in place when the slice ends at the thread's
-  allocation pointer.
+  allocation pointer and `push` itself made it. A slice from `make`, a literal or `s[:n:n]` always moves, as in Go.
 
 ## Statements
 
@@ -90,6 +116,7 @@ Iface: i.is_nil()   ==  (the translator writes the comparison of values that are
 | `defer` | `defer`. If it sits in a nested block: a flag, and one `defer` at the top |
 | `a, b = b, a` | through temporaries |
 | shift by a variable | `rt.shl`, `rt.shr`: Go gives 0 for a large count |
+| `a / b`, `a % b` | `rt.div`, `rt.rem`, unless `b` is a constant: Go panics on 0, and the lowest number / -1 is itself |
 | `panic(..)` at the end of a function | `rt.panic(..)`, then a zero value is returned |
 | `x op= y` on a field | one load, one store |
 | `for x := range f` | the loop body becomes a function |

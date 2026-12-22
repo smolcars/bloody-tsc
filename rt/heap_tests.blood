@@ -1,0 +1,97 @@
+namespace rt
+
+@overflow(wrap)
+priv fn check_heap() needs { Go, std.test.Asserts } {
+    assert load<u64>(0) == 0 && load<u64>(NIL_BYTES - 8) == 0
+    assert load<u8>(DATA) == 'h' && load<u8>(DATA + 4) == 'o' && load<u64>(DATA + 8) == 0
+    assert is_static(DATA) && is_static(DATA + 107) && !is_static(DATA + 108)
+
+    let a = alloc(1)
+    let b = alloc(16)
+    let c = alloc(0)
+    let d = alloc(8)
+    assert b == a + 1 && c == b + 2 && d == c
+    store<u64>(addr(d), 7)
+    assert load<u64>(addr(d)) == 7 && load<u64>(addr(b) + 8) == 0
+
+    // Large objects do not use up the thread's chunk.
+    let big = alloc(5000000)
+    assert load<u8>(addr(big) + 4999999) == 0
+    store<u8>(addr(big) + 4999999, 1)
+    assert alloc(8) == d + 1
+
+    // Many chunks: everything is zero and nothing overlaps.
+    let sum: u64 = 0
+    for i in 0u64..200000 {
+        let h = alloc(24)
+        if load<u64>(addr(h)) != 0 || load<u64>(addr(h) + 16) != 0 { sum += 1 }
+        store<u64>(addr(h), i + 1)
+        store<u64>(addr(h) + 16, i + 1)
+    }
+    assert sum == 0
+
+    let r = alloc_dirty(100)
+    recycle(r, 100)
+    assert alloc_dirty(120) == r && alloc_dirty(120) != r
+
+    assert handle(4096) == 512 && addr(512) == 4096
+    assert atomic_add_u32(addr(d), 3) == 10 && atomic_load_u64(addr(d)) == 10
+    assert atomic_cas_u64(addr(d), 10, 11) && !atomic_cas_u64(addr(d), 10, 12) && atomic_swap_u32(addr(d), 1) == 11
+    assert atomic_or_u32(addr(d), 6) == 1 && atomic_and_u32(addr(d), 3) == 7 && atomic_load_u32(addr(d)) == 3
+    atomic_store_u64(addr(d), 0xffff_ffff_ffff_ffff)
+    assert atomic_add_u64(addr(d), 2) == 1
+    let word = STATE + 0x200
+    lock(word)
+    assert load<u32>(word) == 1
+    unlock(word)
+    assert load<u32>(word) == 0
+}
+
+test "heap" {
+    provide { std.Unsafe, C } {
+        let t = boot("hello", 100)
+        provide { Thread.Live(t) } { check_heap() }
+    }
+}
+
+@repr(C)
+@derive(Copy)
+priv struct Pair { a: i32, b: Str }
+
+priv fn check_values() needs { Go, std.test.Asserts } {
+    let p = Ptr.new(5i64)
+    p.set(p.get() + 1)
+    assert p.get() == 6 && !p.is_nil() && Ptr.nil<i64>().is_nil() && Ptr.nil<i64>().get() == 0
+    assert p == p && Ptr.new(6i64) != p
+    let z = zero<Pair>()
+    assert z.a == 0 && z.b.len() == 0
+
+    assert shl(1i64, 63) == std.i64.MIN && shl(1i64, 64) == 0 && shl(1u8, 7) == 128 && shl(3u8, 8) == 0
+    assert shr(-8i64, 1) == -4 && shr(-8i64, 100) == -1 && shr(8i32, 32) == 0 && shr(0x80000000u32, 31) == 1 && shr(1u32, 32) == 0
+    assert shr(-1i8, 200) == -1 && shl(1u32, 0xffff_ffff_ffff_ffff) == 0
+    assert div(std.i64.MIN, -1) == std.i64.MIN && rem(std.i64.MIN, -1) == 0 && div(-7i32, 2) == -3 && rem(-7i32, 2) == -1
+
+    let nan = std.f64.from_bits(0x7ff8_0000_0000_0001)
+    assert min_f64(1.0, 2.0) == 1.0 && max_f64(1.0, 2.0) == 2.0 && min_f64(nan, 1.0) != min_f64(1.0, nan)
+    assert min_f64(0.0, -0.0).to_bits() == 1u64 << 63 && max_f64(-0.0, 0.0).to_bits() == 0
+    assert min_i64(-1, 1) == -1 && max_u8(3, 200) == 200
+    assert min_Str(Str.of("b"), Str.of("a")).eq(Str.of("a")) && max_Str(Str.of("b"), Str.of("ab")).eq(Str.of("b"))
+
+    let a = Str.of("same")
+    let b = Str.of("same")
+    let ia = Iface { t: 1, k: KIND_STR, d: a.v }
+    let ib = Iface { t: 1, k: KIND_STR, d: b.v }
+    assert ia != ib && iface_eq(ia, ib) && hash_key(ia) == hash_key(ib) && same_key(ia, ib)
+    assert !iface_eq(ia, Iface { t: 2, k: KIND_STR, d: a.v }) && iface_eq(Iface {}, Iface.nil()) && Iface {}.is_nil()
+    let zero_f = Iface { t: 3, k: KIND_F64, d: 0 }
+    let minus = Iface { t: 3, k: KIND_F64, d: 1u64 << 63 }
+    let not_a = Iface { t: 3, k: KIND_F64, d: nan.to_bits() }
+    assert iface_eq(zero_f, minus) && !iface_eq(not_a, not_a) && same_key(zero_f, minus) && !same_key(not_a, not_a)
+}
+
+test "values" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 0)
+        provide { Thread.Live(t) } { check_values() }
+    }
+}

@@ -1,0 +1,369 @@
+/// Go's maps: a hash table that walks in the order of insertion.
+///
+/// The entries lie in a dense array, in the order they came. Up to 8 of them are found through one
+/// byte of their hash in the header. Larger maps have an index: a table of `u32` slots with linear
+/// probing, at most half full. A slot holds the number of the entry plus 1 in its low bits, and in
+/// all other bits the hash, so a lookup reads the wrong entry almost never.
+///
+/// A deleted entry stays in the array until the next time that it is rebuilt.
+namespace rt
+
+@repr(C)
+@derive(Copy, Eq)
+pub struct Map<K, V> { h: u32 = 0 }
+
+@repr(C)
+@derive(Copy)
+priv struct Header {
+    /// Entries that are alive.
+    count: u32
+    /// Entries in the array, with the deleted ones.
+    used: u32
+    cap: u32
+    /// The array of entries.
+    entries: u32
+    /// The table of slots, or 0 for a small map.
+    index: u32
+    /// The number of slots minus 1.
+    mask: u32
+    /// Small maps: a byte for each entry with 7 bits of its hash and the high bit set. 0 is a
+    /// deleted or missing entry.
+    tags: u64
+    /// Maps with an index: one bit for each entry that is deleted. 0 when there are none.
+    dead: u32
+    /// The array is moved without its deleted entries: how often that happened, and the list of
+    /// what was dropped (`Moved`), for loops that are under way.
+    moves: u32
+    moved: u32
+    _p: u32
+}
+
+@repr(C)
+@derive(Copy)
+priv struct Entry<K, V> { key: K, value: V }
+
+/// One rebuild that dropped entries: which ones, as bits.
+@repr(C)
+@derive(Copy)
+priv struct Moved { before: u32, dead: u32 }
+
+priv const SMALL: u32 = 8
+priv const LOW_BITS: u64 = 0x0101010101010101
+priv const HIGH_BITS: u64 = 0x8080808080808080
+priv const NONE: u32 = 0xffff_ffff
+
+@inline(always)
+@overflow(wrap)
+priv fn head<K, V>(m: Map<K, V>) -> Header needs { std.Unsafe } { load<Header>(m.h.to_u64() * 8) }
+
+@inline(always)
+@overflow(wrap)
+priv fn entry_addr<K, V>(entries: u32, i: u32) -> u64 { entries.to_u64() * 8 + i.to_u64() * std.mem.size_of<Entry<K, V>>() }
+
+@inline(always)
+@overflow(wrap)
+priv fn value_offset<K, V>() -> u64 {
+    let a = std.mem.align_of<V>()
+    (std.mem.size_of<K>() + a - 1) & ~(a - 1)
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn small_tag(h: u64) -> u64 { h >> 57 | 0x80 }
+
+/// The high bit of each byte of `tags` that is `tag`. Bytes above a match can be wrong, which is
+/// fine because the key is compared too.
+@inline(always)
+@overflow(wrap)
+priv fn tag_hits(tags: u64, tag: u64) -> u64 {
+    let x = tags ^ tag * LOW_BITS
+    x - LOW_BITS & ~x & HIGH_BITS
+}
+
+/// `make(map[K]V, hint)`
+@overflow(wrap)
+pub fn Map.make<K: Key + std.Copy, V: std.Copy>(hint: i64) -> Map<K, V> needs { Go } {
+    let m = Map<K, V> { h: alloc(std.mem.size_of<Header>()) }
+    if hint > 0 { rebuild(m, cap_for(hint.to_u64())) }
+    m
+}
+
+/// The capacity for `n` entries: 4, 8, or half of a power of two of slots.
+@overflow(wrap)
+priv fn cap_for(n: u64) -> u32 {
+    if n <= 4 { return 4 }
+    (1u64 << (64 - (n - 1).leading_zeros())).to_u32()
+}
+
+@inline(always)
+pub fn Map.nil<K, V>() -> Map<K, V> { Map<K, V> { h: 0 } }
+@inline(always)
+pub fn Map.is_nil<K, V>(m: Map<K, V>) -> bool { m.h == 0 }
+@inline(always)
+pub fn Map.len<K, V>(m: Map<K, V>) -> i64 needs { Go } { head(m).count.to_i64() }
+
+/// The number of the entry with this key, or `NONE`. A nil map reads as an empty small one.
+@inline(always)
+@overflow(wrap)
+priv fn find<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K, h: u64) -> u32 needs { Go } {
+    let entries = head(m).entries
+    let index = head(m).index
+    if index == 0 {
+        let hits = tag_hits(head(m).tags, small_tag(h))
+        while hits != 0 {
+            let i = (hits.trailing_zeros() >> 3).to_u32()
+            if same_key(load<K>(entry_addr<K, V>(entries, i)), k) { return i }
+            hits = hits & (hits - 1)
+        }
+        return NONE
+    }
+    let mask = head(m).mask
+    let h32 = (h >> 32).to_u32()
+    let at = h32 & mask
+    loop {
+        let slot = load<u32>(index.to_u64() * 8 + at.to_u64() * 4)
+        if slot == 0 { return NONE }
+        if (slot ^ h32) & ~mask == 0 {
+            let i = (slot & mask) - 1
+            if i != DELETED && same_key(load<K>(entry_addr<K, V>(entries, i)), k) { return i }
+        }
+        at = (at + 1) & mask
+    }
+    NONE
+}
+
+/// A deleted slot has 0 in the place of the entry's number, and is not 0 as a whole.
+priv const DELETED: u32 = 0xffff_ffff
+
+/// `m[k]`, or the zero value.
+@inline(never)
+@overflow(wrap)
+pub fn Map.get<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> V needs { Go } {
+    let i = find(m, k, hash_key(k))
+    if i == NONE { return zero<V>() }
+    load<V>(entry_addr<K, V>(head(m).entries, i) + value_offset<K, V>())
+}
+
+/// `v, ok := m[k]`
+@inline(never)
+@overflow(wrap)
+pub fn Map.get2<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> (V, bool) needs { Go } {
+    let i = find(m, k, hash_key(k))
+    if i == NONE { return (zero<V>(), false) }
+    (load<V>(entry_addr<K, V>(head(m).entries, i) + value_offset<K, V>()), true)
+}
+
+/// `_, ok := m[k]`
+@inline(never)
+pub fn Map.has<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> bool needs { Go } { find(m, k, hash_key(k)) != NONE }
+
+/// The address of the value of `k`, which is added as a zero value if it is missing. With it,
+/// `m[k] = append(m[k], v)` and `m[k] += v` hash once. The address is good until the next entry is
+/// added.
+@inline(never)
+@overflow(wrap)
+pub fn Map.place<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) -> u64 needs { Go } {
+    let h = hash_key(k)
+    let i = find(m, k, h)
+    if i == NONE { i = insert(m, k, h) }
+    entry_addr<K, V>(head(m).entries, i) + value_offset<K, V>()
+}
+
+/// `m[k] = v`
+@inline(always)
+pub fn Map.set<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K, move v: V) needs { Go } { store<V>(m.place(k), move v) }
+
+/// Adds an entry for a key that is not there yet, with a zero value.
+@overflow(wrap)
+priv fn insert<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K, h: u64) -> u32 needs { Go } {
+    if m.h == 0 { panic(Str.of("assignment to entry in nil map")) }
+    let hd = head(m)
+    if hd.used == hd.cap {
+        // With many deleted entries it is enough to drop them.
+        let cap = if hd.count.to_u64() * 4 > hd.cap.to_u64() * 3 || hd.cap == 0 { cap_for(hd.cap.to_u64() + 1) } else { hd.cap }
+        rebuild(m, cap)
+        hd = head(m)
+    }
+    let i = hd.used
+    let e = entry_addr<K, V>(hd.entries, i)
+    store<Entry<K, V>>(e, Entry<K, V> { key: k, value: zero<V>() })
+    if hd.index == 0 {
+        hd.tags = hd.tags | small_tag(h) << (i * 8)
+    } else {
+        add_slot(hd.index, hd.mask, h, i)
+    }
+    hd.used = i + 1
+    hd.count += 1
+    store<Header>(m.h.to_u64() * 8, hd)
+    i
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn add_slot(index: u32, mask: u32, h: u64, i: u32) needs { std.Unsafe } {
+    let h32 = (h >> 32).to_u32()
+    let at = h32 & mask
+    while load<u32>(index.to_u64() * 8 + at.to_u64() * 4) != 0 { at = (at + 1) & mask }
+    store<u32>(index.to_u64() * 8 + at.to_u64() * 4, h32 & ~mask | (i + 1))
+}
+
+/// Whether entry `i` was deleted.
+@inline(always)
+@overflow(wrap)
+priv fn is_dead(hd: Header, i: u32) -> bool needs { std.Unsafe } {
+    if hd.index == 0 { return hd.tags >> (i * 8) & 0xff == 0 }
+    hd.dead != 0 && dead_bit(hd.dead, i)
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn dead_bit(dead: u32, i: u32) -> bool needs { std.Unsafe } { load<u64>(dead.to_u64() * 8 + (i >> 6).to_u64() * 8) >> (i & 63) & 1 != 0 }
+
+/// Moves the entries that are alive to a new array, and makes the index for it.
+@overflow(wrap)
+priv fn rebuild<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, cap: u32) needs { Go } {
+    let old = head(m)
+    let size = std.mem.size_of<Entry<K, V>>()
+    let hd = Header { count: old.count, used: old.count, cap: cap, entries: alloc_dirty(cap.to_u64() * size), index: 0, mask: 0, tags: 0, dead: 0, moves: old.moves, moved: old.moved, _p: 0 }
+    if cap > SMALL {
+        let slots = cap.to_u64() * 2
+        hd.mask = (slots - 1).to_u32()
+        hd.index = alloc_dirty(slots * 4)
+        zero_mem(hd.index.to_u64() * 8, slots * 4)
+    }
+    if old.count == old.used {
+        copy_mem(hd.entries.to_u64() * 8, old.entries.to_u64() * 8, old.used.to_u64() * size)
+    } else {
+        // Loops that are under way need to know which entries are gone: see `next`.
+        hd.moves = old.moves + 1
+        hd.moved = Ptr.new(Moved { before: old.moved, dead: dead_bits(old) }).h
+        let to: u32 = 0
+        for i in 0u32..old.used {
+            if !is_dead(old, i) {
+                store<Entry<K, V>>(entry_addr<K, V>(hd.entries, to), load<Entry<K, V>>(entry_addr<K, V>(old.entries, i)))
+                to += 1
+            }
+        }
+    }
+    for i in 0u32..hd.used {
+        let h = hash_key(load<K>(entry_addr<K, V>(hd.entries, i)))
+        if cap > SMALL { add_slot(hd.index, hd.mask, h, i) } else { hd.tags = hd.tags | small_tag(h) << (i * 8) }
+    }
+    if old.cap != 0 { recycle(old.entries, old.cap.to_u64() * size) }
+    if old.index != 0 { recycle(old.index, (old.mask.to_u64() + 1) * 4) }
+    store<Header>(m.h.to_u64() * 8, hd)
+}
+
+/// The deleted entries as bits, also for a small map.
+@overflow(wrap)
+priv fn dead_bits(hd: Header) -> u32 needs { Go } {
+    if hd.index != 0 { return hd.dead }
+    let bits: u64 = 0
+    for i in 0u32..hd.used {
+        if is_dead(hd, i) { bits = bits | 1u64 << i }
+    }
+    Ptr.new(bits).h
+}
+
+/// `delete(m, k)`
+@inline(never)
+@overflow(wrap)
+pub fn Map.delete<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) needs { Go } {
+    let h = hash_key(k)
+    let i = find(m, k, h)
+    if i == NONE { return }
+    let hd = head(m)
+    hd.count -= 1
+    if hd.index == 0 {
+        hd.tags = hd.tags & ~(0xffu64 << (i * 8))
+        // An empty map starts again from the front.
+        if hd.count == 0 { hd.used = 0 }
+    } else {
+        if hd.dead == 0 { hd.dead = alloc((hd.cap.to_u64() + 63 >> 6) * 8) }
+        let word = hd.dead.to_u64() * 8 + (i >> 6).to_u64() * 8
+        store<u64>(word, load<u64>(word) | 1u64 << (i & 63))
+        let at = (h >> 32).to_u32() & hd.mask
+        while load<u32>(hd.index.to_u64() * 8 + at.to_u64() * 4) & hd.mask != i + 1 { at = (at + 1) & hd.mask }
+        // All hash bits stay set, so the slot is not empty. Its number is that of no entry.
+        store<u32>(hd.index.to_u64() * 8 + at.to_u64() * 4, ~hd.mask)
+    }
+    store<Header>(m.h.to_u64() * 8, hd)
+}
+
+/// `clear(m)`
+@overflow(wrap)
+pub fn Map.clear<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>) needs { Go } {
+    if head(m).used == 0 { return }
+    let hd = head(m)
+    hd.count = 0
+    hd.used = 0
+    hd.tags = 0
+    hd.dead = 0
+    if hd.index != 0 { zero_mem(hd.index.to_u64() * 8, (hd.mask.to_u64() + 1) * 4) }
+    store<Header>(m.h.to_u64() * 8, hd)
+}
+
+/// Starts a walk:
+///
+///     let i = m.first()
+///     while i >= 0 {
+///         let k = m.key_at(i)
+///         ..
+///         i = m.next(i)
+///     }
+///
+/// The loop may add and delete entries. Read the key and the value before it does. `i` is the number
+/// of the entry, with `moves` in the high half.
+@inline(always)
+pub fn Map.first<K, V>(m: Map<K, V>) -> i64 needs { Go } { walk(m.h, 0) }
+
+/// The entry after `i`, or -1.
+@inline(always)
+@overflow(wrap)
+pub fn Map.next<K, V>(m: Map<K, V>, i: i64) -> i64 needs { Go } {
+    let from = i.to_u32() + 1
+    if (i >> 32).to_u32() != head(m).moves { from = moved_to(m.h, i) }
+    walk(m.h, from)
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn walk(h: u32, from: u32) -> i64 needs { Go } {
+    let hd = load<Header>(h.to_u64() * 8)
+    let i = from
+    while i < hd.used {
+        if hd.count == hd.used || !is_dead(hd, i) { return hd.moves.to_i64() << 32 | i.to_i64() }
+        i += 1
+    }
+    -1
+}
+
+/// Where the walk goes on after rebuilds: each of them moved the next entry down by the number of
+/// deleted entries before it.
+@cold
+@overflow(wrap)
+priv fn moved_to(h: u32, i: i64) -> u32 needs { Go } {
+    let hd = load<Header>(h.to_u64() * 8)
+    let from = i.to_u32() + 1
+    // The list starts with the latest rebuild, but the first one after `i` comes first.
+    let step = (i >> 32).to_u32()
+    while step != hd.moves {
+        let node = hd.moved
+        for _ in 0u32..hd.moves - step - 1 { node = load<Moved>(node.to_u64() * 8).before }
+        let dead = load<Moved>(node.to_u64() * 8).dead.to_u64() * 8
+        let gone: u32 = 0
+        for w in 0u32..from >> 6 { gone += load<u64>(dead + w.to_u64() * 8).popcount().to_u32() }
+        if from & 63 != 0 { gone += (load<u64>(dead + (from >> 6).to_u64() * 8) & (1u64 << (from & 63)) - 1).popcount().to_u32() }
+        from -= gone
+        step += 1
+    }
+    from
+}
+
+@inline(always)
+pub fn Map.key_at<K: std.Copy, V: std.Copy>(m: Map<K, V>, i: i64) -> K needs { Go } { load<K>(entry_addr<K, V>(head(m).entries, i.to_u32())) }
+@inline(always)
+@overflow(wrap)
+pub fn Map.value_at<K: std.Copy, V: std.Copy>(m: Map<K, V>, i: i64) -> V needs { Go } {
+    load<V>(entry_addr<K, V>(head(m).entries, i.to_u32()) + value_offset<K, V>())
+}
