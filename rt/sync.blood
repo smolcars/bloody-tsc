@@ -1,0 +1,157 @@
+/// The locks of Go's `sync`. All of them are a few words in the heap that start as 0. A goroutine
+/// that has to wait sleeps, and lets another one run (`rest`).
+namespace rt
+
+/// sync.Mutex is one word: 0 is free, 1 is held, 2 is held while others may wait.
+@inline(always)
+pub fn mutex_lock(addr: u64) needs { Go } {
+    if !atomic_cas_u32(addr, 0, 1) { mutex_slow(addr) }
+}
+
+@cold
+priv fn mutex_slow(addr: u64) needs { Go } {
+    if spin(addr) { return }
+    leave()
+    while atomic_swap_u32(addr, 2) != 0 { wait(addr, 2) }
+    enter()
+}
+
+pub fn mutex_try(addr: u64) -> bool needs { Go } { atomic_cas_u32(addr, 0, 1) }
+
+@inline(always)
+pub fn mutex_unlock(addr: u64) needs { Go } {
+    let old = atomic_swap_u32(addr, 0)
+    if old != 1 { mutex_wake(addr, old) }
+}
+
+@cold
+priv fn mutex_wake(addr: u64, old: u32) needs { Go } {
+    if old == 0 { fatal_error("sync: unlock of unlocked mutex") }
+    wake(addr, false)
+}
+
+/// Go's fatal errors end the program at once: `recover` cannot stop them.
+@cold
+priv fn fatal_error(text: str) needs { Go } {
+    flush()
+    fatal("fatal error: $text\n")
+}
+
+/// sync.RWMutex is one word: the number of readers, and these two bits.
+priv const WRITING: u32 = 0x8000_0000
+/// Somebody waits. New readers then wait too, so a writer gets its turn.
+priv const WAITING: u32 = 0x4000_0000
+
+@inline(always)
+@overflow(wrap)
+pub fn rw_read_lock(addr: u64) needs { Go } {
+    let s = atomic_load_u32(addr)
+    if s >= WAITING || !atomic_cas_u32(addr, s, s + 1) { read_slow(addr) }
+}
+
+@cold
+@overflow(wrap)
+priv fn read_slow(addr: u64) needs { Go } {
+    let tries: u64 = 0
+    while true {
+        let s = atomic_load_u32(addr)
+        if s < WAITING {
+            if atomic_cas_u32(addr, s, s + 1) { return }
+        } else {
+            tries += 1
+            if tries > 100 && (s & WAITING != 0 || atomic_cas_u32(addr, s, s | WAITING)) { rest(addr, s | WAITING) }
+        }
+    }
+}
+
+pub fn rw_try_read(addr: u64) -> bool needs { Go } {
+    while true {
+        let s = atomic_load_u32(addr)
+        if s >= WAITING { return false }
+        if atomic_cas_u32(addr, s, s + 1) { return true }
+    }
+    false
+}
+
+@inline(always)
+@overflow(wrap)
+pub fn rw_read_unlock(addr: u64) needs { Go } {
+    let s = atomic_add_u32(addr, 0xffff_ffff)
+    if s >= WAITING { read_done(addr, s) }
+}
+
+@cold
+priv fn read_done(addr: u64, s: u32) needs { Go } {
+    if s & WRITING != 0 { fatal_error("sync: RUnlock of unlocked RWMutex") }
+    // The last reader wakes everybody. They look at the word again.
+    if s == WAITING && atomic_cas_u32(addr, WAITING, 0) { wake(addr, true) }
+}
+
+@inline(always)
+pub fn rw_lock(addr: u64) needs { Go } {
+    if !atomic_cas_u32(addr, 0, WRITING) { write_slow(addr) }
+}
+
+@cold
+@overflow(wrap)
+priv fn write_slow(addr: u64) needs { Go } {
+    let tries: u64 = 0
+    while true {
+        let s = atomic_load_u32(addr)
+        if s & ~WAITING == 0 {
+            if atomic_cas_u32(addr, s, s | WRITING) { return }
+        } else {
+            tries += 1
+            if tries > 100 && (s & WAITING != 0 || atomic_cas_u32(addr, s, s | WAITING)) { rest(addr, s | WAITING) }
+        }
+    }
+}
+
+pub fn rw_try_lock(addr: u64) -> bool needs { Go } { atomic_cas_u32(addr, 0, WRITING) }
+
+@inline(always)
+pub fn rw_unlock(addr: u64) needs { Go } {
+    let s = atomic_swap_u32(addr, 0)
+    if s != WRITING { write_done(addr, s) }
+}
+
+@cold
+priv fn write_done(addr: u64, s: u32) needs { Go } {
+    if s & WRITING == 0 { fatal_error("sync: Unlock of unlocked RWMutex") }
+    wake(addr, true)
+}
+
+/// sync.WaitGroup is two words: the counter, and how many wait for it.
+@overflow(wrap)
+pub fn group_add(addr: u64, n: i64) needs { Go } {
+    let now = atomic_add_u32(addr, n.to_u32())
+    if now >= 0x8000_0000 { panic(Str.of("sync: negative WaitGroup counter")) }
+    if now == 0 && atomic_load_u32(addr + 4) != 0 { wake(addr, true) }
+}
+
+@overflow(wrap)
+pub fn group_wait(addr: u64) needs { Go } {
+    if atomic_load_u32(addr) == 0 { return }
+    let _ = atomic_add_u32(addr + 4, 1)
+    leave()
+    while true {
+        let n = atomic_load_u32(addr)
+        if n == 0 { break }
+        wait(addr, n)
+    }
+    enter()
+    let _ = atomic_add_u32(addr + 4, 0xffff_ffff)
+}
+
+/// sync.Cond has one word of its own, which counts the signals. The caller reads it with
+/// `atomic_load_u32` before it unlocks the mutex, and locks that again after the wait.
+pub fn cond_wait(addr: u64, seen: u32) needs { Go } {
+    leave()
+    while atomic_load_u32(addr) == seen { wait(addr, seen) }
+    enter()
+}
+
+pub fn cond_signal(addr: u64, all: bool) needs { Go } {
+    let _ = atomic_add_u32(addr, 1)
+    wake(addr, all)
+}

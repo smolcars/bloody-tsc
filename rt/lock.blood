@@ -2,14 +2,28 @@
 namespace rt
 
 /// Sleeps while the word is `expected`, until `wake`. It can also return early, so callers check again.
+@inline(always)
+pub fn wait(addr: u64, expected: u32) needs { Early } { wait_for(addr, expected, 0) }
+
+/// The same, but not longer than `ns` nanoseconds. 0 is forever.
 @overflow(wrap)
-pub fn wait(addr: u64, expected: u32) needs { Early } {
+pub fn wait_for(addr: u64, expected: u32, ns: u64) needs { Early } {
     if std.os.target() is .Linux {
-        // SYS_futex on x86-64; FUTEX_WAIT | FUTEX_PRIVATE_FLAG
-        let _ = C.futex(202, base() + addr, 128, expected, 0, 0, 0)
+        // FUTEX_WAIT | FUTEX_PRIVATE_FLAG
+        let time: [u64; 2] = [ns / 1000000000, ns % 1000000000]
+        if ns == 0 {
+            let _ = C.futex(load<u32>(ST_FUTEX).to_i64(), base() + addr, 128, expected, 0, 0, 0)
+        } else {
+            let _ = C.futex_for(load<u32>(ST_FUTEX).to_i64(), base() + addr, 128, expected, time, 0, 0)
+        }
     } else if std.os.target() is .MacOs {
-        // UL_COMPARE_AND_WAIT | ULF_NO_ERRNO
-        let _ = C.ulock_wait(0x1000001, base() + addr, expected.to_u64(), 0)
+        // UL_COMPARE_AND_WAIT | ULF_NO_ERRNO. The longest time is over an hour; then the caller asks again.
+        let us = if ns == 0 { 0 } else if ns > 4000000000000 { 4000000000 } else { ns / 1000 + 1 }
+        let _ = C.ulock_wait(0x1000001, base() + addr, expected.to_u64(), us.to_u32())
+    } else if std.os.target() is .Windows {
+        let ms = if ns == 0 { 0xffff_ffff } else if ns > 4000000000000000 { 4000000000 } else { (ns + 999999) / 1000000 }
+        let want: [u32; 1] = [expected]
+        let _ = C.wait_on_address(base() + addr, want, 4, ms.to_u32())
     }
 }
 
@@ -17,14 +31,17 @@ pub fn wait(addr: u64, expected: u32) needs { Early } {
 @overflow(wrap)
 pub fn wake(addr: u64, all: bool) needs { Early } {
     if std.os.target() is .Linux {
-        let _ = C.futex(202, base() + addr, 129, if all { 0x7fff_ffff } else { 1 }, 0, 0, 0)
+        let _ = C.futex(load<u32>(ST_FUTEX).to_i64(), base() + addr, 129, if all { 0x7fff_ffff } else { 1 }, 0, 0, 0)
     } else if std.os.target() is .MacOs {
         // ULF_WAKE_ALL is 0x100
         let _ = C.ulock_wake(if all { 0x1000101 } else { 0x1000001 }, base() + addr, 0)
+    } else if std.os.target() is .Windows {
+        if all { C.wake_all(base() + addr) } else { C.wake_one(base() + addr) }
     }
 }
 
-/// A lock is a `u32`: 0 is free, 1 is held, 2 is held while others may wait.
+/// A lock is a `u32`: 0 is free, 1 is held, 2 is held while others may wait. This one is for the
+/// runtime's own short critical sections. Go's `sync.Mutex` is in sync.blood.
 @inline(always)
 pub fn lock(addr: u64) needs { Early } {
     if !atomic_cas_u32(addr, 0, 1) { lock_slow(addr) }
@@ -32,11 +49,17 @@ pub fn lock(addr: u64) needs { Early } {
 
 @cold
 priv fn lock_slow(addr: u64) needs { Early } {
-    // Most locks are held for a few instructions, so look a few times before going to sleep.
-    for _ in 0u64..100 {
-        if atomic_load_u32(addr) == 0 && atomic_cas_u32(addr, 0, 1) { return }
-    }
+    if spin(addr) { return }
     while atomic_swap_u32(addr, 2) != 0 { wait(addr, 2) }
+}
+
+/// Most locks are held for a few instructions, so look a few times before going to sleep.
+@inline(always)
+priv fn spin(addr: u64) -> bool needs { Early } {
+    for _ in 0u64..100 {
+        if atomic_load_u32(addr) == 0 && atomic_cas_u32(addr, 0, 1) { return true }
+    }
+    false
 }
 
 @inline(always)

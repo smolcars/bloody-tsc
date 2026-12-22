@@ -48,11 +48,11 @@ priv fn flush_locked(fd: i32) needs { Go } {
 
 /// Writes everything, or gives up on an error: there is nobody left to tell.
 @overflow(wrap)
-priv fn write_all(fd: i32, data: [u8]) needs { C } {
+priv fn write_all(fd: i32, data: [u8]) needs { Early } {
     let at: u64 = 0
     let failures: u64 = 0
     while at < data.len() {
-        let n = C.write(fd, data[at..])
+        let n = write_some(fd, data[at..])
         if n > 0 {
             at += n.to_u64()
             failures = 0
@@ -62,6 +62,19 @@ priv fn write_all(fd: i32, data: [u8]) needs { C } {
             if failures > 100 { return }
         }
     }
+}
+
+/// Returns how many bytes were written, or a number below 1.
+@overflow(wrap)
+priv fn write_some(fd: i32, data: [u8]) -> i64 needs { Early } {
+    if std.os.target() is .Windows {
+        let done: [u32; 1] = [0]
+        // STD_OUTPUT_HANDLE is -11, STD_ERROR_HANDLE -12
+        return if C.write_file(C.std_handle(-10 - fd), data, data.len().to_u32(), mut done, 0) != 0 { done[0].to_i64() } else { 0 }
+    } else {
+        return C.write(fd, data)
+    }
+    0
 }
 
 /// `os.Exit`.
@@ -114,7 +127,7 @@ priv fn slice_message(from: i64, to: i64, limit: i64, what: str) -> Str needs { 
 
 /// Ends the program when there is no heap to work with.
 @cold
-priv fn fatal(text: str) needs { C } {
+priv fn fatal(text: str) needs { Early } {
     write_all(2, text)
     C.exit_now(2)
 }

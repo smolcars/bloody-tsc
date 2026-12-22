@@ -33,6 +33,12 @@ pub const ST_ATOMICS: u64 = 0x10010
 pub const ST_THREADS: u64 = 0x10080
 /// The end of the program's constants and global variables.
 priv const ST_DATA_END: u64 = 0x10088
+/// How many processors there are, and Linux's number of the futex call (`u32` each).
+pub const ST_PROCESSORS: u64 = 0x10090
+priv const ST_FUTEX: u64 = 0x10094
+/// The state of the scheduler, see thread.blood, and the lock of all channels.
+priv const ST_SCHED: u64 = 0x10200
+priv const ST_CHAN: u64 = 0x10240
 /// The state of the output buffers: see output.blood.
 pub const ST_OUT: u64 = 0x10100
 pub const ST_OUT_BUFFER: u64 = 0x20000
@@ -48,6 +54,12 @@ pub const TB_GROWN: u64 = 40
 pub const TB_PAIR: u64 = 16
 /// The number of the thread. The main thread is 1.
 pub const TB_ID: u64 = 32
+/// What the thread sleeps on (see `Sched`), and the next one in the list of idle threads.
+priv const TB_PARK: u64 = 48
+priv const TB_IDLE: u64 = 52
+/// Channel operations: the one that another thread completed, and those that are waited for.
+priv const TB_MATCH: u64 = 56
+priv const TB_PENDING: u64 = 60
 /// Scratch space for number formatting and small C structs.
 pub const TB_TEMP: u64 = 64
 pub const TB_TEMP_BYTES: u64 = 512
@@ -57,6 +69,11 @@ priv const TB_BYTES: u64 = 1024
 
 /// A thread takes this much from the shared heap at a time.
 priv const CHUNK: u64 = 0x100000
+/// Whether to ask Linux for pages of 2 MiB. They make fresh memory five times cheaper for one thread
+/// (55 instead of 280 ms for 1 GiB), but 24 threads that allocate at once are up to four times
+/// slower, because the kernel then has to make room for such pages. So this is off until the real
+/// compiler shows that it pays.
+priv const HUGE_PAGES: bool = false
 /// The size of a huge page.
 priv const HUGE: u64 = 0x200000
 /// Objects of this size or more come straight from the shared heap.
@@ -128,6 +145,7 @@ priv fn take(bytes: u64) -> u32 needs { Early } {
     let units: u64 = (bytes + 7) >> 3
     let at = atomic_add_u64(ST_NEXT, units) - units
     if bytes > HEAP_BYTES || at + units > (HEAP_BYTES - HEAP_SLACK) >> 3 { fatal("fatal error: out of memory\n") }
+    if std.os.target() is .Windows { commit(at * 8, units * 8, 4) }
     at.to_u32()
 }
 
@@ -179,11 +197,13 @@ priv fn size_class(bytes: u64) -> u64 { 64 - ((bytes - 1) | 7).leading_zeros() }
 @overflow(wrap)
 pub fn boot(constants: [u8], zeroed: u64) -> u32 needs { Early } {
     reserve()
+    if std.os.target() is .Windows { commit(STATE, DATA + constants.len() + zeroed, 4) }
     let end = DATA + ((constants.len() + 7) & ~7u64) + zeroed
     store<u64>(ST_NEXT, (end + 7) >> 3)
     store<u64>(ST_DATA_END, end)
     atomics_boot()
     copy_in(DATA, constants)
+    threads_boot()
     thread_block()
 }
 
@@ -210,10 +230,26 @@ priv fn reserve() needs { Early } {
         // MAP_PRIVATE | MAP_ANON | MAP_NORESERVE. Without MAP_FIXED the address is a wish, which
         // the kernel grants when the range is free.
         got = C.mmap(base(), HEAP_BYTES, 3, 0x1042, -1, 0)
+    } else if std.os.target() is .Windows {
+        // MEM_RESERVE, PAGE_READWRITE. `commit` makes the parts usable that are handed out.
+        got = C.virtual_alloc(base(), HEAP_BYTES, 0x2000, 4)
     }
     if got != base() { fatal("fatal error: cannot reserve the heap's address range\n") }
-    // Pages of 2 MiB make fresh memory about five times cheaper and later reads a little. The first
-    // 2 MiB stay as they are, so that a small program stays small. A refusal does no harm.
-    if std.os.target() is .Linux { let _ = C.madvise(base() + HUGE, HEAP_BYTES - HUGE, 14) }
-    if !(std.os.target() is .Windows) && C.mprotect(base(), NIL_BYTES, 1) != 0 { fatal("fatal error: mprotect failed\n") }
+    if std.os.target() is .Windows {
+        // PAGE_READONLY
+        commit(0, 1, 2)
+        return
+    }
+    if std.os.target() is .Linux && HUGE_PAGES { let _ = C.madvise(base() + HUGE, HEAP_BYTES - HUGE, 14) }
+    if C.mprotect(base(), NIL_BYTES, 1) != 0 { fatal("fatal error: mprotect failed\n") }
+}
+
+/// Windows gives memory only on request. Reads may go a little past the end (see bytes.blood).
+@overflow(wrap)
+priv fn commit(addr: u64, bytes: u64, protect: u32) needs { Early } {
+    if std.os.target() is .Windows {
+        let slack: u64 = if protect == 4 { 64 } else { 0 }
+        // MEM_COMMIT
+        if C.virtual_alloc(base() + addr, bytes + slack, 0x1000, protect) == 0 { fatal("fatal error: out of memory\n") }
+    }
 }

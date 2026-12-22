@@ -1,6 +1,5 @@
-/// The C functions the runtime calls, and the raw access to memory that the rest is built on.
+/// The C functions the runtime calls. Addresses are plain numbers here, not heap addresses.
 namespace rt
-
 
 /// `memmove` and `memset` are declared with C's exact types, so LLVM knows what they do and
 /// replaces calls of a small constant size with plain loads and stores.
@@ -8,18 +7,76 @@ pub extern service C {
     fn memmove(dst: std.ffi.MutPtr<u8>, src: std.ffi.Ptr<u8>, n: u64) -> std.ffi.MutPtr<u8> = "memmove";
     fn memmove_in(dst: std.ffi.MutPtr<u8>, src: [u8]) -> std.ffi.MutPtr<u8> = "memmove";
     fn memset(dst: std.ffi.MutPtr<u8>, byte: i32, n: u64) -> std.ffi.MutPtr<u8> = "memset";
-    fn write(fd: i32, data: [u8]) -> i64 = "write";
     fn exit_now(code: i32) = "_exit";
+
+    /// The generated program: calls the Go function value `id`, `env`, or runs `main` when `id` is 0.
+    /// `block` is the block of the calling thread, for `Thread.Live`.
+    fn call_func0(id: u32, env: u32, block: u32) = "rt_call_func0";
+    // Blood keeps a `@c_fn` function only if something asks for its address like this.
+    @c_symbol("rt_call_func0")
+    fn call_func0_address() -> std.ffi.CFn<u64>;
+    @c_symbol("rt_thread_main")
+    fn thread_main() -> std.ffi.CFn<u64>;
+
+    @target(os: "linux", os: "macos")
+    fn write(fd: i32, data: [u8]) -> i64 = "write";
     @target(os: "linux", os: "macos")
     fn mmap(addr: u64, len: u64, prot: i32, flags: i32, fd: i32, off: i64) -> u64 = "mmap";
     @target(os: "linux", os: "macos")
     fn mprotect(addr: u64, len: u64, prot: i32) -> i32 = "mprotect";
+    @target(os: "linux", os: "macos")
+    fn attr_init(attr: u64) -> i32 = "pthread_attr_init";
+    @target(os: "macos")
+    fn attr_stack(attr: u64, bytes: u64) -> i32 = "pthread_attr_setstacksize";
+    @target(os: "linux")
+    fn attr_stack_at(attr: u64, at: u64, bytes: u64) -> i32 = "pthread_attr_setstack";
+    @target(os: "linux", os: "macos")
+    fn attr_detached(attr: u64, detached: i32) -> i32 = "pthread_attr_setdetachstate";
+    @target(os: "linux", os: "macos")
+    fn attr_destroy(attr: u64) -> i32 = "pthread_attr_destroy";
+    @target(os: "linux", os: "macos")
+    fn thread_create(id: u64, attr: u64, start: std.ffi.CFn<u64>, arg: u64) -> i32 = "pthread_create";
+    @target(os: "linux", os: "macos")
+    fn clock(which: i32, @ptr mut time: [i64]) -> i32 = "clock_gettime";
+    @target(os: "linux", os: "macos")
+    fn sysconf(name: i32) -> i64 = "sysconf";
+
     @target(os: "linux")
     fn madvise(addr: u64, len: u64, advice: i32) -> i32 = "madvise";
     @target(os: "linux")
     fn futex(number: i64, ...addr: u64, op: i32, val: u32, timeout: u64, addr2: u64, val3: u32) -> i64 = "syscall";
+    @target(os: "linux")
+    fn futex_for(number: i64, ...addr: u64, op: i32, val: u32, @ptr timeout: [u64], addr2: u64, val3: u32) -> i64 = "syscall";
+    @target(os: "linux")
+    fn affinity(pid: i32, bytes: u64, @ptr mut mask: [u64]) -> i32 = "sched_getaffinity";
+
     @target(os: "macos")
     fn ulock_wait(op: u32, addr: u64, val: u64, timeout_us: u32) -> i32 = "__ulock_wait";
     @target(os: "macos")
     fn ulock_wake(op: u32, addr: u64, val: u64) -> i32 = "__ulock_wake";
+
+    @target(os: "windows")
+    fn virtual_alloc(addr: u64, bytes: u64, kind: u32, protect: u32) -> u64 = "VirtualAlloc";
+    @target(os: "windows")
+    fn write_file(handle: u64, @ptr data: [u8], len: u32, @ptr mut done: [u32], overlapped: u64) -> i32 = "WriteFile";
+    @target(os: "windows")
+    fn std_handle(which: i32) -> u64 = "GetStdHandle";
+    @target(os: "windows")
+    fn create_thread(security: u64, stack: u64, start: std.ffi.CFn<u64>, arg: u64, flags: u32, id: u64) -> u64 = "CreateThread";
+    @target(os: "windows")
+    fn close_handle(handle: u64) -> i32 = "CloseHandle";
+    @target(os: "windows")
+    fn wait_on_address(addr: u64, @ptr expected: [u32], size: u64, timeout_ms: u32) -> i32 = "WaitOnAddress";
+    @target(os: "windows")
+    fn wake_one(addr: u64) = "WakeByAddressSingle";
+    @target(os: "windows")
+    fn wake_all(addr: u64) = "WakeByAddressAll";
+    @target(os: "windows")
+    fn processors(group: u16) -> u32 = "GetActiveProcessorCount";
+    @target(os: "windows")
+    fn ticks(@ptr mut count: [i64]) -> i32 = "QueryPerformanceCounter";
+    @target(os: "windows")
+    fn ticks_per_second(@ptr mut count: [i64]) -> i32 = "QueryPerformanceFrequency";
+    @target(os: "windows")
+    fn file_time(@ptr mut time: [u64]) = "GetSystemTimePreciseAsFileTime";
 }

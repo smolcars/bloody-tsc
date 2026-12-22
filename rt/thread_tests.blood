@@ -1,0 +1,196 @@
+/// Goroutines, locks and channels. The functions below stand in for a translated program:
+/// `rt_call_func0` is what the translator writes.
+namespace rt
+
+@c_fn("rt_call_func0")
+priv fn test_call_func0(id: u32, env: u32, block: u32) {
+    provide { std.Unsafe, C, Thread.Live(block) } { test_goroutine(id, env) }
+}
+
+/// Global words of the tests: a lock, a wait group, a plain counter, a condition, channels.
+priv const T_LOCK: u64 = DATA
+priv const T_GROUP: u64 = DATA + 8
+priv const T_COUNT: u64 = DATA + 16
+priv const T_COND: u64 = DATA + 24
+priv const T_CHAN: u64 = DATA + 32
+priv const T_QUIT: u64 = DATA + 40
+priv const T_SUM: u64 = DATA + 48
+priv const T_TURN: u64 = DATA + 56
+
+@overflow(wrap)
+priv fn test_goroutine(id: u32, env: u32) needs { Go } {
+    match id {
+        // Adds 1, not atomically, under a mutex.
+        1 => {
+            for _ in 0u64..100 {
+                mutex_lock(T_LOCK)
+                store<u64>(T_COUNT, load<u64>(T_COUNT) + 1)
+                mutex_unlock(T_LOCK)
+            }
+        }
+        // One of 8 writes, and the others see both words equal.
+        2 => {
+            for i in 0u32..200 {
+                if (i + env) % 8 == 0 {
+                    rw_lock(T_LOCK)
+                    store<u64>(T_COUNT, load<u64>(T_COUNT) + 1)
+                    store<u64>(T_SUM, load<u64>(T_SUM) + 1)
+                    rw_unlock(T_LOCK)
+                } else {
+                    rw_read_lock(T_LOCK)
+                    assert load<u64>(T_COUNT) == load<u64>(T_SUM)
+                    rw_read_unlock(T_LOCK)
+                }
+            }
+        }
+        // Sends 1 to 100.
+        3 => {
+            let c = load<Chan<u64>>(T_CHAN)
+            for i in 1u64..101 { c.send(i) }
+        }
+        // Receives until the channel is closed.
+        4 => {
+            let c = load<Chan<u64>>(T_CHAN)
+            let sum: u64 = 0
+            while true {
+                let (v, ok) = c.receive2()
+                if !ok { break }
+                sum += v
+            }
+            let _ = atomic_add_u64(T_SUM, sum)
+        }
+        // The same with a select on both sides, which also waits for a second channel.
+        5 => {
+            let c = load<Chan<u64>>(T_CHAN)
+            let quit = load<Chan<u8>>(T_QUIT)
+            for i in 1u64..101 {
+                while true {
+                    let seen = chan_ticket()
+                    let (ready, _, _) = quit.try_receive()
+                    assert !ready
+                    if c.try_send(i) { break }
+                    chan_wait(seen)
+                }
+            }
+        }
+        6 => {
+            let c = load<Chan<u64>>(T_CHAN)
+            let quit = load<Chan<u8>>(T_QUIT)
+            let sum: u64 = 0
+            while true {
+                let seen = chan_ticket()
+                let (ready, v, ok) = c.try_receive()
+                if ready {
+                    assert ok
+                    sum += v
+                    continue
+                }
+                let (over, _, _) = quit.try_receive()
+                if over { break }
+                chan_wait(seen)
+            }
+            let _ = atomic_add_u64(T_SUM, sum)
+        }
+        // Waits for its turn, and gives the next one to the goroutine before it.
+        7 => {
+            mutex_lock(T_LOCK)
+            while load<u32>(T_TURN) != env {
+                let seen = atomic_load_u32(T_COND)
+                mutex_unlock(T_LOCK)
+                cond_wait(T_COND, seen)
+                mutex_lock(T_LOCK)
+            }
+            store<u32>(T_TURN, env - 1)
+            cond_signal(T_COND, true)
+            mutex_unlock(T_LOCK)
+        }
+        _ => {}
+    }
+    group_add(T_GROUP, -1)
+}
+
+priv fn test_go(id: u32, env: u32) needs { Go } {
+    group_add(T_GROUP, 1)
+    go(Func { id: id, env: env })
+}
+
+test "goroutines, mutex and wait group" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } {
+            assert processors() >= 1
+            for _ in 0u64..2000 { test_go(1, 0) }
+            group_wait(T_GROUP)
+            assert load<u64>(T_COUNT) == 200000
+            // One at a time, and still everything gets its turn: the first one waits for the last.
+            let _ = max_running(1)
+            store<u32>(T_TURN, 50)
+            for i in 1u32..51 { test_go(7, i) }
+            group_wait(T_GROUP)
+            assert load<u32>(T_TURN) == 0
+            let before = monotonic()
+            sleep(3000000)
+            assert monotonic() - before >= 3000000 && wall_clock() > 1700000000000000000
+        }
+    }
+}
+
+test "read-write lock" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } {
+            for i in 0u32..64 { test_go(2, i) }
+            group_wait(T_GROUP)
+            assert load<u64>(T_COUNT) == 64 * 25 && load<u32>(T_LOCK) == 0
+            assert rw_try_read(T_LOCK) && rw_try_read(T_LOCK) && !rw_try_lock(T_LOCK)
+            rw_read_unlock(T_LOCK)
+            rw_read_unlock(T_LOCK)
+            assert rw_try_lock(T_LOCK) && !rw_try_read(T_LOCK)
+            rw_unlock(T_LOCK)
+        }
+    }
+}
+
+test "channels" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } {
+            let sizes: [i64; 3] = [0, 1, 7]
+            for size in sizes {
+                for select in 0u32..2 {
+                    store<u64>(T_SUM, 0)
+                    let c = Chan.make<u64>(size)
+                    let quit = Chan.make<u8>(0)
+                    store<Chan<u64>>(T_CHAN, c)
+                    store<Chan<u8>>(T_QUIT, quit)
+                    for _ in 0u32..20 { test_go(3 + select * 2, 0) }
+                    for _ in 0u32..5 { go(Func { id: 4 + select * 2, env: 0 }) }
+                    group_add(T_GROUP, 5)
+                    // The senders are done when only the 5 receivers are left.
+                    while atomic_load_u32(T_GROUP) != 5 { sleep(50000) }
+                    if select == 0 { c.close() } else {
+                        while c.len() != 0 { sleep(50000) }
+                        quit.close()
+                    }
+                    group_wait(T_GROUP)
+                    assert load<u64>(T_SUM) == 20 * 5050
+                }
+            }
+            // In order, and what is left after `close` still arrives.
+            let c = Chan.make<Str>(3)
+            c.send(Str.of("a"))
+            c.send(Str.of("b"))
+            assert c.len() == 2 && c.cap() == 3
+            c.close()
+            assert c.receive().eq(Str.of("a"))
+            let (b, more) = c.receive2()
+            assert b.eq(Str.of("b")) && more
+            let (none, ok) = c.receive2()
+            assert none.is_empty() && !ok
+            // A select with a default case on channels that are not ready, and on nil.
+            let _ = chan_ticket()
+            let (ready, _, _) = Chan.make<u8>(0).try_receive()
+            assert !ready && !Chan.make<u8>(0).try_send(1) && !Chan.nil<u8>().try_send(1)
+        }
+    }
+}

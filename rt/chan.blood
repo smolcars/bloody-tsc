@@ -1,0 +1,339 @@
+/// Go's channels.
+///
+/// The translator writes a `select`, and this file every plain send and receive, as a loop:
+///
+///     loop {
+///         let seen = rt.chan_ticket()
+///         if a.try_send(v) { .. break }
+///         let (ready, value, ok) = b.try_receive()
+///         if ready { .. break }
+///         rt.chan_wait(seen)        // or `break`, if there is a default case
+///     }
+///
+/// A `try_` that fails notes what it wanted. `chan_wait` puts these notes into the lists of their
+/// channels and sleeps. Whoever comes to one of the channels then completes exactly one of them,
+/// value and all, and wakes the thread. Back in the loop, that `try_` succeeds and the others fail.
+///
+/// One lock guards all channels: they are few and the work under it is short.
+namespace rt
+
+@repr(C)
+@derive(Copy, Eq)
+pub struct Chan<T> { h: u32 = 0 }
+
+@repr(C)
+@derive(Copy)
+priv struct ChanHead {
+    cap: u32
+    count: u32
+    /// The slot of the oldest value.
+    first: u32
+    closed: u32
+    slots: u32
+    /// The waiting receivers and senders, oldest first: first and last `Note`.
+    receivers: u32
+    last_receiver: u32
+    senders: u32
+    last_sender: u32
+    _p: u32
+}
+priv const AT_COUNT_C: u64 = 4
+priv const AT_FIRST_C: u64 = 8
+priv const AT_CLOSED: u64 = 12
+priv const AT_RECEIVERS: u64 = 20
+priv const AT_SENDERS: u64 = 28
+
+/// A send or receive that waits. The value follows.
+@repr(C)
+@derive(Copy)
+priv struct Note {
+    /// The next one in the channel's list, and the next one of the same thread.
+    next: u32
+    more: u32
+    block: u32
+    chan: u32
+    /// `AT_RECEIVERS` or `AT_SENDERS`: which list it belongs in.
+    list: u32
+    /// 0 if the channel was closed.
+    ok: u32
+    bytes: u32
+    _p: u32
+}
+priv const NOTE_NEXT: u64 = 0
+priv const NOTE_MORE: u64 = 4
+priv const NOTE_OK: u64 = 20
+priv const NOTE_VALUE: u64 = 32
+
+/// `make(chan T, size)`
+@overflow(wrap)
+pub fn Chan.make<T>(size: i64) -> Chan<T> needs { Go } {
+    if size < 0 || size > 0x7fff_ffff { panic(Str.of("makechan: size out of range")) }
+    let slots = alloc(size.to_u64() * std.mem.size_of<T>())
+    let head = ChanHead { cap: size.to_u32(), count: 0, first: 0, closed: 0, slots: slots, receivers: 0, last_receiver: 0, senders: 0, last_sender: 0, _p: 0 }
+    Chan<T> { h: Ptr.new(head).h }
+}
+@inline(always)
+pub fn Chan.nil<T>() -> Chan<T> { Chan<T> { h: 0 } }
+@inline(always)
+pub fn Chan.is_nil<T>(c: Chan<T>) -> bool { c.h == 0 }
+pub fn Chan.len<T>(c: Chan<T>) -> i64 needs { Go } { atomic_load_u32(addr(c.h) + AT_COUNT_C).to_i64() }
+pub fn Chan.cap<T>(c: Chan<T>) -> i64 needs { Go } { load<u32>(addr(c.h)).to_i64() }
+
+/// `c <- v`
+pub fn Chan.send<T: std.Copy>(c: Chan<T>, move v: T) needs { Go } {
+    let x: T = move v
+    while true {
+        let seen = chan_ticket()
+        if c.try_send(x) { return }
+        chan_wait(seen)
+    }
+}
+
+/// `<-c`
+pub fn Chan.receive<T: std.Copy>(c: Chan<T>) -> T needs { Go } {
+    let r = c.receive2()
+    r.0
+}
+
+/// `v, ok := <-c`
+pub fn Chan.receive2<T: std.Copy>(c: Chan<T>) -> (T, bool) needs { Go } {
+    while true {
+        let seen = chan_ticket()
+        let (ready, v, ok) = c.try_receive()
+        if ready { return (v, ok) }
+        chan_wait(seen)
+    }
+    (zero<T>(), false)
+}
+
+/// `close(c)`
+@overflow(wrap)
+pub fn Chan.close<T>(c: Chan<T>) needs { Go } {
+    if c.h == 0 { panic(Str.of("close of nil channel")) }
+    let at = addr(c.h)
+    lock(ST_CHAN)
+    let twice = load<u32>(at + AT_CLOSED) != 0
+    atomic_store_u32(at + AT_CLOSED, 1)
+    let list = AT_RECEIVERS
+    while !twice && list <= AT_SENDERS {
+        let n = partner(at, list)
+        while n != 0 {
+            // A receiver gets zero, a sender panics.
+            zero_mem(addr(n) + NOTE_VALUE, load<Note>(addr(n)).bytes.to_u64() - NOTE_VALUE)
+            complete(n, 0)
+            n = partner(at, list)
+        }
+        list += AT_SENDERS - AT_RECEIVERS
+    }
+    unlock(ST_CHAN)
+    if twice { panic(Str.of("close of closed channel")) }
+}
+
+/// Starts a round of `try_` calls.
+pub fn chan_ticket() -> u32 needs { Go } {
+    forget(0)
+    0
+}
+
+@overflow(wrap)
+pub fn Chan.try_send<T: std.Copy>(c: Chan<T>, move v: T) -> bool needs { Go } {
+    if c.h == 0 { return false }
+    let m = load<u32>(tb(TB_MATCH))
+    if m != 0 {
+        if !matches(m, c.h, AT_SENDERS) { return false }
+        let ok = load<u32>(addr(m) + NOTE_OK)
+        forget(m)
+        if ok == 0 { panic(Str.of("send on closed channel")) }
+        return true
+    }
+    let at = addr(c.h)
+    lock(ST_CHAN)
+    let head = load<ChanHead>(at)
+    if head.closed != 0 {
+        unlock(ST_CHAN)
+        panic(Str.of("send on closed channel"))
+    }
+    let n = partner(at, AT_RECEIVERS)
+    if n != 0 {
+        store<T>(addr(n) + NOTE_VALUE, move v)
+        complete(n, 1)
+    } else if head.count < head.cap {
+        put<T>(at, move v)
+    } else {
+        unlock(ST_CHAN)
+        store<T>(addr(note(c.h, AT_SENDERS, std.mem.size_of<T>())) + NOTE_VALUE, move v)
+        return false
+    }
+    unlock(ST_CHAN)
+    true
+}
+
+/// Whether there was something to receive, the value, and Go's `ok`.
+@overflow(wrap)
+pub fn Chan.try_receive<T: std.Copy>(c: Chan<T>) -> (bool, T, bool) needs { Go } {
+    if c.h == 0 { return (false, zero<T>(), false) }
+    let m = load<u32>(tb(TB_MATCH))
+    if m != 0 {
+        if !matches(m, c.h, AT_RECEIVERS) { return (false, zero<T>(), false) }
+        let v = load<T>(addr(m) + NOTE_VALUE)
+        let ok = load<u32>(addr(m) + NOTE_OK) != 0
+        forget(m)
+        return (true, v, ok)
+    }
+    let at = addr(c.h)
+    lock(ST_CHAN)
+    let head = load<ChanHead>(at)
+    let n = partner(at, AT_SENDERS)
+    if head.count != 0 {
+        let slot = addr(head.slots) + head.first.to_u64() * std.mem.size_of<T>()
+        let v = load<T>(slot)
+        store<u32>(at + AT_FIRST_C, if head.first + 1 == head.cap { 0 } else { head.first + 1 })
+        atomic_store_u32(at + AT_COUNT_C, head.count - 1)
+        if n != 0 {
+            // The channel was full. The oldest sender gets the free slot.
+            put<T>(at, load<T>(addr(n) + NOTE_VALUE))
+            complete(n, 1)
+        }
+        unlock(ST_CHAN)
+        return (true, v, true)
+    }
+    if n != 0 {
+        let v = load<T>(addr(n) + NOTE_VALUE)
+        complete(n, 1)
+        unlock(ST_CHAN)
+        return (true, v, true)
+    }
+    unlock(ST_CHAN)
+    if head.closed != 0 { return (true, zero<T>(), false) }
+    let _ = note(c.h, AT_RECEIVERS, std.mem.size_of<T>())
+    (false, zero<T>(), false)
+}
+
+/// Appends a value. The caller holds the lock and knows that there is room.
+@overflow(wrap)
+priv fn put<T: std.Copy>(at: u64, move v: T) needs { Go } {
+    let head = load<ChanHead>(at)
+    let i = head.first + head.count
+    if i >= head.cap { i -= head.cap }
+    store<T>(addr(head.slots) + i.to_u64() * std.mem.size_of<T>(), move v)
+    atomic_store_u32(at + AT_COUNT_C, head.count + 1)
+}
+
+/// Notes what a `try_` wanted.
+@overflow(wrap)
+priv fn note(chan: u32, list: u64, size: u64) -> u32 needs { Go } {
+    let bytes = NOTE_VALUE + size
+    let n = alloc_dirty(bytes)
+    store<Note>(addr(n), Note { next: 0, more: load<u32>(tb(TB_PENDING)), block: Thread.block(), chan: chan, list: list.to_u32(), ok: 0, bytes: bytes.to_u32(), _p: 0 })
+    store<u32>(tb(TB_PENDING), n)
+    n
+}
+
+/// Drops the notes of the last round, and the completed one.
+priv fn forget(match_: u32) needs { Go } {
+    if match_ != 0 {
+        store<u32>(tb(TB_MATCH), 0)
+        recycle(match_, load<Note>(addr(match_)).bytes.to_u64())
+    }
+    let n = load<u32>(tb(TB_PENDING))
+    store<u32>(tb(TB_PENDING), 0)
+    while n != 0 {
+        let x = load<Note>(addr(n))
+        recycle(n, x.bytes.to_u64())
+        n = x.more
+    }
+}
+
+priv fn matches(n: u32, chan: u32, list: u64) -> bool needs { Go } {
+    let x = load<Note>(addr(n))
+    x.chan == chan && x.list.to_u64() == list
+}
+
+/// The oldest note in a list whose thread still waits. The caller holds the lock.
+@overflow(wrap)
+priv fn partner(at: u64, list: u64) -> u32 needs { Go } {
+    let n = load<u32>(at + list)
+    while n != 0 {
+        let x = load<Note>(addr(n))
+        if load<u32>(addr(x.block) + TB_MATCH) == 0 { return n }
+        n = x.next
+    }
+    0
+}
+
+/// Another thread's send or receive is done. The caller holds the lock.
+priv fn complete(n: u32, ok: u32) needs { Go } {
+    let x = load<Note>(addr(n))
+    store<u32>(addr(n) + NOTE_OK, ok)
+    store<u32>(addr(x.block) + TB_MATCH, n)
+    unpark(x.block)
+}
+
+/// Whether a noted operation could go ahead now. The caller holds the lock.
+priv fn possible(x: Note) -> bool needs { Go } {
+    let at = addr(x.chan)
+    let head = load<ChanHead>(at)
+    if head.closed != 0 { return true }
+    if x.list.to_u64() == AT_SENDERS { return head.count < head.cap || partner(at, AT_RECEIVERS) != 0 }
+    head.count != 0 || partner(at, AT_SENDERS) != 0
+}
+
+/// Sleeps until one of the noted operations is done or could be. Without any it sleeps forever,
+/// like Go's empty `select`.
+@overflow(wrap)
+pub fn chan_wait(_seen: u32) needs { Go } {
+    let notes = load<u32>(tb(TB_PENDING))
+    lock(ST_CHAN)
+    let n = notes
+    while n != 0 {
+        let x = load<Note>(addr(n))
+        if possible(x) {
+            unlock(ST_CHAN)
+            return
+        }
+        n = x.more
+    }
+    store<u32>(tb(TB_PARK), 0)
+    n = notes
+    while n != 0 {
+        let x = load<Note>(addr(n))
+        let list = addr(x.chan) + x.list.to_u64()
+        let last = load<u32>(list + 4)
+        store<u32>(if last == 0 { list } else { addr(last) + NOTE_NEXT }, n)
+        store<u32>(list + 4, n)
+        n = x.more
+    }
+    unlock(ST_CHAN)
+    leave()
+    park()
+    enter()
+    lock(ST_CHAN)
+    let m = load<u32>(tb(TB_MATCH))
+    let kept: u32 = 0
+    n = notes
+    while n != 0 {
+        let x = load<Note>(addr(n))
+        unlink(addr(x.chan) + x.list.to_u64(), n, x.next)
+        // The completed note is dropped by the `try_` that reads it.
+        if n != m {
+            store<u32>(addr(n) + NOTE_MORE, kept)
+            kept = n
+        }
+        n = x.more
+    }
+    unlock(ST_CHAN)
+    store<u32>(tb(TB_PENDING), kept)
+}
+
+/// Takes note `n`, which `next` follows, out of a list. The caller holds the lock.
+@overflow(wrap)
+priv fn unlink(list: u64, n: u32, next: u32) needs { Go } {
+    let before: u32 = 0
+    let i = load<u32>(list)
+    while i != n {
+        before = i
+        i = load<u32>(addr(i) + NOTE_NEXT)
+    }
+    store<u32>(if before == 0 { list } else { addr(before) + NOTE_NEXT }, next)
+    if load<u32>(list + 4) == n { store<u32>(list + 4, before) }
+}
