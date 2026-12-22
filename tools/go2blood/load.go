@@ -1,42 +1,37 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"go/types"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 )
 
 const modulePath = "github.com/microsoft/TypeScript/tsc"
 
-// Package is one type-checked Go package. Only packages of the module have syntax and info.
+// Package is one type-checked Go package.
 type Package struct {
-	Path   string
-	Types  *types.Package
-	Files  []*ast.File
-	Info   *types.Info
-	Module bool // part of the TypeScript module: its bodies are translated
+	Path  string
+	Types *types.Package
+	Files []*ast.File
+	Info  *types.Info // nil for unsafe
+	Error error       // the first type error. It only matters if a reached function is near it
 }
 
-type listedPackage struct {
-	Dir        string
-	ImportPath string
-	Name       string
-	GoFiles    []string
-	CgoFiles   []string
-	Imports    []string
-	ImportMap  map[string]string
-	Error      *struct{ Err string }
+// source is a package before it is parsed.
+type source struct {
+	path    string
+	files   []string
+	imports []string
 }
 
 // Program is the loaded source and everything reached from the roots.
@@ -47,31 +42,130 @@ type Program struct {
 	ctx      *types.Context
 }
 
-// load lists the packages that the patterns need for the target system and type-checks them.
-func load(dir, goos, goarch string, patterns ...string) (*Program, error) {
-	cmd := exec.Command("go", append([]string{"list", "-deps", "-json=Dir,ImportPath,Name,GoFiles,CgoFiles,Imports,ImportMap,Error"}, patterns...)...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch)
+// finder finds the files of packages: in the overlay, in Go's library, in the TypeScript module and
+// in the modules that it needs.
+type finder struct {
+	build   build.Context
+	src     string
+	overlay string
+	modules map[string]string // directory by module path
+	found   map[string]*source
+	order   []*source // dependencies first
+}
+
+func (f *finder) dir(path string) (string, error) {
+	if isModule(path) {
+		return filepath.Join(f.src, strings.TrimPrefix(path, modulePath)), nil
+	}
+	if !strings.Contains(strings.Split(path, "/")[0], ".") {
+		return filepath.Join(f.build.GOROOT, "src", path), nil
+	}
+	best := ""
+	for mod := range f.modules {
+		if (path == mod || strings.HasPrefix(path, mod+"/")) && len(mod) > len(best) {
+			best = mod
+		}
+	}
+	if best != "" {
+		return filepath.Join(f.modules[best], strings.TrimPrefix(path, best)), nil
+	}
+	return filepath.Join(f.build.GOROOT, "src/vendor", path), nil
+}
+
+// add finds a package and what it imports. A package in the overlay replaces the one with its import
+// path. If the overlay has a file named PARTIAL there, only files of the same name are replaced.
+func (f *finder) add(path string) error {
+	if path == "unsafe" || path == "C" || f.found[path] != nil {
+		return nil
+	}
+	s := &source{path: path}
+	f.found[path] = s
+	imports := map[string]bool{}
+	names := map[string]bool{}
+	read := func(dir string) error {
+		p, err := f.build.ImportDir(dir, 0)
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		for _, name := range p.GoFiles {
+			if !names[name] {
+				names[name] = true
+				s.files = append(s.files, filepath.Join(dir, name))
+			}
+		}
+		for _, i := range p.Imports {
+			imports[i] = true
+		}
+		return nil
+	}
+	over := filepath.Join(f.overlay, path)
+	partial := true
+	if _, err := os.Stat(over); err == nil && f.overlay != "" {
+		if err := read(over); err != nil {
+			return err
+		}
+		_, err := os.Stat(filepath.Join(over, "PARTIAL"))
+		partial = err == nil
+	}
+	if partial {
+		dir, err := f.dir(path)
+		if err != nil {
+			return err
+		}
+		if err := read(dir); err != nil {
+			return err
+		}
+	}
+	for i := range imports {
+		s.imports = append(s.imports, i)
+	}
+	sort.Strings(s.imports)
+	for _, i := range s.imports {
+		if err := f.add(i); err != nil {
+			return err
+		}
+	}
+	f.order = append(f.order, s)
+	return nil
+}
+
+func newFinder(src, overlay, goos, goarch string) (*finder, error) {
+	f := &finder{build: build.Default, src: src, overlay: overlay, modules: map[string]string{}, found: map[string]*source{}}
+	f.build.GOOS, f.build.GOARCH, f.build.CgoEnabled = goos, goarch, false
+	cmd := exec.Command("go", "list", "-m", "-f", "{{.Path}}\t{{.Dir}}", "all")
+	cmd.Dir = src
+	cmd.Env = append(os.Environ(), "GOWORK=off")
 	cmd.Stderr = os.Stderr
-	out, err := cmd.Output()
+	mods, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list: %w", err)
 	}
-	var listed []*listedPackage
-	for dec := json.NewDecoder(bytes.NewReader(out)); ; {
-		p := new(listedPackage)
-		if err := dec.Decode(p); err == io.EOF {
-			break
-		} else if err != nil {
+	for line := range strings.Lines(string(mods)) {
+		if path, dir, ok := strings.Cut(strings.TrimSpace(line), "\t"); ok && dir != "" {
+			f.modules[path] = dir
+		}
+	}
+	cmd = exec.Command("go", "env", "GOROOT")
+	cmd.Dir = src
+	root, err := cmd.Output()
+	f.build.GOROOT = strings.TrimSpace(string(root))
+	return f, err
+}
+
+// load finds the packages that the given ones need for the target system and type-checks them.
+func load(dir, overlay, goos, goarch string, paths ...string) (*Program, error) {
+	f, err := newFinder(dir, overlay, goos, goarch)
+	if err != nil {
+		return nil, err
+	}
+	for _, path := range paths {
+		if err := f.add(path); err != nil {
 			return nil, err
 		}
-		if p.Error != nil {
-			return nil, fmt.Errorf("%s: %s", p.ImportPath, p.Error.Err)
-		}
-		listed = append(listed, p)
 	}
-
+	listed := f.order
 	prog := &Program{Fset: token.NewFileSet(), Packages: map[string]*Package{}, ctx: types.NewContext()}
+	prog.Packages["unsafe"] = &Package{Path: "unsafe", Types: types.Unsafe}
 
 	// Parsing is most of the work, so do it on every core.
 	parsed := make([][]*ast.File, len(listed))
@@ -84,12 +178,8 @@ func load(dir, goos, goarch string, patterns ...string) (*Program, error) {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			mode := parser.SkipObjectResolution
-			if isModule(p.ImportPath) {
-				mode |= parser.ParseComments
-			}
-			for _, name := range p.GoFiles {
-				f, err := parser.ParseFile(prog.Fset, filepath.Join(p.Dir, name), nil, mode)
+			for _, path := range p.files {
+				f, err := parser.ParseFile(prog.Fset, path, nil, parser.SkipObjectResolution|parser.ParseComments)
 				if err != nil {
 					errs[i] = err
 					return
@@ -104,39 +194,33 @@ func load(dir, goos, goarch string, patterns ...string) (*Program, error) {
 		if errs[i] != nil {
 			return nil, errs[i]
 		}
-		if p.ImportPath == "unsafe" {
-			prog.Packages["unsafe"] = &Package{Path: "unsafe", Types: types.Unsafe}
-			continue
-		}
-		pkg := &Package{Path: p.ImportPath, Files: parsed[i], Module: isModule(p.ImportPath)}
+		pkg := &Package{Path: p.path, Files: parsed[i]}
 		conf := types.Config{
-			Importer:         importer{prog, p.ImportMap},
-			IgnoreFuncBodies: !pkg.Module,
-			Sizes:            types.SizesFor("gc", goarch),
-			Context:          prog.ctx,
-			FakeImportC:      true,
-			GoVersion:        "go1.27",
+			Importer:    importer{prog},
+			Sizes:       types.SizesFor("gc", goarch),
+			Context:     prog.ctx,
+			FakeImportC: true,
+			GoVersion:   "go1.27",
 		}
-		if !pkg.Module {
-			conf.Error = func(error) {} // assembly stubs and the like: only the API matters
-		} else {
-			pkg.Info = &types.Info{
-				Types:        map[ast.Expr]types.TypeAndValue{},
-				Defs:         map[*ast.Ident]types.Object{},
-				Uses:         map[*ast.Ident]types.Object{},
-				Implicits:    map[ast.Node]types.Object{},
-				Selections:   map[*ast.SelectorExpr]*types.Selection{},
-				Instances:    map[*ast.Ident]types.Instance{},
-				Scopes:       map[ast.Node]*types.Scope{},
-				FileVersions: map[*ast.File]string{},
+		pkg.Info = &types.Info{
+			Types:      map[ast.Expr]types.TypeAndValue{},
+			Defs:       map[*ast.Ident]types.Object{},
+			Uses:       map[*ast.Ident]types.Object{},
+			Implicits:  map[ast.Node]types.Object{},
+			Selections: map[*ast.SelectorExpr]*types.Selection{},
+			Instances:  map[*ast.Ident]types.Instance{},
+		}
+		conf.Error = func(err error) {
+			if pkg.Error == nil {
+				pkg.Error = err
 			}
 		}
-		tp, err := conf.Check(p.ImportPath, prog.Fset, pkg.Files, pkg.Info)
-		if err != nil && pkg.Module {
-			return nil, fmt.Errorf("%s: %w", p.ImportPath, err)
+		tp, err := conf.Check(p.path, prog.Fset, pkg.Files, pkg.Info)
+		if err != nil && isModule(p.path) {
+			return nil, fmt.Errorf("%s: %w", p.path, err)
 		}
 		pkg.Types = tp
-		prog.Packages[p.ImportPath] = pkg
+		prog.Packages[p.path] = pkg
 		prog.Order = append(prog.Order, pkg)
 	}
 	return prog, nil
@@ -146,17 +230,11 @@ func isModule(path string) bool {
 	return path == modulePath || strings.HasPrefix(path, modulePath+"/")
 }
 
-type importer struct {
-	prog  *Program
-	remap map[string]string
-}
+type importer struct{ prog *Program }
 
 func (i importer) Import(path string) (*types.Package, error) {
-	if to, ok := i.remap[path]; ok {
-		path = to
-	}
 	if p := i.prog.Packages[path]; p != nil {
 		return p.Types, nil
 	}
-	return nil, fmt.Errorf("package %s was not listed", path)
+	return nil, fmt.Errorf("package %s was not found", path)
 }

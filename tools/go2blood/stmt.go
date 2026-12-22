@@ -1,0 +1,868 @@
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"slices"
+	"strings"
+)
+
+// jump is a statement that break or continue can name: a loop or a switch in Go, a loop in Blood.
+type jump struct {
+	stmt     ast.Stmt
+	label    string
+	isLoop   bool
+	exit     string // name of the variable that says why an inner loop ended, if one is needed
+	post     func() // written before continue
+	isBlood  bool   // Blood's break and continue see it
+	closures int    // the literal it is in; only for loops over functions
+}
+
+func (c *fn) stmts(list []ast.Stmt) {
+	for _, s := range list {
+		c.stmt(s, "")
+	}
+}
+
+func (c *fn) block(list []ast.Stmt, end token.Pos) {
+	c.depth++
+	c.stmts(list)
+	c.writeComments(end)
+	c.depth--
+}
+
+func (c *fn) stmt(s ast.Stmt, label string) {
+	c.writeComments(s.Pos())
+	hoisted := c.hoisted
+	c.hoisted = nil
+	defer func() { c.hoisted = hoisted }()
+	switch s := s.(type) {
+	case *ast.EmptyStmt:
+	case *ast.LabeledStmt:
+		c.stmt(s.Stmt, s.Label.Name)
+	case *ast.BlockStmt:
+		if label != "" {
+			c.breakable(s, label, func() { c.stmts(s.List) })
+			return
+		}
+		c.line("{")
+		c.block(s.List, s.Rbrace)
+		c.line("}")
+	case *ast.ExprStmt:
+		c.exprStmt(s.X)
+	case *ast.AssignStmt:
+		c.assign(s)
+	case *ast.IncDecStmt:
+		c.sequenceStore([]ast.Expr{s.X}, nil)
+		p := c.pin(c.place(s.X))
+		op := token.ADD
+		if s.Tok == token.DEC {
+			op = token.SUB
+		}
+		one := "1"
+		if b := p.typ.Underlying().(*types.Basic); b.Info()&types.IsFloat != 0 {
+			one = "1.0"
+		}
+		c.update(p, op, one)
+	case *ast.DeclStmt:
+		c.declStmt(s.Decl.(*ast.GenDecl))
+	case *ast.ReturnStmt:
+		c.returnStmt(s)
+	case *ast.IfStmt:
+		if label != "" {
+			c.breakable(s, label, func() { c.ifStmt(s) })
+			return
+		}
+		c.ifStmt(s)
+	case *ast.SwitchStmt:
+		c.switchStmt(s, label)
+	case *ast.TypeSwitchStmt:
+		c.typeSwitch(s, label)
+	case *ast.SelectStmt:
+		c.selectStmt(s, label)
+	case *ast.ForStmt:
+		c.forStmt(s, label)
+	case *ast.RangeStmt:
+		c.rangeStmt(s, label)
+	case *ast.BranchStmt:
+		c.branch(s)
+	case *ast.DeferStmt:
+		c.deferStmt(s)
+	case *ast.GoStmt:
+		c.emit("rt.go(%s)", c.thunk(s.Call))
+	case *ast.SendStmt:
+		c.sequence(s.Chan, s.Value)
+		elem := c.typeOf(s.Chan).Underlying().(*types.Chan).Elem()
+		c.emit("%s.send(%s)", paren(c.expr(s.Chan)), c.slot(s.Value, elem))
+	default:
+		panic(fmt.Sprintf("%s: %T", c.where(s), s))
+	}
+}
+
+func (c *fn) exprStmt(e ast.Expr) {
+	c.sequence(e)
+	e = ast.Unparen(e)
+	if _, done := c.hoisted[e]; done {
+		c.flush()
+		return
+	}
+	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.ARROW {
+		c.emit("let _ = %s", c.value(e, true))
+		return
+	}
+	call := e.(*ast.CallExpr)
+	text := c.call(call)
+	returns := false
+	if name := builtinName(c.info(), call.Fun); name == "copy" || name == "recover" {
+		returns = true
+	} else if name == "" {
+		t := c.typeOf(call)
+		tuple, ok := t.(*types.Tuple)
+		returns = !ok || tuple.Len() > 0
+	}
+	if returns {
+		text = "let _ = " + text
+	}
+	c.emit("%s", text)
+}
+
+// let declares a new variable with a value.
+func (c *fn) let(v *types.Var, value string, typed bool) {
+	l := c.declare(v)
+	switch {
+	case l.boxed:
+		c.emit("let %s = %s", l.name, c.boxed(value, l.typ))
+	case typed:
+		c.emit("let %s: %s = %s", l.name, c.t.typ(l.typ), value)
+	default:
+		c.emit("let %s = %s", l.name, value)
+	}
+}
+
+func (c *fn) declStmt(d *ast.GenDecl) {
+	if d.Tok != token.VAR {
+		return
+	}
+	for _, spec := range d.Specs {
+		s := spec.(*ast.ValueSpec)
+		c.writeComments(s.Pos())
+		if len(s.Values) == 1 && len(s.Names) > 1 {
+			lhs := make([]ast.Expr, len(s.Names))
+			for i, n := range s.Names {
+				lhs[i] = n
+			}
+			c.assignMany(lhs, s.Values[0], true)
+			continue
+		}
+		c.sequence(s.Values...)
+		for i, name := range s.Names {
+			v, _ := c.info().Defs[name].(*types.Var)
+			if name.Name == "_" || v == nil {
+				if len(s.Values) > 0 {
+					c.emit("let _ = %s", c.expr(s.Values[i]))
+				}
+				continue
+			}
+			typ := c.t.prog.apply(c.subst, v.Type())
+			if len(s.Values) > 0 {
+				c.let(v, c.slot(s.Values[i], typ), true)
+			} else {
+				c.let(v, c.t.zero(typ), true)
+			}
+		}
+	}
+}
+
+func (c *fn) isNew(e ast.Expr) *types.Var {
+	if id, ok := e.(*ast.Ident); ok {
+		v, _ := c.info().Defs[id].(*types.Var)
+		return v
+	}
+	return nil
+}
+
+func (c *fn) assign(s *ast.AssignStmt) {
+	if s.Tok != token.ASSIGN && s.Tok != token.DEFINE {
+		c.compound(s)
+		return
+	}
+	if len(s.Lhs) > 1 && len(s.Rhs) == 1 {
+		c.assignMany(s.Lhs, s.Rhs[0], s.Tok == token.DEFINE)
+		return
+	}
+	if len(s.Lhs) > 1 {
+		c.assignPairs(s)
+		return
+	}
+	lhs, rhs := s.Lhs[0], s.Rhs[0]
+	if s.Tok == token.DEFINE {
+		if v := c.isNew(lhs); v != nil {
+			c.sequence(rhs)
+			typ := c.t.prog.apply(c.subst, v.Type())
+			c.let(v, c.to(rhs, typ, true), false)
+			return
+		}
+	}
+	c.sequenceStore([]ast.Expr{lhs}, []ast.Expr{rhs})
+	p := c.place(lhs)
+	if p.kind == isBlank {
+		typ := c.typeOf(rhs)
+		if c.isNil(rhs) {
+			return
+		}
+		c.emit("let _ = %s", c.to(rhs, types.Default(typ), true))
+		return
+	}
+	c.emit("%s", c.store(p, c.slot(rhs, p.typ)))
+}
+
+// assignPairs writes a, b = x, y.
+func (c *fn) assignPairs(s *ast.AssignStmt) {
+	var places []ast.Expr
+	fresh := true
+	for _, l := range s.Lhs {
+		if c.isNew(l) == nil && !isBlankIdent(l) {
+			fresh = false
+			places = append(places, l)
+		}
+	}
+	c.sequenceStore(places, s.Rhs)
+	if fresh && !c.mentions(s.Rhs, s.Lhs) {
+		for i, l := range s.Lhs {
+			if v := c.isNew(l); v != nil {
+				c.let(v, c.to(s.Rhs[i], c.t.prog.apply(c.subst, v.Type()), true), false)
+			} else {
+				c.emit("let _ = %s", c.expr(s.Rhs[i]))
+			}
+		}
+		return
+	}
+	targets := make([]place, len(s.Lhs))
+	for i, l := range s.Lhs {
+		if c.isNew(l) == nil && !isBlankIdent(l) {
+			targets[i] = c.pin(c.place(l))
+		}
+	}
+	names := make([]string, len(s.Rhs))
+	for i, r := range s.Rhs {
+		typ := targets[i].typ
+		if v := c.isNew(s.Lhs[i]); v != nil {
+			typ = c.t.prog.apply(c.subst, v.Type())
+		}
+		if typ == nil {
+			typ = types.Default(c.typeOf(r))
+		}
+		names[i] = c.tempName()
+		c.emit("let %s = %s", names[i], c.to(r, typ, true))
+	}
+	for i, l := range s.Lhs {
+		if v := c.isNew(l); v != nil {
+			c.let(v, names[i], false)
+		} else if !isBlankIdent(l) {
+			c.emit("%s", c.store(targets[i], names[i]))
+		}
+	}
+}
+
+func isBlankIdent(e ast.Expr) bool {
+	id, ok := e.(*ast.Ident)
+	return ok && id.Name == "_"
+}
+
+// mentions says if one of the new names appears in the values: x, y := y, x with outer variables.
+func (c *fn) mentions(values, names []ast.Expr) bool {
+	set := map[string]bool{}
+	for _, n := range names {
+		set[n.(*ast.Ident).Name] = true
+	}
+	found := false
+	for _, v := range values {
+		ast.Inspect(v, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && set[id.Name] {
+				found = true
+			}
+			return !found
+		})
+	}
+	return found
+}
+
+// assignMany writes a, b = f() and the forms with ok.
+func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
+	var places []ast.Expr
+	for _, l := range lhs {
+		if c.isNew(l) == nil && !isBlankIdent(l) {
+			places = append(places, l)
+		}
+	}
+	c.sequenceStore(places, []ast.Expr{rhs})
+	text, from := c.pair(rhs)
+	direct := true
+	names := make([]string, len(lhs))
+	vars := make([]*types.Var, len(lhs))
+	targets := make([]place, len(lhs))
+	for i, l := range lhs {
+		vars[i] = c.isNew(l)
+		if vars[i] == nil && !isBlankIdent(l) {
+			direct = false
+			targets[i] = c.pin(c.place(l))
+		} else if v := vars[i]; v != nil && (c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v]) {
+			direct = false
+		}
+	}
+	for i, l := range lhs {
+		switch {
+		case isBlankIdent(l):
+			names[i] = "_"
+		case direct:
+			names[i] = c.declare(vars[i]).name
+		default:
+			names[i] = c.tempName()
+		}
+	}
+	c.emit("let (%s) = %s", strings.Join(names, ", "), text)
+	if direct {
+		return
+	}
+	for i, l := range lhs {
+		if v := vars[i]; v != nil {
+			c.let(v, c.converted(names[i], from[i], c.t.prog.apply(c.subst, v.Type())), false)
+		} else if !isBlankIdent(l) {
+			c.emit("%s", c.store(targets[i], c.converted(names[i], from[i], targets[i].typ)))
+		}
+	}
+}
+
+// pair writes an expression that gives several values, and their types.
+func (c *fn) pair(e ast.Expr) (string, []types.Type) {
+	e = ast.Unparen(e)
+	var from []types.Type
+	switch t := c.typeOf(e).(type) {
+	case *types.Tuple:
+		for v := range t.Variables() {
+			from = append(from, v.Type())
+		}
+	default:
+		from = []types.Type{t, types.Typ[types.Bool]}
+	}
+	switch x := e.(type) {
+	case *ast.IndexExpr:
+		if m, ok := c.typeOf(x.X).Underlying().(*types.Map); ok {
+			return paren(c.expr(x.X)) + ".get2(" + c.slot(x.Index, m.Key()) + ")", from
+		}
+	case *ast.TypeAssertExpr:
+		return c.typeAssert2(x, from[0]), from
+	case *ast.UnaryExpr:
+		if x.Op == token.ARROW {
+			return paren(c.expr(x.X)) + ".receive2()", from
+		}
+	}
+	return c.value(e, true), from
+}
+
+var compoundOps = map[token.Token]token.Token{
+	token.ADD_ASSIGN: token.ADD, token.SUB_ASSIGN: token.SUB, token.MUL_ASSIGN: token.MUL,
+	token.QUO_ASSIGN: token.QUO, token.REM_ASSIGN: token.REM, token.AND_ASSIGN: token.AND,
+	token.OR_ASSIGN: token.OR, token.XOR_ASSIGN: token.XOR, token.SHL_ASSIGN: token.SHL,
+	token.SHR_ASSIGN: token.SHR, token.AND_NOT_ASSIGN: token.AND_NOT,
+}
+
+func (c *fn) compound(s *ast.AssignStmt) {
+	op := compoundOps[s.Tok]
+	c.sequenceStore(s.Lhs, s.Rhs)
+	p := c.pin(c.place(s.Lhs[0]))
+	if op == token.SHL || op == token.SHR {
+		c.emit("%s", c.store(p, c.shift(op, c.load(p), p.typ, s.Rhs[0])))
+		return
+	}
+	if b, ok := p.typ.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
+		c.emit("%s", c.store(p, paren(c.load(p))+".concat("+c.expr(s.Rhs[0])+")"))
+		return
+	}
+	c.update(p, op, c.slot(s.Rhs[0], p.typ))
+}
+
+func (c *fn) update(p place, op token.Token, y string) {
+	if p.kind == inLocal && op != token.AND_NOT && !(c.isInteger(p.typ) && (op == token.QUO || op == token.REM)) {
+		c.emit("%s %s= %s", p.text, op, y)
+		return
+	}
+	c.emit("%s", c.store(p, c.arithTyped(op, c.load(p), y, p.typ)))
+}
+
+func (c *fn) returnStmt(s *ast.ReturnStmt) {
+	c.sequence(s.Results...)
+	res := c.sig.Results()
+	if c.yields != nil {
+		c.yieldReturn(s)
+		return
+	}
+	switch {
+	case res.Len() == 0:
+		c.emit("return")
+	case len(s.Results) == 0:
+		c.emit("return %s", c.namedResults())
+	case len(s.Results) == 1 && res.Len() > 1:
+		text, from := c.pair(s.Results[0])
+		same := true
+		for i := range from {
+			same = same && (types.IsInterface(from[i]) || !types.IsInterface(res.At(i).Type()))
+		}
+		if same && !c.boxedResults() {
+			c.emit("return %s", text)
+			return
+		}
+		names := make([]string, len(from))
+		values := make([]string, len(from))
+		for i := range from {
+			names[i] = c.tempName()
+			values[i] = c.converted(names[i], from[i], res.At(i).Type())
+		}
+		c.emit("let (%s) = %s", strings.Join(names, ", "), text)
+		c.returnValues(values)
+	default:
+		values := make([]string, len(s.Results))
+		for i, r := range s.Results {
+			values[i] = c.to(r, res.At(i).Type(), true)
+		}
+		c.returnValues(values)
+	}
+}
+
+// boxedResults says if a deferred literal can change the results after return.
+func (c *fn) boxedResults() bool {
+	for _, v := range c.results {
+		if c.locals[v].boxed {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *fn) returnValues(values []string) {
+	if c.boxedResults() {
+		for i, v := range c.results {
+			c.emit("%s", c.store(c.varPlace(v), values[i]))
+		}
+		c.emit("return %s", c.namedResults())
+		c.t.problem(c.results[0].Pos(), "a deferred function that may change a result")
+		return
+	}
+	if len(values) == 1 {
+		c.emit("return %s", values[0])
+		return
+	}
+	c.emit("return (%s)", strings.Join(values, ", "))
+}
+
+func (c *fn) namedResults() string {
+	var list []string
+	for _, v := range c.results {
+		if l := c.locals[v]; l.boxed {
+			list = append(list, c.load(c.deref(l.name, l.typ)))
+		} else {
+			list = append(list, l.name)
+		}
+	}
+	if len(list) == 1 {
+		return list[0]
+	}
+	return "(" + strings.Join(list, ", ") + ")"
+}
+
+func (c *fn) ifStmt(s *ast.IfStmt) {
+	if s.Init != nil {
+		c.line("{")
+		c.depth++
+		c.stmt(s.Init, "")
+		defer func() { c.depth--; c.line("}") }()
+	}
+	c.sequence(s.Cond)
+	c.emit("if %s {", c.cond(s.Cond))
+	c.block(s.Body.List, s.Body.Rbrace)
+	c.elseStmt(s.Else)
+}
+
+func (c *fn) elseStmt(s ast.Stmt) {
+	switch e := s.(type) {
+	case nil:
+		c.line("}")
+	case *ast.BlockStmt:
+		c.line("} else {")
+		c.block(e.List, e.Rbrace)
+		c.line("}")
+	case *ast.IfStmt:
+		if e.Init == nil {
+			c.sequence(e.Cond)
+			cond := c.cond(e.Cond)
+			if len(c.pre) == 0 {
+				c.line("} else if %s {", cond)
+				c.block(e.Body.List, e.Body.Rbrace)
+				c.elseStmt(e.Else)
+				return
+			}
+			c.line("} else {")
+			c.depth++
+			c.emit("if %s {", cond)
+			c.block(e.Body.List, e.Body.Rbrace)
+			c.elseStmt(e.Else)
+			c.depth--
+			c.line("}")
+			return
+		}
+		c.line("} else {")
+		c.depth++
+		c.ifStmt(e)
+		c.depth--
+		c.line("}")
+	}
+}
+
+// cond writes a condition. Blood would read a struct literal's brace as the start of the block.
+func (c *fn) cond(e ast.Expr) string {
+	text := c.expr(e)
+	if hasBareBrace(text) {
+		return "(" + text + ")"
+	}
+	return text
+}
+
+func hasBareBrace(text string) bool {
+	depth := 0
+	for _, r := range text {
+		switch r {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			depth--
+		case '{':
+			if depth == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// breakable writes statements that break can leave: a loop that runs once. The loop is left out when
+// nothing breaks.
+func (c *fn) breakable(s ast.Stmt, label string, write func()) {
+	if !c.hasBreak(s, label) {
+		c.jumps = append(c.jumps, &jump{stmt: s, label: label})
+		write()
+		c.jumps = c.jumps[:len(c.jumps)-1]
+		return
+	}
+	j := c.enter(&jump{stmt: s, label: label, isBlood: true})
+	c.line("loop {")
+	c.depth++
+	write()
+	c.line("break")
+	c.depth--
+	c.line("}")
+	c.leave(j)
+}
+
+// enter opens a Blood loop. If a statement inside jumps past it, a variable will say so.
+func (c *fn) enter(j *jump) *jump {
+	if c.jumpsPast(j.stmt, j.label) {
+		j.exit = c.tempName()
+		c.line("let %s: i64 = 0", j.exit)
+	}
+	c.jumps = append(c.jumps, j)
+	return j
+}
+
+// leave continues the jumps that go further out than the loop that just ended.
+func (c *fn) leave(j *jump) {
+	c.jumps = c.jumps[:len(c.jumps)-1]
+	if j.exit == "" {
+		return
+	}
+	for i := len(c.jumps) - 1; i >= 0; i-- {
+		to := c.jumps[i]
+		if !to.isBlood {
+			continue
+		}
+		// 2i+1 is break of the jump at i, 2i+2 is continue.
+		c.line("if %s == %d {", j.exit, 2*i+1)
+		c.depth++
+		c.jumpTo(i, token.BREAK)
+		c.depth--
+		c.line("}")
+		if to.isLoop {
+			c.line("if %s == %d {", j.exit, 2*i+2)
+			c.depth++
+			c.jumpTo(i, token.CONTINUE)
+			c.depth--
+			c.line("}")
+		}
+	}
+}
+
+// jumpTo writes a break or continue of the jump at index i from here.
+func (c *fn) jumpTo(i int, tok token.Token) {
+	inner := -1
+	for k := len(c.jumps) - 1; k >= 0; k-- {
+		if c.jumps[k].isBlood {
+			inner = k
+			break
+		}
+	}
+	if inner != i {
+		n := 2*i + 1
+		if tok == token.CONTINUE {
+			n++
+		}
+		c.line("%s = %d", c.jumps[inner].exit, n)
+		c.line("break")
+		return
+	}
+	if tok == token.BREAK {
+		c.line("break")
+		return
+	}
+	if post := c.jumps[i].post; post != nil {
+		post()
+	}
+	c.line("continue")
+}
+
+func (c *fn) branch(s *ast.BranchStmt) {
+	if s.Tok == token.FALLTHROUGH {
+		return // the clause writes the next one
+	}
+	if s.Tok == token.GOTO {
+		c.t.problem(s.Pos(), "goto in %s", c.top.name)
+		c.line("rt.panic(rt.Str {})")
+		return
+	}
+	for i := len(c.jumps) - 1; i >= 0; i-- {
+		j := c.jumps[i]
+		if s.Label != nil && j.label != s.Label.Name || s.Tok == token.CONTINUE && !j.isLoop {
+			continue
+		}
+		if s.Label == nil && !isBreakable(j.stmt) {
+			continue
+		}
+		if !j.isBlood {
+			panic(fmt.Sprintf("%s: break of a switch without a loop", c.where(s)))
+		}
+		c.jumpTo(i, s.Tok)
+		return
+	}
+	if c.yields != nil {
+		c.yieldBranch(s)
+		return
+	}
+	panic(fmt.Sprintf("%s: no target", c.where(s)))
+}
+
+func isBreakable(s ast.Stmt) bool {
+	switch s.(type) {
+	case *ast.ForStmt, *ast.RangeStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
+		return true
+	}
+	return false
+}
+
+// hasBreak says if something inside of s breaks out of s itself.
+func (c *fn) hasBreak(s ast.Stmt, label string) bool {
+	found := false
+	c.eachBranch(s, func(b *ast.BranchStmt, target ast.Stmt) {
+		if b.Tok == token.BREAK && (target == s || label != "" && b.Label != nil && b.Label.Name == label) {
+			found = true
+		}
+	})
+	return found
+}
+
+// jumpsPast says if something inside of s breaks or continues a statement around s.
+func (c *fn) jumpsPast(s ast.Stmt, label string) bool {
+	found := false
+	c.eachBranch(s, func(b *ast.BranchStmt, target ast.Stmt) {
+		if target == nil && b.Tok != token.FALLTHROUGH && (b.Label == nil || b.Label.Name != label) {
+			found = true
+		}
+	})
+	return found
+}
+
+// eachBranch calls f for each branch statement in s with its target, or nil if that is outside of s.
+func (c *fn) eachBranch(s ast.Stmt, f func(b *ast.BranchStmt, target ast.Stmt)) {
+	type scope struct {
+		stmt  ast.Stmt
+		label string
+	}
+	var walk func(n ast.Node, scopes []scope)
+	walk = func(n ast.Node, scopes []scope) {
+		ast.Inspect(n, func(x ast.Node) bool {
+			if x == n && len(scopes) > 0 && scopes[len(scopes)-1].stmt == x {
+				return true
+			}
+			switch x := x.(type) {
+			case *ast.FuncLit:
+				return false
+			case *ast.LabeledStmt:
+				walk(x.Stmt, append(slices.Clip(scopes), scope{x.Stmt, x.Label.Name}))
+				return false
+			case *ast.ForStmt, *ast.RangeStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
+				if x != n {
+					walk(x, append(slices.Clip(scopes), scope{x.(ast.Stmt), ""}))
+					return false
+				}
+			case *ast.BranchStmt:
+				for i := len(scopes) - 1; i >= 0; i-- {
+					sc := scopes[i]
+					if x.Label != nil && sc.label != x.Label.Name || x.Label == nil && !isBreakable(sc.stmt) {
+						continue
+					}
+					_, isFor := sc.stmt.(*ast.ForStmt)
+					_, isRange := sc.stmt.(*ast.RangeStmt)
+					if x.Tok == token.CONTINUE && !isFor && !isRange {
+						continue
+					}
+					f(x, sc.stmt)
+					return true
+				}
+				f(x, nil)
+			}
+			return true
+		})
+	}
+	walk(s, []scope{{s, ""}})
+}
+
+// early is a value that a deferred call computes when the defer statement runs.
+type early struct {
+	name  string
+	typ   types.Type
+	value string
+}
+
+func (c *fn) deferStmt(s *ast.DeferStmt) {
+	call, pre := c.laterCall(s.Call, false)
+	if c.depth == 1 && len(c.jumps) == 0 {
+		for _, p := range pre {
+			c.emit("let %s = %s", p.name, p.value)
+		}
+		c.emit("defer { %s }", call)
+		return
+	}
+	if slices.ContainsFunc(c.jumps, func(j *jump) bool { return j.isLoop }) {
+		c.t.problem(s.Pos(), "defer in a loop")
+	}
+	flag := c.tempName()
+	decl := []string{"let " + flag + " = false"}
+	for _, p := range pre {
+		decl = append(decl, fmt.Sprintf("let %s: %s = %s", p.name, c.t.typ(p.typ), c.t.zero(p.typ)))
+		c.emit("%s = %s", p.name, p.value)
+	}
+	decl = append(decl, fmt.Sprintf("defer { if %s { %s } }", flag, call))
+	c.deferred = append(c.deferred, decl...)
+	c.emit("%s = true", flag)
+}
+
+// laterCall splits a call into the values that are computed now, and the call. With all, the call
+// uses no variable of this function.
+func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
+	var pre []early
+	keepText := func(text string, typ types.Type) string {
+		name := c.tempName()
+		pre = append(pre, early{name, typ, text})
+		return name
+	}
+	keep := func(x ast.Expr, typ types.Type) string {
+		text := c.to(x, typ, true)
+		if c.constOf(x) != nil {
+			return text
+		}
+		return keepText(text, typ)
+	}
+	fun := ast.Unparen(e.Fun)
+	if name := builtinName(c.info(), fun); name != "" {
+		if name != "close" && name != "clear" {
+			c.t.problem(e.Pos(), "defer %s", name)
+			return "", pre
+		}
+		return paren(keep(e.Args[0], c.typeOf(e.Args[0]))) + "." + name + "()", pre
+	}
+	sig := c.typeOf(fun).Underlying().(*types.Signature)
+	args := func() []string {
+		var out []string
+		n := sig.Params().Len()
+		for i, a := range e.Args {
+			if sig.Variadic() && !e.Ellipsis.IsValid() && i >= n-1 {
+				break
+			}
+			out = append(out, keep(a, sig.Params().At(i).Type()))
+		}
+		if sig.Variadic() && !e.Ellipsis.IsValid() {
+			slice := sig.Params().At(n - 1).Type()
+			var rest []string
+			for _, a := range e.Args[n-1:] {
+				rest = append(rest, c.slot(a, slice.Underlying().(*types.Slice).Elem()))
+			}
+			out = append(out, keepText(c.sliceOf(slice, rest), slice))
+		}
+		return out
+	}
+	text := ""
+	switch f := fun.(type) {
+	case *ast.FuncLit:
+		name, env := c.lift(f)
+		if env != "0" {
+			env = keepText(env, types.Typ[types.Uint32])
+		}
+		text = name + "(" + strings.Join(append([]string{env}, args()...), ", ") + ")"
+	case *ast.SelectorExpr:
+		if sel := c.info().Selections[f]; sel != nil && sel.Kind() == types.MethodVal {
+			p := c.place(f.X)
+			atHand := p.kind == inLocal || (p.kind == inStruct || p.kind == inPtr) && simple(p.text)
+			if all || !atHand {
+				switch {
+				case isPointer(p.typ) || types.IsInterface(p.typ):
+					p = place{kind: isValue, text: keepText(c.load(p), p.typ), typ: p.typ}
+				case p.inHeap():
+					typ := types.NewPointer(p.typ)
+					p = c.deref(keepText(c.addressOf(p, e.Pos()), typ), p.typ)
+				default:
+					c.t.problem(e.Pos(), "defer of a method on a value")
+				}
+			}
+			text = c.callMethod(p, sel.Obj().Pkg(), f.Sel.Name, args, e.Pos())
+			break
+		}
+		text = c.invoke(fun, args)
+	default:
+		if name, ok := c.staticFunc(fun); ok {
+			text = name + "(" + strings.Join(args(), ", ") + ")"
+			break
+		}
+		f0 := keep(fun, c.typeOf(fun))
+		text = "gen." + c.t.sigOf(sig).name + "(" + strings.Join(append([]string{f0}, args()...), ", ") + ")"
+	}
+	if sig.Results().Len() > 0 {
+		text = "let _ = " + text
+	}
+	return text, pre
+}
+
+// thunk makes a func() of a call, with the arguments computed now.
+func (c *fn) thunk(e *ast.CallExpr) string {
+	if lit, ok := ast.Unparen(e.Fun).(*ast.FuncLit); ok && len(e.Args) == 0 && lit.Type.Results == nil {
+		return c.expr(lit)
+	}
+	call, pre := c.laterCall(e, true)
+	c.top.lits++
+	name := fmt.Sprintf("%s_go%d", c.top.name, c.top.lits)
+	env := newEnv(c.t)
+	for _, p := range pre {
+		env.add(p.name, p.typ, p.value)
+	}
+	c.top.lifted = append(c.top.lifted, fmt.Sprintf("\n@overflow(wrap)\npub fn %s(env: u32) needs { rt.Go } {\n%s    %s\n}\n", name, env.loads(), call))
+	id := c.t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target(c.ns + "." + name + "(f.env)")
+	return fmt.Sprintf("rt.Func { id: %d, env: %s }", id, env.create())
+}

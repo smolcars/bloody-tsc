@@ -1,0 +1,448 @@
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"path/filepath"
+	"strings"
+)
+
+// fn is one Blood function while it is written: a Go function or a function literal in one.
+type fn struct {
+	t      *Translator
+	pkg    *Package
+	ns     string
+	name   string // for the names of the literals inside
+	subst  Subst
+	parent *fn
+	top    *fn
+
+	sig     *types.Signature
+	results []*types.Var // named results
+	locals  map[*types.Var]*local
+	vars    *varUse // shared by a function and its literals
+	names   map[string]bool
+
+	captured []*types.Var // variables of the outer functions, in the order of the environment
+	body     strings.Builder
+	depth    int
+	pre      []string // statements that must run before the one that is written now
+	temps    int      // only in top
+	lits     int      // only in top
+	jumps    []*jump
+	hoisted  map[ast.Expr]string
+
+	comments []*ast.CommentGroup // not yet written
+	deferred []string            // for defer inside of a block: declarations at the top of the function
+	yields   *yield              // set in the body of a loop over a function
+	lifted   []string            // finished functions of the literals inside; only in top
+}
+
+// local is a Go variable in a Blood function. A boxed one lives in the heap.
+type local struct {
+	name  string
+	typ   types.Type
+	boxed bool
+}
+
+// varUse says how the variables of one declared function are used.
+type varUse struct {
+	owner    map[*types.Var]ast.Node // the function or literal that declares the variable
+	assigned map[*types.Var]bool     // assigned after its declaration
+	pointed  map[*types.Var]bool     // its address is taken
+	captured map[*types.Var]bool     // used by a literal inside of its function
+}
+
+func (c *fn) info() *types.Info { return c.pkg.Info }
+
+func (c *fn) line(format string, args ...any) {
+	c.body.WriteString(strings.Repeat("    ", c.depth))
+	if len(args) > 0 {
+		format = fmt.Sprintf(format, args...)
+	}
+	c.body.WriteString(format)
+	c.body.WriteByte('\n')
+}
+
+// flush writes the statements that the last expression needs before it.
+func (c *fn) flush() {
+	pre := c.pre
+	c.pre = nil
+	for _, s := range pre {
+		c.line("%s", s)
+	}
+}
+
+// stmtText writes a statement after what its expressions need.
+func (c *fn) emit(format string, args ...any) {
+	c.flush()
+	c.line(format, args...)
+}
+
+// nested evaluates an expression that may not run, or may run many times: what it needs goes into a
+// block of its own.
+func (c *fn) nested(write func() string) string {
+	outer := c.pre
+	c.pre = nil
+	text := write()
+	if len(c.pre) > 0 {
+		text = "{ " + strings.Join(c.pre, "; ") + "; " + text + " }"
+	}
+	c.pre = outer
+	return text
+}
+
+var reservedNames = wordSet("rt gen lit go std native anon")
+
+// function translates one reached function.
+func (t *Translator) function(f *Func) {
+	if f.Decl.Body == nil {
+		return // a native: calls go to the runtime
+	}
+	args := make([]types.Type, 0, 2)
+	sig := f.Obj.Signature()
+	params := sig.TypeParams()
+	if sig.Recv() != nil {
+		params = sig.RecvTypeParams()
+	}
+	for p := range params.TypeParams() {
+		args = append(args, f.Subst[p])
+	}
+	ns, name := t.funcName(f.Obj, args, f.Recv)
+	c := &fn{
+		t: t, pkg: f.Pkg, ns: ns, name: strings.NewReplacer(".", "_", "r#", "").Replace(name), subst: f.Subst,
+		locals: map[*types.Var]*local{}, hoisted: map[ast.Expr]string{},
+	}
+	c.top = c
+	c.vars = c.analyze(f.Decl)
+	c.comments = commentsIn(f.Pkg, f.Decl)
+	c.sig = t.prog.apply(f.Subst, types.NewSignatureType(nil, nil, nil, sig.Params(), sig.Results(), false)).(*types.Signature)
+
+	var in []string
+	if f.Decl.Recv != nil {
+		in = append(in, c.param(sig.Recv(), "recv_"))
+	}
+	for i := range sig.Params().Len() {
+		in = append(in, c.param(sig.Params().At(i), fmt.Sprintf("p%d_", i)))
+	}
+	pos := t.prog.Fset.Position(f.Decl.Pos())
+	head := fmt.Sprintf("\n// Go: %s:%d\n", filepath.Base(pos.Filename), pos.Line)
+	if f.Decl.Doc != nil {
+		for _, l := range comment([]*ast.CommentGroup{f.Decl.Doc}) {
+			head += l + "\n"
+		}
+	}
+	c.depth = 1
+	c.funcBody(f.Decl.Body, f.Decl.Type)
+	out := t.file(ns, strings.TrimSuffix(filepath.Base(pos.Filename), ".go"))
+	out.body.WriteString(head)
+	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", "), c.resultText())
+	for _, d := range c.deferred {
+		out.body.WriteString("    " + d + "\n")
+	}
+	out.body.WriteString(c.body.String())
+	out.body.WriteString("}\n")
+	for _, l := range c.lifted {
+		out.body.WriteString(l)
+	}
+}
+
+func (c *fn) resultText() string {
+	if c.sig.Results().Len() == 0 {
+		return ""
+	}
+	return " -> " + c.t.typ(c.sig.Results())
+}
+
+// param declares a parameter. Blood's parameters can't be assigned, so a variable shadows those that are.
+func (c *fn) param(v *types.Var, unnamed string) string {
+	name := unnamed
+	if v.Name() != "" && v.Name() != "_" {
+		l := c.declare(v)
+		name = l.name
+		if l.boxed {
+			c.pre = append(c.pre, fmt.Sprintf("let %s = %s", name, c.boxed(name, l.typ)))
+		} else if c.vars.assigned[v] {
+			c.pre = append(c.pre, fmt.Sprintf("let %s = %s", name, name))
+		}
+	}
+	return name + ": " + c.t.typ(c.t.prog.apply(c.subst, v.Type()))
+}
+
+// boxed writes the creation of a heap variable with a value.
+func (c *fn) boxed(value string, typ types.Type) string {
+	if s := c.t.structOf(typ); s != nil {
+		s.needNew = true
+		return fmt.Sprintf("%sPtr.new_(%s)", s.qualified(), value)
+	}
+	return fmt.Sprintf("rt.Ptr.new<%s>(%s)", c.t.typ(typ), value)
+}
+
+// declare gives a Go variable its Blood name.
+func (c *fn) declare(v *types.Var) *local {
+	name := v.Name()
+	if c.t.isNamespace(name) || reservedNames[name] {
+		name += "_"
+	}
+	l := &local{name: escape(name), typ: c.t.prog.apply(c.subst, v.Type())}
+	l.boxed = c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v]
+	c.locals[v] = l
+	return l
+}
+
+func (t *Translator) isNamespace(name string) bool {
+	if t.roots == nil {
+		t.roots = map[string]bool{}
+		for path := range t.prog.Packages {
+			root, _, _ := strings.Cut(namespace(path), ".")
+			t.roots[strings.TrimPrefix(root, "r#")] = true
+		}
+	}
+	return t.roots[name]
+}
+
+// lookup finds a variable. One of an outer function is captured by every literal in between.
+func (c *fn) lookup(v *types.Var) *local {
+	if l := c.locals[v]; l != nil {
+		return l
+	}
+	if c.parent == nil {
+		panic(fmt.Sprintf("%s: %s is not declared", c.t.prog.Fset.Position(v.Pos()), v.Name()))
+	}
+	outer := c.parent.lookup(v)
+	l := &local{name: outer.name, typ: outer.typ, boxed: outer.boxed}
+	c.locals[v] = l
+	c.captured = append(c.captured, v)
+	return l
+}
+
+// localNames says which names the variables of this function use, so that function names don't clash.
+func (c *fn) localNames() map[string]bool {
+	top := c.top
+	if top.names == nil {
+		top.names = map[string]bool{}
+		for v := range top.vars.owner {
+			top.names[v.Name()] = true
+		}
+	}
+	return top.names
+}
+
+// funcBody writes the body of a function or literal.
+func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
+	c.flush()
+	if typ.Results != nil {
+		for _, field := range typ.Results.List {
+			for _, name := range field.Names {
+				v := c.info().Defs[name].(*types.Var)
+				if name.Name == "_" {
+					l := &local{name: c.tempName(), typ: c.t.prog.apply(c.subst, v.Type())}
+					c.locals[v] = l
+				} else {
+					c.declare(v)
+				}
+				l := c.locals[v]
+				c.results = append(c.results, v)
+				if l.boxed {
+					c.line("let %s = %s", l.name, c.boxed(c.t.zero(l.typ), l.typ))
+				} else {
+					c.line("let %s: %s = %s", l.name, c.t.typ(l.typ), c.t.zero(l.typ))
+				}
+			}
+		}
+	}
+	c.stmts(body.List)
+	c.writeComments(body.Rbrace)
+	if c.sig.Results().Len() > 0 && !endsWithReturn(body.List) {
+		c.line("%s", c.t.zero(c.sig.Results())) // not reached
+	}
+}
+
+func endsWithReturn(list []ast.Stmt) bool {
+	if len(list) == 0 {
+		return false
+	}
+	_, ok := list[len(list)-1].(*ast.ReturnStmt)
+	return ok
+}
+
+// analyze finds out which variables change, are captured, or have their address taken.
+func (c *fn) analyze(root ast.Node) *varUse {
+	u := &varUse{map[*types.Var]ast.Node{}, map[*types.Var]bool{}, map[*types.Var]bool{}, map[*types.Var]bool{}}
+	info := c.info()
+	var funcs []ast.Node
+	base := func(e ast.Expr) *types.Var {
+		for {
+			switch x := ast.Unparen(e).(type) {
+			case *ast.Ident:
+				v, _ := info.ObjectOf(x).(*types.Var)
+				return v
+			case *ast.SelectorExpr:
+				sel := info.Selections[x]
+				if sel == nil || sel.Kind() != types.FieldVal || sel.Indirect() {
+					return nil
+				}
+				if _, ptr := c.t.prog.apply(c.subst, info.TypeOf(x.X)).Underlying().(*types.Pointer); ptr {
+					return nil
+				}
+				e = x.X
+			case *ast.IndexExpr:
+				if _, ok := c.t.prog.apply(c.subst, info.TypeOf(x.X)).Underlying().(*types.Array); !ok {
+					return nil
+				}
+				e = x.X
+			default:
+				return nil
+			}
+		}
+	}
+	assign := func(e ast.Expr) {
+		if v := base(e); v != nil {
+			u.assigned[v] = true
+		}
+	}
+	var visit func(n ast.Node) bool
+	enter := func(f ast.Node, parts ...ast.Node) {
+		funcs = append(funcs, f)
+		for _, p := range parts {
+			ast.Inspect(p, visit)
+		}
+		funcs = funcs[:len(funcs)-1]
+	}
+	visit = func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			enter(n, n.Type, n.Body)
+			return false
+		case *ast.RangeStmt:
+			if _, ok := c.t.prog.apply(c.subst, info.TypeOf(n.X)).Underlying().(*types.Signature); ok {
+				ast.Inspect(n.X, visit)
+				if n.Tok == token.ASSIGN {
+					for _, e := range []ast.Expr{n.Key, n.Value} {
+						if e != nil {
+							assign(e)
+						}
+					}
+				}
+				parts := []ast.Node{}
+				if n.Key != nil {
+					parts = append(parts, n.Key)
+				}
+				if n.Value != nil {
+					parts = append(parts, n.Value)
+				}
+				enter(n, append(parts, n.Body)...)
+				return false
+			}
+			if n.Tok == token.ASSIGN {
+				for _, e := range []ast.Expr{n.Key, n.Value} {
+					if e != nil {
+						assign(e)
+					}
+				}
+			}
+		case *ast.AssignStmt:
+			for _, e := range n.Lhs {
+				if id, ok := e.(*ast.Ident); ok && info.Defs[id] != nil {
+					continue
+				}
+				assign(e)
+			}
+		case *ast.IncDecStmt:
+			assign(n.X)
+		case *ast.UnaryExpr:
+			if n.Op == token.AND {
+				if v := base(n.X); v != nil {
+					u.pointed[v] = true
+				}
+			}
+		case *ast.SliceExpr:
+			if _, ok := c.t.prog.apply(c.subst, info.TypeOf(n.X)).Underlying().(*types.Array); ok {
+				if v := base(n.X); v != nil {
+					u.pointed[v] = true
+				}
+			}
+		case *ast.SelectorExpr:
+			if c.pointerMethod(n) {
+				if v := base(n.X); v != nil {
+					u.pointed[v] = true
+				}
+			}
+		case *ast.Ident:
+			if v, ok := info.Defs[n].(*types.Var); ok && !v.IsField() {
+				u.owner[v] = funcs[len(funcs)-1]
+			} else if v, ok := info.Uses[n].(*types.Var); ok {
+				if owner := u.owner[v]; owner != nil && owner != funcs[len(funcs)-1] {
+					u.captured[v] = true
+				}
+			}
+		case *ast.CaseClause:
+			if v, ok := info.Implicits[n].(*types.Var); ok {
+				u.owner[v] = funcs[len(funcs)-1]
+			}
+		}
+		return true
+	}
+	if d, ok := root.(*ast.FuncDecl); ok {
+		parts := []ast.Node{d.Type, d.Body}
+		if d.Recv != nil {
+			parts = append([]ast.Node{d.Recv}, parts...)
+		}
+		enter(root, parts...)
+	} else {
+		enter(root, root)
+	}
+	return u
+}
+
+// pointerMethod says if x.M takes the address of x by itself.
+func (c *fn) pointerMethod(e *ast.SelectorExpr) bool {
+	sel := c.info().Selections[e]
+	if sel == nil || sel.Kind() != types.MethodVal {
+		return false
+	}
+	recv := c.t.prog.apply(c.subst, sel.Recv())
+	if _, ptr := recv.Underlying().(*types.Pointer); ptr || types.IsInterface(recv) {
+		return false
+	}
+	obj, _, indirect := types.LookupFieldOrMethod(recv, true, sel.Obj().Pkg(), sel.Obj().Name())
+	method, ok := obj.(*types.Func)
+	if !ok || indirect {
+		return false
+	}
+	_, ptr := types.Unalias(method.Signature().Recv().Type()).(*types.Pointer)
+	return ptr
+}
+
+func commentsIn(p *Package, n ast.Node) []*ast.CommentGroup {
+	for _, f := range p.Files {
+		if f.FileStart <= n.Pos() && n.Pos() < f.FileEnd {
+			var in []*ast.CommentGroup
+			for _, g := range f.Comments {
+				if g.Pos() > n.Pos() && g.End() <= n.End() {
+					in = append(in, g)
+				}
+			}
+			return in
+		}
+	}
+	return nil
+}
+
+// writeComments writes the comments of the source up to a position.
+func (c *fn) writeComments(until token.Pos) {
+	top := c.top
+	n := 0
+	for n < len(top.comments) && top.comments[n].Pos() < until {
+		n++
+	}
+	if n > 0 {
+		lines := comment(top.comments[:n])
+		top.comments = top.comments[n:]
+		for _, l := range lines {
+			c.line("%s", l)
+		}
+	}
+}

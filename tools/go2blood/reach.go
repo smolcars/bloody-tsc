@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/types"
+	"os"
 	"sort"
 	"strings"
 )
@@ -22,14 +23,13 @@ type Func struct {
 // interface method is called and a type that implements the interface appears in reached code.
 type Reach struct {
 	prog *Program
-	skip map[string]bool // functions that Blood code replaces: their bodies are not followed
+	skip map[string]string // functions that Blood code replaces, with its name
 
 	Funcs     map[string]*Func
 	FuncOrder []*Func
 	Vars      map[*types.Var]*VarInit
 	VarOrder  []*types.Var
-	Externs   map[string]int // functions and methods outside of the module, with the number of uses
-	ExternPkg map[string]bool
+	Natives   map[string]int // functions without a body, with the number of uses
 	Skipped   map[string]bool
 
 	decls    map[*types.Func]*ast.FuncDecl
@@ -56,18 +56,15 @@ type ifaceMethod struct {
 	pkg   *types.Package
 }
 
-func newReach(prog *Program, skip map[string]bool) *Reach {
+func newReach(prog *Program, skip map[string]string) *Reach {
 	r := &Reach{
 		prog: prog, skip: skip,
-		Funcs: map[string]*Func{}, Vars: map[*types.Var]*VarInit{}, Externs: map[string]int{},
-		ExternPkg: map[string]bool{}, Skipped: map[string]bool{},
-		decls: map[*types.Func]*ast.FuncDecl{}, varInits: map[*types.Var]*VarInit{}, inits: map[*Package]bool{},
+		Funcs: map[string]*Func{}, Vars: map[*types.Var]*VarInit{}, Natives: map[string]int{},
+		Skipped: map[string]bool{},
+		decls:   map[*types.Func]*ast.FuncDecl{}, varInits: map[*types.Var]*VarInit{}, inits: map[*Package]bool{},
 		types: map[string]types.Type{}, ifaceCalls: map[string]*ifaceMethod{},
 	}
 	for _, p := range prog.Order {
-		if !p.Module {
-			continue
-		}
 		for _, f := range p.Files {
 			for _, d := range f.Decls {
 				switch d := d.(type) {
@@ -111,6 +108,16 @@ func (r *Reach) root(name string) error {
 	if p == nil {
 		return fmt.Errorf("no package %s", name[:i])
 	}
+	if name[i+1:] == "*" {
+		for _, n := range p.Types.Scope().Names() {
+			obj := p.Types.Scope().Lookup(n)
+			if fn, ok := obj.(*types.Func); ok && obj.Exported() && fn.Signature().TypeParams().Len() == 0 {
+				r.fn(fn, nil)
+			}
+		}
+		r.run()
+		return nil
+	}
 	fn, ok := p.Types.Scope().Lookup(name[i+1:]).(*types.Func)
 	if !ok {
 		return fmt.Errorf("no function %s", name)
@@ -127,13 +134,13 @@ func (r *Reach) run() {
 			r.work = r.work[:len(r.work)-1]
 			next()
 		}
-		before := len(r.Funcs) + len(r.Externs)
+		before := len(r.Funcs) + len(r.Natives)
 		for _, m := range r.callOrder {
 			for _, t := range r.typeOrder {
 				r.implement(m, t)
 			}
 		}
-		if len(r.work) == 0 && before == len(r.Funcs)+len(r.Externs) {
+		if len(r.work) == 0 && before == len(r.Funcs)+len(r.Natives) {
 			return
 		}
 	}
@@ -214,27 +221,27 @@ func (r *Reach) funcKey(fn *types.Func) string {
 	return fmt.Sprintf("%s.(%s%s).%s", pkg, star, name, fn.Name())
 }
 
+func (r *Reach) instanceKey(fn *types.Func, args []types.Type) string {
+	key := r.funcKey(fn)
+	if len(args) == 0 {
+		return key
+	}
+	parts := make([]string, len(args))
+	for i, a := range args {
+		parts[i] = r.prog.typeKey(a)
+	}
+	return key + "[" + strings.Join(parts, ",") + "]"
+}
+
 // fn reaches one instance of a function or of a method. For a method, args are those of the receiver.
 func (r *Reach) fn(fn *types.Func, args []types.Type) {
 	key := r.funcKey(fn)
 	pkg := r.prog.Packages[fn.Pkg().Path()]
-	if !pkg.Module {
-		r.Externs[key]++
-		r.ExternPkg[pkg.Path] = true
-		return
-	}
-	if r.skip[key] {
+	if _, ok := r.skip[key]; ok {
 		r.Skipped[key] = true
 		return
 	}
-	full := key
-	if len(args) > 0 {
-		parts := make([]string, len(args))
-		for i, a := range args {
-			parts[i] = r.prog.typeKey(a)
-		}
-		full += "[" + strings.Join(parts, ",") + "]"
-	}
+	full := r.instanceKey(fn, args)
 	if r.Funcs[full] != nil {
 		return
 	}
@@ -257,10 +264,16 @@ func (r *Reach) fn(fn *types.Func, args []types.Type) {
 	if sig.Recv() != nil {
 		f.Recv = r.prog.apply(f.Subst, sig.Recv().Type())
 	}
+	if pkg.Error != nil {
+		fmt.Fprintf(os.Stderr, "%s has errors: %v\n", pkg.Path, pkg.Error)
+		pkg.Error = nil
+	}
 	r.Funcs[full] = f
 	r.FuncOrder = append(r.FuncOrder, f)
 	r.packageInits(pkg)
-	if decl.Body != nil {
+	if decl.Body == nil {
+		r.Natives[key]++
+	} else {
 		r.work = append(r.work, func() { r.walk(pkg, f.Subst, decl.Body) })
 	}
 }
@@ -285,10 +298,6 @@ func (r *Reach) pkgVar(v *types.Var) {
 		return
 	}
 	pkg := r.prog.Packages[v.Pkg().Path()]
-	if !pkg.Module {
-		r.Externs[v.Pkg().Path()+"."+v.Name()+" (var)"]++
-		return
-	}
 	init := r.varInits[v]
 	r.Vars[v] = init
 	r.VarOrder = append(r.VarOrder, v)
@@ -320,13 +329,7 @@ func (r *Reach) typ(t types.Type) {
 	}
 	r.types[key] = n
 	r.typeOrder = append(r.typeOrder, n)
-	// Code outside of the module calls the methods of its own interfaces.
-	if i, ok := n.Underlying().(*types.Interface); ok && (n.Obj().Pkg() == nil || !isModule(n.Obj().Pkg().Path())) {
-		for m := range i.Methods() {
-			r.ifaceMethod(i, m)
-		}
-	}
-	if s, ok := n.Underlying().(*types.Struct); ok && n.Obj().Pkg() != nil && isModule(n.Obj().Pkg().Path()) {
+	if s, ok := n.Underlying().(*types.Struct); ok {
 		for f := range s.Fields() {
 			if f.Embedded() {
 				r.typ(f.Type())
@@ -377,9 +380,9 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 	})
 }
 
-func (r *Reach) sortedExterns() []string {
-	names := make([]string, 0, len(r.Externs))
-	for name := range r.Externs {
+func (r *Reach) sortedNatives() []string {
+	names := make([]string, 0, len(r.Natives))
+	for name := range r.Natives {
 		names = append(names, name)
 	}
 	sort.Strings(names)

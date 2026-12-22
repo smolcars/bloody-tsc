@@ -1,0 +1,350 @@
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/token"
+	"go/types"
+	"math"
+	"strings"
+	"unicode/utf8"
+)
+
+// Constant data: string literals, and package variables whose first value is known now. They are
+// part of the program file and copied to the heap at startup, so their addresses are constants.
+//
+//	rt.DATA:  text   all string literals that are valid UTF-8
+//	          data   everything else, in words
+//	          bss    package variables that start as zero
+const dataStart = 0x40000 // rt.DATA
+
+type reloc struct {
+	at     int64 // in data
+	kind   relocKind
+	target int64  // relData: offset in data; relVar: unused
+	text   string // relText
+	v      *types.Var
+}
+
+type relocKind int
+
+const (
+	relText   relocKind = iota // a string: 8 bytes
+	relAddr                    // an address in data: 8 bytes
+	relHandle                  // a handle of something in data: 4 bytes
+	relVar                     // a handle of a package variable: 4 bytes
+)
+
+type static struct {
+	t      *Translator
+	data   []byte
+	relocs []reloc
+	text   strings.Builder
+	textAt map[string]int64 // offset in text
+	rawAt  map[string]int64 // offset in data, for strings that are not UTF-8
+	vars   map[*types.Var]int64
+	bss    int64
+	bssAt  map[*types.Var]int64
+}
+
+func newStatic(t *Translator) *static {
+	return &static{t: t, textAt: map[string]int64{}, rawAt: map[string]int64{}, vars: map[*types.Var]int64{}, bssAt: map[*types.Var]int64{}}
+}
+
+func (s *static) alloc(size int64) int64 {
+	at := roundUp(int64(len(s.data)), 8)
+	s.data = append(s.data, make([]byte, at+roundUp(size, 8)-int64(len(s.data)))...)
+	return at
+}
+
+// variable tries to store the first value of a package variable in the data.
+func (s *static) variable(v *types.Var, init ast.Expr, pkg *Package) bool {
+	size, _ := s.t.sizeof(v.Type())
+	data, relocs := len(s.data), len(s.relocs)
+	at := s.alloc(size)
+	if !s.encode(at, v.Type(), init, pkg) {
+		s.data, s.relocs = s.data[:data], s.relocs[:relocs]
+		return false
+	}
+	s.vars[v] = at
+	return true
+}
+
+func (s *static) zero(v *types.Var) {
+	size, _ := s.t.sizeof(v.Type())
+	s.bssAt[v] = s.bss
+	s.bss += roundUp(max(size, 8), 8)
+}
+
+func (s *static) put(at, size int64, v uint64) {
+	for i := range size {
+		s.data[at+i] = byte(v >> (8 * i))
+	}
+}
+
+func (s *static) encode(at int64, typ types.Type, e ast.Expr, pkg *Package) bool {
+	e = ast.Unparen(e)
+	tv := pkg.Info.Types[e]
+	if tv.IsNil() {
+		return true
+	}
+	if types.IsInterface(typ) {
+		from := tv.Type
+		if types.IsInterface(from) {
+			return false
+		}
+		from = types.Default(from)
+		s.put(at, 4, uint64(s.t.typeID(from)))
+		if tv.Value != nil {
+			if b := from.Underlying().(*types.Basic); b.Info()&types.IsString != 0 {
+				s.put(at+4, 4, 1)
+			} else if b.Info()&types.IsFloat != 0 {
+				s.put(at+4, 4, 2)
+				from = types.Typ[types.Float64]
+			}
+			return s.constant(at+8, from, tv.Value, true)
+		}
+		return s.t.boxing(from) == boxHandle && s.encode(at+8, from, e, pkg)
+	}
+	if tv.Value != nil {
+		return s.constant(at, typ, tv.Value, false)
+	}
+	switch e := e.(type) {
+	case *ast.CompositeLit:
+		return s.composite(at, typ, e, pkg)
+	case *ast.UnaryExpr:
+		if lit, ok := ast.Unparen(e.X).(*ast.CompositeLit); ok && e.Op == token.AND {
+			return s.pointer(at, typ.Underlying().(*types.Pointer).Elem(), lit, pkg)
+		}
+		if id, ok := ast.Unparen(e.X).(*ast.Ident); ok && e.Op == token.AND {
+			if v, ok := pkg.Info.Uses[id].(*types.Var); ok && v.Parent() == pkg.Types.Scope() {
+				s.relocs = append(s.relocs, reloc{at: at, kind: relVar, v: v})
+				return true
+			}
+		}
+	case *ast.Ident, *ast.SelectorExpr:
+		if _, ok := typ.Underlying().(*types.Signature); !ok {
+			return false
+		}
+		id, ok := e.(*ast.Ident)
+		if !ok {
+			id = e.(*ast.SelectorExpr).Sel
+			if pkg.Info.Selections[e.(*ast.SelectorExpr)] != nil {
+				return false
+			}
+		}
+		if _, ok := pkg.Info.Uses[id].(*types.Func); !ok {
+			return false
+		}
+		at0 := &fn{t: s.t, pkg: pkg, ns: "gen", vars: &varUse{}}
+		at0.top = at0
+		name, _ := at0.staticFunc(e)
+		sig := tv.Type.Underlying().(*types.Signature)
+		s.put(at, 4, uint64(s.t.sigOf(sig).target(name+"("+strings.Join(paramNames(sig.Params().Len()), ", ")+")")))
+		return true
+	}
+	return false
+}
+
+func (s *static) constant(at int64, typ types.Type, v constant.Value, wide bool) bool {
+	b, ok := typ.Underlying().(*types.Basic)
+	if !ok {
+		return false
+	}
+	size, _ := s.t.sizeof(b)
+	if wide {
+		size = 8
+	}
+	switch {
+	case b.Info()&types.IsBoolean != 0:
+		if constant.BoolVal(v) {
+			s.put(at, size, 1)
+		}
+	case b.Info()&types.IsString != 0:
+		if text := constant.StringVal(v); text != "" {
+			s.relocs = append(s.relocs, reloc{at: at, kind: relText, text: text})
+			s.addText(text)
+		}
+	case b.Info()&types.IsInteger != 0:
+		i := constant.ToInt(v)
+		if n, exact := constant.Uint64Val(i); exact {
+			s.put(at, size, n)
+		} else if n, exact := constant.Int64Val(i); exact {
+			s.put(at, size, uint64(n))
+		} else {
+			return false
+		}
+	case b.Info()&types.IsFloat != 0:
+		if size == 4 {
+			f, _ := constant.Float32Val(constant.ToFloat(v))
+			s.put(at, 4, uint64(math.Float32bits(f)))
+		} else {
+			f, _ := constant.Float64Val(constant.ToFloat(v))
+			s.put(at, 8, math.Float64bits(f))
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *static) pointer(at int64, elem types.Type, lit *ast.CompositeLit, pkg *Package) bool {
+	size, _ := s.t.sizeof(elem)
+	block := s.alloc(size)
+	s.relocs = append(s.relocs, reloc{at: at, kind: relHandle, target: block})
+	return s.composite(block, elem, lit, pkg)
+}
+
+func (s *static) composite(at int64, typ types.Type, e *ast.CompositeLit, pkg *Package) bool {
+	value := func(at int64, typ types.Type, x ast.Expr) bool {
+		if lit, ok := ast.Unparen(x).(*ast.CompositeLit); ok && lit.Type == nil {
+			if ptr, ok := typ.Underlying().(*types.Pointer); ok {
+				return s.pointer(at, ptr.Elem(), lit, pkg)
+			}
+			return s.composite(at, typ, lit, pkg)
+		}
+		return s.encode(at, typ, x, pkg)
+	}
+	list := func(at int64, elem types.Type) bool {
+		size, _ := s.t.sizeof(elem)
+		i := int64(0)
+		for _, x := range e.Elts {
+			if kv, ok := x.(*ast.KeyValueExpr); ok {
+				i, _ = constant.Int64Val(constant.ToInt(pkg.Info.Types[kv.Key].Value))
+				x = kv.Value
+			}
+			if !value(at+i*size, elem, x) {
+				return false
+			}
+			i++
+		}
+		return true
+	}
+	switch u := typ.Underlying().(type) {
+	case *types.Struct:
+		st := s.t.layout(s.t.structOf(typ))
+		for i, x := range e.Elts {
+			if kv, ok := x.(*ast.KeyValueExpr); ok {
+				i, x = fieldIndex(u, kv.Key.(*ast.Ident).Name), kv.Value
+			}
+			if !value(at+st.fields[i].off, st.fields[i].typ, x) {
+				return false
+			}
+		}
+		return true
+	case *types.Array:
+		return list(at, u.Elem())
+	case *types.Slice:
+		n, i := int64(0), int64(0)
+		for _, x := range e.Elts {
+			if kv, ok := x.(*ast.KeyValueExpr); ok {
+				i, _ = constant.Int64Val(constant.ToInt(pkg.Info.Types[kv.Key].Value))
+			}
+			i++
+			n = max(n, i)
+		}
+		size, _ := s.t.sizeof(u.Elem())
+		block := s.alloc(max(n*size, 8))
+		s.relocs = append(s.relocs, reloc{at: at, kind: relAddr, target: block})
+		s.put(at+8, 4, uint64(n))
+		s.put(at+12, 4, uint64(n))
+		return list(block, u.Elem())
+	}
+	return false
+}
+
+func (s *static) addText(text string) {
+	if !utf8.ValidString(text) {
+		if _, ok := s.rawAt[text]; !ok {
+			at := s.alloc(int64(len(text)))
+			copy(s.data[at:], text)
+			s.rawAt[text] = at
+		}
+		return
+	}
+	if _, ok := s.textAt[text]; !ok {
+		s.textAt[text] = int64(s.text.Len())
+		s.text.WriteString(text)
+	}
+}
+
+func (s *static) dataAt() int64 { return dataStart + roundUp(int64(s.text.Len()), 8) }
+
+func (s *static) strBits(text string) uint64 {
+	at, ok := s.textAt[text]
+	if ok {
+		at += dataStart
+	} else {
+		at = s.dataAt() + s.rawAt[text]
+	}
+	return uint64(at)<<28 | uint64(len(text))
+}
+
+func (s *static) varHandle(v *types.Var) int64 {
+	if at, ok := s.vars[v]; ok {
+		return (s.dataAt() + at) / 8
+	}
+	at, ok := s.bssAt[v]
+	if !ok {
+		panic("no place for the variable " + v.Name())
+	}
+	return (s.dataAt() + roundUp(int64(len(s.data)), 8) + at) / 8
+}
+
+// finish fills in the addresses and writes the constants.
+func (s *static) finish(f *File) {
+	for _, r := range s.relocs {
+		switch r.kind {
+		case relText:
+			s.put(r.at, 8, s.strBits(r.text))
+		case relAddr:
+			s.put(r.at, 8, uint64(s.dataAt()+r.target))
+		case relHandle:
+			s.put(r.at, 4, uint64(s.dataAt()+r.target)/8)
+		case relVar:
+			s.put(r.at, 4, uint64(s.varHandle(r.v)))
+		}
+	}
+	fmt.Fprintf(&f.body, "\n/// All string literals.\npub const TEXT: str = %s\n", quote(s.text.String()))
+	words := roundUp(int64(len(s.data)), 8) / 8
+	fmt.Fprintf(&f.body, "\n/// The first values of package variables.\npub const DATA: [u64; %d] = [", max(words, 1))
+	for i := range words {
+		if i%8 == 0 {
+			f.body.WriteString("\n   ")
+		}
+		fmt.Fprintf(&f.body, " %d,", binary.LittleEndian.Uint64(s.data[i*8:]))
+	}
+	if words == 0 {
+		f.body.WriteString("0")
+	}
+	fmt.Fprintf(&f.body, "\n]\n\n/// Where DATA goes, and the bytes of the variables behind it that start as zero.\npub const DATA_AT: u64 = %d\npub const BSS: u64 = %d\n", s.dataAt(), s.bss)
+}
+
+// quote writes a Blood string literal.
+func quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r == '$':
+			b.WriteString("$$")
+		case r == '\n':
+			b.WriteString("\\n")
+		case r == '\r':
+			b.WriteString("\\r")
+		case r == '\t':
+			b.WriteString("\\t")
+		case r < 0x20 || r >= 0x7f && r < 0xa0 || r >= 0x2000 && r < 0x2070 || r == 0xfeff || r == 0xad:
+			fmt.Fprintf(&b, "\\u{%x}", r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}

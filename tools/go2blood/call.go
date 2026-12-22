@@ -1,0 +1,549 @@
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"strings"
+)
+
+func (c *fn) call(e *ast.CallExpr) string {
+	fun := ast.Unparen(e.Fun)
+	if c.info().Types[fun].IsType() {
+		return c.convert(c.typeOf(e), e.Args[0])
+	}
+	if name := builtinName(c.info(), fun); name != "" {
+		return c.builtin(name, e)
+	}
+	sig := c.typeOf(fun).Underlying().(*types.Signature)
+	if len(e.Args) == 1 && sig.Params().Len() > 0 {
+		if tuple, ok := c.typeOf(e.Args[0]).(*types.Tuple); ok && tuple.Len() > 1 {
+			return c.spread(e, sig, tuple)
+		}
+	}
+	return c.invoke(fun, func() []string { return c.args(sig, e.Args, e.Ellipsis.IsValid()) })
+}
+
+// spread writes f(g()) where g gives several values.
+func (c *fn) spread(e *ast.CallExpr, sig *types.Signature, tuple *types.Tuple) string {
+	names := make([]string, tuple.Len())
+	for i := range names {
+		names[i] = c.tempName()
+	}
+	head := fmt.Sprintf("let (%s) = %s", strings.Join(names, ", "), c.value(e.Args[0], true))
+	call := c.invoke(ast.Unparen(e.Fun), func() []string {
+		var args, rest []string
+		for i, name := range names {
+			if sig.Variadic() && i >= sig.Params().Len()-1 {
+				elem := sig.Params().At(sig.Params().Len() - 1).Type().Underlying().(*types.Slice).Elem()
+				rest = append(rest, c.converted(name, tuple.At(i).Type(), elem))
+				continue
+			}
+			args = append(args, c.converted(name, tuple.At(i).Type(), sig.Params().At(i).Type()))
+		}
+		if sig.Variadic() {
+			args = append(args, c.sliceOf(sig.Params().At(sig.Params().Len()-1).Type(), rest))
+		}
+		return args
+	})
+	return "{ " + head + "; " + call + " }"
+}
+
+// invoke writes a call of whatever fun is.
+func (c *fn) invoke(fun ast.Expr, args func() []string) string {
+	switch f := fun.(type) {
+	case *ast.SelectorExpr:
+		if sel := c.info().Selections[f]; sel != nil {
+			switch sel.Kind() {
+			case types.MethodVal:
+				return c.callMethod(c.place(f.X), sel.Obj().Pkg(), sel.Obj().Name(), args, f.Pos())
+			case types.MethodExpr:
+				list := args()
+				recv := c.t.prog.apply(c.subst, sel.Recv())
+				return c.callMethod(place{kind: isValue, text: list[0], typ: recv}, sel.Obj().Pkg(), sel.Obj().Name(), func() []string { return list[1:] }, f.Pos())
+			}
+		}
+	case *ast.FuncLit:
+		name, env := c.lift(f)
+		return name + "(" + strings.Join(append([]string{env}, args()...), ", ") + ")"
+	}
+	if name, ok := c.staticFunc(fun); ok {
+		return name + "(" + strings.Join(args(), ", ") + ")"
+	}
+	s := c.t.sigOf(c.typeOf(fun).Underlying().(*types.Signature))
+	return "gen." + s.name + "(" + strings.Join(append([]string{c.value(fun, true)}, args()...), ", ") + ")"
+}
+
+// staticFunc names the function that an expression stands for, if it is a declared one.
+func (c *fn) staticFunc(fun ast.Expr) (string, bool) {
+	var id *ast.Ident
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.Ident:
+		id = f
+	case *ast.SelectorExpr:
+		if c.info().Selections[f] != nil {
+			return "", false
+		}
+		id = f.Sel
+	case *ast.IndexExpr:
+		return c.staticFunc(f.X)
+	case *ast.IndexListExpr:
+		return c.staticFunc(f.X)
+	default:
+		return "", false
+	}
+	obj, ok := c.info().Uses[id].(*types.Func)
+	if !ok {
+		return "", false
+	}
+	var args []types.Type
+	if inst, ok := c.info().Instances[id]; ok {
+		for a := range inst.TypeArgs.Types() {
+			args = append(args, c.t.prog.apply(c.subst, a))
+		}
+	}
+	return c.funcRef(obj.Origin(), args, nil), true
+}
+
+// funcRef names a function for a call from here.
+func (c *fn) funcRef(obj *types.Func, args []types.Type, recv types.Type) string {
+	if native := c.t.native(obj); native != "" {
+		if len(args) > 0 {
+			var list []string
+			for _, a := range args {
+				list = append(list, c.t.typ(a))
+			}
+			native += "<" + strings.Join(list, ", ") + ">"
+		}
+		return native
+	}
+	ns, name := c.t.funcName(obj, args, recv)
+	if ns == c.ns && !c.localNames()[name] && !strings.Contains(name, ".") {
+		return name
+	}
+	return ns + "." + name
+}
+
+// native gives the runtime function that a Go function without a body stands for. Its comment says it:
+// //blood:rt.sqrt
+func (t *Translator) native(obj *types.Func) string {
+	if name, ok := t.natives[obj]; ok {
+		return name
+	}
+	name := t.reach.skip[t.reach.funcKey(obj)]
+	if d := t.reach.decls[obj]; name == "" && d != nil && d.Doc != nil {
+		for _, line := range d.Doc.List {
+			if rest, ok := strings.CutPrefix(line.Text, "//blood:"); ok {
+				name = strings.TrimSpace(rest)
+			}
+		}
+	}
+	t.natives[obj] = name
+	return name
+}
+
+// callMethod calls a method on what is at p. It follows embedded fields to the one with the method.
+func (c *fn) callMethod(p place, pkg *types.Package, name string, args func() []string, pos token.Pos) string {
+	obj, index, _ := types.LookupFieldOrMethod(p.typ, true, pkg, name)
+	method, ok := obj.(*types.Func)
+	if !ok {
+		panic(fmt.Sprintf("%s: no method %s on %s", c.t.prog.Fset.Position(pos), name, p.typ))
+	}
+	p = c.follow(p, index[:len(index)-1])
+	recv := types.Unalias(p.typ)
+	if ptr, ok := recv.Underlying().(*types.Pointer); ok {
+		recv = types.Unalias(ptr.Elem())
+	}
+	if i, ok := recv.Underlying().(*types.Interface); ok {
+		d := c.t.dispatch(i, method, method.Signature())
+		return "gen." + d.name + "(" + strings.Join(append([]string{c.load(p)}, args()...), ", ") + ")"
+	}
+	named := recv.(*types.Named)
+	var targs []types.Type
+	for a := range named.TypeArgs().Types() {
+		targs = append(targs, a)
+	}
+	origin := method.Origin()
+	_, wantPtr := types.Unalias(origin.Signature().Recv().Type()).(*types.Pointer)
+	var self string
+	switch {
+	case isPointer(p.typ) && wantPtr:
+		self = c.load(p)
+	case isPointer(p.typ):
+		self = c.load(c.deref(c.load(p), named))
+	case wantPtr:
+		self = c.addressOf(p, pos)
+	default:
+		self = c.load(p)
+	}
+	if native := c.t.native(origin); native != "" {
+		return native + "(" + strings.Join(append([]string{self}, args()...), ", ") + ")"
+	}
+	recvType := types.Type(named)
+	if wantPtr {
+		recvType = types.NewPointer(named)
+	}
+	ns, full := c.t.funcName(origin, targs, recvType)
+	if _, isStruct := named.Underlying().(*types.Struct); isStruct && !ambiguousMethods[name] {
+		return paren(self) + "." + escape(name) + "(" + strings.Join(args(), ", ") + ")"
+	}
+	return ns + "." + full + "(" + strings.Join(append([]string{self}, args()...), ", ") + ")"
+}
+
+func (c *fn) args(sig *types.Signature, list []ast.Expr, ellipsis bool) []string {
+	var out []string
+	n := sig.Params().Len()
+	for i, e := range list {
+		if sig.Variadic() && !ellipsis && i >= n-1 {
+			break
+		}
+		out = append(out, c.slot(e, sig.Params().At(i).Type()))
+	}
+	if sig.Variadic() && !ellipsis {
+		slice := sig.Params().At(n - 1).Type()
+		var rest []string
+		for _, e := range list[min(n-1, len(list)):] {
+			rest = append(rest, c.slot(e, slice.Underlying().(*types.Slice).Elem()))
+		}
+		out = append(out, c.sliceOf(slice, rest))
+	}
+	return out
+}
+
+func (c *fn) sliceOf(slice types.Type, elems []string) string {
+	elem := slice.Underlying().(*types.Slice).Elem()
+	if len(elems) == 0 {
+		return c.t.zero(slice)
+	}
+	return fmt.Sprintf("rt.slice_of<%s>([%s])", c.t.typ(elem), strings.Join(elems, ", "))
+}
+
+func (c *fn) builtin(name string, e *ast.CallExpr) string {
+	switch name {
+	case "len", "cap":
+		typ := c.typeOf(e.Args[0])
+		if ptr, ok := typ.Underlying().(*types.Pointer); ok {
+			typ = ptr.Elem()
+		}
+		if arr, ok := typ.Underlying().(*types.Array); ok {
+			return fmt.Sprintf("%di64", arr.Len())
+		}
+		return paren(c.expr(e.Args[0])) + "." + name + "()"
+	case "append":
+		return c.appendCall(e)
+	case "copy":
+		elem := c.typeOf(e.Args[0]).Underlying().(*types.Slice).Elem()
+		if _, ok := c.typeOf(e.Args[1]).Underlying().(*types.Slice); !ok {
+			return fmt.Sprintf("rt.copy_str(%s, %s)", c.expr(e.Args[0]), c.expr(e.Args[1]))
+		}
+		return fmt.Sprintf("rt.Slice.copy_from<%s>(%s, %s)", c.t.typ(elem), c.expr(e.Args[0]), c.expr(e.Args[1]))
+	case "delete":
+		m := c.typeOf(e.Args[0]).Underlying().(*types.Map)
+		return paren(c.expr(e.Args[0])) + ".delete(" + c.slot(e.Args[1], m.Key()) + ")"
+	case "clear":
+		return paren(c.expr(e.Args[0])) + ".clear()"
+	case "close":
+		return paren(c.expr(e.Args[0])) + ".close()"
+	case "make":
+		return c.makeCall(e)
+	case "new":
+		if c.info().Types[ast.Unparen(e.Args[0])].IsType() {
+			typ := c.typeOf(e.Args[0])
+			return c.boxed(c.t.zero(typ), typ)
+		}
+		typ := types.Default(c.typeOf(e.Args[0]))
+		return c.boxed(c.to(e.Args[0], typ, false), typ)
+	case "min", "max":
+		typ := c.typeOf(e)
+		text := c.to(e.Args[0], typ, true)
+		for _, a := range e.Args[1:] {
+			text = fmt.Sprintf("rt.%s_%s(%s, %s)", name, strings.TrimPrefix(c.t.typ(typ), "rt."), text, c.to(a, typ, true))
+		}
+		return text
+	case "panic":
+		if b, ok := c.typeOf(e.Args[0]).Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
+			return "rt.panic(" + c.expr(e.Args[0]) + ")"
+		}
+		return "gen.panic_value(" + c.slot(e.Args[0], types.NewInterfaceType(nil, nil)) + ")"
+	case "recover":
+		return "rt.Iface {}"
+	case "print", "println":
+		return "rt.panic(rt.Str {})"
+	case "Sizeof":
+		size, _ := c.t.sizeof(c.typeOf(e.Args[0]))
+		return fmt.Sprintf("%du64", size)
+	case "String":
+		if call, ok := ast.Unparen(e.Args[0]).(*ast.CallExpr); ok && builtinName(c.info(), call.Fun) == "SliceData" {
+			return "rt.Str.unsafe_of(" + c.sliceLen(call.Args[0], e.Args[1]) + ")"
+		}
+		if b := firstByteOf(e.Args[0]); b != nil {
+			return "rt.Str.unsafe_of(" + c.sliceLen(b, e.Args[1]) + ")"
+		}
+		return fmt.Sprintf("rt.str_at(%s, %s)", c.expr(e.Args[0]), c.index(e.Args[1]))
+	case "Slice":
+		if call, ok := ast.Unparen(e.Args[0]).(*ast.CallExpr); ok && builtinName(c.info(), call.Fun) == "StringData" {
+			return paren(c.expr(call.Args[0])) + ".unsafe_bytes()"
+		}
+		elem := c.typeOf(e.Args[0]).Underlying().(*types.Pointer).Elem()
+		return fmt.Sprintf("rt.slice_at<%s>(%s, %s)", c.t.typ(elem), c.expr(e.Args[0]), c.index(e.Args[1]))
+	case "StringData":
+		return "rt.str_data(" + c.expr(e.Args[0]) + ")"
+	case "SliceData":
+		elem := c.typeOf(e.Args[0]).Underlying().(*types.Slice).Elem()
+		return fmt.Sprintf("rt.slice_data<%s>(%s)", c.t.typ(elem), c.expr(e.Args[0]))
+	}
+	c.t.problem(e.Pos(), "builtin %s", name)
+	return "rt.panic(rt.Str {})"
+}
+
+// firstByteOf gives b for &b[0].
+func firstByteOf(e ast.Expr) ast.Expr {
+	if u, ok := ast.Unparen(e).(*ast.UnaryExpr); ok && u.Op == token.AND {
+		if x, ok := ast.Unparen(u.X).(*ast.IndexExpr); ok {
+			if lit, ok := ast.Unparen(x.Index).(*ast.BasicLit); ok && lit.Value == "0" {
+				return x.X
+			}
+		}
+	}
+	return nil
+}
+
+func (c *fn) sliceLen(b, n ast.Expr) string {
+	text := c.expr(b)
+	if call, ok := ast.Unparen(n).(*ast.CallExpr); ok && builtinName(c.info(), call.Fun) == "len" && c.expr(call.Args[0]) == text {
+		return text
+	}
+	return paren(text) + ".sub(0, " + c.index(n) + ")"
+}
+
+func (c *fn) appendCall(e *ast.CallExpr) string {
+	typ := c.typeOf(e.Args[0])
+	if c.isNil(e.Args[0]) {
+		typ = c.typeOf(e)
+	}
+	elem := typ.Underlying().(*types.Slice).Elem()
+	text := paren(c.to(e.Args[0], typ, true))
+	if e.Ellipsis.IsValid() {
+		if _, ok := c.typeOf(e.Args[1]).Underlying().(*types.Slice); !ok && !c.isNil(e.Args[1]) {
+			return "rt.push_str(" + c.to(e.Args[0], typ, true) + ", " + c.expr(e.Args[1]) + ")"
+		}
+		return text + ".push_all(" + c.to(e.Args[1], typ, true) + ")"
+	}
+	if len(e.Args) > 4 {
+		var rest []string
+		for _, a := range e.Args[1:] {
+			rest = append(rest, c.slot(a, elem))
+		}
+		return text + ".push_all(" + c.sliceOf(typ, rest) + ")"
+	}
+	for _, a := range e.Args[1:] {
+		text += ".push(" + c.slot(a, elem) + ")"
+	}
+	return text
+}
+
+func (c *fn) makeCall(e *ast.CallExpr) string {
+	typ := c.typeOf(e)
+	size := "0"
+	if len(e.Args) > 1 {
+		size = c.index(e.Args[1])
+	}
+	switch u := typ.Underlying().(type) {
+	case *types.Slice:
+		most := size
+		if len(e.Args) > 2 {
+			most = c.index(e.Args[2])
+		} else if !simple(size) {
+			name := c.tempName()
+			return fmt.Sprintf("{ let %s = %s; rt.Slice.make<%s>(%s, %s) }", name, size, c.t.typ(u.Elem()), name, name)
+		}
+		return fmt.Sprintf("rt.Slice.make<%s>(%s, %s)", c.t.typ(u.Elem()), size, most)
+	case *types.Map:
+		c.t.needKey(u.Key())
+		return fmt.Sprintf("rt.Map.make<%s, %s>(%s)", c.t.typ(u.Key()), c.t.typ(u.Elem()), size)
+	case *types.Chan:
+		return fmt.Sprintf("rt.Chan.make<%s>(%s)", c.t.typ(u.Elem()), size)
+	}
+	panic("make " + typ.String())
+}
+
+// convert writes T(x).
+func (c *fn) convert(to types.Type, arg ast.Expr) string {
+	if c.isNil(arg) || types.IsInterface(to) {
+		return c.to(arg, to, true)
+	}
+	from := c.typeOf(arg)
+	if v := c.constOf(arg); v != nil {
+		if b, ok := from.Underlying().(*types.Basic); ok && b.Info()&types.IsUntyped != 0 {
+			from = types.Default(from)
+			if t, ok := to.Underlying().(*types.Basic); ok && t.Info()&types.IsString == 0 {
+				return c.constText(v, to, true)
+			}
+		}
+	}
+	value := c.to(arg, from, true)
+	src, dst := c.t.typ(from), c.t.typ(to)
+	if src == dst {
+		return value
+	}
+	fromBasic, _ := from.Underlying().(*types.Basic)
+	switch t := to.Underlying().(type) {
+	case *types.Basic:
+		switch {
+		case t.Kind() == types.UnsafePointer:
+			return "rt.Ptr<u8> { h: " + paren(value) + ".h }"
+		case t.Info()&types.IsString != 0:
+			if s, ok := from.Underlying().(*types.Slice); ok {
+				if size, _ := c.t.sizeof(s.Elem()); size == 4 {
+					return "rt.Str.from_runes(" + value + ")"
+				}
+				return "rt.Str.from_bytes(" + value + ")"
+			}
+			return "rt.Str.from_rune(" + convertNumber(value, src, "i32") + ")"
+		case fromBasic != nil && fromBasic.Kind() == types.UnsafePointer:
+			return "rt.addr(" + paren(value) + ".h)"
+		}
+		return convertNumber(value, src, dst)
+	case *types.Slice:
+		if fromBasic != nil && fromBasic.Info()&types.IsString != 0 {
+			if size, _ := c.t.sizeof(t.Elem()); size == 4 {
+				return paren(value) + ".runes()"
+			}
+			return paren(value) + ".bytes()"
+		}
+	case *types.Pointer:
+		return dst + " { h: " + paren(value) + ".h }"
+	case *types.Struct:
+		a, b := c.t.layout(c.t.structOf(from)), c.t.layout(c.t.structOf(to))
+		name := c.tempName()
+		var fields []string
+		for i, f := range b.fields {
+			fields = append(fields, f.name+": "+c.retyped(name+"."+a.fields[i].name, a.fields[i].typ, f.typ))
+		}
+		return fmt.Sprintf("{ let %s = %s; %s { %s } }", name, value, dst, strings.Join(fields, ", "))
+	}
+	c.t.problem(arg.Pos(), "conversion from %s to %s", from, to)
+	return c.t.zero(to)
+}
+
+func (c *fn) retyped(value string, from, to types.Type) string {
+	if c.t.typ(from) != c.t.typ(to) {
+		c.t.problem(token.NoPos, "conversion of a field from %s to %s", from, to)
+	}
+	return value
+}
+
+func (c *fn) slice(e *ast.SliceExpr) string {
+	typ := c.typeOf(e.X)
+	low := "0"
+	if e.Low != nil {
+		low = c.index(e.Low)
+	}
+	var arr *types.Array
+	var x string
+	if ptr, ok := typ.Underlying().(*types.Pointer); ok {
+		arr = ptr.Elem().Underlying().(*types.Array)
+		x = c.arraySlice(c.deref(c.value(e.X, true), ptr.Elem()), arr)
+	} else if a, ok := typ.Underlying().(*types.Array); ok {
+		arr = a
+		x = c.arraySlice(c.place(e.X), arr)
+	} else {
+		x = paren(c.expr(e.X))
+	}
+	if e.Max != nil {
+		return fmt.Sprintf("%s.sub3(%s, %s, %s)", x, low, c.index(e.High), c.index(e.Max))
+	}
+	if e.High == nil {
+		if low == "0" {
+			return x
+		}
+		return x + ".from(" + low + ")"
+	}
+	return fmt.Sprintf("%s.sub(%s, %s)", x, low, c.index(e.High))
+}
+
+func (c *fn) arraySlice(p place, arr *types.Array) string {
+	return fmt.Sprintf("rt.Slice<%s> { off: %s, len: %d, cap: %d }", c.t.typ(arr.Elem()), plus(c.address(p), p.offset()), arr.Len(), arr.Len())
+}
+
+// composite writes T{...} as a value.
+func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
+	switch u := typ.Underlying().(type) {
+	case *types.Pointer: // &T left out inside of a slice or map
+		return c.newComposite(e, u.Elem())
+	case *types.Struct:
+		s := c.t.layout(c.t.structOf(typ))
+		var fields []string
+		for i, x := range e.Elts {
+			if kv, ok := x.(*ast.KeyValueExpr); ok {
+				x = kv.Value
+				i = fieldIndex(u, kv.Key.(*ast.Ident).Name)
+			}
+			fields = append(fields, s.fields[i].name+": "+c.slot(x, s.fields[i].typ))
+		}
+		if len(fields) == 0 {
+			return s.qualified() + " {}"
+		}
+		return s.qualified() + " { " + strings.Join(fields, ", ") + " }"
+	case *types.Array:
+		return "[" + strings.Join(c.elements(e, u.Elem(), u.Len()), ", ") + "]"
+	case *types.Slice:
+		elems := c.elements(e, u.Elem(), 0)
+		if len(elems) == 0 {
+			return fmt.Sprintf("rt.Slice.make<%s>(0, 0)", c.t.typ(u.Elem()))
+		}
+		return c.sliceOf(typ, elems)
+	case *types.Map:
+		c.t.needKey(u.Key())
+		name := c.tempName()
+		text := fmt.Sprintf("{ let %s = rt.Map.make<%s, %s>(%d)", name, c.t.typ(u.Key()), c.t.typ(u.Elem()), len(e.Elts))
+		for _, x := range e.Elts {
+			kv := x.(*ast.KeyValueExpr)
+			text += fmt.Sprintf("; %s.set(%s, %s)", name, c.element2(kv.Key, u.Key()), c.element2(kv.Value, u.Elem()))
+		}
+		return text + "; " + name + " }"
+	}
+	panic("composite " + typ.String())
+}
+
+func fieldIndex(s *types.Struct, name string) int {
+	for i := range s.NumFields() {
+		if s.Field(i).Name() == name {
+			return i
+		}
+	}
+	panic("no field " + name)
+}
+
+func (c *fn) element2(e ast.Expr, typ types.Type) string {
+	return c.slot(e, typ)
+}
+
+func (c *fn) elements(e *ast.CompositeLit, elem types.Type, n int64) []string {
+	at := int64(0)
+	values := map[int64]string{}
+	last := n
+	for _, x := range e.Elts {
+		if kv, ok := x.(*ast.KeyValueExpr); ok {
+			fmt.Sscan(c.constOf(kv.Key).ExactString(), &at)
+			x = kv.Value
+		}
+		values[at] = c.slot(x, elem)
+		at++
+		last = max(last, at)
+	}
+	list := make([]string, last)
+	for i := range list {
+		if v, ok := values[int64(i)]; ok {
+			list[i] = v
+		} else {
+			list[i] = c.t.zero(elem)
+		}
+	}
+	return list
+}
+
+func (c *fn) newComposite(e *ast.CompositeLit, typ types.Type) string {
+	return c.boxed(c.composite(e, typ), typ)
+}

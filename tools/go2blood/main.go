@@ -10,55 +10,85 @@ import (
 	"time"
 )
 
+// options are the flags of the command.
+type options struct {
+	src, overlay, os, arch, roots, skip, out string
+	report                                   bool
+}
+
 func main() {
-	src := flag.String("src", "", "directory with go.mod of the TypeScript module")
-	goos := flag.String("os", "linux", "target system")
-	goarch := flag.String("arch", "amd64", "target processor")
-	roots := flag.String("roots", "cmd/tsc.main", "functions to start from, separated by commas")
-	skipFile := flag.String("skip", "", "file with the functions that Blood code replaces, one per line")
-	report := flag.Bool("report", false, "print what the roots reach instead of translating")
+	var o options
+	flag.StringVar(&o.src, "src", "", "directory with go.mod of the TypeScript module")
+	flag.StringVar(&o.overlay, "overlay", "", "directory with Go packages that replace others, by import path")
+	flag.StringVar(&o.os, "os", "linux", "target system")
+	flag.StringVar(&o.arch, "arch", "mips64le", "target processor. For the default, Go's library has almost no assembly")
+	flag.StringVar(&o.roots, "roots", "cmd/tsc.main", "functions to start from, separated by commas; pkg.* takes all exported ones")
+	flag.StringVar(&o.skip, "skip", "", "file with the functions that Blood code replaces, one per line: name = blood name")
+	flag.StringVar(&o.out, "out", "", "directory for the Blood files. Everything in it is deleted first")
+	flag.BoolVar(&o.report, "report", false, "print what the roots reach")
 	flag.Parse()
-	if err := run(*src, *goos, *goarch, *roots, *skipFile, *report); err != nil {
+	if err := run(o); err != nil {
 		fmt.Fprintln(os.Stderr, "go2blood:", err)
 		os.Exit(1)
 	}
 }
 
-func run(src, goos, goarch, roots, skipFile string, report bool) error {
+func run(o options) error {
 	start := time.Now()
 	patterns := []string{}
-	for _, root := range strings.Split(roots, ",") {
-		patterns = append(patterns, "./"+root[:strings.LastIndexByte(root, '.')])
+	for _, root := range strings.Split(o.roots, ",") {
+		patterns = append(patterns, modulePath+"/"+root[:strings.LastIndexByte(root, '.')])
 	}
-	prog, err := load(src, goos, goarch, patterns...)
+	prog, err := load(o.src, o.overlay, o.os, o.arch, patterns...)
 	if err != nil {
 		return err
 	}
 	loaded := time.Now()
-	skip := map[string]bool{}
-	if skipFile != "" {
-		text, err := os.ReadFile(skipFile)
+	skip := map[string]string{}
+	if o.skip != "" {
+		text, err := os.ReadFile(o.skip)
 		if err != nil {
 			return err
 		}
 		for line := range strings.Lines(string(text)) {
 			line, _, _ = strings.Cut(line, "#")
-			if line = strings.TrimSpace(line); line != "" {
-				skip[line] = true
+			name, to, _ := strings.Cut(line, "=")
+			if name = strings.TrimSpace(name); name != "" {
+				skip[name] = strings.TrimSpace(to)
 			}
 		}
 	}
 	reach := newReach(prog, skip)
-	for _, root := range strings.Split(roots, ",") {
+	for _, root := range strings.Split(o.roots, ",") {
 		if err := reach.root(root); err != nil {
 			return err
 		}
 	}
-	fmt.Fprintf(os.Stderr, "loaded in %v, reached in %v\n", loaded.Sub(start).Round(time.Millisecond), time.Since(loaded).Round(time.Millisecond))
-	if report {
+	reached := time.Now()
+	if o.report {
 		printReport(reach)
 	}
+	if o.out != "" {
+		t := newTranslator(prog, reach)
+		if err := t.run(o.out); err != nil {
+			return err
+		}
+		t.printProblems()
+	}
+	round := func(d time.Duration) time.Duration { return d.Round(time.Millisecond) }
+	fmt.Fprintf(os.Stderr, "loaded in %v, reached in %v, translated in %v\n", round(loaded.Sub(start)), round(reached.Sub(loaded)), round(time.Since(reached)))
 	return nil
+}
+
+func (t *Translator) printProblems() {
+	list := []string{}
+	for p := range t.problems {
+		list = append(list, p)
+	}
+	sort.Strings(list)
+	for _, p := range list {
+		fmt.Fprintf(os.Stderr, "%4d  %s\n", t.problems[p], p)
+	}
 }
 
 func printReport(r *Reach) {
@@ -90,8 +120,8 @@ func printReport(r *Reach) {
 	for _, name := range names {
 		fmt.Printf("%7d functions %7d lines  %s\n", perPkg[name].funcs, perPkg[name].lines, strings.TrimPrefix(name, modulePath+"/"))
 	}
-	fmt.Printf("\n%d functions and variables outside of the module\n", len(r.Externs))
-	for _, name := range r.sortedExterns() {
-		fmt.Printf("%5d  %s\n", r.Externs[name], name)
+	fmt.Printf("\n%d functions without a body\n", len(r.Natives))
+	for _, name := range r.sortedNatives() {
+		fmt.Printf("%5d  %s\n", r.Natives[name], name)
 	}
 }

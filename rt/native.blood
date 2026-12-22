@@ -1,0 +1,31 @@
+/// What the parts of Go's library need that are not Go code. The overlay packages of
+/// tools/go2blood name these functions in //blood: comments, skip.txt names the others.
+namespace rt.native
+
+pub fn index_byte(b: rt.Slice<u8>, c: u8) -> i64 needs { rt.Go } { rt.mem_index_byte(b.off, b.len.to_u64(), c) }
+pub fn index_byte_str(s: rt.Str, c: u8) -> i64 needs { rt.Go } { rt.mem_index_byte(s.addr(), s.len().to_u64(), c) }
+pub fn last_index_byte(b: rt.Slice<u8>, c: u8) -> i64 needs { rt.Go } { rt.mem_last_index_byte(b.off, b.len.to_u64(), c) }
+pub fn last_index_byte_str(s: rt.Str, c: u8) -> i64 needs { rt.Go } { rt.mem_last_index_byte(s.addr(), s.len().to_u64(), c) }
+pub fn count_byte(b: rt.Slice<u8>, c: u8) -> i64 needs { rt.Go } { rt.mem_count_byte(b.off, b.len.to_u64(), c) }
+pub fn count_byte_str(s: rt.Str, c: u8) -> i64 needs { rt.Go } { rt.mem_count_byte(s.addr(), s.len().to_u64(), c) }
+pub fn index_bytes(b: rt.Slice<u8>, p: rt.Slice<u8>) -> i64 needs { rt.Go } { rt.mem_index(b.off, b.len.to_u64(), p.off, p.len.to_u64()) }
+pub fn index_str(s: rt.Str, p: rt.Str) -> i64 needs { rt.Go } { rt.mem_index(s.addr(), s.len().to_u64(), p.addr(), p.len().to_u64()) }
+pub fn compare_bytes(a: rt.Slice<u8>, b: rt.Slice<u8>) -> i64 needs { rt.Go } { rt.mem_cmp(a.off, a.len.to_u64(), b.off, b.len.to_u64()) }
+pub fn equal_bytes(a: rt.Slice<u8>, b: rt.Slice<u8>) -> bool needs { rt.Go } { a.len == b.len && rt.mem_eq(a.off, b.off, a.len.to_u64()) }
+
+/// strings.IndexRune: a search for the bytes of the character.
+@overflow(wrap)
+pub fn index_rune(s: rt.Str, r: i32) -> i64 needs { rt.Go } {
+    if r >= 0 && r < 0x80 { return index_byte_str(s, r.to_u8()) }
+    if r == rt.RUNE_ERROR {
+        let i: i64 = 0
+        while i < s.len() {
+            let (c, w) = s.rune_at(i)
+            if c == rt.RUNE_ERROR { return i }
+            i += w
+        }
+        return -1
+    }
+    if r < 0 || r > 0x10ffff || (r >= 0xd800 && r < 0xe000) { return -1 }
+    index_str(s, rt.Str.from_rune(r))
+}
