@@ -402,7 +402,7 @@ func (t *Translator) naturalAlign(typ types.Type) int64 {
 
 // zeroField is zero without a suffix, for a field's default.
 func (t *Translator) zeroField(typ types.Type) string {
-	if a, ok := typ.Underlying().(*types.Array); ok {
+	if a, ok := typ.Underlying().(*types.Array); ok && a.Len() > 0 {
 		return fmt.Sprintf("[%s; %d]", t.zeroField(a.Elem()), a.Len())
 	}
 	if b, ok := typ.Underlying().(*types.Basic); ok {

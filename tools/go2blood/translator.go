@@ -382,6 +382,9 @@ func comment(groups []*ast.CommentGroup) []string {
 				}
 				continue
 			}
+			if strings.HasPrefix(text, "///") {
+				text = "// " + text[2:] // three slashes document a declaration
+			}
 			lines = append(lines, strings.TrimRight(text, " \t"))
 		}
 	}

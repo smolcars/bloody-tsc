@@ -56,3 +56,26 @@ pub struct Complex { re: f64 = 0.0, im: f64 = 0.0 }
 
 /// Writes to standard output.
 pub fn write_out(b: rt.Slice<u8>) needs { rt.Go } { rt.print(1, rt.Str.unsafe_of(b)) }
+
+/// slices.overlaps: whether two slices share memory.
+@overflow(wrap)
+pub fn overlaps<T>(a: rt.Slice<T>, b: rt.Slice<T>) -> bool {
+    let size = std.mem.size_of<T>()
+    a.len > 0 && b.len > 0 && a.off < b.off + b.len.to_u64() * size && b.off < a.off + a.len.to_u64() * size
+}
+
+/// slices.startIdx: where `needle`, a part of `s`, starts.
+@overflow(wrap)
+pub fn start_index<T>(s: rt.Slice<T>, needle: rt.Slice<T>) -> i64 { ((needle.off - s.off) / std.mem.size_of<T>()).to_i64() }
+
+/// maps.Clone. `M` is the type of the map, which Go makes a parameter of its own.
+pub fn map_clone<M, K: rt.Key + std.Copy, V: std.Copy>(m: rt.Map<K, V>) -> rt.Map<K, V> needs { rt.Go } {
+    if m.is_nil() { return m }
+    let copy_ = rt.Map.make<K, V>(m.len())
+    let i = m.first()
+    while i >= 0 {
+        copy_.set(m.key_at(i), m.value_at(i))
+        i = m.next(i)
+    }
+    copy_
+}

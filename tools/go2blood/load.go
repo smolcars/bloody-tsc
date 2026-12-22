@@ -221,7 +221,7 @@ func load(dir, overlay, goos, goarch string, paths ...string) (*Program, error) 
 			}
 		}
 		tp, err := conf.Check(p.path, prog.Fset, pkg.Files, pkg.Info)
-		if err != nil && isModule(p.path) {
+		if err != nil && tp == nil {
 			return nil, fmt.Errorf("%s: %w", p.path, err)
 		}
 		pkg.Types = tp

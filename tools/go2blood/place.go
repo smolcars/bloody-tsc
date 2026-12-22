@@ -7,6 +7,7 @@ import (
 	"go/types"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 type placeKind int
@@ -257,13 +258,20 @@ func (c *fn) load(p place) string {
 }
 
 func (c *fn) accessorCall(p place, name, arg string) string {
-	if ambiguousMethods[name] {
+	if ambiguousMethods[name] || looksLikeType(p.text, name) {
 		if arg != "" {
 			arg = ", " + arg
 		}
 		return fmt.Sprintf("%sPtr.%s(%s%s)", p.base.qualified(), name, p.text, arg)
 	}
 	return fmt.Sprintf("%s.%s(%s)", paren(p.text), name, arg)
+}
+
+// looksLikeType says if Blood reads "text.name(" as a function of a type: a package variable and a
+// field, both with a capital letter.
+func looksLikeType(text, name string) bool {
+	i := strings.LastIndexByte(text, '.')
+	return i >= 0 && simple(text) && unicode.IsUpper(rune(text[i+1])) && unicode.IsUpper(rune(name[0]))
 }
 
 func (c *fn) store(p place, value string) string {
@@ -308,7 +316,7 @@ func (c *fn) addressOf(p place, pos token.Pos) string {
 		return fmt.Sprintf("%s { h: rt.handle(%s) }", ptr, plus(p.text, p.off))
 	case inSlice:
 		size, _ := c.t.sizeof(p.typ)
-		c.checkAligned(size, "an element", pos)
+		c.checkAligned(size, "an element of []"+p.typ.String(), pos)
 		return fmt.Sprintf("%s { h: rt.handle(%s.addr(%s)) }", ptr, paren(p.text), p.index)
 	case isValue: // a value that has no place gets one: a method with a pointer receiver on a result
 		return c.boxed(p.text, p.typ)

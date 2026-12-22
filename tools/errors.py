@@ -1,10 +1,10 @@
 """Groups the errors of `blood check --all-errors` from stdin. Argument: how many examples of each."""
 import re,sys,collections
 text=sys.stdin.read()
-items=re.split(r'(?m)^(?=\[(?:check|load|lint)\] rejected)',text)
+items=re.split(r'(?m)^(?=\[(?:check|load|lint)\] (?:rejected|unsupported))',text)
 seen=set(); groups=collections.OrderedDict()
 for it in items:
-    m=re.match(r'\[(\w+)\] rejected (\w+): (.*)',it)
+    m=re.match(r'\[(\w+)\] (?:rejected|unsupported) (\w+): (.*)',it)
     if not m: continue
     if it in seen: continue
     seen.add(it)

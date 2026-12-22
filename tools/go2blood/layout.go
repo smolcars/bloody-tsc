@@ -231,6 +231,9 @@ func (t *Translator) zero(typ types.Type) string {
 			return "0.0" + t.typ(u)
 		}
 	case *types.Array:
+		if u.Len() == 0 {
+			return "[]"
+		}
 		return "[" + strings.TrimSuffix(strings.Repeat(t.zero(u.Elem())+", ", int(u.Len())), ", ") + "]"
 	case *types.Tuple:
 		var parts []string

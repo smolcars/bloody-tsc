@@ -14,6 +14,7 @@ type jump struct {
 	stmt   ast.Stmt
 	label  string
 	isLoop bool
+	exits  map[int]bool // the values that exit gets
 	// Set for the loop around a goto: a forward goto breaks out of it, a backward one continues.
 	gotoLabel string
 	exit      string // name of the variable that says why an inner loop ended, if one is needed
@@ -636,7 +637,7 @@ func (c *fn) breakable(s ast.Stmt, label string, write func()) {
 // enter opens a Blood loop. If a statement inside jumps past it, a variable will say so.
 func (c *fn) enter(j *jump) *jump {
 	if j.gotoLabel != "" || c.jumpsPast(j.stmt, j.label) {
-		j.exit = c.tempName()
+		j.exit, j.exits = c.tempName(), map[int]bool{}
 		c.line("let %s: i64 = 0", j.exit)
 	}
 	c.jumps = append(c.jumps, j)
@@ -655,17 +656,14 @@ func (c *fn) leave(j *jump) {
 			continue
 		}
 		// 2i+1 is break of the jump at i, 2i+2 is continue.
-		c.line("if %s == %d {", j.exit, 2*i+1)
-		c.depth++
-		c.jumpTo(i, token.BREAK)
-		c.depth--
-		c.line("}")
-		if to.isLoop {
-			c.line("if %s == %d {", j.exit, 2*i+2)
-			c.depth++
-			c.jumpTo(i, token.CONTINUE)
-			c.depth--
-			c.line("}")
+		for k, tok := range []token.Token{token.BREAK, token.CONTINUE} {
+			if n := 2*i + 1 + k; j.exits[n] {
+				c.line("if %s == %d {", j.exit, n)
+				c.depth++
+				c.jumpTo(i, tok)
+				c.depth--
+				c.line("}")
+			}
 		}
 	}
 }
@@ -684,6 +682,7 @@ func (c *fn) jumpTo(i int, tok token.Token) {
 		if tok == token.CONTINUE {
 			n++
 		}
+		c.jumps[inner].exits[n] = true
 		c.line("%s = %d", c.jumps[inner].exit, n)
 		c.line("break")
 		return

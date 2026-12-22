@@ -138,7 +138,13 @@ func paramNames(n int) []string {
 
 // funcValue writes a declared function as a value.
 func (c *fn) funcValue(e ast.Expr) string {
-	sig := c.typeOf(e).Underlying().(*types.Signature)
+	typ := c.info().TypeOf(e)
+	if id, ok := e.(*ast.Ident); ok {
+		if i, ok := c.info().Instances[id]; ok { // its type arguments follow from the context
+			typ = i.Type
+		}
+	}
+	sig := c.t.prog.apply(c.subst, typ).Underlying().(*types.Signature)
 	at := &fn{t: c.t, pkg: c.pkg, ns: "gen", subst: c.subst}
 	at.top, at.vars = at, &varUse{}
 	name, ok := at.staticFunc(e)
