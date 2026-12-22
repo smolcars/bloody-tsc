@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64, runner: blacksmith-8vcpu-ubuntu-2404 }
+          - { name: macOS arm64, runner: blacksmith-6vcpu-macos-15 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+
+      - name: Restore Blood
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 2
+        with:
+          path: ~/blood-toolchain
+          key: blood-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci/blood.sha256', 'tools/ci/install-blood.sh') }}
+
+      - name: Install Blood
+        timeout-minutes: 3
+        run: tools/ci/install-blood.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Check
+        timeout-minutes: 3
+        run: blood check
+
+      - name: Test
+        timeout-minutes: 5
+        run: blood test
+
+      - name: Build
+        timeout-minutes: 5
+        run: blood build tsc.main --release -o out/tsc.exe
+
+      - name: Run
+        timeout-minutes: 1
+        run: |
+          out/tsc.exe --version
+          test "$(out/tsc.exe --version)" = "Version 7.1.2"
