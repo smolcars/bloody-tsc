@@ -433,6 +433,12 @@ func (t *Translator) emitStart() {
 	for _, call := range t.inits {
 		f.body.WriteString("    " + call + "\n")
 	}
+	f.body.WriteString("}\n\n/// Runs the main function, if the roots have one.\npub fn start() needs { rt.Go } {\n")
+	for _, fn := range t.reach.FuncOrder {
+		if fn.Obj.Name() == "main" && fn.Obj.Pkg().Name() == "main" {
+			f.body.WriteString("    " + namespace(fn.Pkg.Path) + ".main()\n")
+		}
+	}
 	f.body.WriteString("}\n")
 	t.static.finish(t.file("gen", "data"))
 }
