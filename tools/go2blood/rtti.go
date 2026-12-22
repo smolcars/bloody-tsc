@@ -66,6 +66,31 @@ func hasMethods(typ types.Type) bool {
 	return types.NewMethodSet(types.NewPointer(typ)).Len() > 0
 }
 
+// alignForReflection lets pointers reach the parts of a struct or slice whose type has methods on its
+// pointer: encoding/json calls UnmarshalJSON on the address of a field.
+func (t *Translator) alignForReflection() {
+	if t.reach.typeTable == nil {
+		return
+	}
+	onPointer := func(typ types.Type) bool {
+		return hasMethods(typ) && types.NewMethodSet(types.NewPointer(typ)).Len() > types.NewMethodSet(typ).Len()
+	}
+	for _, typ := range t.reach.seenOrder {
+		st, ok := typ.Underlying().(*types.Struct)
+		if !ok {
+			continue
+		}
+		if onPointer(typ) {
+			t.rounded[t.prog.typeKey(typ)] = true
+		}
+		for f := range st.Fields() {
+			if onPointer(f.Type()) {
+				t.pointedAt[f.Origin()] = true
+			}
+		}
+	}
+}
+
 // describeTypes numbers all types that a description needs. It runs when all functions are written and
 // before the code that chooses by type.
 func (t *Translator) describeTypes() {

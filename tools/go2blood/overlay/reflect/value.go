@@ -210,8 +210,8 @@ func TypeAssert[T any](v Value) (T, bool) {
 	return x, ok
 }
 
-// Addr gives the pointer to a variable. A pointer can only point to a multiple of 8, and a small field
-// or element may start elsewhere: then use AddrOrCopy.
+// Addr gives the pointer to a variable. A pointer can only point to a multiple of 8. The translator puts
+// fields whose type has methods on its pointer there. Other small fields and elements may be elsewhere.
 func (v Value) Addr() Value {
 	if v.flag&flagAddr == 0 {
 		panic("reflect.Value.Addr of unaddressable value")
@@ -220,17 +220,6 @@ func (v Value) Addr() Value {
 		panic("reflect.Value.Addr: no pointer can point to this " + v.typ.str + ", its address is not a multiple of 8")
 	}
 	return Value{typ: pointerTo(v.typ), flag: flagWord | v.flag&flagReadOnly, at: v.at / 8}
-}
-
-// AddrOrCopy is Addr, or a pointer to a copy when no pointer can point to the variable. Whoever
-// changes the copy must store it back.
-func (v Value) AddrOrCopy() (p Value, isCopy bool) {
-	if v.flag&flagAddr == 0 || v.at%8 == 0 {
-		return v.Addr(), false
-	}
-	at := alloc(v.typ.size)
-	v.copyTo(at)
-	return Value{typ: pointerTo(v.typ), flag: flagWord | v.flag&flagReadOnly, at: at / 8}, true
 }
 
 func (v Value) UnsafeAddr() uintptr {

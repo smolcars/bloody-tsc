@@ -118,6 +118,7 @@ func (t *Translator) run(out string) error {
 			t.findPointedAt(&Func{Pkg: init.Pkg}, init.Value)
 		}
 	}
+	t.alignForReflection()
 	t.staticVars()
 	for _, f := range t.reach.FuncOrder {
 		t.guard(f.Key, func() { t.function(f) })
