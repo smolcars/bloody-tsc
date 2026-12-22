@@ -129,5 +129,46 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 | shift by a variable | `rt.shl`, `rt.shr`: Go gives 0 for a large count |
 | `a / b`, `a % b` | `rt.div`, `rt.rem`, unless `b` is a constant: Go panics on 0, and the lowest number / -1 is itself |
 | `panic(..)` at the end of a function | `rt.panic(..)`, then a zero value is returned |
+| `recover()` | see below |
+| `defer` in a loop | a list of function values, called at the end |
 | `x op= y` on a field | one load, one store |
 | `for x := range f` | the loop body becomes a function |
+
+## Recover
+
+Blood cannot unwind a stack. So a function that defers a call which recovers (`catches` in `recover.go`) runs its body in a
+goroutine of its own and waits for it:
+
+- A panic runs the deferred calls of that function on top of the stack where it happened, as in Go. If one recovers, the
+  function returns its results. If not, the panic goes on in the function's caller.
+- The goroutine that panicked then sleeps forever.
+- **Deferred calls of the functions in between do not run.** A mutex that one of them holds stays locked.
+- Reading through nil gives zeros, so it does not panic. A failed index, a division by 0 and `panic(v)` do.
+
+A call of such a function costs one goroutine. All other functions cost nothing extra.
+
+## Type information
+
+`reflect` (an overlay) reads one table, `reflect.types`, which the translator writes as constant data
+(`rtti.go`): one entry for each type that gets into an interface, and for each type that those mention. The number of a
+type in an `rt.Iface` is its index there. A program that never reaches the table has none.
+
+- `reflect.Value` is a type, flags, and either an address or the bits of the value. Everything that works on typed memory
+  (maps, channels, equality, calls) goes through functions that the translator writes for the types that need them.
+- **Fields that have methods only on their pointer start at a multiple of 8** in a program with that table, because
+  `encoding/json` takes their address. In TypeScript only `core.Tristate` is affected.
+- An element of a slice may be at any address. `Value.Addr` of such an element works, but the pointer can't be turned into
+  an interface or an `unsafe.Pointer`: that panics.
+- **Missing:** methods by name or number (`Method`, `MethodByName`), and new types at run time (`StructOf`, `FuncOf`).
+
+`fmt`, `errors`, `strconv` and `encoding/json/v2` are Go's own source, translated.
+
+## Go's unit tests
+
+`tools/gotest.sh internal/semver` translates a package with its `_test.go` files (flag `-tests`), builds one program, and
+runs it once for each test, because a test that panics or never ends must not stop the others. It runs the same tests with
+Go and compares the verdicts of all tests and subtests.
+
+- `testing`, `gotest.tools/v3/assert` and a part of `go-cmp` are overlays. `t.Fatal` marks the test as failed and never
+  returns: its goroutine sleeps.
+- [`leave-out.txt`](../tools/go2blood/leave-out.txt) names the tests that can't pass here, with the reason.

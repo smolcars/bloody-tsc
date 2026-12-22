@@ -38,3 +38,7 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
 - **Inside a function of a type, `f()` finds `Type.f` before the `f` of the namespace.** So generated calls have full names.
 - **`clone` can't be the name of a function of a type**: every type has one.
 - **Implementations of a trait for `[T; N]` need one for each N**, in the package of the trait.
+- **No unwinding.** A trap ends the program, and `fails` must be in the type of every function on the way. Go's `recover`
+  therefore uses a second stack: see [DESIGN.md](DESIGN.md#recover).
+- **A `loop` without `break` or `return` is refused** (`infinite_loop_without_type`). `while true { .. }` works.
+- **An array literal can't repeat zero times** (`[x; 0]`), but `[]` works for every array of length 0.

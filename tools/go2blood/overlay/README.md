@@ -15,6 +15,9 @@ assembly, system calls, reflection.
   func IndexByte(b []byte, c byte) int
   ```
 
-- To replace one function of a package that is otherwise fine, add it to [`skip.txt`](../skip.txt).
+- With a body, that comment is for the translated program, and the body for real Go. So a test can compare both.
+- To replace one function of a package that is otherwise fine, add it to [`skip.txt`](../skip.txt). This also works for
+  functions that Go itself writes in assembly.
+- `EXTRA_OVERLAY=folder:folder` adds more overlays, for trying something out.
 - Everything lives in one heap and nothing is freed. A pointer is a handle of 4 bytes that can only
   point to multiples of 8. [`docs/DESIGN.md`](../../../docs/DESIGN.md) has the layout of all types.
