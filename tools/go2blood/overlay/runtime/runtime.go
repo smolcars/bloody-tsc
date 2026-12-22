@@ -44,7 +44,8 @@ func NumGoroutine() int { return 1 }
 
 func NumCgoCall() int64 { return 0 }
 
-func Gosched() {}
+//blood:rt.yield_now
+func Gosched()
 
 func GC() {}
 

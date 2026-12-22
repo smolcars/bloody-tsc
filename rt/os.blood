@@ -112,6 +112,7 @@ pub fn file_open(path: Str, flags: i64, mode: u32) -> i64 needs { Go } {
 }
 
 priv fn open_once(path: u64, flags: i32, mode: u32) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 }
     try { C.open(path, flags, mode)?.to_i64() } catch { std.os.Errno { code } => error(code) }
 }
 
@@ -294,6 +295,7 @@ pub fn file_list(path: Str, kinds: Ptr<Slice<u64>>, err: u64) -> Slice<Str> need
 /// Reads entries into the thread's buffer and adds them to the lists. Returns 0 at the end.
 @overflow(wrap)
 priv fn list_some(fd: i64, mut names: Slice<Str>, mut types: Slice<u64>) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 }
     let buf = os_buffer() + OS_LIST
     let got: i64 = 0
     if std.os.target() is .MacOs {
@@ -378,6 +380,7 @@ pub fn read_link(path: Str, err: u64) -> Str needs { Go } {
 
 @overflow(wrap)
 priv fn read_link_at(p: u64, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows { return Str.empty() }
     let to = os_buffer() + OS_PATH2
     let n = try { C.readlink(p, base() + to, PATH_LIMIT)? } catch { std.os.Errno { code } => error(code) }
     if n < 0 {

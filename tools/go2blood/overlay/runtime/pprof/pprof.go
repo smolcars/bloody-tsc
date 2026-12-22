@@ -1,7 +1,12 @@
-// Package pprof replaces Go's. Nothing is measured: the profiles are empty.
+// Package pprof replaces Go's. Nothing is measured, and who asks for a profile gets an error.
 package pprof
 
-import "io"
+import (
+	"errors"
+	"io"
+)
+
+var errNoProfiles = errors.New("profiling is not supported yet")
 
 type Profile struct{ name string }
 
@@ -19,10 +24,10 @@ func (p *Profile) Add(value any, skip int) {}
 
 func (p *Profile) Remove(value any) {}
 
-func (p *Profile) WriteTo(w io.Writer, debug int) error { return nil }
+func (p *Profile) WriteTo(w io.Writer, debug int) error { return errNoProfiles }
 
-func StartCPUProfile(w io.Writer) error { return nil }
+func StartCPUProfile(w io.Writer) error { return errNoProfiles }
 
 func StopCPUProfile() {}
 
-func WriteHeapProfile(w io.Writer) error { return nil }
+func WriteHeapProfile(w io.Writer) error { return errNoProfiles }

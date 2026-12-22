@@ -12,7 +12,8 @@
 ///
 /// A `try_` that fails notes what it wanted. `chan_wait` puts these notes into the lists of their
 /// channels and sleeps. Whoever comes to one of the channels then completes exactly one of them,
-/// value and all, and wakes the thread. Back in the loop, that `try_` succeeds and the others fail.
+/// value and all, and wakes the thread. Back in the loop, that `try_` succeeds and the others fail. Two
+/// cases can be about the same channel, so notes are matched by their place in the round.
 ///
 /// One lock guards all channels: they are few and the work under it is short.
 namespace rt
@@ -57,7 +58,8 @@ priv struct Note {
     /// 0 if the channel was closed.
     ok: u32
     bytes: u32
-    _p: u32
+    /// How many `try_` calls came before it in the round.
+    place: u32
 }
 priv const NOTE_NEXT: u64 = 0
 priv const NOTE_MORE: u64 = 4
@@ -132,6 +134,7 @@ pub fn Chan.close<T>(c: Chan<T>) needs { Go } {
 /// Starts a round of `try_` calls.
 pub fn chan_ticket() -> u32 needs { Go } {
     forget(0)
+    store<u32>(tb(TB_TRIES), 0)
     0
 }
 
@@ -140,7 +143,7 @@ pub fn Chan.try_send<T: std.Copy>(c: Chan<T>, move v: T) -> bool needs { Go } {
     if c.h == 0 { return false }
     let m = load<u32>(tb(TB_MATCH))
     if m != 0 {
-        if !matches(m, c.h, AT_SENDERS) { return false }
+        if !matches(m) { return false }
         let ok = load<u32>(addr(m) + NOTE_OK)
         forget(m)
         if ok == 0 { panic(Str.of("send on closed channel")) }
@@ -174,7 +177,7 @@ pub fn Chan.try_receive<T: std.Copy>(c: Chan<T>) -> (bool, T, bool) needs { Go }
     if c.h == 0 { return (false, zero<T>(), false) }
     let m = load<u32>(tb(TB_MATCH))
     if m != 0 {
-        if !matches(m, c.h, AT_RECEIVERS) { return (false, zero<T>(), false) }
+        if !matches(m) { return (false, zero<T>(), false) }
         let v = load<T>(addr(m) + NOTE_VALUE)
         let ok = load<u32>(addr(m) + NOTE_OK) != 0
         forget(m)
@@ -224,7 +227,7 @@ priv fn put<T: std.Copy>(at: u64, move v: T) needs { Go } {
 priv fn note(chan: u32, list: u64, size: u64) -> u32 needs { Go } {
     let bytes = NOTE_VALUE + size
     let n = alloc_dirty(bytes)
-    store<Note>(addr(n), Note { next: 0, more: load<u32>(tb(TB_PENDING)), block: Thread.block(), chan: chan, list: list.to_u32(), ok: 0, bytes: bytes.to_u32(), _p: 0 })
+    store<Note>(addr(n), Note { next: 0, more: load<u32>(tb(TB_PENDING)), block: Thread.block(), chan: chan, list: list.to_u32(), ok: 0, bytes: bytes.to_u32(), place: next_place() })
     store<u32>(tb(TB_PENDING), n)
     n
 }
@@ -244,9 +247,15 @@ priv fn forget(match_: u32) needs { Go } {
     }
 }
 
-priv fn matches(n: u32, chan: u32, list: u64) -> bool needs { Go } {
-    let x = load<Note>(addr(n))
-    x.chan == chan && x.list.to_u64() == list
+/// Whether this `try_` is the one that note `n` is about.
+priv fn matches(n: u32) -> bool needs { Go } { load<Note>(addr(n)).place == next_place() }
+
+/// The channels that are not nil are the same in every round, and in the same order.
+@overflow(wrap)
+priv fn next_place() -> u32 needs { Go } {
+    let i = load<u32>(tb(TB_TRIES))
+    store<u32>(tb(TB_TRIES), i + 1)
+    i
 }
 
 /// The oldest note in a list whose thread still waits. The caller holds the lock.

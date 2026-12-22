@@ -132,6 +132,15 @@ priv fn enter() needs { Go } {
     unlock(ST_SCHED)
 }
 
+/// runtime.Gosched
+pub fn yield_now() needs { Go } {
+    // The first goroutine that has not started gets the place of this one.
+    let queued = atomic_load_u32(ST_SCHED + AT_FIRST) != 0
+    if queued { leave() }
+    if std.os.target() is .Windows { let _ = C.switch_thread() } else { let _ = C.sched_yield() }
+    if queued { enter() }
+}
+
 /// Sleeps while the word is `expected`, and lets another goroutine run meanwhile.
 priv fn rest(addr: u64, expected: u32) needs { Go } { rest_for(addr, expected, 0) }
 
