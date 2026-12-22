@@ -88,3 +88,50 @@ pub fn random() -> u64 needs { rt.Go } {
     let z = (y ^ (y >> 27)) * 0x94d049bb133111eb
     z ^ (z >> 31)
 }
+
+// For github.com/zeebo/xxh3: reading at any address.
+pub fn raw_bytes(b: rt.Slice<u8>) -> u64 { b.off }
+pub fn raw_string(s: rt.Str) -> u64 { s.addr() }
+@inline(always)
+@overflow(wrap)
+pub fn read_u8(p: u64, o: u64) -> u8 needs { rt.Go } { rt.load<u8>(p + o) }
+@inline(always)
+@overflow(wrap)
+pub fn read_u16(p: u64, o: u64) -> u16 needs { rt.Go } { rt.load<u8>(p + o).to_u16() | (rt.load<u8>(p + o + 1).to_u16() << 8) }
+@inline(always)
+@overflow(wrap)
+pub fn read_u32(p: u64, o: u64) -> u32 needs { rt.Go } { rt.load_u32(p + o) }
+@inline(always)
+@overflow(wrap)
+pub fn read_u64(p: u64, o: u64) -> u64 needs { rt.Go } { rt.load_u64(p + o) }
+
+/// The loop of XXH3 for more than 240 bytes: 64 bytes at a time into 8 sums.
+@overflow(wrap)
+pub fn xxh3_accumulate(p: u64, key: u64, len: u64) -> [u64; 8] needs { rt.Go } {
+    let acc = [
+        3266489917u64, 11400714785074694791, 14029467366897019727, 1609587929392839161,
+        9650029242287828579, 2246822519, 2870177450012600261, 2654435761,
+    ]
+    let at = p
+    let left = len
+    while left > 1024 {
+        for i in 0..16u64 { xxh3_stripe(mut acc, at + i * 64, key + i * 8) }
+        for i in 0..8u64 { acc[i] = (acc[i] ^ (acc[i] >> 47) ^ rt.load_u64(key + 128 + i * 8)) * 2654435761 }
+        at += 1024
+        left -= 1024
+    }
+    for i in 0..(left - 1) / 64 { xxh3_stripe(mut acc, at + i * 64, key + i * 8) }
+    xxh3_stripe(mut acc, p + len - 64, key + 121)
+    acc
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn xxh3_stripe(mut acc: [u64; 8], p: u64, key: u64) needs { std.Unsafe } {
+    for i in 0..8u64 {
+        let v = rt.load_u64(p + i * 8)
+        let k = v ^ rt.load_u64(key + i * 8)
+        acc[i ^ 1] += v
+        acc[i] += (k & 0xffff_ffff) * (k >> 32)
+    }
+}
