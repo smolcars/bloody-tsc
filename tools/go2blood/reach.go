@@ -159,7 +159,10 @@ func (r *Reach) implement(m *ifaceMethod, t types.Type) {
 	}
 	for _, c := range []types.Type{t, types.NewPointer(t)} {
 		if types.Implements(c, m.iface) {
-			r.method(c, m.pkg, m.name, nil)
+			// A type with an error in it, from a package that is only half there, implements everything.
+			if obj, _, _ := types.LookupFieldOrMethod(c, true, m.pkg, m.name); obj != nil {
+				r.method(c, m.pkg, m.name, nil)
+			}
 			return
 		}
 	}
