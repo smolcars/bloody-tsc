@@ -45,12 +45,15 @@ type static struct {
 	textAt map[string]int64 // offset in text
 	rawAt  map[string]int64 // offset in data, for strings that are not UTF-8
 	vars   map[*types.Var]int64
-	bss    int64
-	bssAt  map[*types.Var]int64
+	// Variables that are pointers to static data and never change: a constant holds the pointer itself.
+	constant map[*types.Var]bool
+	points   map[*types.Var]int64
+	bss      int64
+	bssAt    map[*types.Var]int64
 }
 
 func newStatic(t *Translator) *static {
-	return &static{t: t, textAt: map[string]int64{}, rawAt: map[string]int64{}, vars: map[*types.Var]int64{}, bssAt: map[*types.Var]int64{}}
+	return &static{t: t, textAt: map[string]int64{}, rawAt: map[string]int64{}, vars: map[*types.Var]int64{}, constant: map[*types.Var]bool{}, points: map[*types.Var]int64{}, bssAt: map[*types.Var]int64{}}
 }
 
 func (s *static) alloc(size int64) int64 {
@@ -69,6 +72,13 @@ func (s *static) variable(v *types.Var, init ast.Expr, pkg *Package) bool {
 		return false
 	}
 	s.vars[v] = at
+	if isPointer(v.Type()) && !s.t.mutated[v] {
+		for _, r := range s.relocs[relocs:] {
+			if r.at == at && r.kind == relHandle {
+				s.constant[v], s.points[v] = true, r.target
+			}
+		}
+	}
 	return true
 }
 
@@ -104,12 +114,12 @@ func (s *static) encode(at int64, typ types.Type, e ast.Expr, pkg *Package) bool
 				s.put(at+4, 4, 2)
 				from = types.Typ[types.Float64]
 			}
-			return s.constant(at+8, from, tv.Value, true)
+			return s.constantValue(at+8, from, tv.Value, true)
 		}
 		return s.t.boxing(from) == boxHandle && s.encode(at+8, from, e, pkg)
 	}
 	if tv.Value != nil {
-		return s.constant(at, typ, tv.Value, false)
+		return s.constantValue(at, typ, tv.Value, false)
 	}
 	switch e := e.(type) {
 	case *ast.CompositeLit:
@@ -148,7 +158,7 @@ func (s *static) encode(at int64, typ types.Type, e ast.Expr, pkg *Package) bool
 	return false
 }
 
-func (s *static) constant(at int64, typ types.Type, v constant.Value, wide bool) bool {
+func (s *static) constantValue(at int64, typ types.Type, v constant.Value, wide bool) bool {
 	b, ok := typ.Underlying().(*types.Basic)
 	if !ok {
 		return false
@@ -283,6 +293,9 @@ func (s *static) strBits(text string) uint64 {
 }
 
 func (s *static) varHandle(v *types.Var) int64 {
+	if at, ok := s.points[v]; ok {
+		return (s.dataAt() + at) / 8
+	}
 	if at, ok := s.vars[v]; ok {
 		return (s.dataAt() + at) / 8
 	}

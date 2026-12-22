@@ -47,7 +47,7 @@ type Program struct {
 type finder struct {
 	build   build.Context
 	src     string
-	overlay string
+	overlay string            // a list of directories: the first one that has a package wins
 	modules map[string]string // directory by module path
 	found   map[string]*source
 	order   []*source // dependencies first
@@ -98,14 +98,18 @@ func (f *finder) add(path string) error {
 		}
 		return nil
 	}
-	over := filepath.Join(f.overlay, path)
 	partial := true
-	if _, err := os.Stat(over); err == nil && f.overlay != "" {
+	for _, overlay := range filepath.SplitList(f.overlay) {
+		over := filepath.Join(overlay, path)
+		if files, _ := filepath.Glob(filepath.Join(over, "*.go")); len(files) == 0 {
+			continue
+		}
 		if err := read(over); err != nil {
 			return err
 		}
 		_, err := os.Stat(filepath.Join(over, "PARTIAL"))
 		partial = err == nil
+		break
 	}
 	if partial {
 		dir, err := f.dir(path)
@@ -132,6 +136,7 @@ func (f *finder) add(path string) error {
 func newFinder(src, overlay, goos, goarch string) (*finder, error) {
 	f := &finder{build: build.Default, src: src, overlay: overlay, modules: map[string]string{}, found: map[string]*source{}}
 	f.build.GOOS, f.build.GOARCH, f.build.CgoEnabled = goos, goarch, false
+	f.build.BuildTags = []string{"math_big_pure_go", "purego"}
 	cmd := exec.Command("go", "list", "-m", "-f", "{{.Path}}\t{{.Dir}}", "all")
 	cmd.Dir = src
 	cmd.Env = append(os.Environ(), "GOWORK=off")

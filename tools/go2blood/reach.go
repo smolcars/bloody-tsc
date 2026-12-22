@@ -16,7 +16,8 @@ type Func struct {
 	Decl  *ast.FuncDecl
 	Pkg   *Package
 	Subst Subst
-	Recv  types.Type // receiver type of this instance, or nil
+	Recv  types.Type   // receiver type of this instance, or nil
+	Args  []types.Type // for the type parameters of the function itself, without those of the receiver
 }
 
 // Reach finds what the roots can call. A method behind an interface counts as called when the
@@ -152,7 +153,7 @@ func (r *Reach) implement(m *ifaceMethod, t types.Type) {
 	}
 	for _, c := range []types.Type{t, types.NewPointer(t)} {
 		if types.Implements(c, m.iface) {
-			r.method(c, m.pkg, m.name)
+			r.method(c, m.pkg, m.name, nil)
 			return
 		}
 	}
@@ -181,8 +182,9 @@ func (r *Reach) methodInstance(t types.Type, pkg *types.Package, name string) (*
 	return fn.Origin(), args, nil
 }
 
-func (r *Reach) method(t types.Type, pkg *types.Package, name string) {
+func (r *Reach) method(t types.Type, pkg *types.Package, name string, own []types.Type) {
 	fn, args, iface := r.methodInstance(t, pkg, name)
+	args = append(args, own...)
 	if iface != nil {
 		r.ifaceMethod(iface, fn)
 		return
@@ -233,7 +235,7 @@ func (r *Reach) instanceKey(fn *types.Func, args []types.Type) string {
 	return key + "[" + strings.Join(parts, ",") + "]"
 }
 
-// fn reaches one instance of a function or of a method. For a method, args are those of the receiver.
+// fn reaches one instance of a function or of a method. For a method, args start with those of the receiver.
 func (r *Reach) fn(fn *types.Func, args []types.Type) {
 	key := r.funcKey(fn)
 	pkg := r.prog.Packages[fn.Pkg().Path()]
@@ -251,16 +253,18 @@ func (r *Reach) fn(fn *types.Func, args []types.Type) {
 	}
 	f := &Func{Key: full, Obj: fn, Decl: decl, Pkg: pkg}
 	sig := fn.Signature()
-	params := sig.TypeParams()
-	if sig.Recv() != nil {
-		params = sig.RecvTypeParams()
-	}
-	if params.Len() > 0 {
+	if len(args) > 0 {
 		f.Subst = Subst{}
-		for i := range params.Len() {
-			f.Subst[params.At(i)] = args[i]
+		n := sig.RecvTypeParams().Len()
+		for i, a := range args {
+			if i < n {
+				f.Subst[sig.RecvTypeParams().At(i)] = a
+			} else {
+				f.Subst[sig.TypeParams().At(i-n)] = a
+			}
 		}
 	}
+	f.Args = args[sig.RecvTypeParams().Len():]
 	if sig.Recv() != nil {
 		f.Recv = r.prog.apply(f.Subst, sig.Recv().Type())
 	}
@@ -320,7 +324,7 @@ func (r *Reach) typ(t types.Type) {
 		break
 	}
 	n, ok := t.(*types.Named)
-	if !ok {
+	if !ok || n.TypeParams().Len() > n.TypeArgs().Len() { // the name of a generic type alone
 		return
 	}
 	key := r.prog.typeKey(n)
@@ -338,6 +342,19 @@ func (r *Reach) typ(t types.Type) {
 	}
 }
 
+// instance gives the type arguments of a generic function where it is used.
+func (r *Reach) instance(info *types.Info, s Subst, id *ast.Ident) []types.Type {
+	inst, ok := info.Instances[id]
+	if !ok {
+		return nil
+	}
+	args := make([]types.Type, inst.TypeArgs.Len())
+	for i := range args {
+		args[i] = r.prog.apply(s, inst.TypeArgs.At(i))
+	}
+	return args
+}
+
 func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 	info := p.Info
 	ast.Inspect(root, func(n ast.Node) bool {
@@ -353,7 +370,7 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 				return true // a qualified name: the identifier says what it is
 			}
 			if sel.Kind() != types.FieldVal {
-				r.method(r.prog.apply(s, sel.Recv()), sel.Obj().Pkg(), sel.Obj().Name())
+				r.method(r.prog.apply(s, sel.Recv()), sel.Obj().Pkg(), sel.Obj().Name(), r.instance(info, s, n.Sel))
 			}
 			r.walk(p, s, n.X)
 			return false
@@ -363,13 +380,7 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 				if obj.Pkg() == nil {
 					return true
 				}
-				var args []types.Type
-				if inst, ok := info.Instances[n]; ok {
-					for i := range inst.TypeArgs.Len() {
-						args = append(args, r.prog.apply(s, inst.TypeArgs.At(i)))
-					}
-				}
-				r.fn(obj.Origin(), args)
+				r.fn(obj.Origin(), r.instance(info, s, n))
 			case *types.Var:
 				if obj.Pkg() != nil && obj.Parent() == obj.Pkg().Scope() {
 					r.pkgVar(obj)

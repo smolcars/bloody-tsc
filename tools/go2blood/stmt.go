@@ -11,18 +11,86 @@ import (
 
 // jump is a statement that break or continue can name: a loop or a switch in Go, a loop in Blood.
 type jump struct {
-	stmt     ast.Stmt
-	label    string
-	isLoop   bool
-	exit     string // name of the variable that says why an inner loop ended, if one is needed
-	post     func() // written before continue
-	isBlood  bool   // Blood's break and continue see it
-	closures int    // the literal it is in; only for loops over functions
+	stmt   ast.Stmt
+	label  string
+	isLoop bool
+	// Set for the loop around a goto: a forward goto breaks out of it, a backward one continues.
+	gotoLabel string
+	exit      string // name of the variable that says why an inner loop ended, if one is needed
+	post      func() // written before continue
+	isBlood   bool   // Blood's break and continue see it
+	closures  int    // the literal it is in; only for loops over functions
 }
 
 func (c *fn) stmts(list []ast.Stmt) {
-	for _, s := range list {
-		c.stmt(s, "")
+	c.stmtRange(list, 0, len(list), gotoRegions(list))
+}
+
+// region is a part of a list of statements that a goto can leave: a forward goto jumps to the end, a
+// backward one to the start.
+type region struct {
+	label    string
+	from, to int
+	back     bool
+}
+
+// gotoRegions finds the labels of a list that gotos in the same list jump to.
+func gotoRegions(list []ast.Stmt) []region {
+	var regions []region
+	for i, s := range list {
+		l, ok := s.(*ast.LabeledStmt)
+		if !ok {
+			continue
+		}
+		first, back := -1, false
+		for k, s := range list {
+			ast.Inspect(s, func(n ast.Node) bool {
+				if b, ok := n.(*ast.BranchStmt); ok && b.Tok == token.GOTO && b.Label.Name == l.Label.Name {
+					if k >= i {
+						back = true
+					} else if first < 0 {
+						first = k
+					}
+				}
+				return true
+			})
+		}
+		if first >= 0 {
+			regions = append(regions, region{l.Label.Name, first, i, false})
+		}
+		if back {
+			regions = append(regions, region{l.Label.Name, i, len(list), true})
+		}
+	}
+	return regions
+}
+
+func (c *fn) stmtRange(list []ast.Stmt, from, to int, regions []region) {
+	for i := from; i < to; i++ {
+		// The longest region that starts here comes first, so that the others are inside of it.
+		best := -1
+		for k, r := range regions {
+			if r.from == i && (best < 0 || r.to > regions[best].to) {
+				best = k
+			}
+		}
+		if best < 0 {
+			c.stmt(list[i], "")
+			continue
+		}
+		r := regions[best]
+		if r.to > to {
+			c.t.problem(list[i].Pos(), "a goto into a loop in %s", c.top.name)
+		}
+		j := c.enter(&jump{stmt: &ast.EmptyStmt{}, gotoLabel: r.label, isLoop: r.back, isBlood: true})
+		c.line("loop {")
+		c.depth++
+		c.stmtRange(list, i, r.to, slices.Delete(slices.Clone(regions), best, best+1))
+		c.line("break")
+		c.depth--
+		c.line("}")
+		c.leave(j)
+		i = r.to - 1
 	}
 }
 
@@ -34,6 +102,7 @@ func (c *fn) block(list []ast.Stmt, end token.Pos) {
 }
 
 func (c *fn) stmt(s ast.Stmt, label string) {
+	c.t.at = s.Pos()
 	c.writeComments(s.Pos())
 	hoisted := c.hoisted
 	c.hoisted = nil
@@ -176,7 +245,7 @@ func (c *fn) declStmt(d *ast.GenDecl) {
 }
 
 func (c *fn) isNew(e ast.Expr) *types.Var {
-	if id, ok := e.(*ast.Ident); ok {
+	if id, ok := e.(*ast.Ident); ok && id.Name != "_" {
 		v, _ := c.info().Defs[id].(*types.Var)
 		return v
 	}
@@ -402,6 +471,8 @@ func (c *fn) returnStmt(s *ast.ReturnStmt) {
 	switch {
 	case res.Len() == 0:
 		c.emit("return")
+	case len(s.Results) == 0 && c.outResults:
+		c.emit("return")
 	case len(s.Results) == 0:
 		c.emit("return %s", c.namedResults())
 	case len(s.Results) == 1 && res.Len() > 1:
@@ -410,7 +481,7 @@ func (c *fn) returnStmt(s *ast.ReturnStmt) {
 		for i := range from {
 			same = same && (types.IsInterface(from[i]) || !types.IsInterface(res.At(i).Type()))
 		}
-		if same && !c.boxedResults() {
+		if same && !c.outResults {
 			c.emit("return %s", text)
 			return
 		}
@@ -431,23 +502,20 @@ func (c *fn) returnStmt(s *ast.ReturnStmt) {
 	}
 }
 
-// boxedResults says if a deferred literal can change the results after return.
-func (c *fn) boxedResults() bool {
-	for _, v := range c.results {
-		if c.locals[v].boxed {
-			return true
-		}
-	}
-	return false
-}
-
 func (c *fn) returnValues(values []string) {
-	if c.boxedResults() {
-		for i, v := range c.results {
-			c.emit("%s", c.store(c.varPlace(v), values[i]))
+	if c.outResults {
+		names := values
+		if len(values) > 1 {
+			names = make([]string, len(values))
+			for i, v := range values {
+				names[i] = c.tempName()
+				c.emit("let %s = %s", names[i], v)
+			}
 		}
-		c.emit("return %s", c.namedResults())
-		c.t.problem(c.results[0].Pos(), "a deferred function that may change a result")
+		for i, v := range c.results {
+			c.emit("%s", c.store(c.varPlace(v), names[i]))
+		}
+		c.emit("return")
 		return
 	}
 	if len(values) == 1 {
@@ -567,7 +635,7 @@ func (c *fn) breakable(s ast.Stmt, label string, write func()) {
 
 // enter opens a Blood loop. If a statement inside jumps past it, a variable will say so.
 func (c *fn) enter(j *jump) *jump {
-	if c.jumpsPast(j.stmt, j.label) {
+	if j.gotoLabel != "" || c.jumpsPast(j.stmt, j.label) {
 		j.exit = c.tempName()
 		c.line("let %s: i64 = 0", j.exit)
 	}
@@ -635,6 +703,16 @@ func (c *fn) branch(s *ast.BranchStmt) {
 		return // the clause writes the next one
 	}
 	if s.Tok == token.GOTO {
+		for i := len(c.jumps) - 1; i >= 0; i-- {
+			if j := c.jumps[i]; j.gotoLabel == s.Label.Name {
+				tok := token.BREAK
+				if j.isLoop {
+					tok = token.CONTINUE
+				}
+				c.jumpTo(i, tok)
+				return
+			}
+		}
 		c.t.problem(s.Pos(), "goto in %s", c.top.name)
 		c.line("rt.panic(rt.Str {})")
 		return
@@ -820,19 +898,16 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 	case *ast.SelectorExpr:
 		if sel := c.info().Selections[f]; sel != nil && sel.Kind() == types.MethodVal {
 			p := c.place(f.X)
-			atHand := p.kind == inLocal || (p.kind == inStruct || p.kind == inPtr) && simple(p.text)
-			if all || !atHand {
-				switch {
-				case isPointer(p.typ) || types.IsInterface(p.typ):
-					p = place{kind: isValue, text: keepText(c.load(p), p.typ), typ: p.typ}
-				case p.inHeap():
+			byAddress := p.inHeap() && !isPointer(p.typ) && !types.IsInterface(p.typ)
+			if all || !c.atHand(f.X, p, byAddress) {
+				if byAddress {
 					typ := types.NewPointer(p.typ)
 					p = c.deref(keepText(c.addressOf(p, e.Pos()), typ), p.typ)
-				default:
-					c.t.problem(e.Pos(), "defer of a method on a value")
+				} else {
+					p = place{kind: isValue, text: keepText(c.load(p), p.typ), typ: p.typ}
 				}
 			}
-			text = c.callMethod(p, sel.Obj().Pkg(), f.Sel.Name, args, e.Pos())
+			text = c.callMethod(p, sel.Obj().Pkg(), f.Sel.Name, c.instance(f.Sel), args, e.Pos())
 			break
 		}
 		text = c.invoke(fun, args)
@@ -848,6 +923,40 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 		text = "let _ = " + text
 	}
 	return text, pre
+}
+
+// atHand reports whether a deferred call can use the receiver x, or its address, as it is written: it
+// is then still the same when the function ends.
+func (c *fn) atHand(x ast.Expr, p place, byAddress bool) bool {
+	if !byAddress {
+		id, ok := ast.Unparen(x).(*ast.Ident)
+		return ok && p.kind == inLocal && c.steady(id)
+	}
+	if !simple(p.text) {
+		return false
+	}
+	for {
+		switch e := ast.Unparen(x).(type) {
+		case *ast.SelectorExpr:
+			if c.info().Selections[e] == nil {
+				return true
+			}
+			x = e.X
+		case *ast.Ident:
+			return c.steady(e)
+		default:
+			return false
+		}
+	}
+}
+
+// steady reports whether a variable is one of the function's outer block that never changes, or in memory.
+func (c *fn) steady(id *ast.Ident) bool {
+	v, ok := c.info().ObjectOf(id).(*types.Var)
+	if !ok || v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
+		return ok
+	}
+	return c.depth == 1 && len(c.jumps) == 0 && (!c.vars.assigned[v] || c.lookup(v).boxed)
 }
 
 // thunk makes a func() of a call, with the arguments computed now.

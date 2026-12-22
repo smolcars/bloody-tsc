@@ -5,6 +5,8 @@ import (
 	"go/types"
 	"hash/fnv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Blood's keywords. Used as names they are written r#name.
@@ -28,7 +30,36 @@ func escape(name string) string {
 	if bloodKeywords[name] {
 		return "r#" + name
 	}
+	if strings.ContainsFunc(name, func(r rune) bool { return r > 127 }) {
+		var b strings.Builder
+		for _, r := range name {
+			if r > 127 {
+				fmt.Fprintf(&b, "u%x", r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
 	return name
+}
+
+// typeName is the Blood name of a struct type. It starts with a capital letter: Blood does not find the
+// methods of a type of another namespace whose name starts with a small one.
+func typeName(obj *types.TypeName) string {
+	name := obj.Name()
+	r, n := utf8.DecodeRuneInString(name)
+	if unicode.IsUpper(r) {
+		return escape(name)
+	}
+	want := string(unicode.ToUpper(r)) + name[n:]
+	if r == '_' {
+		want = "T" + name
+	}
+	if obj.Pkg().Scope().Lookup(want) != nil {
+		want += "_"
+	}
+	return escape(want)
 }
 
 // namespace of a Go package: internal/ls/lsutil is ls.lsutil, and Go's library starts with "go.".
@@ -122,8 +153,9 @@ func (t *Translator) short(typ types.Type) string {
 }
 
 // clip keeps generated names readable: long ones end with a hash.
-func clip(name string) string {
-	const most = 72
+func clip(name string) string { return clipTo(name, 72) }
+
+func clipTo(name string, most int) string {
 	if len(name) <= most {
 		return name
 	}

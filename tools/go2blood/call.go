@@ -57,11 +57,11 @@ func (c *fn) invoke(fun ast.Expr, args func() []string) string {
 		if sel := c.info().Selections[f]; sel != nil {
 			switch sel.Kind() {
 			case types.MethodVal:
-				return c.callMethod(c.place(f.X), sel.Obj().Pkg(), sel.Obj().Name(), args, f.Pos())
+				return c.callMethod(c.place(f.X), sel.Obj().Pkg(), sel.Obj().Name(), c.instance(f.Sel), args, f.Pos())
 			case types.MethodExpr:
 				list := args()
 				recv := c.t.prog.apply(c.subst, sel.Recv())
-				return c.callMethod(place{kind: isValue, text: list[0], typ: recv}, sel.Obj().Pkg(), sel.Obj().Name(), func() []string { return list[1:] }, f.Pos())
+				return c.callMethod(place{kind: isValue, text: list[0], typ: recv}, sel.Obj().Pkg(), sel.Obj().Name(), c.instance(f.Sel), func() []string { return list[1:] }, f.Pos())
 			}
 		}
 	case *ast.FuncLit:
@@ -97,14 +97,11 @@ func (c *fn) staticFunc(fun ast.Expr) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	var args []types.Type
-	if inst, ok := c.info().Instances[id]; ok {
-		for a := range inst.TypeArgs.Types() {
-			args = append(args, c.t.prog.apply(c.subst, a))
-		}
-	}
-	return c.funcRef(obj.Origin(), args, nil), true
+	return c.funcRef(obj.Origin(), c.instance(id), nil), true
 }
+
+// instance gives the type arguments of a generic function or method where it is used.
+func (c *fn) instance(id *ast.Ident) []types.Type { return c.t.reach.instance(c.info(), c.subst, id) }
 
 // funcRef names a function for a call from here.
 func (c *fn) funcRef(obj *types.Func, args []types.Type, recv types.Type) string {
@@ -118,10 +115,8 @@ func (c *fn) funcRef(obj *types.Func, args []types.Type, recv types.Type) string
 		}
 		return native
 	}
+	// Always with the namespace: inside of a method a short name can mean another method of the type.
 	ns, name := c.t.funcName(obj, args, recv)
-	if ns == c.ns && !c.localNames()[name] && !strings.Contains(name, ".") {
-		return name
-	}
 	return ns + "." + name
 }
 
@@ -144,7 +139,8 @@ func (t *Translator) native(obj *types.Func) string {
 }
 
 // callMethod calls a method on what is at p. It follows embedded fields to the one with the method.
-func (c *fn) callMethod(p place, pkg *types.Package, name string, args func() []string, pos token.Pos) string {
+// own are the type arguments of the method itself, if it is generic.
+func (c *fn) callMethod(p place, pkg *types.Package, name string, own []types.Type, args func() []string, pos token.Pos) string {
 	obj, index, _ := types.LookupFieldOrMethod(p.typ, true, pkg, name)
 	method, ok := obj.(*types.Func)
 	if !ok {
@@ -160,10 +156,6 @@ func (c *fn) callMethod(p place, pkg *types.Package, name string, args func() []
 		return "gen." + d.name + "(" + strings.Join(append([]string{c.load(p)}, args()...), ", ") + ")"
 	}
 	named := recv.(*types.Named)
-	var targs []types.Type
-	for a := range named.TypeArgs().Types() {
-		targs = append(targs, a)
-	}
 	origin := method.Origin()
 	_, wantPtr := types.Unalias(origin.Signature().Recv().Type()).(*types.Pointer)
 	var self string
@@ -184,9 +176,9 @@ func (c *fn) callMethod(p place, pkg *types.Package, name string, args func() []
 	if wantPtr {
 		recvType = types.NewPointer(named)
 	}
-	ns, full := c.t.funcName(origin, targs, recvType)
+	ns, full := c.t.funcName(origin, own, recvType)
 	if _, isStruct := named.Underlying().(*types.Struct); isStruct && !ambiguousMethods[name] {
-		return paren(self) + "." + escape(name) + "(" + strings.Join(args(), ", ") + ")"
+		return paren(self) + full[strings.LastIndexByte(full, '.'):] + "(" + strings.Join(args(), ", ") + ")"
 	}
 	return ns + "." + full + "(" + strings.Join(append([]string{self}, args()...), ", ") + ")"
 }

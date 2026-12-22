@@ -35,6 +35,9 @@ type place struct {
 
 func (c *fn) varPlace(v *types.Var) place {
 	if v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
+		if c.t.static.constant[v] {
+			return place{kind: isValue, text: c.t.global(v), typ: v.Type()}
+		}
 		return c.deref(c.t.global(v), v.Type())
 	}
 	l := c.lookup(v)
@@ -105,8 +108,8 @@ func (c *fn) field(p place, i int) place {
 		return place{kind: p.kind, text: paren(p.text) + "." + f.name, typ: f.typ}
 	case inStruct:
 		name := strings.TrimPrefix(f.name, "r#")
-		if p.path != "" {
-			name = p.path + "_" + name
+		if p.path != "" && !c.t.promotes(p.base, f.v, p.off+f.off) {
+			name = clip(p.path + "_" + name)
 		}
 		return place{kind: inStruct, text: p.text, typ: f.typ, base: p.base, path: name, off: p.off + f.off}
 	case inMemory:
@@ -117,6 +120,25 @@ func (c *fn) field(p place, i int) place {
 		return place{kind: isValue, text: c.load(p) + "." + f.name, typ: f.typ}
 	}
 	panic("field of a blank")
+}
+
+// promotes says if s.f means the field at this offset, because an embedded struct has it.
+func (t *Translator) promotes(s *Struct, f *types.Var, off int64) bool {
+	obj, index, _ := types.LookupFieldOrMethod(s.typOf(), true, f.Pkg(), f.Name())
+	if v, ok := obj.(*types.Var); !ok || v.Origin() != f.Origin() {
+		return false
+	}
+	at := int64(0)
+	for i, k := range index {
+		t.layout(s)
+		at += s.fields[k].off
+		if i < len(index)-1 {
+			if s = t.structOf(s.fields[k].typ); s == nil {
+				return false // through a pointer
+			}
+		}
+	}
+	return at == off
 }
 
 func (c *fn) element(e *ast.IndexExpr) place {

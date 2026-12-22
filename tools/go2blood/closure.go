@@ -108,7 +108,9 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n// Go: line %d\n@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", c.t.prog.Fset.Position(node.Pos()).Line, name, strings.Join(params, ", "), in.resultText())
+	fmt.Fprintf(&b, "\n// Go: line %d\n", c.t.prog.Fset.Position(node.Pos()).Line)
+	bodyName, results := in.splitResults(&b, name, params, sig)
+	fmt.Fprintf(&b, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", bodyName, strings.Join(params, ", ")+results, in.resultText())
 	b.WriteString(environment.loads())
 	for _, d := range in.deferred {
 		b.WriteString("    " + d + "\n")
@@ -172,7 +174,7 @@ func (c *fn) methodValue(e *ast.SelectorExpr) string {
 		self = fmt.Sprintf("rt.load<%s>(rt.addr(f.env))", c.t.typ(p.typ))
 		environment = fmt.Sprintf("rt.Ptr.new<%s>(%s).h", c.t.typ(p.typ), c.load(p))
 	}
-	call := at.callMethod(place{kind: isValue, text: self, typ: p.typ}, sel.Obj().Pkg(), sel.Obj().Name(), func() []string { return paramNames(sig.Params().Len()) }, e.Pos())
+	call := at.callMethod(place{kind: isValue, text: self, typ: p.typ}, sel.Obj().Pkg(), sel.Obj().Name(), c.instance(e.Sel), func() []string { return paramNames(sig.Params().Len()) }, e.Pos())
 	return fmt.Sprintf("rt.Func { id: %d, env: %s }", c.t.sigOf(sig).target(call), environment)
 }
 
@@ -183,7 +185,7 @@ func (c *fn) methodExpr(e *ast.SelectorExpr) string {
 	at := &fn{t: c.t, pkg: c.pkg, ns: "gen", subst: c.subst}
 	at.top, at.vars = at, &varUse{}
 	names := paramNames(sig.Params().Len())
-	call := at.callMethod(place{kind: isValue, text: "a0", typ: sig.Params().At(0).Type()}, sel.Obj().Pkg(), sel.Obj().Name(), func() []string { return names[1:] }, e.Pos())
+	call := at.callMethod(place{kind: isValue, text: "a0", typ: sig.Params().At(0).Type()}, sel.Obj().Pkg(), sel.Obj().Name(), c.instance(e.Sel), func() []string { return names[1:] }, e.Pos())
 	return fmt.Sprintf("rt.Func { id: %d }", c.t.sigOf(sig).target(call))
 }
 

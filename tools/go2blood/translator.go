@@ -40,13 +40,15 @@ type Translator struct {
 	static       *static
 
 	globals map[*types.Var]string // the Blood constant that holds the handle
+	mutated map[*types.Var]bool   // package variables that are assigned or pointed to
 
 	natives   map[*types.Func]string
 	tests     map[string]string // tests for interfaces, by the key of the type
 	testOrder []*types.Interface
 	roots     map[string]bool // first parts of the namespaces
 
-	inits    []string // calls that set the package variables, in order
+	at       token.Pos // the statement that is translated now
+	inits    []string  // calls that set the package variables, in order
 	problems map[string]int
 }
 
@@ -75,7 +77,7 @@ type File struct {
 func newTranslator(prog *Program, reach *Reach) *Translator {
 	t := &Translator{
 		prog: prog, reach: reach, names: newNames(), files: map[string]*File{},
-		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, rounded: map[string]bool{},
+		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, mutated: map[*types.Var]bool{}, rounded: map[string]bool{},
 		typeIDs: map[string]int{}, sigs: map[string]*Sig{}, methods: map[string]*Dispatch{},
 		consts: map[*types.Const]string{}, literals: map[string]string{},
 		globals: map[*types.Var]string{}, problems: map[string]int{},
@@ -116,8 +118,9 @@ func (t *Translator) run(out string) error {
 			t.findPointedAt(&Func{Pkg: init.Pkg}, init.Value)
 		}
 	}
+	t.staticVars()
 	for _, f := range t.reach.FuncOrder {
-		t.function(f)
+		t.guard(f.Key, func() { t.function(f) })
 	}
 	t.packageVars()
 	t.emitDispatch()
@@ -126,6 +129,24 @@ func (t *Translator) run(out string) error {
 	t.emitConsts()
 	t.emitStart()
 	return t.write(out)
+}
+
+// guard turns a crash of the translator into a problem that names the place in the Go code.
+func (t *Translator) guard(what string, f func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			where := what
+			if t.at.IsValid() {
+				where = t.prog.Fset.Position(t.at).String()
+			}
+			t.problems[fmt.Sprintf("CRASH in %s at %s: %v", what, where, r)]++
+			if os.Getenv("GO2BLOOD_TRACE") != "" {
+				panic(r)
+			}
+		}
+	}()
+	t.at = token.NoPos
+	f()
 }
 
 func (t *Translator) write(out string) error {
@@ -156,8 +177,10 @@ func (t *Translator) write(out string) error {
 func (t *Translator) funcName(fn *types.Func, args []types.Type, recv types.Type) (ns, name string) {
 	ns = namespace(fn.Pkg().Path())
 	key := t.reach.funcKey(fn)
+	suffix := ""
 	for _, a := range args {
 		key += "," + t.prog.typeKey(a)
+		suffix += "_" + t.short(a)
 	}
 	if recv != nil {
 		ptr := ""
@@ -166,15 +189,11 @@ func (t *Translator) funcName(fn *types.Func, args []types.Type, recv types.Type
 			ptr, r = "Ptr", types.Unalias(p.Elem())
 		}
 		if s := t.structOf(r); s != nil {
-			return s.ns, s.name + ptr + "." + escape(fn.Name())
+			return s.ns, s.name + ptr + "." + escape(clip(fn.Name()+suffix))
 		}
-		return ns, t.names.get(ns, clip(t.short(r)+ptr+"_"+fn.Name()), "func "+key)
+		return ns, t.names.get(ns, clip(t.short(recv)+"_"+fn.Name()+suffix), "func "+key+" "+t.prog.typeKey(recv))
 	}
-	want := fn.Name()
-	for _, a := range args {
-		want += "_" + t.short(a)
-	}
-	return ns, escape(t.names.get(ns, clip(want), "func "+key))
+	return ns, escape(t.names.get(ns, clip(fn.Name()+suffix), "func "+key))
 }
 
 // typeID numbers the types that are stored in interfaces.
@@ -325,7 +344,7 @@ func (t *Translator) constant(c *types.Const) string {
 		return name
 	}
 	ns := namespace(c.Pkg().Path())
-	name := ns + "." + escape(t.names.get(ns, c.Name(), "const "+c.Name()))
+	name := ns + "." + escape(t.names.get(ns, clipTo(c.Name(), 120), "const "+ns+"."+c.Name()))
 	t.consts[c] = name
 	t.constOrder = append(t.constOrder, c)
 	return name
@@ -336,7 +355,7 @@ func (t *Translator) global(v *types.Var) string {
 		return name
 	}
 	ns := namespace(v.Pkg().Path())
-	name := ns + "." + escape(t.names.get(ns, v.Name(), "var "+v.Name()))
+	name := ns + "." + escape(t.names.get(ns, clipTo(v.Name(), 120), "var "+ns+"."+v.Name()))
 	t.globals[v] = name
 	return name
 }

@@ -8,6 +8,20 @@ import (
 	"strings"
 )
 
+// staticVars finds the package variables whose first value is constant data.
+func (t *Translator) staticVars() {
+	for _, p := range t.prog.Order {
+		if p.Info == nil {
+			continue
+		}
+		for _, init := range p.Info.InitOrder {
+			if _, ok := t.reach.Vars[init.Lhs[0]]; ok && len(init.Lhs) == 1 {
+				t.guard(init.Lhs[0].Name(), func() { t.static.variable(init.Lhs[0], init.Rhs, p) })
+			}
+		}
+	}
+}
+
 // packageVars gives every reached package variable its place and first value.
 func (t *Translator) packageVars() {
 	for _, p := range t.prog.Order {
@@ -48,7 +62,7 @@ func (t *Translator) packageVars() {
 			if !reached {
 				continue
 			}
-			if len(init.Lhs) == 1 && t.static.variable(init.Lhs[0], init.Rhs, p) {
+			if _, ok := t.static.vars[init.Lhs[0]]; ok {
 				continue
 			}
 			for _, v := range init.Lhs {
@@ -62,7 +76,6 @@ func (t *Translator) packageVars() {
 			}
 			count++
 			c.vars = c.analyze(init.Rhs)
-			c.names = nil
 			c.hoisted = nil
 			c.sequence(init.Rhs)
 			if len(init.Lhs) == 1 {
@@ -195,7 +208,7 @@ func (t *Translator) emitDispatch() {
 			if !t.calls(typ, d.fn) {
 				continue
 			}
-			call := at.callMethod(place{kind: isValue, text: t.fromIface(typ, "i"), typ: typ}, d.fn.Pkg(), d.fn.Name(), func() []string { return names }, d.fn.Pos())
+			call := at.callMethod(place{kind: isValue, text: t.fromIface(typ, "i"), typ: typ}, d.fn.Pkg(), d.fn.Name(), nil, func() []string { return names }, d.fn.Pos())
 			if byCall[call] == nil {
 				order = append(order, call)
 			}
@@ -359,6 +372,8 @@ func (t *Translator) keyParts(typ types.Type) int {
 			n += t.keyParts(f.Type())
 		}
 		return n
+	case *types.Array:
+		return int(u.Len()) * t.keyParts(u.Elem())
 	case *types.Interface:
 		return 2
 	}
@@ -413,6 +428,9 @@ func (t *Translator) emitConsts() {
 		f := t.file(namespace(v.Pkg().Path()), "const")
 		name := t.globals[v]
 		typ := t.typ(types.NewPointer(v.Type()))
+		if t.static.constant[v] {
+			typ = t.typ(v.Type())
+		}
 		fmt.Fprintf(&f.body, "pub const %s: %s = %s { h: %d }\n", name[strings.LastIndexByte(name, '.')+1:], typ, typ, t.static.varHandle(v))
 	}
 	f := t.file("lit", "strings")

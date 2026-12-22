@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
@@ -62,7 +63,7 @@ func (t *Translator) structOf(typ types.Type) *Struct {
 		s.named = n
 		pkg := n.Obj().Pkg()
 		s.ns = namespace(pkg.Path())
-		want := n.Obj().Name()
+		want := typeName(n.Obj())
 		for a := range n.TypeArgs().Types() {
 			want += "_" + t.short(a)
 		}
@@ -239,6 +240,9 @@ func (t *Translator) zero(typ types.Type) string {
 	return t.typ(typ) + " {}"
 }
 
+// Lengths of the arrays that can be keys of maps, see rt/array_key.blood.
+var keyArrays = []int64{11, 16, 20, 32}
+
 func (t *Translator) needKey(typ types.Type) {
 	if ptr, ok := typ.Underlying().(*types.Pointer); ok {
 		if s := t.structOf(ptr.Elem()); s != nil {
@@ -246,6 +250,14 @@ func (t *Translator) needKey(typ types.Type) {
 		}
 		return
 	}
+	if a, ok := typ.Underlying().(*types.Array); ok {
+		if !slices.Contains(keyArrays, a.Len()) {
+			panic(fmt.Sprintf("rt/array_key.blood needs an impl for %d elements", a.Len()))
+		}
+		t.needKey(a.Elem())
+		return
+	}
+
 	if s := t.structOf(typ); s != nil && !s.needKey {
 		s.needKey = true
 		for i := range s.typ.NumFields() {
@@ -258,7 +270,29 @@ func (t *Translator) needKey(typ types.Type) {
 // start at a multiple of 8, or a handle can't point to them.
 func (t *Translator) findPointedAt(f *Func, body ast.Node) {
 	info := f.Pkg.Info
+	global := func(e ast.Expr) { // e is assigned or pointed to
+		for {
+			switch x := ast.Unparen(e).(type) {
+			case *ast.Ident:
+				if v, ok := info.Uses[x].(*types.Var); ok {
+					t.mutated[v] = true
+				}
+				return
+			case *ast.SelectorExpr:
+				if v, ok := info.Uses[x.Sel].(*types.Var); ok && !v.IsField() {
+					t.mutated[v] = true
+					return
+				}
+				e = x.X
+			case *ast.IndexExpr:
+				e = x.X
+			default:
+				return
+			}
+		}
+	}
 	mark := func(e ast.Expr) {
+		global(e)
 		for {
 			e = ast.Unparen(e)
 			switch x := e.(type) {
@@ -286,6 +320,12 @@ func (t *Translator) findPointedAt(f *Func, body ast.Node) {
 	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, l := range n.Lhs {
+				global(l)
+			}
+		case *ast.IncDecStmt:
+			global(n.X)
 		case *ast.UnaryExpr:
 			if n.Op == token.AND {
 				mark(n.X)

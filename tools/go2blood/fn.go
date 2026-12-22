@@ -19,11 +19,11 @@ type fn struct {
 	parent *fn
 	top    *fn
 
-	sig     *types.Signature
-	results []*types.Var // named results
-	locals  map[*types.Var]*local
-	vars    *varUse // shared by a function and its literals
-	names   map[string]bool
+	sig        *types.Signature
+	results    []*types.Var // named results
+	outResults bool         // the results go to the heap: see splitResults
+	locals     map[*types.Var]*local
+	vars       *varUse // shared by a function and its literals
 
 	captured []*types.Var // variables of the outer functions, in the order of the environment
 	body     strings.Builder
@@ -101,16 +101,8 @@ func (t *Translator) function(f *Func) {
 	if f.Decl.Body == nil {
 		return // a native: calls go to the runtime
 	}
-	args := make([]types.Type, 0, 2)
 	sig := f.Obj.Signature()
-	params := sig.TypeParams()
-	if sig.Recv() != nil {
-		params = sig.RecvTypeParams()
-	}
-	for p := range params.TypeParams() {
-		args = append(args, f.Subst[p])
-	}
-	ns, name := t.funcName(f.Obj, args, f.Recv)
+	ns, name := t.funcName(f.Obj, f.Args, f.Recv)
 	c := &fn{
 		t: t, pkg: f.Pkg, ns: ns, name: strings.NewReplacer(".", "_", "r#", "").Replace(name), subst: f.Subst,
 		locals: map[*types.Var]*local{}, hoisted: map[ast.Expr]string{},
@@ -138,7 +130,8 @@ func (t *Translator) function(f *Func) {
 	c.funcBody(f.Decl.Body, f.Decl.Type)
 	out := t.file(ns, strings.TrimSuffix(filepath.Base(pos.Filename), ".go"))
 	out.body.WriteString(head)
-	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", "), c.resultText())
+	name, results := c.splitResults(&out.body, name, in, c.sig)
+	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", ")+results, c.resultText())
 	for _, d := range c.deferred {
 		out.body.WriteString("    " + d + "\n")
 	}
@@ -149,8 +142,45 @@ func (t *Translator) function(f *Func) {
 	}
 }
 
+// splitResults deals with functions whose deferred calls may change the results after return. The body
+// becomes a function of its own that writes the results to the heap. The one with the name of the
+// function calls it and reads them.
+func (c *fn) splitResults(out *strings.Builder, name string, in []string, sig *types.Signature) (inner, params string) {
+	if !c.outResults {
+		return name, ""
+	}
+	inner = c.name + "_body"
+	var args []string
+	for _, p := range in {
+		arg, _, _ := strings.Cut(p, ":")
+		args = append(args, arg)
+	}
+	fmt.Fprintf(out, "@overflow(wrap)\npub fn %s(%s) -> %s needs { rt.Go } {\n", name, strings.Join(in, ", "), c.t.typ(sig.Results()))
+	for _, v := range c.results {
+		l := c.locals[v]
+		name := strings.TrimPrefix(l.name, "r#") + "_out"
+		fmt.Fprintf(out, "    let %s = %s\n", name, c.boxed(c.t.zero(l.typ), l.typ))
+		args = append(args, name)
+		params += fmt.Sprintf(", %s: %s", l.name, c.t.typ(types.NewPointer(l.typ)))
+	}
+	if len(in) == 0 {
+		params = strings.TrimPrefix(params, ", ")
+	}
+	var values []string
+	for _, v := range c.results {
+		l := c.locals[v]
+		values = append(values, c.load(c.deref(strings.TrimPrefix(l.name, "r#")+"_out", l.typ)))
+	}
+	value := values[0]
+	if len(values) > 1 {
+		value = "(" + strings.Join(values, ", ") + ")"
+	}
+	fmt.Fprintf(out, "    %s(%s)\n    return %s\n}\n\n", inner, strings.Join(args, ", "), value)
+	return inner, params
+}
+
 func (c *fn) resultText() string {
-	if c.sig.Results().Len() == 0 {
+	if c.sig.Results().Len() == 0 || c.outResults {
 		return ""
 	}
 	return " -> " + c.t.typ(c.sig.Results())
@@ -218,21 +248,10 @@ func (c *fn) lookup(v *types.Var) *local {
 	return l
 }
 
-// localNames says which names the variables of this function use, so that function names don't clash.
-func (c *fn) localNames() map[string]bool {
-	top := c.top
-	if top.names == nil {
-		top.names = map[string]bool{}
-		for v := range top.vars.owner {
-			top.names[v.Name()] = true
-		}
-	}
-	return top.names
-}
-
 // funcBody writes the body of a function or literal.
 func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	c.flush()
+	c.outResults = c.changesResults(body, typ)
 	if typ.Results != nil {
 		for _, field := range typ.Results.List {
 			for _, name := range field.Names {
@@ -245,7 +264,11 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 				}
 				l := c.locals[v]
 				c.results = append(c.results, v)
-				if l.boxed {
+				if c.outResults {
+					// A name of its own, as returns set it where the result's name is shadowed.
+					l.name = strings.TrimPrefix(l.name, "r#") + "_res"
+					l.boxed = true
+				} else if l.boxed {
 					c.line("let %s = %s", l.name, c.boxed(c.t.zero(l.typ), l.typ))
 				} else {
 					c.line("let %s: %s = %s", l.name, c.t.typ(l.typ), c.t.zero(l.typ))
@@ -255,14 +278,52 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	}
 	c.stmts(body.List)
 	c.writeComments(body.Rbrace)
-	if c.sig.Results().Len() > 0 && !endsWithReturn(body.List) {
+	if c.sig.Results().Len() > 0 && !endsWithReturn(body.List) && !c.outResults {
 		c.line("%s", c.t.zero(c.sig.Results())) // not reached
 	}
+}
+
+// changesResults says if a deferred function can change a named result after a return.
+func (c *fn) changesResults(body *ast.BlockStmt, typ *ast.FuncType) bool {
+	if typ.Results == nil {
+		return false
+	}
+	named := map[*types.Var]bool{}
+	for _, field := range typ.Results.List {
+		for _, name := range field.Names {
+			if v, ok := c.info().Defs[name].(*types.Var); ok {
+				named[v] = true
+			}
+		}
+	}
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.DeferStmt:
+			ast.Inspect(n.Call, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok {
+					if v, ok := c.info().Uses[id].(*types.Var); ok && named[v] && (c.vars.captured[v] || c.vars.pointed[v]) {
+						found = true
+					}
+				}
+				return !found
+			})
+		}
+		return !found
+	})
+	return found
 }
 
 func endsWithReturn(list []ast.Stmt) bool {
 	if len(list) == 0 {
 		return false
+	}
+	for _, r := range gotoRegions(list) {
+		if r.to == len(list) {
+			return false // the return is in a loop
+		}
 	}
 	_, ok := list[len(list)-1].(*ast.ReturnStmt)
 	return ok
