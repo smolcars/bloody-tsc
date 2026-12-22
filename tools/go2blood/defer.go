@@ -2,13 +2,15 @@ package main
 
 import "go/ast"
 
-// deferList is the variable with the deferred calls of a function that has a defer in a loop. Blood's
-// defer runs once, so such a function collects all its calls and runs them at the end, the last one first.
+// deferList is the variable with the deferred calls of a function that cannot use Blood's defer, which
+// runs once and at the end of its block. Such a function collects its calls and runs them at the end, the
+// last one first.
 const deferList = "defers_"
 
-// deferInLoop says if a function has a defer in a loop.
-func deferInLoop(body *ast.BlockStmt) bool {
-	found := false
+// needsDeferList says if a function has a defer in a loop, or one in a block after one that is not. A
+// defer in a block becomes one at the top of the function, so the other would run before it.
+func needsDeferList(body *ast.BlockStmt) bool {
+	found, before := false, false
 	var walk func(n ast.Node, inLoop bool)
 	walk = func(n ast.Node, inLoop bool) {
 		ast.Inspect(n, func(m ast.Node) bool {
@@ -16,7 +18,7 @@ func deferInLoop(body *ast.BlockStmt) bool {
 			case *ast.FuncLit:
 				return false
 			case *ast.DeferStmt:
-				found = found || inLoop
+				found = found || inLoop || before
 			case *ast.ForStmt:
 				walk(m.Body, true)
 				return false
@@ -27,7 +29,13 @@ func deferInLoop(body *ast.BlockStmt) bool {
 			return !found
 		})
 	}
-	walk(body, false)
+	for _, s := range body.List {
+		if _, ok := s.(*ast.DeferStmt); ok {
+			before = true
+		} else {
+			walk(s, false)
+		}
+	}
 	return found
 }
 

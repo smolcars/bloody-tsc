@@ -280,7 +280,7 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	c.flush()
 	c.catching = c.catches(body)
 	c.outResults = c.catching || c.changesResults(body, typ)
-	if c.listsDefers = c.catching || deferInLoop(body); c.listsDefers {
+	if c.listsDefers = c.catching || needsDeferList(body); c.listsDefers {
 		c.startDeferList()
 	}
 	if typ.Results != nil {
