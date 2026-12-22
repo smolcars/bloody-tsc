@@ -1,28 +1,41 @@
 /// Runs the translated package parity, like run/main.go.
 namespace app
 
-fn print_all(list: str, verbose: bool) needs { rt.Go, std.sys.Fs } {
+fn print_all() needs { rt.Go, std.sys.Host } {
+    let args = std.os.args()
+    let list = std.sys.Fs.read_text(args[1]) catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }
+    let verbose = args.len() > 2
     for name in list.lines() {
         let data = std.sys.Fs.read(name) catch { std.sys.IoError { .. } => std.Vec.new<u8>() }
         let text = rt.Str.unsafe_of(rt.slice_of<u8>(data.view_of()))
         let path = rt.Str.of(name)
         rt.print(1, path)
         rt.print(1, rt.Str.of(" "))
-        rt.print(1, parity.Parse(path, text, verbose))
+        rt.print(1, if args[0] == "check" { parity.Check(path, text, verbose) } else { parity.Parse(path, text, verbose) })
         rt.print(1, rt.Str.of("\n"))
     }
 }
 
+/// See tools/try_main.blood.
+@c_fn("rt_call_func0")
+fn call_func0(id: u32, env: u32, block: u32) {
+    provide { std.Unsafe, rt.C, rt.Thread.Live(block), std.sys.Host } {
+        if id == 0 {
+            gen.init_packages()
+            print_all()
+            rt.exit(0)
+        } else {
+            gen.call(rt.Func { id: id, env: env })
+        }
+    }
+}
+
 pub fn main() -> u8 {
-    provide { std.Unsafe, rt.C, std.sys.Host } {
-        let args = std.os.args()
-        let list = std.sys.Fs.read_text(args[0]) catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }
+    provide { std.Unsafe, rt.C } {
         let t = rt.boot(gen.TEXT, gen.DATA.len() * 8 + gen.BSS)
         provide { rt.Thread.Live(t) } {
             gen.load_data()
-            gen.init_packages()
-            print_all(list, args.len() > 1)
-            rt.exit(0)
+            rt.run()
         }
     }
     0

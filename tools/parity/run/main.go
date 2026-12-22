@@ -1,5 +1,5 @@
-// Runs the Go build of package parity. The first argument is a file with the names of the files to
-// parse; with a second argument all nodes are written.
+// Runs the Go build of package parity: parse|check, a file with a list of files, and "all" to write
+// everything and not only a hash.
 package main
 
 import (
@@ -12,17 +12,21 @@ import (
 )
 
 func main() {
-	list, err := os.ReadFile(os.Args[1])
+	list, err := os.ReadFile(os.Args[2])
 	if err != nil {
 		panic(err)
 	}
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()
+	run := parity.Parse
+	if os.Args[1] == "check" {
+		run = parity.Check
+	}
 	for _, name := range strings.Fields(string(list)) {
 		text, err := os.ReadFile(name)
 		if err != nil {
 			panic(err)
 		}
-		fmt.Fprintln(out, name, parity.Parse(name, string(text), len(os.Args) > 2))
+		fmt.Fprintln(out, name, run(name, string(text), len(os.Args) > 3))
 	}
 }

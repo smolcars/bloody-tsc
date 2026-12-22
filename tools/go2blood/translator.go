@@ -39,8 +39,9 @@ type Translator struct {
 	literalOrder []string
 	static       *static
 
-	globals map[*types.Var]string // the Blood constant that holds the handle
-	mutated map[*types.Var]bool   // package variables that are assigned or pointed to
+	globals  map[*types.Var]string // the Blood constant that holds the handle
+	embedded map[*types.Var]bool   // variables with the text of a file
+	mutated  map[*types.Var]bool   // package variables that are assigned or pointed to
 
 	natives   map[*types.Func]string
 	tests     map[string]string // tests for interfaces, by the key of the type
@@ -77,7 +78,7 @@ type File struct {
 func newTranslator(prog *Program, reach *Reach) *Translator {
 	t := &Translator{
 		prog: prog, reach: reach, names: newNames(), files: map[string]*File{},
-		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, mutated: map[*types.Var]bool{}, rounded: map[string]bool{},
+		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, mutated: map[*types.Var]bool{}, embedded: map[*types.Var]bool{}, rounded: map[string]bool{},
 		typeIDs: map[string]int{}, sigs: map[string]*Sig{}, methods: map[string]*Dispatch{},
 		consts: map[*types.Const]string{}, literals: map[string]string{},
 		globals: map[*types.Var]string{}, problems: map[string]int{},
@@ -88,6 +89,11 @@ func newTranslator(prog *Program, reach *Reach) *Translator {
 }
 
 func (t *Translator) file(ns, name string) *File {
+	for _, end := range []string{"_spec", "_test", "_tests"} {
+		if strings.HasSuffix(name, end) {
+			name += "_" // Blood takes such files for tests, and builds leave them out
+		}
+	}
 	path := strings.ReplaceAll(strings.ReplaceAll(ns, "r#", ""), ".", "/") + "/" + name + ".blood"
 	f := t.files[path]
 	if f == nil {
@@ -192,7 +198,11 @@ func (t *Translator) funcName(fn *types.Func, args []types.Type, recv types.Type
 			ptr, r = "Ptr", types.Unalias(p.Elem())
 		}
 		if s := t.structOf(r); s != nil {
-			return s.ns, s.name + ptr + "." + escape(clip(fn.Name()+suffix))
+			name := escape(clip(fn.Name() + suffix))
+			if name == "clone" {
+				name = "clone_" // every Blood type has a clone
+			}
+			return s.ns, s.name + ptr + "." + name
 		}
 		return ns, t.names.get(ns, clip(t.short(recv)+"_"+fn.Name()+suffix), "func "+key+" "+t.prog.typeKey(recv))
 	}

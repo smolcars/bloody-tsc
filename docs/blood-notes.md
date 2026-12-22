@@ -27,3 +27,14 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   use `blood test --release`.
 - **A benchmark must store something between two calls.** Functions without effects are moved out of the loop, and the loop
   then measures nothing.
+- **Files that end in `_spec.blood`, `_test.blood` or `_tests.blood` are tests.** `blood check` reads them, `blood build`
+  leaves them out and then says that their names are not bound.
+- **A build needs `--lto full`.** `--release` alone compiles packages apart, and even `MutPtr.read` stays a call. With it the
+  translated parser went from 3.6 s to 0.93 s, and the Go one takes 1.21 s.
+- **The name of a type must start with a capital letter.** `x.f()` does not find the functions of `fooPtr` if it is
+  declared in another namespace, and finds those of `FooPtr`.
+- **`a.Name.Field()` with two capitals is read as a function of the type `Name`**, also if `a.Name` is a constant.
+  Parentheses do not help; `a.NameType.Field(a.Name)` does.
+- **Inside a function of a type, `f()` finds `Type.f` before the `f` of the namespace.** So generated calls have full names.
+- **`clone` can't be the name of a function of a type**: every type has one.
+- **Implementations of a trait for `[T; N]` need one for each N**, in the package of the trait.

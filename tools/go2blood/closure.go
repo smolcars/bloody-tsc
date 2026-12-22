@@ -227,10 +227,11 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 	}
 	y.stateVar, y.state = newVar(types.Typ[types.Int])
 	c.line("let %s = rt.Ptr.new<i64>(0)", y.state)
-	if c.sig.Results().Len() > 0 {
-		var typ types.Type = c.sig.Results()
-		if c.sig.Results().Len() == 1 {
-			typ = c.sig.Results().At(0).Type()
+	results := c.resultTypes()
+	if results.Len() > 0 {
+		var typ types.Type = results
+		if results.Len() == 1 {
+			typ = results.At(0).Type()
 		}
 		var name string
 		if tuple, ok := typ.(*types.Tuple); ok {
@@ -312,10 +313,7 @@ func (c *fn) yieldBranch(s *ast.BranchStmt) {
 func (c *fn) yieldReturn(s *ast.ReturnStmt) {
 	y := c.yields
 	y.returns = true
-	res := y.outer.sig.Results()
-	if y.outer.yields != nil {
-		res = y.outer.resultTypes()
-	}
+	res := y.outer.resultTypes()
 	if y.result != nil && len(s.Results) > 0 {
 		p := c.varPlace(y.result)
 		if res.Len() == 1 {

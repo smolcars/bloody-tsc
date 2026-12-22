@@ -3,7 +3,11 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
+	"go/token"
 	"go/types"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -14,9 +18,48 @@ func (t *Translator) staticVars() {
 		if p.Info == nil {
 			continue
 		}
+		t.embeds(p)
 		for _, init := range p.Info.InitOrder {
 			if _, ok := t.reach.Vars[init.Lhs[0]]; ok && len(init.Lhs) == 1 {
 				t.guard(init.Lhs[0].Name(), func() { t.static.variable(init.Lhs[0], init.Rhs, p) })
+			}
+		}
+	}
+}
+
+// embeds stores the files that //go:embed names in their variables.
+func (t *Translator) embeds(p *Package) {
+	for _, f := range p.Files {
+		for _, d := range f.Decls {
+			gen, ok := d.(*ast.GenDecl)
+			if !ok || gen.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				spec := spec.(*ast.ValueSpec)
+				doc := spec.Doc
+				if !gen.Lparen.IsValid() {
+					doc = gen.Doc
+				}
+				v, _ := p.Info.Defs[spec.Names[0]].(*types.Var)
+				if _, reached := t.reach.Vars[v]; doc == nil || !reached {
+					continue
+				}
+				for _, line := range doc.List {
+					name, ok := strings.CutPrefix(line.Text, "//go:embed ")
+					if !ok {
+						continue
+					}
+					data, err := os.ReadFile(filepath.Join(filepath.Dir(t.prog.Fset.Position(f.Pos()).Filename), strings.TrimSpace(name)))
+					if b, ok := v.Type().Underlying().(*types.Basic); err != nil || !ok || b.Kind() != types.String {
+						t.problem(v.Pos(), "embedding %s in a %s: %v", name, v.Type(), err)
+						continue
+					}
+					at := t.static.alloc(8)
+					t.static.constantValue(at, v.Type(), constant.MakeString(string(data)), false)
+					t.static.vars[v] = at
+					t.embedded[v] = true
+				}
 			}
 		}
 	}
@@ -97,7 +140,7 @@ func (t *Translator) packageVars() {
 		}
 		finish()
 		for _, v := range t.reach.VarOrder {
-			if v.Pkg() == p.Types && !done[v] {
+			if v.Pkg() == p.Types && !done[v] && !t.embedded[v] {
 				t.static.zero(v)
 			}
 		}

@@ -215,7 +215,29 @@ func (c *fn) sliceOf(slice types.Type, elems []string) string {
 	if len(elems) == 0 {
 		return c.t.zero(slice)
 	}
-	return fmt.Sprintf("rt.slice_of<%s>([%s])", c.t.typ(elem), strings.Join(elems, ", "))
+	return fmt.Sprintf("rt.slice_of<%s>([%s])", c.t.typ(elem), joinLong(elems))
+}
+
+// joinLong puts the elements of a long list on lines of their own.
+func joinLong(elems []string) string {
+	if len(elems) < 16 {
+		return strings.Join(elems, ", ")
+	}
+	var b strings.Builder
+	width := 0
+	for i, e := range elems {
+		if i > 0 {
+			b.WriteByte(',')
+			if width += len(e); width > 100 {
+				b.WriteByte('\n')
+				width = len(e)
+			} else {
+				b.WriteByte(' ')
+			}
+		}
+		b.WriteString(e)
+	}
+	return b.String()
 }
 
 func (c *fn) builtin(name string, e *ast.CallExpr) string {
@@ -518,7 +540,7 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 		}
 		return s.qualified() + " { " + strings.Join(fields, ", ") + " }"
 	case *types.Array:
-		return "[" + strings.Join(c.elements(e, u.Elem(), u.Len()), ", ") + "]"
+		return "[" + joinLong(c.elements(e, u.Elem(), u.Len())) + "]"
 	case *types.Slice:
 		elems := c.elements(e, u.Elem(), 0)
 		if len(elems) == 0 {
@@ -531,9 +553,9 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 		text := fmt.Sprintf("{ let %s = rt.Map.make<%s, %s>(%d)", name, c.t.typ(u.Key()), c.t.typ(u.Elem()), len(e.Elts))
 		for _, x := range e.Elts {
 			kv := x.(*ast.KeyValueExpr)
-			text += fmt.Sprintf("; %s.set(%s, %s)", name, c.element2(kv.Key, u.Key()), c.element2(kv.Value, u.Elem()))
+			text += fmt.Sprintf("\n%s.set(%s, %s)", name, c.element2(kv.Key, u.Key()), c.element2(kv.Value, u.Elem()))
 		}
-		return text + "; " + name + " }"
+		return text + "\n" + name + " }"
 	}
 	panic("composite " + typ.String())
 }
