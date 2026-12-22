@@ -56,3 +56,61 @@ pub fn cond_signal(p: rt.Ptr<u32>, all: bool) needs { rt.Go } { rt.cond_signal(p
 pub fn system() -> i64 { if std.os.target() is .Windows { 2 } else if std.os.target() is .MacOs { 1 } else { 0 } }
 /// The bytes handed out so far: whole chunks, so an upper bound.
 pub fn heap_used() -> u64 needs { rt.Go } { rt.heap_used() }
+
+// time
+/// Seconds and nanoseconds since 1970, and the clock that never goes back.
+@overflow(wrap)
+pub fn now() -> (i64, i32, i64) needs { rt.Go } {
+    let w = rt.wall_clock()
+    (w / 1000000000, (w % 1000000000).to_i32(), rt.monotonic())
+}
+/// Go's testing/synctest is not supported.
+pub fn no() -> bool { false }
+pub fn nano() -> i64 needs { rt.Go } { rt.monotonic() }
+pub fn sleep(ns: i64) needs { rt.Go } { rt.sleep(ns) }
+/// Sleeps while the word is `seen`, but no longer than `ns` (0 is forever).
+pub fn wait_word(p: rt.Ptr<u32>, seen: u32, ns: i64) needs { rt.Go } { rt.rest_for(p.addr(), seen, ns.to_u64()) }
+pub fn wake_word(p: rt.Ptr<u32>) needs { rt.Go } { rt.wake(p.addr(), false) }
+/// Windows's TIME_ZONE_INFORMATION in units of two bytes, or nil.
+pub fn time_zone() -> rt.Slice<u16> needs { rt.Go } { rt.time_zone() }
+
+// syscall and os: see os.blood and process.blood. Errors are negative, or go to `err`.
+pub fn file_open(path: rt.Str, flags: i64, mode: u32) -> i64 needs { rt.Go } { rt.file_open(path, flags, mode) }
+pub fn file_close(fd: i64) -> i64 needs { rt.Go } { rt.file_close(fd) }
+pub fn file_read(fd: i64, b: rt.Slice<u8>, wait: bool) -> i64 needs { rt.Go } { rt.file_read(fd, b.start(), b.len.to_u64(), wait) }
+pub fn file_write(fd: i64, b: rt.Slice<u8>) -> i64 needs { rt.Go } { rt.file_write(fd, b.start(), b.len.to_u64()) }
+pub fn file_seek(fd: i64, offset: i64, whence: i64) -> i64 needs { rt.Go } { rt.file_seek(fd, offset, whence) }
+pub fn file_stat(path: rt.Str, follow: bool, out: rt.Ptr<[i64; 8]>) -> i64 needs { rt.Go } { rt.file_stat(path, follow, out.addr()) }
+pub fn fd_stat(fd: i64, out: rt.Ptr<[i64; 8]>) -> i64 needs { rt.Go } { rt.fd_stat(fd, out.addr()) }
+pub fn file_contents(path: rt.Str, err: rt.Ptr<i64>) -> rt.Slice<u8> needs { rt.Go } { rt.file_contents(path, err.addr()) }
+pub fn file_list(path: rt.Str, kinds: rt.Ptr<rt.Slice<u64>>, err: rt.Ptr<i64>) -> rt.Slice<rt.Str> needs { rt.Go } { rt.file_list(path, kinds, err.addr()) }
+pub fn make_dir(path: rt.Str, mode: u32) -> i64 needs { rt.Go } { rt.make_dir(path, mode) }
+pub fn remove(path: rt.Str) -> i64 needs { rt.Go } { rt.remove(path) }
+pub fn rename(from: rt.Str, to: rt.Str) -> i64 needs { rt.Go } { rt.rename(from, to) }
+pub fn make_link(target: rt.Str, path: rt.Str, is_dir: bool) -> i64 needs { rt.Go } { rt.make_link(target, path, is_dir) }
+pub fn read_link(path: rt.Str, err: rt.Ptr<i64>) -> rt.Str needs { rt.Go } { rt.read_link(path, err.addr()) }
+pub fn real_path(path: rt.Str, err: rt.Ptr<i64>) -> rt.Str needs { rt.Go } { rt.real_path(path, err.addr()) }
+pub fn set_mode(path: rt.Str, mode: u32) -> i64 needs { rt.Go } { rt.set_mode(path, mode) }
+pub fn set_times(path: rt.Str, access: i64, change: i64) -> i64 needs { rt.Go } { rt.set_times(path, access, change) }
+pub fn current_dir(err: rt.Ptr<i64>) -> rt.Str needs { rt.Go } { rt.current_dir(err.addr()) }
+pub fn change_dir(path: rt.Str) -> i64 needs { rt.Go } { rt.change_dir(path) }
+pub fn executable(err: rt.Ptr<i64>) -> rt.Str needs { rt.Go } { rt.executable(err.addr()) }
+/// Standard output (1) and error (2), through the runtime's buffers.
+pub fn print(fd: i64, b: rt.Slice<u8>) needs { rt.Go } { rt.print(fd.to_i32(), rt.Str.unsafe_of(b)) }
+pub fn is_terminal(fd: i64) -> bool needs { rt.Go } { rt.is_terminal(fd) }
+/// Columns, rows, error.
+pub fn terminal_size(fd: i64) -> (i64, i64, i64) needs { rt.Go } { rt.terminal_size(fd) }
+pub fn full_path(path: rt.Str, err: rt.Ptr<i64>) -> rt.Str needs { rt.Go } { rt.win_full_path(path, err.addr()) }
+pub fn win_message(code: i64) -> rt.Str needs { rt.Go } { rt.win_message(code.to_u32()) }
+pub fn win_console_setup() needs { rt.Go } { rt.win_console_setup() }
+pub fn arguments() -> rt.Slice<rt.Str> needs { rt.Go } { rt.arguments() }
+pub fn environment() -> rt.Slice<rt.Str> needs { rt.Go } { rt.environment() }
+pub fn exit(code: i64) needs { rt.Go } { rt.exit(code) }
+pub fn process_id() -> i64 needs { rt.Go } { rt.process_id() }
+pub fn make_pipe(out: rt.Ptr<[i64; 2]>) -> i64 needs { rt.Go } { rt.make_pipe(out.addr()) }
+pub fn process_start(path: rt.Str, args: rt.Slice<rt.Str>, env: rt.Slice<rt.Str>, dir: rt.Str, files: rt.Slice<i64>, out: rt.Ptr<[i64; 2]>) -> i64 needs { rt.Go } { rt.process_start(path, args, env, dir, files, out.addr()) }
+pub fn process_wait(id: i64) -> i64 needs { rt.Go } { rt.process_wait(id) }
+pub fn process_signal(pid: i64, sig: i64) -> i64 needs { rt.Go } { rt.process_signal(pid, sig) }
+pub fn signal_action(sig: i64, how: i64) needs { rt.Go } { rt.signal_action(sig, how) }
+pub fn signal_ignored(sig: i64) -> bool needs { rt.Go } { rt.signal_ignored(sig) }
+pub fn signal_wait() -> u64 needs { rt.Go } { rt.signal_wait() }

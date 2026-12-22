@@ -1,0 +1,578 @@
+/// The Windows half of os.blood. Paths and names are UTF-16 there.
+namespace rt
+
+/// INVALID_HANDLE_VALUE
+priv const NO_HANDLE: u64 = 0xffff_ffff_ffff_ffff
+priv const ATTR_READ_ONLY: u32 = 1
+priv const ATTR_DIRECTORY: u32 = 0x10
+priv const ATTR_NORMAL: u32 = 0x80
+priv const ATTR_REPARSE_POINT: u32 = 0x400
+/// FILE_FLAG_BACKUP_SEMANTICS, which directories need, and FILE_FLAG_OPEN_REPARSE_POINT.
+priv const FLAG_BACKUP: u32 = 0x2000000
+priv const FLAG_REPARSE: u32 = 0x200000
+/// The bit of a reparse tag that says that the file stands for another one.
+priv const TAG_SURROGATE: u32 = 0x20000000
+priv const TAG_SYMLINK: u32 = 0xa000000c
+priv const TAG_MOUNT_POINT: u32 = 0xa0000003
+
+/// The handle of a descriptor.
+@inline(always)
+@overflow(wrap)
+priv fn win_handle(fd: i64) -> u64 needs { Early } {
+    if std.os.target() is .Windows { if fd >= 0 && fd <= 2 { return C.std_handle((-10 - fd).to_i32()) } }
+    fd.to_u64()
+}
+
+priv fn win_error() -> i64 needs { Early } {
+    if std.os.target() is .Windows { return win_code(C.last_error()) }
+    0
+}
+
+/// What a function returns for an error code of Windows.
+@overflow(wrap)
+priv fn win_code(code: u32) -> i64 {
+    match code {
+        0 => 0 - EINVAL
+        2 => 0 - ENOENT
+        3 => 0 - ENOTDIR
+        x => 0 - (OTHER_ERROR + x.to_i64())
+    }
+}
+
+/// Writes a string as UTF-16 to `at` and returns the number of units. Three bytes that stand for half
+/// of a surrogate pair become that half, as in Go: Windows allows such names.
+@overflow(wrap)
+priv fn put_wide(s: Str, at: u64) -> u64 needs { Go } {
+    let n = s.len()
+    let i: i64 = 0
+    let to = at
+    while i < n {
+        let (r, size) = decode_rune(s, i)
+        if size == 1 && r == 0xfffd && i + 2 < n && s.at(i) == 0xed && s.at(i + 1) >= 0xa0 {
+            r = 0xd000 | ((s.at(i + 1) & 0x3f).to_i32() << 6) | (s.at(i + 2) & 0x3f).to_i32()
+            size = 3
+        }
+        if r >= 0x10000 {
+            store<u16>(to, (0xd7c0 + (r >> 10)).to_u16())
+            store<u16>(to + 2, (0xdc00 | (r & 0x3ff)).to_u16())
+            to += 4
+        } else {
+            store<u16>(to, r.to_u16())
+            to += 2
+        }
+        i += size
+    }
+    (to - at) >> 1
+}
+
+/// The string of `n` units of UTF-16.
+@overflow(wrap)
+priv fn from_wide(at: u64, n: u64) -> Str needs { Go } {
+    let to = addr(alloc(n * 3))
+    let len: u64 = 0
+    let i: u64 = 0
+    while i < n {
+        let u = load<u16>(at + i * 2).to_i32()
+        i += 1
+        if u & 0xfc00 == 0xd800 && i < n && load<u16>(at + i * 2) & 0xfc00 == 0xdc00 {
+            u = 0x10000 + ((u & 0x3ff) << 10) + (load<u16>(at + i * 2) & 0x3ff).to_i32()
+            i += 1
+        }
+        if u & 0xf800 == 0xd800 && u < 0x10000 {
+            // Half of a pair: put_wide turns it back.
+            store<u8>(to + len, 0xed)
+            store<u8>(to + len + 1, (0x80 | ((u >> 6) & 0x3f)).to_u8())
+            store<u8>(to + len + 2, (0x80 | (u & 0x3f)).to_u8())
+            len += 3
+        } else {
+            len += put_rune(to + len, u)
+        }
+    }
+    Str.lit(to, len)
+}
+
+/// The number of units before the zero.
+@overflow(wrap)
+priv fn wide_len(at: u64) -> u64 needs { std.Unsafe } {
+    let n: u64 = 0
+    while load<u16>(at + n * 2) != 0 { n += 1 }
+    n
+}
+
+/// Like `c_path`, in UTF-16. Windows takes paths of 248 units and more only in the form \\?\C:\full\path.
+@overflow(wrap)
+priv fn win_path(p: Str, at: u64) -> u64 needs { Go } {
+    let n = p.v & STR_MAX
+    if n > PATH_LIMIT || mem_index_byte(p.addr(), n, 0) >= 0 { return 0 }
+    let to = os_buffer() + at
+    let len = put_wide(p, to)
+    if len > 0x7ff0 { return 0 }
+    store<u16>(to + len * 2, 0)
+    // The working directory can make a relative path long.
+    if n < 120 || is_extended(to, len) || n < 248 && is_absolute(p) { return base() + to }
+    if std.os.target() is .Windows {
+        // 8 units are left free for the prefix.
+        let full = to + 0x10010
+        let got = C.full_path(base() + to, 0x7ff0, base() + full, 0).to_u64()
+        if got < 248 || got >= 0x7ff0 { return base() + to }
+        if load<u16>(full) == '\\' && load<u16>(full + 2) == '\\' {
+            // \\server\share\x is \\?\UNC\server\share\x
+            put_units(full - 12, "\\\\?\\UNC")
+            return base() + full - 12
+        }
+        put_units(full - 8, "\\\\?\\")
+        return base() + full - 8
+    }
+    0
+}
+
+@overflow(wrap)
+priv fn put_units(at: u64, s: str) needs { std.Unsafe } {
+    for i in 0u64..s.len() { store<u16>(at + i * 2, s.byte(i).to_u16()) }
+}
+
+/// Whether it starts with \\?\ or \??\ already.
+@overflow(wrap)
+priv fn is_extended(at: u64, len: u64) -> bool needs { std.Unsafe } {
+    len >= 4 && is_slash(load<u16>(at)) && load<u16>(at + 4) == '?' && is_slash(load<u16>(at + 6)) && (is_slash(load<u16>(at + 2)) || load<u16>(at + 2) == '?')
+}
+priv fn is_slash(c: u16) -> bool { c == '\\' || c == '/' }
+priv fn is_absolute(p: Str) -> bool needs { Go } { p.len() > 2 && p.at(1) == ':' && is_slash(p.at(2).to_u16()) }
+
+@overflow(wrap)
+priv fn win_open(path: Str, flags: i64, mode: u32) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        if path.is_empty() { return 0 - ENOENT }
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        let writes = flags & (O_WRITE | O_READ_WRITE)
+        // GENERIC_READ, GENERIC_WRITE
+        let access: u32 = if writes == 0 { 0x80000000 } else if writes == O_WRITE { 0x40000000 } else { 0xc0000000 }
+        if flags & O_CREATE != 0 { access |= 0x40000000 }
+        if flags & O_APPEND != 0 {
+            // Without FILE_WRITE_DATA every write goes to the end. Truncating needs it.
+            if flags & O_TRUNC == 0 { access = access & 0xbfffffff }
+            access |= 0x120114
+        }
+        let attributes = if mode & 0x80 == 0 && flags & O_CREATE != 0 { ATTR_READ_ONLY } else { ATTR_NORMAL }
+        // Opening a directory for writing must fail, so only reads ask for this.
+        if writes == 0 { attributes |= FLAG_BACKUP }
+        // OPEN_EXISTING; CREATE_NEW, which does not follow links; OPEN_ALWAYS
+        let how: u32 = 3
+        if flags & O_CREATE != 0 {
+            how = 4
+            if flags & O_EXCL != 0 {
+                how = 1
+                attributes |= FLAG_REPARSE
+            }
+        }
+        // FILE_SHARE_READ | FILE_SHARE_WRITE
+        let h = C.create_file(p, access, 3, 0, how, attributes, 0)
+        let e = C.last_error()
+        if h == NO_HANDLE {
+            // ERROR_ACCESS_DENIED
+            if e == 5 && writes != 0 && win_attributes(p) & ATTR_DIRECTORY != 0 { return 0 - EISDIR }
+            return win_code(e)
+        }
+        // ERROR_ALREADY_EXISTS: OPEN_ALWAYS says so when it did not make the file
+        if flags & O_TRUNC != 0 && (how == 3 || how == 4 && e == 183) && C.set_end(h) == 0 {
+            let e2 = C.last_error()
+            // Pipes and devices cannot be truncated, which is fine. ERROR_INVALID_PARAMETER; FILE_TYPE_DISK
+            if e2 != 87 || C.file_type(h) == 1 {
+                let _ = C.close_handle(h)
+                return win_code(e2)
+            }
+        }
+        return h.to_i64()
+    }
+    0
+}
+
+/// GetFileAttributesW, or 0 if it fails.
+priv fn win_attributes(p: u64) -> u32 needs { Go } {
+    if std.os.target() is .Windows {
+        let a = C.attributes(p)
+        return if a == 0xffff_ffff { 0 } else { a }
+    }
+    0
+}
+
+/// Writes to a file, or as UTF-16 to a console: the only way that shows all characters whatever the
+/// console's code page is. Returns how much was written.
+@overflow(wrap)
+priv fn win_write(h: u64, at: u64, n: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let done: [u32; 1] = [0]
+        let mode: [u32; 1] = [0]
+        if C.console_mode(h, mut mode) == 0 {
+            return if C.write_file(h, bytes(at, n), n.to_u32(), mut done, 0) != 0 { done[0].to_i64() } else { win_error() }
+        }
+        // A small part at a time, which ends between two characters.
+        let part = if n > 0x4000 { 0x4000 } else { n }
+        while part > 0 && part < n && load<u8>(at + part) & 0xc0 == 0x80 { part -= 1 }
+        if part == 0 { part = n }
+        let to = os_buffer() + OS_LIST
+        let units = put_wide(Str.lit(at, part), to)
+        return if C.write_console(h, base() + to, units.to_u32(), mut done, 0) != 0 { part.to_i64() } else { win_error() }
+    }
+    0
+}
+
+@overflow(wrap)
+priv fn win_stat(path: Str, follow: bool, out: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        if path.is_empty() { return 0 - ENOTDIR }
+        let p = win_path(path, OS_PATH)
+        if p == 0 {
+            store<u64>(out + STAT_TYPE, 1)
+            return bad_path(path)
+        }
+        // This works for nearly all files and does not open them.
+        let raw = os_buffer() + OS_OUT
+        if C.attributes_ex(p, 0, base() + raw) != 0 {
+            if load<u32>(raw) & ATTR_REPARSE_POINT == 0 {
+                win_fill(raw, 4, 28, out)
+                return 0
+            }
+        } else {
+            let e = C.last_error()
+            if e == 2 || e == 3 { return win_code(e) }
+            // ERROR_SHARING_VIOLATION, for example of C:\pagefile.sys
+            if e == 32 && win_find(p, raw, out) { return 0 }
+        }
+        store<u64>(out + STAT_TYPE, 1)
+        // OPEN_EXISTING
+        let h = C.create_file(p, 0, 0, 0, 3, FLAG_BACKUP | FLAG_REPARSE, 0)
+        // Consoles such as CON need GENERIC_READ. ERROR_INVALID_PARAMETER
+        if h == NO_HANDLE && C.last_error() == 87 { h = C.create_file(p, 0x80000000, 0, 0, 3, FLAG_BACKUP | FLAG_REPARSE, 0) }
+        if h == NO_HANDLE { return win_error() }
+        let r = win_stat_handle(h, out)
+        let _ = C.close_handle(h)
+        if r < 0 || !follow || load<u64>(out) & ATTR_REPARSE_POINT.to_u64() == 0 || load<u64>(out + STAT_TAG) & TAG_SURROGATE.to_u64() == 0 { return r }
+        store<u64>(out + STAT_TYPE, 1)
+        h = C.create_file(p, 0, 0, 0, 3, FLAG_BACKUP, 0)
+        if h == NO_HANDLE { return win_error() }
+        r = win_stat_handle(h, out)
+        let _ = C.close_handle(h)
+        return r
+    }
+    0
+}
+
+/// Asks the directory about a file that nobody else may open.
+priv fn win_find(p: u64, raw: u64, out: u64) -> bool needs { Go } {
+    if std.os.target() is .Windows {
+        let find = C.find_first(p, 1, base() + raw, 0, 0, 0)
+        if find == NO_HANDLE { return false }
+        let _ = C.find_close(find)
+        if load<u32>(raw) & ATTR_REPARSE_POINT == 0 {
+            win_fill(raw, 4, 28, out)
+            return true
+        }
+    }
+    false
+}
+
+@overflow(wrap)
+priv fn win_stat_handle(h: u64, out: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let kind = C.file_type(h)
+        if kind == 1 {
+            // BY_HANDLE_FILE_INFORMATION: volume at 28, size at 32, index at 44
+            let raw = os_buffer() + OS_OUT
+            if C.handle_info(h, base() + raw) == 0 { return win_error() }
+            win_fill(raw, 4, 32, out)
+            store<u64>(out + 32, load<u32>(raw + 28).to_u64())
+            store<u64>(out + 40, load<u32>(raw + 44).to_u64() << 32 | load<u32>(raw + 48).to_u64())
+            if load<u32>(raw) & ATTR_REPARSE_POINT != 0 {
+                // FileAttributeTagInfo
+                if C.handle_info_ex(h, 9, base() + raw, 8) == 0 { return win_error() }
+                store<u64>(out + STAT_TAG, load<u32>(raw + 4).to_u64())
+            }
+        } else {
+            for i in 0u64..8 { store<u64>(out + i * 8, 0) }
+        }
+        store<u64>(out + STAT_TYPE, kind.to_u64())
+    }
+    0
+}
+
+/// Fills attributes, size and time from one of the structs with these fields. The three times start at
+/// `times`, the size is at `size`, both with the upper half of the size first.
+@overflow(wrap)
+priv fn win_fill(raw: u64, times: u64, size: u64, out: u64) needs { std.Unsafe } {
+    let t = load<u32>(raw + times + 20).to_u64() << 32 | load<u32>(raw + times + 16).to_u64()
+    store<u64>(out, load<u32>(raw).to_u64())
+    store<u64>(out + 8, load<u32>(raw + size).to_u64() << 32 | load<u32>(raw + size + 4).to_u64())
+    // From units of 100 ns since 1601. Files older than 1970 have negative seconds.
+    let units = t.to_i64() - 116444736000000000
+    let part = units % 10000000
+    if part < 0 { part += 10000000 }
+    store<i64>(out + 16, (units - part) / 10000000)
+    store<i64>(out + 24, part * 100)
+    store<u64>(out + 32, 0)
+    store<u64>(out + 40, 0)
+    store<u64>(out + STAT_TAG, 0)
+    store<u64>(out + STAT_TYPE, 0)
+}
+
+@overflow(wrap)
+priv fn win_list(path: Str, mut names: Slice<Str>, mut types: Slice<u64>) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        // A pattern can not say that the directory is a file, or that it is missing.
+        let info = os_buffer() + OS_OUT + 1024
+        let e = win_stat(path, true, info)
+        if e < 0 { return e }
+        if load<u64>(info) & ATTR_DIRECTORY.to_u64() == 0 { return 0 - ENOTDIR }
+        let p = win_path(path.concat(Str.of("\\*")), OS_PATH)
+        if p == 0 { return bad_path(path) }
+        // WIN32_FIND_DATAW: attributes, times, size, reparse tag at 36, name at 44
+        let raw = os_buffer() + OS_OUT
+        // FindExInfoBasic, FIND_FIRST_EX_LARGE_FETCH
+        let find = C.find_first(p, 1, base() + raw, 0, 0, 2)
+        if find == NO_HANDLE { return win_error() }
+        while true {
+            let len = wide_len(raw + 44)
+            let is_dot = load<u16>(raw + 44) == '.' && (len == 1 || len == 2 && load<u16>(raw + 46) == '.')
+            if !is_dot {
+                names = names.push(from_wide(raw + 44, len))
+                let a = load<u32>(raw)
+                types = types.push(a.to_u64() | if a & ATTR_REPARSE_POINT != 0 { load<u32>(raw + 36).to_u64() << 32 } else { 0 })
+            }
+            if C.find_next(find, base() + raw) == 0 { break }
+        }
+        let e2 = C.last_error()
+        let _ = C.find_close(find)
+        // ERROR_NO_MORE_FILES
+        return if e2 == 18 { 0 } else { win_code(e2) }
+    }
+    0
+}
+
+priv fn win_make_dir(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        return if C.create_dir(p, 0) != 0 { 0 } else { win_error() }
+    }
+    0
+}
+
+/// A read-only file loses that attribute first, because Go's programs expect what Unix does.
+priv fn win_remove(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        if C.delete_file(p) != 0 { return 0 }
+        let e = C.last_error()
+        if C.remove_dir(p) != 0 { return 0 }
+        let e2 = C.last_error()
+        let a = C.attributes(p)
+        if a == 0xffff_ffff { return win_error() }
+        if a & ATTR_DIRECTORY != 0 { return win_code(e2) }
+        if a & ATTR_READ_ONLY != 0 && C.set_attributes(p, a & ~ATTR_READ_ONLY) != 0 {
+            if C.delete_file(p) != 0 { return 0 }
+            return win_error()
+        }
+        return win_code(e)
+    }
+    0
+}
+
+priv fn win_rename(from: Str, to: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(from, OS_PATH)
+        let q = win_path(to, OS_PATH2)
+        if p == 0 || q == 0 { return bad_path(if p == 0 { from } else { to }) }
+        // MOVEFILE_REPLACE_EXISTING
+        return if C.move_file(p, q, 1) != 0 { 0 } else { win_error() }
+    }
+    0
+}
+
+@overflow(wrap)
+priv fn win_make_link(target: Str, path: Str, is_dir: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let q = win_path(path, OS_PATH2)
+        if q == 0 { return bad_path(path) }
+        // Not win_path, which would make a long relative target absolute.
+        if target.v & STR_MAX > PATH_LIMIT { return 0 - ENAMETOOLONG }
+        let p = os_buffer() + OS_PATH
+        store<u16>(p + put_wide(target, p) * 2, 0)
+        let kind: u32 = if is_dir { 1 } else { 0 }
+        // Older versions do not know the flag that lets everybody do it in developer mode.
+        if C.create_link(q, base() + p, kind | 2) != 0 || C.create_link(q, base() + p, kind) != 0 { return 0 }
+        return win_error()
+    }
+    0
+}
+
+/// Reads the reparse point of a link or a junction.
+@overflow(wrap)
+priv fn win_read_link(path: Str, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 {
+            store<i64>(err, bad_path(path))
+            return Str.empty()
+        }
+        let h = C.create_file(p, 0, 0, 0, 3, FLAG_BACKUP | FLAG_REPARSE, 0)
+        if h == NO_HANDLE {
+            store<i64>(err, win_error())
+            return Str.empty()
+        }
+        let raw = os_buffer() + OS_LIST
+        let got: [u32; 1] = [0]
+        // FSCTL_GET_REPARSE_POINT
+        let ok = C.device_control(h, 0x900a8, 0, 0, base() + raw, 0x4000, mut got, 0) != 0
+        if !ok { store<i64>(err, win_error()) }
+        let _ = C.close_handle(h)
+        if !ok { return Str.empty() }
+        // REPARSE_DATA_BUFFER: tag, then at 8 where the name is in the buffer and its length, in bytes.
+        let tag = load<u32>(raw)
+        let start: u64 = if tag == TAG_SYMLINK { 20 } else { 16 }
+        if tag != TAG_SYMLINK && tag != TAG_MOUNT_POINT {
+            store<i64>(err, 0 - ENOENT)
+            return Str.empty()
+        }
+        let s = from_wide(raw + start + load<u16>(raw + 8).to_u64(), load<u16>(raw + 10).to_u64() >> 1)
+        if tag == TAG_SYMLINK && load<u32>(raw + 16) & 1 != 0 { return s }
+        // The target is absolute and in the kernel's form.
+        if s.len() < 4 || !s.sub(0, 4).eq(Str.of("\\??\\")) { return s }
+        if s.len() >= 6 && s.at(5) == ':' { return s.from(4) }
+        if s.len() >= 8 && s.sub(4, 8).eq(Str.of("UNC\\")) { return Str.of("\\\\").concat(s.from(8)) }
+        return Str.of("\\\\?\\").concat(s.from(4))
+    }
+    Str.empty()
+}
+
+@overflow(wrap)
+priv fn win_real_path(path: Str, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 {
+            store<i64>(err, bad_path(path))
+            return Str.empty()
+        }
+        let h = C.create_file(p, 0, 7, 0, 3, FLAG_BACKUP, 0)
+        if h == NO_HANDLE {
+            store<i64>(err, win_error())
+            return Str.empty()
+        }
+        let to = os_buffer() + OS_PATH2
+        let n = C.final_path(h, base() + to, 0x7fff, 0)
+        if n == 0 { store<i64>(err, win_error()) }
+        let _ = C.close_handle(h)
+        let s = from_wide(to, n.to_u64())
+        // \\?\UNC\server\share is \\server\share, \\?\C:\x is C:\x
+        if s.len() >= 8 && s.sub(0, 8).eq(Str.of("\\\\?\\UNC\\")) { return Str.of("\\\\").concat(s.from(8)) }
+        return if s.len() >= 4 && s.sub(0, 4).eq(Str.of("\\\\?\\")) { s.from(4) } else { s }
+    }
+    Str.empty()
+}
+
+/// Windows has only one bit of Unix's modes: whether the owner may write.
+priv fn win_set_mode(path: Str, mode: u32) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        let a = C.attributes(p)
+        if a == 0xffff_ffff { return win_error() }
+        a = if mode & 0x80 != 0 { a & ~ATTR_READ_ONLY } else { a | ATTR_READ_ONLY }
+        return if C.set_attributes(p, a) != 0 { 0 } else { win_error() }
+    }
+    0
+}
+
+@overflow(wrap)
+priv fn win_set_times(path: Str, access: i64, change: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        // FILE_WRITE_ATTRIBUTES, FILE_SHARE_WRITE
+        let h = C.create_file(p, 0x100, 2, 0, 3, FLAG_BACKUP, 0)
+        if h == NO_HANDLE { return win_error() }
+        let t = os_buffer() + OS_OUT
+        store<i64>(t, access / 100 + 116444736000000000)
+        store<i64>(t + 8, change / 100 + 116444736000000000)
+        let r = if C.set_file_time(h, 0, base() + t, base() + t + 8) != 0 { 0 } else { win_error() }
+        let _ = C.close_handle(h)
+        return r
+    }
+    0
+}
+
+/// The string that a function wrote to the thread's buffer, of which it returned the length. 0 is an error.
+priv fn win_string(at: u64, n: u32, err: u64) -> Str needs { Go } {
+    if n == 0 { store<i64>(err, win_error()) }
+    from_wide(at, n.to_u64())
+}
+
+@overflow(wrap)
+priv fn win_current_dir(err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let at = os_buffer() + OS_PATH
+        return win_string(at, C.current_dir(0x7fff, base() + at), err)
+    }
+    Str.empty()
+}
+
+priv fn win_change_dir(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        return if C.set_current_dir(p) != 0 { 0 } else { win_error() }
+    }
+    0
+}
+
+@overflow(wrap)
+priv fn win_executable(err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let at = os_buffer() + OS_PATH
+        return win_string(at, C.module_name(0, base() + at, 0x7fff), err)
+    }
+    Str.empty()
+}
+
+/// Windows's own text for an error code, without the line end. Empty if it has none.
+@overflow(wrap)
+pub fn win_message(code: u32) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let at = os_buffer() + OS_PATH
+        // FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ARGUMENT_ARRAY | FORMAT_MESSAGE_IGNORE_INSERTS; English
+        // first, as in Go.
+        let n = C.format_message(0x3200, 0, code, 0x409, base() + at, 300, 0)
+        if n == 0 { n = C.format_message(0x3200, 0, code, 0, base() + at, 300, 0) }
+        let len = n.to_u64()
+        while len > 0 && (load<u16>(at + len * 2 - 2) == '\n' || load<u16>(at + len * 2 - 2) == '\r') { len -= 1 }
+        return from_wide(at, len)
+    }
+    Str.empty()
+}
+
+/// Lets the console understand the escape sequences for colors.
+pub fn win_console_setup() needs { Go } {
+    if std.os.target() is .Windows {
+        let h = win_handle(1)
+        let mode: [u32; 1] = [0]
+        // ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        if C.console_mode(h, mut mode) != 0 && mode[0] & 4 == 0 { let _ = C.set_console_mode(h, mode[0] | 4) }
+    }
+}
+
+/// GetFullPathNameW: from the current directory, without looking at the disk. For the name of a device,
+/// such as "con", it is \\.\con.
+@overflow(wrap)
+pub fn win_full_path(path: Str, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 {
+            store<i64>(err, bad_path(path))
+            return Str.empty()
+        }
+        let at = os_buffer() + OS_PATH2
+        return win_string(at, C.full_path(p, 0x7fff, base() + at, 0), err)
+    }
+    Str.empty()
+}

@@ -1,0 +1,497 @@
+/// Files and directories, one interface for Linux, macOS and Windows. The Go packages os, syscall
+/// and time in tools/go2blood/overlay are built on it.
+///
+/// A result below 0 is an error: minus Linux's errno, on every system. Codes that have no such
+/// number are `OTHER_ERROR` plus the system's own. On Windows ENOENT and ENOTDIR stand for "file
+/// not found" and "path not found", as in Go.
+///
+/// A file is its descriptor, or its handle on Windows. 0, 1 and 2 are the standard streams there too.
+namespace rt
+
+priv const OTHER_ERROR: i64 = 0x10000
+priv const ENOENT: i64 = 2
+priv const EINTR: i64 = 4
+priv const ENOTDIR: i64 = 20
+priv const EISDIR: i64 = 21
+priv const EINVAL: i64 = 22
+priv const EPIPE: i64 = 32
+priv const ENAMETOOLONG: i64 = 36
+
+/// Go's flags for opening a file: Linux's numbers.
+priv const O_WRITE: i64 = 1
+priv const O_READ_WRITE: i64 = 2
+priv const O_CREATE: i64 = 0x40
+priv const O_EXCL: i64 = 0x80
+priv const O_TRUNC: i64 = 0x200
+priv const O_APPEND: i64 = 0x400
+priv const O_DIRECTORY: i64 = 0x10000
+priv const O_PATH: i64 = 0x200000
+
+/// Each thread has a buffer for paths and for what the system fills in, at `TB_OS`. Only the pages
+/// that are used cost memory.
+priv const OS_OUT: u64 = 0
+priv const OS_PATH: u64 = 0x1000
+priv const OS_PATH2: u64 = 0x22000
+/// Directory entries.
+priv const OS_LIST: u64 = 0x43000
+priv const OS_LIST_BYTES: u64 = 0x10000
+priv const OS_BYTES: u64 = 0x53000
+/// The longest path, in bytes. Windows allows 32767 units of two bytes.
+priv const PATH_LIMIT: u64 = 0xfff0
+
+/// The number of words of `file_stat`. On Linux and macOS: mode, size, seconds and nanoseconds of the
+/// last change, device, inode. On Windows the first is the attributes, and at `STAT_TAG` and
+/// `STAT_TYPE` follow the reparse tag and what GetFileType says. An error from CreateFile sets
+/// `STAT_TYPE` to 1, because Go's message names the function.
+priv const STAT_TAG: u64 = 48
+priv const STAT_TYPE: u64 = 56
+
+@overflow(wrap)
+priv fn os_buffer() -> u64 needs { Go } {
+    let h = load<u32>(tb(TB_OS))
+    if h == 0 {
+        h = alloc(OS_BYTES)
+        store<u32>(tb(TB_OS), h)
+    }
+    addr(h)
+}
+
+/// What a failed call returns, from the system's errno.
+@overflow(wrap)
+priv fn error(code: i32) -> i64 { if std.os.target() is .MacOs { 0 - from_macos(code.to_i64()) } else { 0 - code.to_i64() } }
+
+/// Linux's number for an errno of macOS. The first 34 are the same, except for EDEADLK.
+priv fn from_macos(code: i64) -> i64 {
+    match code {
+        11 => 35, 35 => 11, 36 => 115, 37 => 114, 38 => 88, 39 => 89, 40 => 90, 41 => 91, 42 => 92, 43 => 93, 44 => 94
+        45 => 95, 46 => 96, 47 => 97, 48 => 98, 49 => 99, 50 => 100, 51 => 101, 52 => 102, 53 => 103, 54 => 104, 55 => 105
+        56 => 106, 57 => 107, 58 => 108, 59 => 109, 60 => 110, 61 => 111, 62 => 40, 63 => 36, 64 => 112, 65 => 113
+        66 => 39, 68 => 87, 69 => 122, 70 => 116, 77 => 37, 78 => 38, 84 => 75, 89 => 125, 92 => 84, 102 => 95
+        x if x < 35 => x
+        x => OTHER_ERROR + x
+    }
+}
+
+/// Copies a path to `at` in the thread's buffer, with the zero byte that C wants, and returns C's
+/// address of it. Or 0, and then `bad_path` is the error.
+@overflow(wrap)
+priv fn c_path(p: Str, at: u64) -> u64 needs { Go } {
+    let n = p.v & STR_MAX
+    if n > PATH_LIMIT || mem_index_byte(p.addr(), n, 0) >= 0 { return 0 }
+    let to = os_buffer() + at
+    copy_mem(to, p.addr(), n)
+    store<u8>(to + n, 0)
+    base() + to
+}
+
+priv fn bad_path(p: Str) -> i64 { if p.v & STR_MAX > PATH_LIMIT { 0 - ENAMETOOLONG } else { 0 - EINVAL } }
+
+/// Opens a file with Go's flags and returns its descriptor.
+@overflow(wrap)
+pub fn file_open(path: Str, flags: i64, mode: u32) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_open(path, flags, mode) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    // O_CLOEXEC, or macOS's numbers for these flags
+    let f = flags | 0x80000
+    if std.os.target() is .MacOs {
+        f = (flags & 3) | 0x1000000
+        if flags & O_CREATE != 0 { f |= 0x200 }
+        if flags & O_EXCL != 0 { f |= 0x800 }
+        if flags & O_TRUNC != 0 { f |= 0x400 }
+        if flags & O_APPEND != 0 { f |= 8 }
+        if flags & O_DIRECTORY != 0 { f |= 0x100000 }
+    } else if flags & O_DIRECTORY != 0 && is_arm() {
+        f = f ^ O_DIRECTORY | 0x4000
+    }
+    while true {
+        let fd = open_once(p, f.to_i32(), mode)
+        if fd != 0 - EINTR { return fd }
+    }
+    0
+}
+
+priv fn open_once(path: u64, flags: i32, mode: u32) -> i64 needs { Go } {
+    try { C.open(path, flags, mode)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+pub fn file_close(fd: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return if C.close_handle(win_handle(fd)) != 0 { 0 } else { win_error() } }
+    try { C.close(fd.to_i32())?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// Reads up to `n` bytes to `at`. 0 is the end of the file. If `wait`, the read may take long, as from
+/// a pipe or a terminal, so others can run meanwhile.
+pub fn file_read(fd: i64, at: u64, n: u64, wait: bool) -> i64 needs { Go } {
+    if !wait { return read_some(fd, at, n) }
+    leave()
+    let got = read_some(fd, at, n)
+    enter()
+    got
+}
+
+@overflow(wrap)
+priv fn read_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let done: [u32; 1] = [0]
+        if C.read_file(win_handle(fd), base() + at, (if n > IO_MAX { IO_MAX } else { n }).to_u32(), mut done, 0) != 0 { return done[0].to_i64() }
+        let e = C.last_error()
+        // ERROR_BROKEN_PIPE, ERROR_HANDLE_EOF: the end
+        return if e == 109 || e == 38 { 0 } else { win_code(e) }
+    }
+    while true {
+        let got = try { C.read(fd.to_i32(), base() + at, if n > IO_MAX { IO_MAX } else { n })? } catch { std.os.Errno { code } => error(code) }
+        if got != 0 - EINTR { return got }
+    }
+    0
+}
+
+/// The most bytes for one read or write. macOS refuses 2 GiB and Windows counts with 32 bits.
+priv const IO_MAX: u64 = 0x40000000
+
+/// Writes all bytes, or returns an error.
+@overflow(wrap)
+pub fn file_write(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+    let done: u64 = 0
+    while done < n {
+        let part = n - done
+        if part > IO_MAX { part = IO_MAX }
+        let wrote: i64 = 0
+        if std.os.target() is .Windows {
+            wrote = win_write(win_handle(fd), at + done, part)
+        } else {
+            wrote = try { C.write_at(fd.to_i32(), base() + at + done, part)? } catch { std.os.Errno { code } => error(code) }
+        }
+        if wrote < 0 && wrote != 0 - EINTR { return wrote }
+        if wrote > 0 { done += wrote.to_u64() }
+    }
+    n.to_i64()
+}
+
+pub fn file_seek(fd: i64, offset: i64, whence: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let at: [i64; 1] = [0]
+        return if C.set_position(win_handle(fd), offset, mut at, whence.to_u32()) != 0 { at[0] } else { win_error() }
+    }
+    try { C.lseek(fd.to_i32(), offset, whence.to_i32())? } catch { std.os.Errno { code } => error(code) }
+}
+
+/// Fills the 8 words at `out`: see `STAT_TAG`. `follow` is false for os.Lstat.
+@overflow(wrap)
+pub fn file_stat(path: Str, follow: bool, out: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_stat(path, follow, out) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    let raw = os_buffer() + OS_OUT
+    let r: i64 = 0
+    if std.os.target() is .Linux {
+        // newfstatat with AT_FDCWD and AT_SYMLINK_NOFOLLOW
+        r = try { C.stat_at(if is_arm() { 79 } else { 262 }, -100, p, base() + raw, if follow { 0 } else { 0x100 })? } catch { std.os.Errno { code } => error(code) }
+    } else if follow {
+        r = try { C.stat(p, base() + raw)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    } else {
+        r = try { C.lstat(p, base() + raw)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    }
+    if r >= 0 { read_stat(raw, out) }
+    r
+}
+
+/// The same for an open file.
+@overflow(wrap)
+pub fn fd_stat(fd: i64, out: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_stat_handle(win_handle(fd), out) }
+    let raw = os_buffer() + OS_OUT
+    let r: i64 = 0
+    if std.os.target() is .Linux {
+        r = try { C.stat_fd(if is_arm() { 80 } else { 5 }, fd, base() + raw)? } catch { std.os.Errno { code } => error(code) }
+    } else {
+        r = try { C.fstat(fd.to_i32(), base() + raw)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    }
+    if r >= 0 { read_stat(raw, out) }
+    r
+}
+
+/// Takes what is needed out of C's `struct stat`.
+@overflow(wrap)
+priv fn read_stat(raw: u64, out: u64) needs { std.Unsafe } {
+    if std.os.target() is .MacOs {
+        store<u64>(out, load<u16>(raw + 4).to_u64())
+        store<u64>(out + 8, load<u64>(raw + 96))
+        store<u64>(out + 16, load<u64>(raw + 48))
+        store<u64>(out + 24, load<u64>(raw + 56))
+        store<u64>(out + 32, load<u32>(raw).to_u64())
+    } else {
+        store<u64>(out, load<u32>(raw + if is_arm() { 16 } else { 24 }).to_u64())
+        store<u64>(out + 8, load<u64>(raw + 48))
+        store<u64>(out + 16, load<u64>(raw + 88))
+        store<u64>(out + 24, load<u64>(raw + 96))
+        store<u64>(out + 32, load<u64>(raw))
+    }
+    store<u64>(out + 40, load<u64>(raw + 8))
+}
+
+/// os.ReadFile: the whole file. On failure the error is at `err`.
+@overflow(wrap)
+pub fn file_contents(path: Str, err: u64) -> Slice<u8> needs { Go } {
+    let fd = file_open(path, 0, 0)
+    if fd < 0 {
+        store<i64>(err, fd)
+        return Slice.nil<u8>()
+    }
+    // A file of a known size needs one read. Others, as in /proc, say 0 and are read until the end.
+    let info = os_buffer() + OS_OUT + 512
+    let size: u64 = if fd_stat(fd, info) >= 0 { load<u64>(info + 8) } else { 0 }
+    let room = if size < 512 || size > 0xffff_ff00 { 512 } else { size }
+    let at = addr(alloc(room))
+    let len: u64 = 0
+    while true {
+        if len == room {
+            if room > 0x7fff_ffff { break }
+            let bigger = addr(alloc(room * 2))
+            copy_mem(bigger, at, len)
+            at = bigger
+            room = room * 2
+        }
+        let got = file_read(fd, at + len, room - len, false)
+        if got < 0 {
+            store<i64>(err, got)
+            break
+        }
+        len += got.to_u64()
+        if got == 0 || len == size { break }
+    }
+    let _ = file_close(fd)
+    Slice<u8> { off: at, len: len.to_u32(), cap: room.to_u32() }
+}
+
+/// The names in a directory, without "." and "..", in the order of the system. For each of them `kinds`
+/// gets one word: the type byte of the entry on Linux and macOS, 0 if the file system does not say.
+/// On Windows the attributes, and the reparse tag in the upper half.
+@overflow(wrap)
+pub fn file_list(path: Str, kinds: Ptr<Slice<u64>>, err: u64) -> Slice<Str> needs { Go } {
+    let names = Slice.nil<Str>()
+    let types = Slice.nil<u64>()
+    let failed: i64 = 0
+    if std.os.target() is .Windows {
+        failed = win_list(path, mut names, mut types)
+    } else {
+        let fd = file_open(path, O_DIRECTORY, 0)
+        failed = fd
+        if fd >= 0 {
+            while true {
+                failed = list_some(fd, mut names, mut types)
+                if failed <= 0 { break }
+            }
+            let _ = file_close(fd)
+        }
+    }
+    if failed < 0 { store<i64>(err, failed) }
+    kinds.set(types)
+    names
+}
+
+/// Reads entries into the thread's buffer and adds them to the lists. Returns 0 at the end.
+@overflow(wrap)
+priv fn list_some(fd: i64, mut names: Slice<Str>, mut types: Slice<u64>) -> i64 needs { Go } {
+    let buf = os_buffer() + OS_LIST
+    let got: i64 = 0
+    if std.os.target() is .MacOs {
+        got = try { C.dir_entries(fd.to_i32(), base() + buf, OS_LIST_BYTES, base() + os_buffer() + OS_OUT)? } catch { std.os.Errno { code } => error(code) }
+    } else {
+        got = try { C.dir_entries_linux(if is_arm() { 61 } else { 217 }, fd, base() + buf, OS_LIST_BYTES)? } catch { std.os.Errno { code } => error(code) }
+    }
+    if got <= 0 { return got }
+    // struct dirent: inode, position, length of the entry, and on macOS of the name; then type and name.
+    let type_at: u64 = if std.os.target() is .MacOs { 20 } else { 18 }
+    let at = buf
+    let end = buf + got.to_u64()
+    while at < end {
+        let size = load<u16>(at + 16).to_u64()
+        let name = at + type_at + 1
+        let len = mem_index_byte(name, at + size - name, 0).to_u64()
+        let is_dot = load<u8>(name) == '.' && (len == 1 || len == 2 && load<u8>(name + 1) == '.')
+        // A deleted entry has no inode.
+        if load<u64>(at) != 0 && !is_dot {
+            names = names.push(str_copy(name, len))
+            types = types.push(load<u8>(at + type_at).to_u64())
+        }
+        at += size
+    }
+    got
+}
+
+/// A string with the bytes at an address.
+priv fn str_copy(at: u64, len: u64) -> Str needs { Go } {
+    let to = addr(alloc(len))
+    copy_mem(to, at, len)
+    Str.lit(to, len)
+}
+
+pub fn make_dir(path: Str, mode: u32) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_make_dir(path) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    try { C.mkdir(p, mode)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// os.Remove: a file or an empty directory.
+pub fn remove(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_remove(path) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    let e = try { C.unlink(p)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    if e >= 0 { return 0 }
+    let e2 = try { C.rmdir(p)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    if e2 >= 0 { return 0 }
+    // Both failed. "Not a directory" says nothing new about a file.
+    if e2 != 0 - ENOTDIR { e2 } else { e }
+}
+
+pub fn rename(from: Str, to: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_rename(from, to) }
+    let p = c_path(from, OS_PATH)
+    let q = c_path(to, OS_PATH2)
+    if p == 0 || q == 0 { return bad_path(if p == 0 { from } else { to }) }
+    try { C.rename(p, q)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// Makes a symbolic link at `path` to `target`. On Windows `is_dir` says what the target is.
+pub fn make_link(target: Str, path: Str, is_dir: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_make_link(target, path, is_dir) }
+    let p = c_path(target, OS_PATH)
+    let q = c_path(path, OS_PATH2)
+    if p == 0 || q == 0 { return bad_path(if p == 0 { target } else { path }) }
+    try { C.symlink(p, q)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// os.Readlink. On failure the error is at `err`.
+pub fn read_link(path: Str, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows { return win_read_link(path, err) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 {
+        store<i64>(err, bad_path(path))
+        return Str.empty()
+    }
+    read_link_at(p, err)
+}
+
+@overflow(wrap)
+priv fn read_link_at(p: u64, err: u64) -> Str needs { Go } {
+    let to = os_buffer() + OS_PATH2
+    let n = try { C.readlink(p, base() + to, PATH_LIMIT)? } catch { std.os.Errno { code } => error(code) }
+    if n < 0 {
+        store<i64>(err, n)
+        return Str.empty()
+    }
+    str_copy(to, n.to_u64())
+}
+
+/// The path without symbolic links, as the system itself resolves it. Linux needs /proc for it, and
+/// without it the error is ENOENT although the file exists. macOS has no such call that keeps the
+/// letter case, so Go walks along the path there.
+@overflow(wrap)
+pub fn real_path(path: Str, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows { return win_real_path(path, err) }
+    let fd = file_open(path, O_PATH, 0)
+    if fd < 0 {
+        store<i64>(err, fd)
+        return Str.empty()
+    }
+    let r = read_link(Str.of("/proc/self/fd/").concat(Str.from_i64(fd)), err)
+    let _ = file_close(fd)
+    r
+}
+
+pub fn set_mode(path: Str, mode: u32) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_set_mode(path, mode) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    try { C.chmod(p, mode)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// Sets the times of the last access and the last change, in nanoseconds since 1970.
+@overflow(wrap)
+pub fn set_times(path: Str, access: i64, change: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_set_times(path, access, change) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    let t = os_buffer() + OS_OUT
+    put_time(t, access)
+    put_time(t + 16, change)
+    // AT_FDCWD
+    try { C.utimensat(if std.os.target() is .MacOs { -2 } else { -100 }, p, base() + t, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// A `struct timespec`. The nanoseconds are never negative.
+@overflow(wrap)
+priv fn put_time(at: u64, ns: i64) needs { std.Unsafe } {
+    let part = ns % 1000000000
+    if part < 0 { part += 1000000000 }
+    store<i64>(at, (ns - part) / 1000000000)
+    store<i64>(at + 8, part)
+}
+
+/// The current directory, as the system says it.
+@overflow(wrap)
+pub fn current_dir(err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows { return win_current_dir(err) }
+    let at = os_buffer() + OS_PATH
+    if C.getcwd(base() + at, PATH_LIMIT) == 0 {
+        // It was deleted, or its path is too long.
+        store<i64>(err, 0 - ENOENT)
+        return Str.empty()
+    }
+    c_str(at)
+}
+
+/// The string that ends before the next zero byte.
+priv fn c_str(at: u64) -> Str needs { Go } { str_copy(at, mem_index_byte(at, PATH_LIMIT, 0).to_u64()) }
+
+pub fn change_dir(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return win_change_dir(path) }
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    try { C.chdir(p)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// The path of the running program. It can be relative on macOS.
+@overflow(wrap)
+pub fn executable(err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows { return win_executable(err) }
+    if std.os.target() is .MacOs {
+        let at = os_buffer() + OS_PATH
+        let size: [u32; 1] = [PATH_LIMIT.to_u32()]
+        let _ = C.executable_path(base() + at, mut size)
+        return c_str(at)
+    }
+    let p = read_link(Str.of("/proc/self/exe"), err)
+    // Linux says so when the file is gone.
+    let gone = Str.of(" (deleted)")
+    if p.len() > 10 && p.from(p.len() - 10).eq(gone) { p.sub(0, p.len() - 10) } else { p }
+}
+
+/// Whether the descriptor is a terminal.
+pub fn is_terminal(fd: i64) -> bool needs { Go } {
+    if std.os.target() is .Windows {
+        let mode: [u32; 1] = [0]
+        return C.console_mode(win_handle(fd), mut mode) != 0
+    }
+    C.isatty(fd.to_i32()) == 1
+}
+
+/// The columns and rows of the terminal, or an error.
+@overflow(wrap)
+pub fn terminal_size(fd: i64) -> (i64, i64, i64) needs { Go } {
+    let at = os_buffer() + OS_OUT
+    if std.os.target() is .Windows {
+        if C.console_info(win_handle(fd), base() + at) == 0 { return (0, 0, win_error()) }
+        // CONSOLE_SCREEN_BUFFER_INFO: the window is left, top, right, bottom, with both ends inside.
+        let w = load<i16>(at + 14).to_i64() - load<i16>(at + 10).to_i64() + 1
+        let h = load<i16>(at + 16).to_i64() - load<i16>(at + 12).to_i64() + 1
+        return (w, h, 0)
+    }
+    // TIOCGWINSZ
+    let r = try { C.ioctl(fd.to_i32(), if std.os.target() is .MacOs { 0x40087468 } else { 0x5413 }, base() + at)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    if r < 0 { return (0, 0, r) }
+    (load<u16>(at + 2).to_i64(), load<u16>(at).to_i64(), 0)
+}

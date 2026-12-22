@@ -33,3 +33,13 @@ pub fn wall_clock() -> i64 needs { C } {
     }
     t[0] * 1000000000 + t[1]
 }
+
+/// Windows's TIME_ZONE_INFORMATION in units of two bytes. Nil elsewhere, where files describe the zone.
+@overflow(wrap)
+pub fn time_zone() -> Slice<u16> needs { Go } {
+    if std.os.target() is .Windows {
+        let at = addr(alloc(172))
+        if C.time_zone(base() + at) != 0xffff_ffff { return Slice.lit<u16>(at, 86) }
+    }
+    Slice.nil<u16>()
+}

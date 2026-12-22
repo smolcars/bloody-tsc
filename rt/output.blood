@@ -7,6 +7,10 @@ namespace rt
 /// State of stream `fd` (1 or 2), at `ST_OUT + fd * 16`: bytes in its buffer (u64).
 /// `ST_OUT`: a lock (u32).
 priv const OUT_BUFFER: u64 = 0x10000
+/// When the last flush was.
+priv const ST_OUT_FLUSHED: u64 = 0x10148
+/// How many nanoseconds text may wait in a buffer.
+priv const OUT_AGE: i64 = 20000000
 
 @overflow(wrap)
 priv fn out_len(fd: i32) -> u64 { ST_OUT + fd.to_u64() * 16 }
@@ -21,11 +25,13 @@ pub fn print(fd: i32, s: Str) needs { Go } {
     let n = s.v & STR_MAX
     if load<u64>(out_len(fd)) + n > OUT_BUFFER { flush_locked(fd) }
     if n > OUT_BUFFER {
-        write_all(fd, bytes(s.addr(), n))
+        write_out(fd, s.addr(), n)
     } else {
         let have = load<u64>(out_len(fd))
         copy_mem(out_buffer(fd) + have, s.addr(), n)
         store<u64>(out_len(fd), have + n)
+        // The first text after a pause is out at once.
+        if monotonic() - load<i64>(ST_OUT_FLUSHED) > OUT_AGE { flush_locked(fd) }
     }
     unlock(ST_OUT)
 }
@@ -43,38 +49,20 @@ priv fn flush_locked(fd: i32) needs { Go } {
     let n = load<u64>(out_len(fd))
     if n == 0 { return }
     store<u64>(out_len(fd), 0)
-    write_all(fd, bytes(out_buffer(fd), n))
+    store<i64>(ST_OUT_FLUSHED, monotonic())
+    write_out(fd, out_buffer(fd), n)
 }
 
-/// Writes everything, or gives up on an error: there is nobody left to tell.
-@overflow(wrap)
-priv fn write_all(fd: i32, data: [u8]) needs { Early } {
-    let at: u64 = 0
-    let failures: u64 = 0
-    while at < data.len() {
-        let n = write_some(fd, data[at..])
-        if n > 0 {
-            at += n.to_u64()
-            failures = 0
-        } else {
-            // A signal can interrupt a write. Anything else keeps failing.
-            failures += 1
-            if failures > 100 { return }
-        }
-    }
-}
+/// Writes everything. If nobody reads the pipe anymore the program ends, as in Go. There is nobody to
+/// tell about other errors.
+priv fn write_out(fd: i32, at: u64, n: u64) needs { Go } { if file_write(fd.to_i64(), at, n) == 0 - EPIPE { die_of(SIGPIPE) } }
 
-/// Returns how many bytes were written, or a number below 1.
+/// Whether output waits that was printed a while ago. Goroutines ask when they start and before they
+/// wait, so it does not stay there until the end.
+@inline(always)
 @overflow(wrap)
-priv fn write_some(fd: i32, data: [u8]) -> i64 needs { Early } {
-    if std.os.target() is .Windows {
-        let done: [u32; 1] = [0]
-        // STD_OUTPUT_HANDLE is -11, STD_ERROR_HANDLE -12
-        return if C.write_file(C.std_handle(-10 - fd), data, data.len().to_u32(), mut done, 0) != 0 { done[0].to_i64() } else { 0 }
-    } else {
-        return C.write(fd, data)
-    }
-    0
+priv fn output_waits() -> bool needs { Go } {
+    load<u64>(ST_OUT + 16) | load<u64>(ST_OUT + 32) != 0 && monotonic() - load<i64>(ST_OUT_FLUSHED) > OUT_AGE
 }
 
 /// `os.Exit`.
@@ -128,6 +116,12 @@ priv fn slice_message(from: i64, to: i64, limit: i64, what: str) -> Str needs { 
 /// Ends the program when there is no heap to work with.
 @cold
 priv fn fatal(text: str) needs { Early } {
-    write_all(2, text)
+    if std.os.target() is .Windows {
+        let done: [u32; 1] = [0]
+        // STD_ERROR_HANDLE
+        let _ = C.write_file(C.std_handle(-12), text, text.len().to_u32(), mut done, 0)
+    } else {
+        let _ = C.write(2, text)
+    }
     C.exit_now(2)
 }

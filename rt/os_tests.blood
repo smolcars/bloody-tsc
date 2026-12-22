@@ -1,0 +1,164 @@
+/// Files, directories and processes, on the real system.
+namespace rt
+
+/// Where this test may write.
+priv fn temp_dir() -> Str needs { Go } {
+    let names: [str; 3] = ["TMPDIR=", "TEMP=", "TMP="]
+    for s in environment_list() {
+        for n in names { if s.starts_with(n) { return Str.of(s[n.len()..s.len()]) } }
+    }
+    Str.of("/tmp")
+}
+
+@overflow(wrap)
+priv fn environment_list() -> Vec<str> needs { Go } {
+    let all: Vec<str> = []
+    let env = environment()
+    for i in 0i64..env.len.to_i64() { all.push(to_text(env.at(i))) }
+    all
+}
+
+@overflow(wrap)
+priv fn to_text(s: Str) -> str needs { Go } {
+    let b: Vec<u8> = []
+    for i in 0..s.v & STR_MAX { b.push(load<u8>(s.addr() + i)) }
+    std.text.from_utf8(b) catch { std.Malformed { .. } => "?" }
+}
+
+priv fn stat_word(path: Str, i: u64) -> i64 needs { Go } {
+    let out = os_buffer() + OS_OUT + 1024
+    let r = file_stat(path, false, out)
+    if r < 0 { r } else { load<i64>(out + i * 8) }
+}
+
+@overflow(wrap)
+priv fn check_files() needs { Go, std.test.Asserts } {
+    let windows = std.os.target() is .Windows
+    let err = addr(alloc(8))
+    let kinds = Ptr.new(Slice.nil<u64>())
+    let dir = temp_dir().concat(Str.of("/rt-test-\u{e9}-")).concat(Str.from_i64(process_id()))
+    let file = dir.concat(Str.of("/a.txt"))
+    assert file_open(file, 0, 0) == if windows { 0 - ENOTDIR } else { 0 - ENOENT }
+    assert make_dir(dir, 0o755) == 0
+    assert make_dir(dir, 0o755) != 0
+    assert file_open(file, 0, 0) == 0 - ENOENT
+    // Write, append, read back.
+    let text = Str.of("hello, world\n")
+    let fd = file_open(file, O_WRITE | O_CREATE | O_TRUNC, 0o644)
+    assert fd >= 0 && file_write(fd, text.addr(), 13) == 13 && file_close(fd) == 0
+    let more = file_open(file, O_WRITE | O_APPEND, 0)
+    assert more >= 0 && file_write(more, text.addr(), 5) == 5 && file_close(more) == 0
+    assert stat_word(file, 1) == 18
+    store<i64>(err, 0)
+    let got = file_contents(file, err)
+    assert load<i64>(err) == 0 && Str.unsafe_of(got).eq(Str.of("hello, world\nhello"))
+    let _ = file_contents(dir.concat(Str.of("/none")), err)
+    assert load<i64>(err) == 0 - ENOENT
+    // Reading in steps
+    let r = file_open(file, 0, 0)
+    let at = addr(alloc(64))
+    assert file_read(r, at, 5, false) == 5 && file_seek(r, 13, 0) == 13 && file_read(r, at, 32, true) == 5 && file_read(r, at, 32, false) == 0
+    assert file_close(r) == 0
+    assert file_write(123456, at, 1) < 0
+    // Times
+    assert set_times(file, 1000000000123456700, 1200000000765432100) == 0
+    assert stat_word(file, 2) == 1200000000 && stat_word(file, 3) == 765432100
+    // A long path, and a list of the directory
+    let sub = dir.concat(Str.of("/sub"))
+    assert make_dir(sub, 0o755) == 0 && remove(dir) < 0
+    let deep = sub
+    for _ in 0..3 {
+        deep = deep.concat(Str.of("/a-name-of-over-one-hundred-bytes-a-name-of-over-one-hundred-bytes-a-name-of-over-one-hundred-bytes-"))
+        assert make_dir(deep, 0o755) == 0
+    }
+    assert stat_word(deep, 1) >= 0
+    let b = dir.concat(Str.of("/b\u{1f600}"))
+    assert rename(file, b) == 0 && stat_word(file, 0) == 0 - ENOENT
+    let names = file_list(dir, kinds, err)
+    let n = kinds.get()
+    assert names.len == 2 && n.len == 2
+    for i in 0i64..2 {
+        let is_dir = names.at(i).eq(Str.of("sub"))
+        assert is_dir || names.at(i).eq(Str.of("b\u{1f600}"))
+        if windows { assert (n.at(i) & 16 != 0) == is_dir } else { assert n.at(i) == if is_dir { 4 } else { 8 } || n.at(i) == 0 }
+    }
+    store<i64>(err, 0)
+    assert file_list(dir.concat(Str.of("/none")), kinds, err).len == 0 && load<i64>(err) < 0
+    if !windows {
+        let link = dir.concat(Str.of("/link"))
+        assert make_link(Str.of("sub"), link, true) == 0
+        assert read_link(link, err).eq(Str.of("sub"))
+        assert stat_word(link, 0) & 0o170000 == 0o120000
+        assert file_stat(link, true, at) == 0 && load<i64>(at) & 0o170000 == 0o040000
+        assert set_mode(b, 0o600) == 0 && stat_word(b, 0) == 0o100600
+        assert remove(link) == 0
+    }
+    // The current directory
+    let before = current_dir(err)
+    assert change_dir(sub) == 0
+    let here = current_dir(err)
+    assert here.sub(here.len() - 4, here.len()).eq(Str.of(if windows { "\\sub" } else { "/sub" }))
+    if std.os.target() is .Linux || windows { assert real_path(Str.of("."), err).eq(here) }
+    assert change_dir(before) == 0
+    assert executable(err).len() > 0
+    while deep.len() > dir.len() {
+        assert remove(deep) == 0
+        deep = deep.sub(0, mem_last_index_byte(deep.addr(), deep.v & STR_MAX, '/'))
+    }
+    assert remove(b) == 0 && remove(dir) == 0 && remove(dir) < 0 && stat_word(dir, 0) < 0
+}
+
+/// A process reads from one pipe and writes to another.
+@overflow(wrap)
+priv fn check_process() needs { Go, std.test.Asserts } {
+    let windows = std.os.target() is .Windows
+    let to = addr(alloc(16))
+    let from = addr(alloc(16))
+    let out = addr(alloc(16))
+    assert make_pipe(to) == 0 && make_pipe(from) == 0
+    let args = Slice.nil<Str>()
+    let path = Str.of("/bin/sh")
+    if windows {
+        path = Str.of("C:\\Windows\\System32\\cmd.exe")
+        args = args.push(Str.of("cmd.exe /v:on /c \"set /p x= & echo !x!-!V!& exit 3\""))
+    } else {
+        args = args.push(Str.of("sh")).push(Str.of("-c")).push(Str.of("read x; echo \"$$x-$$V\"; exit 3"))
+    }
+    let env = Slice.nil<Str>().push(Str.of("V=\u{e9}t"))
+    if windows { env = env.push(Str.of("SystemRoot=C:\\Windows")) }
+    let files = Slice.nil<i64>().push(load<i64>(to)).push(load<i64>(from + 8)).push(2)
+    assert process_start(path, args, env, Str.of(if windows { "C:\\" } else { "/" }), files, out) == 0
+    assert file_close(load<i64>(to)) == 0 && file_close(load<i64>(from + 8)) == 0
+    let text = Str.of("abc\n")
+    assert file_write(load<i64>(to + 8), text.addr(), 4) == 4 && file_close(load<i64>(to + 8)) == 0
+    let at = addr(alloc(64))
+    let n: u64 = 0
+    while true {
+        let got = file_read(load<i64>(from), at + n, 64 - n, true)
+        if got <= 0 { break }
+        n += got.to_u64()
+    }
+    if windows { assert Str.lit(at, n).sub(0, 4).eq(Str.of("abc-")) } else { assert Str.lit(at, n).eq(Str.of("abc-\u{e9}t\n")) }
+    assert process_wait(load<i64>(out + 8)) == 3 << 8
+    assert file_close(load<i64>(from)) == 0
+    assert process_start(Str.of("/no/such/program"), args, env, Str.empty(), files, out) < 0
+}
+
+test "files" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } { check_files() }
+    }
+}
+
+test "processes" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } {
+            check_process()
+            let start = monotonic()
+            sleep(2000000)
+            assert monotonic() - start >= 2000000 && wall_clock() > 1700000000000000000
+        }
+    }
+}

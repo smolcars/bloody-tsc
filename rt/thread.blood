@@ -102,19 +102,25 @@ pub fn go(f: Func) needs { Go } {
 }
 
 /// Runs the program: `rt_call_func0(0, 0, ..)`, on a thread with a large stack. Then it exits with
-/// status 0. Never returns. The caller's block now belongs to that thread.
+/// status 0. Never returns. The caller's block now belongs to that thread, and the caller's thread waits
+/// for signals.
 pub fn run() needs { Go } {
+    block_signals()
+    let own = thread_block()
     start_thread(tb(0) >> 3, 1)
-    while true { wait_for(ST_CHAN + 8, 0, 0) }
+    provide { Thread.Live(own) } { watch_signals() }
 }
 
 /// Before the calling goroutine waits for another one.
 @overflow(wrap)
 priv fn leave() needs { Go } {
     lock(ST_SCHED)
-    store<u32>(ST_SCHED + AT_RUNNING, load<u32>(ST_SCHED + AT_RUNNING) - 1)
+    let running = load<u32>(ST_SCHED + AT_RUNNING) - 1
+    store<u32>(ST_SCHED + AT_RUNNING, running)
     let w = next_worker()
     unlock(ST_SCHED)
+    // Nothing runs anymore, so somebody outside has to do the next step, and may wait for the output.
+    if running == 0 && w == NOBODY || output_waits() { flush() }
     start_worker(w)
 }
 
@@ -127,9 +133,12 @@ priv fn enter() needs { Go } {
 }
 
 /// Sleeps while the word is `expected`, and lets another goroutine run meanwhile.
-priv fn rest(addr: u64, expected: u32) needs { Go } {
+priv fn rest(addr: u64, expected: u32) needs { Go } { rest_for(addr, expected, 0) }
+
+/// The same, but not longer than `ns` nanoseconds. 0 is forever.
+pub fn rest_for(addr: u64, expected: u32, ns: u64) needs { Go } {
     leave()
-    wait(addr, expected)
+    wait_for(addr, expected, ns)
     enter()
 }
 
@@ -181,6 +190,7 @@ priv fn work() needs { Go } {
             store<u32>(ST_SCHED + AT_IDLE, Thread.block())
             store<u32>(tb(TB_PARK), 0)
             unlock(ST_SCHED)
+            if s.running == 1 { flush() }
             park()
             fresh = true
             continue
@@ -190,6 +200,7 @@ priv fn work() needs { Go } {
         let w = next_worker()
         unlock(ST_SCHED)
         start_worker(w)
+        if output_waits() { flush() }
         C.call_func0(t.f.id, t.f.env, Thread.block())
     }
 }
@@ -255,11 +266,17 @@ priv fn thread_main(arg: u64) -> u64 {
 }
 
 /// time.Sleep
+@overflow(wrap)
 pub fn sleep(ns: i64) needs { Go } {
     if ns <= 0 { return }
     leave()
     // Nobody ever changes or wakes this word of the thread's own.
     store<u32>(tb(TB_PARK), 0)
-    wait_for(tb(TB_PARK), 0, ns.to_u64())
+    let end = monotonic() + ns
+    let left = ns
+    while left > 0 {
+        wait_for(tb(TB_PARK), 0, left.to_u64())
+        left = if end < 0 { left } else { end - monotonic() }
+    }
     enter()
 }
