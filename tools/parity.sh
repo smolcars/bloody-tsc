@@ -4,6 +4,7 @@
 #   tools/parity.sh parse FILES [all]   parses the files named in FILES with both; with "all" prints the trees
 #   tools/parity.sh check FILES [all]   type-checks each file with both; with "all" prints the errors
 #   tools/parity.sh emit FILES [all]    compiles each file with both
+#   tools/parity.sh project FILES       type-checks all files as one program; project-threads with many threads
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}

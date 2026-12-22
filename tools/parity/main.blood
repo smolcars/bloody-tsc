@@ -1,13 +1,28 @@
 /// Runs the translated package parity, like run/main.go.
 namespace app
 
+fn read(name: str) -> rt.Str needs { rt.Go, std.sys.Host } {
+    let data = std.sys.Fs.read(name) catch { std.sys.IoError { .. } => std.Vec.new<u8>() }
+    rt.Str.unsafe_of(rt.slice_of<u8>(data.view_of()))
+}
+
 fn print_all() needs { rt.Go, std.sys.Host } {
     let args = std.os.args()
     let list = std.sys.Fs.read_text(args[1]) catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }
     let verbose = args.len() > 2
+    if args[0].starts_with("project") {
+        let names = rt.Slice.make<rt.Str>(0, 0)
+        let texts = rt.Slice.make<rt.Str>(0, 0)
+        for name in list.lines() {
+            names = names.push(rt.Str.of(name))
+            texts = texts.push(read(name))
+        }
+        rt.print(1, parity.Project(names, texts, args[0] == "project-threads", verbose))
+        rt.print(1, rt.Str.of("\n"))
+        return
+    }
     for name in list.lines() {
-        let data = std.sys.Fs.read(name) catch { std.sys.IoError { .. } => std.Vec.new<u8>() }
-        let text = rt.Str.unsafe_of(rt.slice_of<u8>(data.view_of()))
+        let text = read(name)
         let path = rt.Str.of(name)
         rt.print(1, path)
         rt.print(1, rt.Str.of(" "))

@@ -105,7 +105,7 @@ func Emit(name string, text string, verbose bool) string {
 		{Target: core.ScriptTargetES2015, Module: core.ModuleKindCommonJS, Jsx: core.JsxEmitReact, ExperimentalDecorators: core.TSTrue, EmitDecoratorMetadata: core.TSTrue},
 		{Target: core.ScriptTargetESNext, Module: core.ModuleKindESNext, Jsx: core.JsxEmitReactJSX, RemoveComments: core.TSTrue},
 	} {
-		options.AllowJs, options.Declaration, options.SourceMap, options.OutDir = core.TSTrue, core.TSTrue, core.TSTrue, "/out"
+		options.AllowJs, options.Declaration, options.OutDir = core.TSTrue, core.TSTrue, "/out"
 		program, _ := newProgram(name, text, options)
 		program.Emit(context.Background(), compiler.EmitOptions{WriteFile: func(fileName tspath.RootedFilePath, text string, data *compiler.WriteFileData) error {
 			files++
@@ -121,4 +121,88 @@ func Emit(name string, text string, verbose bool) string {
 		return d.b.String()
 	}
 	return fmt.Sprintf("%d files, %s", files, strconv.FormatUint(d.hash, 16))
+}
+
+// manyFiles is a file system in memory.
+type manyFiles struct {
+	oneFile
+	files map[string]string
+	dirs  map[string]*vfs.Entries
+}
+
+func (f *manyFiles) FileExists(path tspath.RootedFilePath) bool {
+	_, ok := f.files[string(path)]
+	return ok
+}
+
+func (f *manyFiles) ReadFile(path tspath.RootedFilePath) (string, bool) {
+	text, ok := f.files[string(path)]
+	return text, ok
+}
+
+func (f *manyFiles) DirectoryExists(path tspath.RootedDirectoryPath) bool {
+	return f.dirs[string(path)] != nil
+}
+
+func (f *manyFiles) GetAccessibleEntries(path tspath.RootedDirectoryPath) vfs.Entries {
+	if d := f.dirs[string(path)]; d != nil {
+		return *d
+	}
+	return vfs.Entries{}
+}
+
+// Project type-checks all files as one program, with one thread or with many, and gives the errors.
+func Project(names []string, texts []string, threads bool, verbose bool) string {
+	files := &manyFiles{files: map[string]string{}, dirs: map[string]*vfs.Entries{}}
+	roots := []tspath.RootedFilePath{}
+	for i, name := range names {
+		files.files[name] = texts[i]
+		roots = append(roots, tspath.RootedFilePath(name))
+		for at := name; at != ""; {
+			slash := strings.LastIndexByte(at, '/')
+			dir, base := at[:slash], at[slash+1:]
+			known := files.dirs[dir] != nil
+			if !known {
+				files.dirs[dir] = &vfs.Entries{}
+			}
+			if at == name {
+				files.dirs[dir].Files = append(files.dirs[dir].Files, base)
+			} else {
+				files.dirs[dir].Directories = append(files.dirs[dir].Directories, base)
+			}
+			if known {
+				break
+			}
+			at = dir
+		}
+	}
+	options := &core.CompilerOptions{
+		Target: core.ScriptTargetES2020, Module: core.ModuleKindNodeNext, Strict: core.TSTrue, NoEmit: core.TSTrue, SkipLibCheck: core.TSFalse,
+		NoUnusedLocals: core.TSTrue, NoUnusedParameters: core.TSTrue,
+	}
+	host := compiler.NewCompilerHost(bundled.WrapFS(files), tspath.RootedDirectoryPath(bundled.LibPath()), nil, nil, nil)
+	single := core.TSTrue
+	if threads {
+		single = core.TSFalse
+	}
+	ctx := context.Background()
+	program, err := compiler.NewProgram(ctx, compiler.ProgramOptions{
+		ProgramConfig: compiler.ProgramConfig{Config: tsoptions.NewParsedCommandLine(options, roots, nil, "/", tspath.CaseSensitive), SingleThreaded: single},
+		ProgramHosts:  compiler.ProgramHosts{Host: host},
+	})
+	if err != nil {
+		panic(err)
+	}
+	d := &dump{verbose: verbose}
+	n := 0
+	for _, list := range [][]*ast.Diagnostic{program.GetSyntacticDiagnostics(ctx, nil), program.GetProgramDiagnostics(), program.GetGlobalDiagnostics(ctx), program.GetSemanticDiagnostics(ctx, nil)} {
+		n += len(list)
+		for _, x := range list {
+			if x.File() != nil {
+				d.text(string(x.File().FileName()))
+			}
+		}
+		d.diagnostics(list)
+	}
+	return d.b.String() + fmt.Sprintf("%d files, %d errors, %s", len(program.GetSourceFiles()), n, strconv.FormatUint(d.hash, 16))
 }
