@@ -78,6 +78,8 @@ pub fn Equal(a: rt.Slice<u8>, b: rt.Slice<u8>) -> bool needs { rt.Go } {
 // UTF-8-encoded code points that are contained in cutset.
 @overflow(wrap)
 pub fn TrimRight(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if s.len() == 0 || rt.Str.eq(cutset, rt.Str { v: 0 }) {
         return s
     }
@@ -86,7 +88,7 @@ pub fn TrimRight(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go 
     }
     {
         let (t1_, t2_) = go.bytes.makeASCIISet(cutset)
-        let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+        let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
             return go.bytes.trimRightASCII(s, r#as)
@@ -119,7 +121,7 @@ pub fn makeASCIISet(chars: rt.Str) -> ([bool; 256], bool) needs { rt.Go } {
             if c >= 128 {
                 return (r#as, false)
             }
-            r#as[c.to_u64()] = true
+            r#as[rt.index(c.to_i64(), 256)] = true
             i += 1
         }
     }
@@ -204,6 +206,8 @@ pub fn Clone(b: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
 // trailing UTF-8-encoded code points contained in cutset.
 @overflow(wrap)
 pub fn Trim(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if s.len() == 0 {
         // This is what we've historically done.
         return rt.Slice<u8> {}
@@ -216,7 +220,7 @@ pub fn Trim(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
     }
     {
         let (t1_, t2_) = go.bytes.makeASCIISet(cutset)
-        let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+        let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
             return go.bytes.trimLeftASCII(go.bytes.trimRightASCII(s, r#as), r#as)
@@ -286,6 +290,8 @@ pub fn LastIndexByte(s: rt.Slice<u8>, c: u8) -> i64 needs { rt.Go } {
 // UTF-8-encoded code points contained in cutset.
 @overflow(wrap)
 pub fn TrimLeft(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if s.len() == 0 {
         // This is what we've historically done.
         return rt.Slice<u8> {}
@@ -298,7 +304,7 @@ pub fn TrimLeft(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go }
     }
     {
         let (t1_, t2_) = go.bytes.makeASCIISet(cutset)
-        let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+        let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
             return go.bytes.trimLeftASCII(s, r#as)
@@ -314,6 +320,8 @@ pub fn TrimLeft(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go }
 // point in common.
 @overflow(wrap)
 pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(chars, rt.Str { v: 0 }) {
         // Avoid scanning all of s.
         return -1i64
@@ -351,7 +359,7 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
     if go.bytes.shouldUseASCIISet(s.len()) {
         {
             let (t5_, t6_) = go.bytes.makeASCIISet(chars)
-            let r#as = rt.Ptr.new<[bool; 256]>(t5_)
+            let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t5_)
             let isASCII = t6_
             if isASCII {
                 {
@@ -429,6 +437,8 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
 // invalid UTF-8 byte sequence.
 @overflow(wrap)
 pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if 0i32 <= r && r < 128 {
         return go.bytes.IndexByte(s, r.to_u8())
     } else if r == 65533 {
@@ -449,7 +459,7 @@ pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
         // Search for rune r using the last byte of its UTF-8 encoded form.
         // The distribution of the last byte is more uniform compared to the
         // first byte which has a 78% chance of being [240, 243, 244].
-        let b = rt.Ptr.new<[u8; 4]>([0u8, 0u8, 0u8, 0u8])
+        let b = rt.Ptr.at<[u8; 4]>(frame_.at, [0u8, 0u8, 0u8, 0u8])
         let n = go.unicode.utf8.EncodeRune(rt.Slice<u8> { off: rt.addr(b.h), len: 4, cap: 4 }, r)
         let last = n - 1
         let i = last

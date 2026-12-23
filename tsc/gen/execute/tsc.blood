@@ -59,6 +59,8 @@ pub fn tscBuildCompilation(ctx: rt.Iface, sys: rt.Iface, buildCommand: tsoptions
 // Go: tsc.go:126
 @overflow(wrap)
 pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.ParsedCommandLinePtr, testing: rt.Iface) -> execute.tsc.CommandLineResult needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let configFileName: rt.Str = rt.Str {}
     let locale_ = commandLine.Locale()
     let reportDiagnostic = execute.tsc.CreateDiagnosticReporter(sys, gen.m_Writer(sys), locale_, commandLine.CompilerOptions())
@@ -99,7 +101,7 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
         return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
     }
     if core.Tristate_IsTrue(commandLine.CompilerOptions().Watch()) && core.Tristate_IsTrue(commandLine.CompilerOptions().ListFilesOnly()) {
-        gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Options_0_and_1_cannot_be_combined.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_watch.v }, rt.Iface { t: 9, k: 1, d: lit.s_listFilesOnly.v }])))
+        gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Options_0_and_1_cannot_be_combined.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_watch.v }, rt.Iface { t: 9, k: 1, d: lit.s_listFilesOnly.v }])))
         return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
     }
     if !rt.Str.eq(commandLine.CompilerOptions().Project(), rt.Str { v: 0 }) {
@@ -112,13 +114,13 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
         if gen.m_DirectoryExists(gen.m_FS(sys), directory) {
             configFileName = tspath.RootedDirectoryPath_ResolveFile(directory, lit.s_tsconfig_json)
             if !gen.m_FileExists(gen.m_FS(sys), configFileName) {
-                gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Cannot_find_a_tsconfig_json_file_at_the_current_directory_Colon_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: configFileName.v }])))
+                gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Cannot_find_a_tsconfig_json_file_at_the_current_directory_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 42, k: 1, d: configFileName.v }])))
                 return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
             }
         } else {
             configFileName = tspath.RootedFilePathFromPath(fileOrDirectory)
             if !gen.m_FileExists(gen.m_FS(sys), configFileName) {
-                gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.The_specified_path_does_not_exist_Colon_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 43, k: 1, d: fileOrDirectory.v }])))
+                gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.The_specified_path_does_not_exist_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 43, k: 1, d: fileOrDirectory.v }])))
                 return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
             }
         }
@@ -137,7 +139,7 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
             if core.Tristate_IsTrue(commandLine.CompilerOptions().ShowConfig()) {
                 let t5_ = gen.m_GetCurrentDirectory(sys)
                 let t6_ = tspath.RootedDirectoryPath_AsString(t5_)
-                gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Cannot_find_a_tsconfig_json_file_at_the_current_directory_Colon_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t6_.v }])))
+                gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Cannot_find_a_tsconfig_json_file_at_the_current_directory_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: t6_.v }])))
             } else {
                 execute.tsc.PrintVersion(sys, locale_)
                 execute.tsc.PrintHelp(sys, locale_, commandLine)
@@ -215,7 +217,9 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
 // Go: tsc.go:286
 @overflow(wrap)
 pub fn findConfigFile(searchPath: rt.Str, fileExists: rt.Func, configName: rt.Str) -> rt.Str needs { rt.Go } {
-    let (result, ok) = tspath.RootedDirectoryPath_ForEachAncestorDirectory_RootedFilePath(searchPath, rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<rt.Str>(rt.addr(new_env_), configName); rt.store<rt.Func>(rt.addr(new_env_) + 8, fileExists); new_env_ } })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let (result, ok) = tspath.RootedDirectoryPath_ForEachAncestorDirectory_RootedFilePath(searchPath, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), configName); rt.store<rt.Func>(rt.addr(new_env_) + 8, fileExists); new_env_ } })
     if !ok {
         return rt.Str { v: 0 }
     }
@@ -326,6 +330,8 @@ pub fn getTraceFromSys(sys: rt.Iface, locale_: locale.Locale, testing: rt.Iface)
 // Go: tsc.go:28
 @overflow(wrap)
 pub fn startTracingIfNeeded(sys: rt.Iface, config: tsoptions.ParsedCommandLinePtr, testing: rt.Iface) -> tracing.TracingPtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let traceDir = config.CompilerOptions().GenerateTrace()
     if rt.Str.eq(traceDir, rt.Str { v: 0 }) {
         return tracing.TracingPtr {}
@@ -336,7 +342,7 @@ pub fn startTracingIfNeeded(sys: rt.Iface, config: tsoptions.ParsedCommandLinePt
     }
     let (tr, err) = tracing.StartTracing(gen.m_FS(sys), traceDir, configFilePath, !testing.is_nil())
     if !err.is_nil() {
-        let _ = go.fmt.Fprintf(gen.m_Writer(sys), lit.s_Warning__Failed_to_start_tracing___v_, rt.slice_of<rt.Iface>([err]))
+        let _ = go.fmt.Fprintf(gen.m_Writer(sys), lit.s_Warning__Failed_to_start_tracing___v_, rt.slice_at<rt.Iface>(frame_.at, [err]))
     }
     return tr
 }
@@ -344,13 +350,15 @@ pub fn startTracingIfNeeded(sys: rt.Iface, config: tsoptions.ParsedCommandLinePt
 // Go: tsc.go:44
 @overflow(wrap)
 pub fn stopTracing(sys: rt.Iface, tr: tracing.TracingPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if tr.is_nil() {
         return
     }
     {
         let err = tr.StopTracing()
         if !err.is_nil() {
-            let _ = go.fmt.Fprintf(gen.m_Writer(sys), lit.s_Warning__Failed_to_stop_tracing___v_, rt.slice_of<rt.Iface>([err]))
+            let _ = go.fmt.Fprintf(gen.m_Writer(sys), lit.s_Warning__Failed_to_stop_tracing___v_, rt.slice_at<rt.Iface>(frame_.at, [err]))
         }
     }
 }

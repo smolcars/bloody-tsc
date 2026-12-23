@@ -10,6 +10,8 @@ pub fn GetSourceTextOfNodeFromSourceFile(sourceFile: ast.SourceFilePtr, node: as
 // Go: utilities.go:72
 @overflow(wrap)
 pub fn GetTextOfNodeFromSourceText(sourceText: rt.Str, node: ast.NodePtr, includeTrivia: bool) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if ast.NodeIsMissing(node) {
         return rt.Str { v: 0 }
     }
@@ -34,7 +36,7 @@ pub fn GetTextOfNodeFromSourceText(sourceText: rt.Str, node: ast.NodePtr, includ
         // Only the above node kinds are currently transformed into one another by the reparser, requiring the textual remapping.
         // (Any reamppings done by emit transforms are handled by `getLiteralTextOfNode` in the printer)
         // Fail on any other kinds.
-        debug.FailBadSyntaxKind(rt.Iface { t: 92, d: node.h.to_u64() }, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Unexpected_reparser_transformed_node_kin.v }]))
+        debug.FailBadSyntaxKind(rt.Iface { t: 92, d: node.h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Unexpected_reparser_transformed_node_kin.v }]))
     }
     return text
 }
@@ -63,18 +65,20 @@ pub fn isJSDocTypeExpressionOrChild(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:41
 @overflow(wrap)
 pub fn normalizeJSDocTypeSourceText(text: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let lineStarts = core.ComputeECMALineStarts(text)
     if lineStarts.len() == 1 {
         return scanner.stripLeadingJSDocComment(text)
     }
-    let result = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let result = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     result.Grow(text.len())
     let newLine = core.NewLineKind_GetNewLineCharacter(core.NewLineKindLF)
     {
-        let t1_ = lineStarts
+        let t2_ = lineStarts
         let i: i64 = 0
-        while i < t1_.len() {
-            let lineStart = t1_.at(i)
+        while i < t2_.len() {
+            let lineStart = t2_.at(i)
             if i > 0 {
                 let _ = result.WriteString(newLine)
             }
@@ -83,8 +87,8 @@ pub fn normalizeJSDocTypeSourceText(text: rt.Str) -> rt.Str needs { rt.Go } {
                 lineEnd = lineStarts.at(i + 1).to_i64()
             }
             let line = go.strings.TrimRightFunc(text.sub(lineStart.to_i64(), lineEnd), rt.Func { id: 3 })
-            let t2_ = scanner.stripLeadingJSDocComment(line)
-            let _ = result.WriteString(t2_)
+            let t3_ = scanner.stripLeadingJSDocComment(line)
+            let _ = result.WriteString(t3_)
             i += 1
         }
     }
@@ -161,27 +165,29 @@ pub fn IsIntrinsicJsxName(name: rt.Str) -> bool needs { rt.Go } {
 // Go: utilities.go:106
 @overflow(wrap)
 pub fn GetTextOfJSDocComment(comment: ast.NodeListPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if comment.is_nil() {
         return rt.Str { v: 0 }
     }
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
-        let t1_ = comment.Nodes()
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let n = t1_.at(t2_)
+        let t2_ = comment.Nodes()
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let n = t2_.at(t3_)
             match n.Kind() {
                 ast.KindJSDocText => {
-                    let t3_ = n.Text()
-                    let _ = b.WriteString(t3_)
+                    let t4_ = n.Text()
+                    let _ = b.WriteString(t4_)
                 }
                 ast.KindJSDocLink | ast.KindJSDocLinkCode | ast.KindJSDocLinkPlain => {
-                    let t4_ = scanner.GetTextOfNode(n)
-                    let _ = b.WriteString(t4_)
+                    let t5_ = scanner.GetTextOfNode(n)
+                    let _ = b.WriteString(t5_)
                 }
                 _ => {}
             }
-            t2_ += 1
+            t3_ += 1
         }
     }
     return go.strings.TrimRightFunc(b.String(), rt.Func { id: 2 })

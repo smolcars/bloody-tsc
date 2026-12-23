@@ -490,6 +490,8 @@ pub fn FmtPtr.fmtUnicode(f: go.fmt.FmtPtr, u: u64) needs { rt.Go } {
 // for strconv.AppendFloat and therefore fits into a byte.
 @overflow(wrap)
 pub fn FmtPtr.fmtFloat(f: go.fmt.FmtPtr, v: f64, size: i64, verb: i32, prec: i64) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let prec = prec
     // Explicit precision in format specifier overrules default precision.
     if f.precPresent() {
@@ -536,7 +538,7 @@ pub fn FmtPtr.fmtFloat(f: go.fmt.FmtPtr, v: f64, size: i64, verb: i32, prec: i64
         }
         // Buffer pre-allocated with enough room for
         // exponent notations of the form "e+123" or "p-1023".
-        let tailBuf = rt.Ptr.new<[u8; 6]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
+        let tailBuf = rt.Ptr.at<[u8; 6]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         let tail = rt.Slice<u8> { off: rt.addr(tailBuf.h), len: 6, cap: 6 }.sub(0, 0)
         let hasDecimalPoint = false
         let sawNonzeroDigit = false

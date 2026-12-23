@@ -33,10 +33,12 @@ pub fn EmitFilesHandlerPtr.getEmitOptions(h: execute.incremental.EmitFilesHandle
 // Go: line 205
 @overflow(wrap)
 pub fn EmitFilesHandlerPtr_getEmitOptions_f1(env: u32, fileName: rt.Str, text: rt.Str, data: compiler.WriteFileDataPtr) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let canUseIncrementalState = rt.load<bool>(rt.addr(env))
     let h = rt.load<execute.incremental.EmitFilesHandlerPtr>(rt.addr(env) + 4)
     let options = rt.load<compiler.EmitOptions>(rt.addr(env) + 8)
-    let differsOnlyInMap = rt.Ptr.new<bool>(false)
+    let differsOnlyInMap = rt.Ptr.at<bool>(frame_.at, false)
     if tspath.RootedFilePath_IsDeclarationFile(fileName) {
         if canUseIncrementalState {
             let emitSignature: rt.Str = rt.Str {}
@@ -247,13 +249,15 @@ pub fn EmitFilesHandlerPtr_emitAllAffectedFiles_f2(env: u32, targetSourceFile: a
 // Go: emitfileshandler.go:117
 @overflow(wrap)
 pub fn EmitFilesHandlerPtr.emitFilesIncremental(h: execute.incremental.EmitFilesHandlerPtr, options: compiler.EmitOptions) -> rt.Slice<compiler.EmitResultPtr> needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
     // Get all affected files
     execute.incremental.collectAllAffectedFiles(h.ctx(), h.program())
     if !gen.m_Err(h.ctx()).is_nil() {
         return rt.Slice<compiler.EmitResultPtr> {}
     }
     let wg = core.NewWorkGroup(core.WorkGroupConcurrency(h.program().program().SingleThreaded()))
-    (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Range(rt.Func { id: 2, env: { let new_env_ = rt.alloc(56); rt.store<execute.incremental.EmitFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<compiler.EmitOptions>(rt.addr(new_env_) + 8, options); rt.store<rt.Iface>(rt.addr(new_env_) + 40, wg); new_env_ } })
+    (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Range(rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<execute.incremental.EmitFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<compiler.EmitOptions>(rt.addr(new_env_) + 8, options); rt.store<rt.Iface>(rt.addr(new_env_) + 40, wg); new_env_ } })
     gen.m_RunAndWait(wg)
     if !gen.m_Err(h.ctx()).is_nil() {
         return rt.Slice<compiler.EmitResultPtr> {}

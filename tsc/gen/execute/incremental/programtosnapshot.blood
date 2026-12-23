@@ -251,11 +251,13 @@ pub fn ToProgramSnapshotPtr.handleFileDelete(t: execute.incremental.ToProgramSna
 // Go: programtosnapshot.go:247
 @overflow(wrap)
 pub fn ToProgramSnapshotPtr.handleGlobalScopeChange(t: execute.incremental.ToProgramSnapshotPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if t.oldProgram().is_nil() || t.globalFileRemoved() {
         return
     }
-    let globalScopeLost = rt.Ptr.new<bool>(false)
-    (collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.oldProgram().snapshot().h + 0 }).Range(rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<execute.incremental.ToProgramSnapshotPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, globalScopeLost); new_env_ } })
+    let globalScopeLost = rt.Ptr.at<bool>(frame_.at, false)
+    (collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.oldProgram().snapshot().h + 0 }).Range(rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<execute.incremental.ToProgramSnapshotPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, globalScopeLost); new_env_ } })
     if globalScopeLost.get() {
         t.invalidateGlobalScope()
     }
@@ -345,7 +347,7 @@ pub fn ToProgramSnapshotPtr.invalidateGlobalScope(t: execute.incremental.ToProgr
 // Go: programtosnapshot.go:183
 @overflow(wrap)
 pub fn forEachDeletedFile(rangeOldFileInfos: rt.Func, newFileInfos: collections.SyncMap_PathKey_FileInfoPtrPtr, onDeletedFile: rt.Func) needs { rt.Go } {
-    gen.call_Func_25(rangeOldFileInfos, rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<collections.SyncMap_PathKey_FileInfoPtrPtr>(rt.addr(new_env_), newFileInfos); rt.store<rt.Func>(rt.addr(new_env_) + 4, onDeletedFile); new_env_ } })
+    gen.call_Func_21(rangeOldFileInfos, rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<collections.SyncMap_PathKey_FileInfoPtrPtr>(rt.addr(new_env_), newFileInfos); rt.store<rt.Func>(rt.addr(new_env_) + 4, onDeletedFile); new_env_ } })
 }
 
 // Go: line 188
@@ -374,7 +376,9 @@ pub fn ToProgramSnapshotPtr.handleDeletedFile(t: execute.incremental.ToProgramSn
 // Go: programtosnapshot.go:225
 @overflow(wrap)
 pub fn globalFileOrderChanged(oldSnapshot: execute.incremental.SnapshotPtr, newSnapshot: execute.incremental.SnapshotPtr) -> bool needs { rt.Go } {
-    let isSharedGlobal = rt.Func { id: 3, env: { let new_env_ = rt.alloc(8); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_), oldSnapshot); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_) + 4, newSnapshot); new_env_ } }
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let isSharedGlobal = rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_), oldSnapshot); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_) + 4, newSnapshot); new_env_ } }
     let oldIndex = 0i64
     {
         let t1_ = newSnapshot.fileOrder()
@@ -567,6 +571,8 @@ pub fn repopulateDiagnosticsList(diags: rt.Slice<ast.DiagnosticPtr>, p: compiler
 // Returns nil if no changes were made.
 @overflow(wrap)
 pub fn repopulateDiagnosticMessageChain(chain: rt.Slice<ast.DiagnosticPtr>, p: compiler.ProgramPtr, file: ast.SourceFilePtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(15)
+    defer { rt.unframe(frame_) }
     if chain.len() == 0 {
         return rt.Slice<ast.DiagnosticPtr> {}
     }
@@ -579,16 +585,16 @@ pub fn repopulateDiagnosticMessageChain(chain: rt.Slice<ast.DiagnosticPtr>, p: c
             let c = t2_.at(i)
             if !c.RepopulateInfo().is_nil() {
                 // Convert to buildInfoDiagnosticWithFileName and repopulate
-                let b = execute.incremental.BuildInfoDiagnosticWithFileNamePtr.new_(execute.incremental.BuildInfoDiagnosticWithFileName { pos: c.Pos(), end: c.End(), code: c.Code(), category: c.Category(), source: c.Source(), messageText: c.MessageText(), messageKey: c.MessageKey(), messageArgs: c.MessageArgs(), repopulateInfo: c.RepopulateInfo() })
+                let b = { let t3_ = execute.incremental.BuildInfoDiagnosticWithFileNamePtr { h: frame_.at }; t3_.set_(execute.incremental.BuildInfoDiagnosticWithFileName { pos: c.Pos(), end: c.End(), code: c.Code(), category: c.Category(), source: c.Source(), messageText: c.MessageText(), messageKey: c.MessageKey(), messageArgs: c.MessageArgs(), repopulateInfo: c.RepopulateInfo() }); t3_ }
                 // Recursively handle nested chains
                 {
-                    let t3_ = c.MessageChain()
-                    let t4_: i64 = 0
-                    while t4_ < t3_.len() {
-                        let nested = t3_.at(t4_)
-                        let t5_ = execute.incremental.astDiagToBuildInfoDiag(nested)
-                        b.set_messageChain(b.messageChain().push(t5_))
-                        t4_ += 1
+                    let t4_ = c.MessageChain()
+                    let t5_: i64 = 0
+                    while t5_ < t4_.len() {
+                        let nested = t4_.at(t5_)
+                        let t6_ = execute.incremental.astDiagToBuildInfoDiag(nested)
+                        b.set_messageChain(b.messageChain().push(t6_))
+                        t5_ += 1
                     }
                 }
                 result.set(i, execute.incremental.repopulateDiagnosticChain(b, p, file))

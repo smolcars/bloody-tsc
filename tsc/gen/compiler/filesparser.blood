@@ -11,40 +11,42 @@ pub fn FilesParserPtr.parse(w: compiler.FilesParserPtr, ctx: rt.Iface, loader: c
 // Go: filesparser.go:377
 @overflow(wrap)
 pub fn FilesParserPtr.getProcessedFiles(w: compiler.FilesParserPtr, ctx: rt.Iface, loader: compiler.FileLoaderPtr) -> compiler.ProcessedFiles needs { rt.Go } {
+    let frame_ = rt.frame(35)
+    defer { rt.unframe(frame_) }
     let totalFileCount = (go.sync.atomic.Int32Ptr { h: loader.h + 19 }).Load().to_i64()
     let libFileCount = (go.sync.atomic.Int32Ptr { h: loader.h + 20 }).Load().to_i64()
-    let missingFiles = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
-    let duplicateSourceFiles = rt.Ptr.new<rt.Slice<compiler.DuplicateSourceFilePtr>>(rt.Slice<compiler.DuplicateSourceFilePtr> {})
-    let files = rt.Ptr.new<rt.Slice<ast.SourceFilePtr>>(rt.Slice.make<ast.SourceFilePtr>(0, totalFileCount - libFileCount))
-    let libFiles = rt.Ptr.new<rt.Slice<ast.SourceFilePtr>>(rt.Slice.make<ast.SourceFilePtr>(0, totalFileCount))
+    let missingFiles = { let t1_ = collections.Set_PathKeyPtr { h: frame_.at }; t1_.set_(collections.Set_PathKey {}); t1_ }
+    let duplicateSourceFiles = rt.Ptr.at<rt.Slice<compiler.DuplicateSourceFilePtr>>(frame_.at + 1, rt.Slice<compiler.DuplicateSourceFilePtr> {})
+    let files = rt.Ptr.at<rt.Slice<ast.SourceFilePtr>>(frame_.at + 3, rt.Slice.make<ast.SourceFilePtr>(0, totalFileCount - libFileCount))
+    let libFiles = rt.Ptr.at<rt.Slice<ast.SourceFilePtr>>(frame_.at + 5, rt.Slice.make<ast.SourceFilePtr>(0, totalFileCount))
     // totalFileCount here since we append files to it later to construct the final list
     let filesByPath = rt.Map.make<rt.Str, ast.SourceFilePtr>(totalFileCount)
     // stores 'filename -> file association' ignoring case
     // used to track cases when two file names differ only in casing
-    let tasksSeenByNameIgnoreCase = rt.Ptr.new<rt.Map<rt.Str, compiler.ParseTaskPtr>>(rt.Map<rt.Str, compiler.ParseTaskPtr> {})
+    let tasksSeenByNameIgnoreCase = rt.Ptr.at<rt.Map<rt.Str, compiler.ParseTaskPtr>>(frame_.at + 7, rt.Map<rt.Str, compiler.ParseTaskPtr> {})
     if tspath.CaseSensitivity_IsCaseSensitive(loader.caseSensitivity()) {
         tasksSeenByNameIgnoreCase.set(rt.Map.make<rt.Str, compiler.ParseTaskPtr>(totalFileCount))
     }
-    let includeData = compiler.FileIncludeDataPtr.new_(compiler.FileIncludeData { fileIncludeReasons: rt.Map.make<rt.Str, rt.Slice<compiler.FileIncludeReasonPtr>>(totalFileCount) })
-    let outputFileToProjectReferenceSource = rt.Ptr.new<rt.Map<rt.Str, rt.Str>>(rt.Map<rt.Str, rt.Str> {})
+    let includeData = { let t2_ = compiler.FileIncludeDataPtr { h: frame_.at + 8 }; t2_.set_(compiler.FileIncludeData { fileIncludeReasons: rt.Map.make<rt.Str, rt.Slice<compiler.FileIncludeReasonPtr>>(totalFileCount) }); t2_ }
+    let outputFileToProjectReferenceSource = rt.Ptr.at<rt.Map<rt.Str, rt.Str>>(frame_.at + 11, rt.Map<rt.Str, rt.Str> {})
     if !(compiler.ProgramConfigPtr { h: loader.h + 0 }).canUseProjectReferenceSource() {
         outputFileToProjectReferenceSource.set(rt.Map.make<rt.Str, rt.Str>(totalFileCount))
     }
     let resolvedModules = rt.Map.make<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>(totalFileCount + 1)
     let typeResolutionsInFile = rt.Map.make<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>>(totalFileCount)
     let sourceFileMetaDatas = rt.Map.make<rt.Str, ast.SourceFileMetaData>(totalFileCount)
-    let jsxRuntimeImportSpecifiers = rt.Ptr.new<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>(rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr> {})
-    let importHelpersImportSpecifiers = rt.Ptr.new<rt.Map<rt.Str, ast.NodePtr>>(rt.Map<rt.Str, ast.NodePtr> {})
-    let sourceFilesFoundSearchingNodeModules = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
+    let jsxRuntimeImportSpecifiers = rt.Ptr.at<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>(frame_.at + 12, rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr> {})
+    let importHelpersImportSpecifiers = rt.Ptr.at<rt.Map<rt.Str, ast.NodePtr>>(frame_.at + 13, rt.Map<rt.Str, ast.NodePtr> {})
+    let sourceFilesFoundSearchingNodeModules = { let t3_ = collections.Set_PathKeyPtr { h: frame_.at + 14 }; t3_.set_(collections.Set_PathKey {}); t3_ }
     let libFilesMap = rt.Map.make<rt.Str, compiler.LibFilePtr>(libFileCount)
-    let redirectTargetsMap = rt.Ptr.new<rt.Map<rt.Str, rt.Slice<rt.Str>>>(rt.Map<rt.Str, rt.Slice<rt.Str>> {})
-    let redirectFilesByPath = rt.Ptr.new<rt.Map<rt.Str, compiler.RedirectsFilePtr>>(rt.Map<rt.Str, compiler.RedirectsFilePtr> {})
-    let packageIdToSourceFile = rt.Ptr.new<rt.Map<module.PackageId, ast.SourceFilePtr>>(rt.Map<module.PackageId, ast.SourceFilePtr> {})
+    let redirectTargetsMap = rt.Ptr.at<rt.Map<rt.Str, rt.Slice<rt.Str>>>(frame_.at + 15, rt.Map<rt.Str, rt.Slice<rt.Str>> {})
+    let redirectFilesByPath = rt.Ptr.at<rt.Map<rt.Str, compiler.RedirectsFilePtr>>(frame_.at + 16, rt.Map<rt.Str, compiler.RedirectsFilePtr> {})
+    let packageIdToSourceFile = rt.Ptr.at<rt.Map<module.PackageId, ast.SourceFilePtr>>(frame_.at + 17, rt.Map<module.PackageId, ast.SourceFilePtr> {})
     if !core.Tristate_IsFalse(loader.opts_Config().CompilerOptions().DeduplicatePackages()) {
         redirectTargetsMap.set(rt.Map.make<rt.Str, rt.Slice<rt.Str>>(0))
         packageIdToSourceFile.set(rt.Map.make<module.PackageId, ast.SourceFilePtr>(0))
     }
-    let collectFiles = rt.Ptr.new<rt.Func>(rt.Func {})
+    let collectFiles = rt.Ptr.at<rt.Func>(frame_.at + 18, rt.Func {})
     // recordedDuplicates tracks, per task data, the set of file-name casings that
     // have already been recorded in duplicateSourceFiles. A file that is reached
     // from multiple import sites is walked once per site, but each distinct casing
@@ -52,8 +54,8 @@ pub fn FilesParserPtr.getProcessedFiles(w: compiler.FilesParserPtr, ctx: rt.Ifac
     // as a duplicate more than once would cause it to be released more times than it
     // was acquired when the snapshot is disposed, leaving a dangling cache entry that
     // panics the next time it is referenced.
-    let recordedDuplicates = rt.Ptr.new<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>(rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr> {})
-    collectFiles.set(rt.Func { id: 1, env: { let new_env_ = rt.alloc(116); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 16, w); rt.store<compiler.FileIncludeDataPtr>(rt.addr(new_env_) + 20, includeData); rt.store<rt.Ptr<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>>(rt.addr(new_env_) + 24, recordedDuplicates); rt.store<rt.Ptr<rt.Slice<compiler.DuplicateSourceFilePtr>>>(rt.addr(new_env_) + 28, duplicateSourceFiles); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 32, loader); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.ParseTaskPtr>>>(rt.addr(new_env_) + 36, tasksSeenByNameIgnoreCase); rt.store<rt.Ptr<rt.Map<module.PackageId, ast.SourceFilePtr>>>(rt.addr(new_env_) + 40, packageIdToSourceFile); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Slice<rt.Str>>>>(rt.addr(new_env_) + 44, redirectTargetsMap); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.RedirectsFilePtr>>>(rt.addr(new_env_) + 48, redirectFilesByPath); rt.store<i64>(rt.addr(new_env_) + 56, totalFileCount); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 64, files); rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_) + 68, filesByPath); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 72, sourceFilesFoundSearchingNodeModules); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 76, collectFiles); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_) + 80, outputFileToProjectReferenceSource); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>>>(rt.addr(new_env_) + 84, typeResolutionsInFile); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 88, missingFiles); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 92, libFiles); rt.store<rt.Map<rt.Str, compiler.LibFilePtr>>(rt.addr(new_env_) + 96, libFilesMap); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>>(rt.addr(new_env_) + 100, resolvedModules); rt.store<rt.Map<rt.Str, ast.SourceFileMetaData>>(rt.addr(new_env_) + 104, sourceFileMetaDatas); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>>(rt.addr(new_env_) + 108, jsxRuntimeImportSpecifiers); rt.store<rt.Ptr<rt.Map<rt.Str, ast.NodePtr>>>(rt.addr(new_env_) + 112, importHelpersImportSpecifiers); new_env_ } })
+    let recordedDuplicates = rt.Ptr.at<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>(frame_.at + 19, rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr> {})
+    collectFiles.set(rt.Func { id: 1, env: { let new_env_ = frame_.at + 20; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 16, w); rt.store<compiler.FileIncludeDataPtr>(rt.addr(new_env_) + 20, includeData); rt.store<rt.Ptr<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>>(rt.addr(new_env_) + 24, recordedDuplicates); rt.store<rt.Ptr<rt.Slice<compiler.DuplicateSourceFilePtr>>>(rt.addr(new_env_) + 28, duplicateSourceFiles); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 32, loader); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.ParseTaskPtr>>>(rt.addr(new_env_) + 36, tasksSeenByNameIgnoreCase); rt.store<rt.Ptr<rt.Map<module.PackageId, ast.SourceFilePtr>>>(rt.addr(new_env_) + 40, packageIdToSourceFile); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Slice<rt.Str>>>>(rt.addr(new_env_) + 44, redirectTargetsMap); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.RedirectsFilePtr>>>(rt.addr(new_env_) + 48, redirectFilesByPath); rt.store<i64>(rt.addr(new_env_) + 56, totalFileCount); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 64, files); rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_) + 68, filesByPath); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 72, sourceFilesFoundSearchingNodeModules); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 76, collectFiles); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_) + 80, outputFileToProjectReferenceSource); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>>>(rt.addr(new_env_) + 84, typeResolutionsInFile); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 88, missingFiles); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 92, libFiles); rt.store<rt.Map<rt.Str, compiler.LibFilePtr>>(rt.addr(new_env_) + 96, libFilesMap); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>>(rt.addr(new_env_) + 100, resolvedModules); rt.store<rt.Map<rt.Str, ast.SourceFileMetaData>>(rt.addr(new_env_) + 104, sourceFileMetaDatas); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>>(rt.addr(new_env_) + 108, jsxRuntimeImportSpecifiers); rt.store<rt.Ptr<rt.Map<rt.Str, ast.NodePtr>>>(rt.addr(new_env_) + 112, importHelpersImportSpecifiers); new_env_ } })
     gen.call_Slice_ParseTaskPtr_Map_ParseTaskDataPtr_RootedFilePath(collectFiles.get(), loader.rootTasks(), rt.Map.make<compiler.ParseTaskDataPtr, rt.Str>(totalFileCount))
     if !gen.m_Err(ctx).is_nil() {
         return compiler.ProcessedFiles {}
@@ -61,35 +63,35 @@ pub fn FilesParserPtr.getProcessedFiles(w: compiler.FilesParserPtr, ctx: rt.Ifac
     loader.sortLibs(libFiles.get())
     let allFiles = libFiles.get().push_all(files.get())
     {
-        let t24_ = redirectFilesByPath.get()
-        let t25_ = t24_.first()
-        while t25_ >= 0 {
-            let redirectFile = t24_.value_at(t25_)
+        let t27_ = redirectFilesByPath.get()
+        let t28_ = t27_.first()
+        while t28_ >= 0 {
+            let redirectFile = t27_.value_at(t28_)
             redirectFile.set_index(redirectFile.index() + libFiles.get().len())
-            t25_ = t24_.next(t25_)
+            t28_ = t27_.next(t28_)
         }
     }
     let keys = go.slices.Collect_PathKey((collections.SyncMap_PathKey_LibResolutionPtrPtr { h: loader.h + 30 }).Keys())
     go.slices.Sort_Slice_PathKey_PathKey(keys)
     {
-        let t26_ = keys
-        let t27_: i64 = 0
-        while t27_ < t26_.len() {
-            let key = t26_.at(t27_)
+        let t29_ = keys
+        let t30_: i64 = 0
+        while t30_ < t29_.len() {
+            let key = t29_.at(t30_)
             let (value, _) = (collections.SyncMap_PathKey_LibResolutionPtrPtr { h: loader.h + 30 }).Load(key)
-            resolvedModules.set(key, { let t28_ = rt.Map.make<module.ModeAwareCacheKey, module.ResolvedModulePtr>(1)
-t28_.set(module.ModeAwareCacheKey { Name: value.libraryName(), Mode: core.ModuleKindCommonJS }, value.resolution())
-t28_ })
+            resolvedModules.set(key, { let t31_ = rt.Map.make<module.ModeAwareCacheKey, module.ResolvedModulePtr>(1)
+t31_.set(module.ModeAwareCacheKey { Name: value.libraryName(), Mode: core.ModuleKindCommonJS }, value.resolution())
+t31_ })
             {
-                let t29_ = value.trace()
-                let t30_: i64 = 0
-                while t30_ < t29_.len() {
-                    let trace = t29_.at(t30_)
+                let t32_ = value.trace()
+                let t33_: i64 = 0
+                while t33_ < t32_.len() {
+                    let trace = t32_.at(t33_)
                     gen.m_Trace(loader.host(), trace.Message, trace.Args)
-                    t30_ += 1
+                    t33_ += 1
                 }
             }
-            t27_ += 1
+            t30_ += 1
         }
     }
     return compiler.ProcessedFiles { finishedProcessing: true, files: allFiles, duplicateSourceFiles: duplicateSourceFiles.get(), filesByPath: filesByPath, projectReferenceFileMapper: loader.projectReferences().projectReferenceFileMapper(), resolvedModules: resolvedModules, typeResolutionsInFile: typeResolutionsInFile, sourceFileMetaDatas: sourceFileMetaDatas, jsxRuntimeImportSpecifiers: jsxRuntimeImportSpecifiers.get(), importHelpersImportSpecifiers: importHelpersImportSpecifiers.get(), sourceFilesFoundSearchingNodeModules: sourceFilesFoundSearchingNodeModules.get_(), libFiles: libFilesMap, missingFiles: missingFiles.get_(), fileIncludeData: includeData.get_(), outputFileToProjectReferenceSource: outputFileToProjectReferenceSource.get(), redirectTargetsMap: redirectTargetsMap.get(), redirectFilesByPath: redirectFilesByPath.get(), contentMapperDiagnostics: loader.contentMapperDiagnostics() }
@@ -123,10 +125,10 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
     let jsxRuntimeImportSpecifiers = rt.load<rt.Ptr<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>>(rt.addr(env) + 108)
     let importHelpersImportSpecifiers = rt.load<rt.Ptr<rt.Map<rt.Str, ast.NodePtr>>>(rt.addr(env) + 112)
     {
-        let t1_ = tasks
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let task = t1_.at(t2_)
+        let t4_ = tasks
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let task = t4_.at(t5_)
             if !gen.m_Err(ctx).is_nil() {
                 return
             }
@@ -142,7 +144,7 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
             }
             let (data, _) = (collections.SyncMap_PathKey_ParseTaskDataPtrPtr { h: w.h + 2 }).Load(task.path())
             if !task.loaded() {
-                t2_ += 1
+                t5_ += 1
                 continue
             }
             // ensure we only walk each task once
@@ -159,11 +161,11 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
                             recordedDuplicates.get().set(data, dups)
                         }
                         if dups.AddIfAbsent(task.normalizedFilePath()) {
-                            let t3_ = task.file().ParseOptions()
-                            let t4_ = task.file().ContentMapperParseOptions()
-                            let t5_ = task.file().ContentMapper()
-                            let t6_ = task.file().IsContentMapperFailureStub()
-                            duplicateSourceFiles.set(duplicateSourceFiles.get().push(compiler.DuplicateSourceFilePtr.new_(compiler.DuplicateSourceFile { ParseOptions: t3_, ContentMapperParseOptions: t4_, Hash: task.file().Hash(), ScriptKind: task.file().ScriptKind(), ContentMapper: t5_, IsContentMapperFailureStub: t6_ })))
+                            let t6_ = task.file().ParseOptions()
+                            let t7_ = task.file().ContentMapperParseOptions()
+                            let t8_ = task.file().ContentMapper()
+                            let t9_ = task.file().IsContentMapperFailureStub()
+                            duplicateSourceFiles.set(duplicateSourceFiles.get().push(compiler.DuplicateSourceFilePtr.new_(compiler.DuplicateSourceFile { ParseOptions: t6_, ContentMapperParseOptions: t7_, Hash: task.file().Hash(), ScriptKind: task.file().ScriptKind(), ContentMapper: t8_, IsContentMapperFailureStub: t9_ })))
                         }
                     }
                     if !core.Tristate_IsFalse(loader.opts_Config().CompilerOptions().ForceConsistentCasingInFileNames()) {
@@ -171,12 +173,12 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
                         let checkedAbsolutePath = tspath.RootedFilePath_WithoutRoot(checkedName)
                         let inputAbsolutePath = tspath.RootedFilePath_WithoutRoot(task.normalizedFilePath())
                         if !rt.Str.eq(checkedAbsolutePath, inputAbsolutePath) {
-                            let t7_ = tspath.RootedFilePath_AsString(checkedName)
-                            let t8_ = tspath.RootedFilePath_AsString(task.normalizedFilePath())
-                            includeData.addProcessingDiagnosticsForFileCasing(task.path(), t7_, t8_, includeReason)
+                            let t10_ = tspath.RootedFilePath_AsString(checkedName)
+                            let t11_ = tspath.RootedFilePath_AsString(task.normalizedFilePath())
+                            includeData.addProcessingDiagnosticsForFileCasing(task.path(), t10_, t11_, includeReason)
                         }
                     }
-                    t2_ += 1
+                    t5_ += 1
                     continue
                 } else {
                     seen.set(data, task.normalizedFilePath())
@@ -187,30 +189,30 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
                 {
                     let (taskByIgnoreCase, ok) = tasksSeenByNameIgnoreCase.get().get2(pathLowerCase)
                     if ok {
-                        let t9_ = tspath.RootedFilePath_AsString(taskByIgnoreCase.normalizedFilePath())
-                        let t10_ = tspath.RootedFilePath_AsString(task.normalizedFilePath())
-                        includeData.addProcessingDiagnosticsForFileCasing(taskByIgnoreCase.path(), t9_, t10_, includeReason)
+                        let t12_ = tspath.RootedFilePath_AsString(taskByIgnoreCase.normalizedFilePath())
+                        let t13_ = tspath.RootedFilePath_AsString(task.normalizedFilePath())
+                        includeData.addProcessingDiagnosticsForFileCasing(taskByIgnoreCase.path(), t12_, t13_, includeReason)
                     } else {
                         tasksSeenByNameIgnoreCase.get().set(pathLowerCase, task)
                     }
                 }
             }
             {
-                let t11_ = task.parseTaskResult().typeResolutionsTrace()
-                let t12_: i64 = 0
-                while t12_ < t11_.len() {
-                    let trace = t11_.at(t12_)
+                let t14_ = task.parseTaskResult().typeResolutionsTrace()
+                let t15_: i64 = 0
+                while t15_ < t14_.len() {
+                    let trace = t14_.at(t15_)
                     gen.m_Trace(loader.host(), trace.Message, trace.Args)
-                    t12_ += 1
+                    t15_ += 1
                 }
             }
             {
-                let t13_ = task.parseTaskResult().resolutionsTrace()
-                let t14_: i64 = 0
-                while t14_ < t13_.len() {
-                    let trace = t13_.at(t14_)
+                let t16_ = task.parseTaskResult().resolutionsTrace()
+                let t17_: i64 = 0
+                while t17_ < t16_.len() {
+                    let trace = t16_.at(t17_)
                     gen.m_Trace(loader.host(), trace.Message, trace.Args)
-                    t14_ += 1
+                    t17_ += 1
                 }
             }
             let file = task.file()
@@ -222,26 +224,26 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
                             // Package deduplication keeps the first package instance in the
                             // program, but we still parsed this file and acquired it through
                             // the host, so snapshot disposal must release that extra owner.
-                            let t15_ = file.ParseOptions()
-                            let t16_ = file.ContentMapperParseOptions()
-                            let t17_ = file.ContentMapper()
-                            let t18_ = file.IsContentMapperFailureStub()
-                            duplicateSourceFiles.set(duplicateSourceFiles.get().push(compiler.DuplicateSourceFilePtr.new_(compiler.DuplicateSourceFile { ParseOptions: t15_, ContentMapperParseOptions: t16_, Hash: file.Hash(), ScriptKind: file.ScriptKind(), ContentMapper: t17_, IsContentMapperFailureStub: t18_ })))
+                            let t18_ = file.ParseOptions()
+                            let t19_ = file.ContentMapperParseOptions()
+                            let t20_ = file.ContentMapper()
+                            let t21_ = file.IsContentMapperFailureStub()
+                            duplicateSourceFiles.set(duplicateSourceFiles.get().push(compiler.DuplicateSourceFilePtr.new_(compiler.DuplicateSourceFile { ParseOptions: t18_, ContentMapperParseOptions: t19_, Hash: file.Hash(), ScriptKind: file.ScriptKind(), ContentMapper: t20_, IsContentMapperFailureStub: t21_ })))
                         }
-                        let t19_ = packageIdFile.PathKey()
-                        let t20_ = packageIdFile.PathKey()
-                        let t21_ = redirectTargetsMap.get().get(t20_).push(task.normalizedFilePath())
-                        redirectTargetsMap.get().set(t19_, t21_)
+                        let t22_ = packageIdFile.PathKey()
+                        let t23_ = packageIdFile.PathKey()
+                        let t24_ = redirectTargetsMap.get().get(t23_).push(task.normalizedFilePath())
+                        redirectTargetsMap.get().set(t22_, t24_)
                         if redirectFilesByPath.get().is_nil() {
                             redirectFilesByPath.set(rt.Map.make<rt.Str, compiler.RedirectsFilePtr>(totalFileCount))
                         }
-                        let t22_ = packageIdFile.PathKey()
-                        redirectFilesByPath.get().set(task.path(), compiler.RedirectsFilePtr.new_(compiler.RedirectsFile { index: files.get().len() + redirectFilesByPath.get().len(), fileName: task.normalizedFilePath(), path: task.path(), target: t22_ }))
+                        let t25_ = packageIdFile.PathKey()
+                        redirectFilesByPath.get().set(task.path(), compiler.RedirectsFilePtr.new_(compiler.RedirectsFile { index: files.get().len() + redirectFilesByPath.get().len(), fileName: task.normalizedFilePath(), path: task.path(), target: t25_ }))
                         filesByPath.set(task.path(), packageIdFile)
                         if data.lowestDepth() > 0 {
                             sourceFilesFoundSearchingNodeModules.Add(task.path())
                         }
-                        t2_ += 1
+                        t5_ += 1
                         continue
                     } else if !file.is_nil() {
                         packageIdToSourceFile.get().set(data.packageId(), file)
@@ -259,10 +261,10 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
             // to the reasons for including files.
             if !task.redirectedParseTask().is_nil() {
                 if !(compiler.ProgramConfigPtr { h: loader.h + 0 }).canUseProjectReferenceSource() {
-                    let t23_ = task.FileName()
-                    outputFileToProjectReferenceSource.get().set(task.redirectedParseTask().path(), t23_)
+                    let t26_ = task.FileName()
+                    outputFileToProjectReferenceSource.get().set(task.redirectedParseTask().path(), t26_)
                 }
-                t2_ += 1
+                t5_ += 1
                 continue
             }
             if task.isForAutomaticTypeDirective() {
@@ -270,7 +272,7 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
                 if task.parseTaskResult().processingDiagnostics().len() > 0 {
                     includeData.set_processingDiagnostics(includeData.processingDiagnostics().push_all(task.parseTaskResult().processingDiagnostics()))
                 }
-                t2_ += 1
+                t5_ += 1
                 continue
             }
             let path = task.path()
@@ -279,7 +281,7 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
             }
             if file.is_nil() {
                 missingFiles.Add(path)
-                t2_ += 1
+                t5_ += 1
                 continue
             }
             if !task.libFile().is_nil() {
@@ -307,7 +309,7 @@ pub fn FilesParserPtr_getProcessedFiles_f1(env: u32, tasks: rt.Slice<compiler.Pa
             if data.lowestDepth() > 0 {
                 sourceFilesFoundSearchingNodeModules.Add(path)
             }
-            t2_ += 1
+            t5_ += 1
         }
     }
 }

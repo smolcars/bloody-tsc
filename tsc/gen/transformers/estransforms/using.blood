@@ -38,6 +38,8 @@ pub fn UsingDeclarationTransformerPtr.visit(tx: transformers.estransforms.UsingD
 // Go: using.go:54
 @overflow(wrap)
 pub fn UsingDeclarationTransformerPtr.visitSourceFile(tx: transformers.estransforms.UsingDeclarationTransformerPtr, node: ast.SourceFilePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if node.IsDeclarationFile() {
         return (ast.NodePtr { h: node.h + 0 }).AsNode()
     }
@@ -86,7 +88,7 @@ pub fn UsingDeclarationTransformerPtr.visitSourceFile(tx: transformers.estransfo
         tx.set_exportBindings(rt.Map.make<rt.Str, ast.NodePtr>(0))
         tx.set_exportVars(rt.Slice<ast.NodePtr> {})
         let (prologue, rest) = (transformers.TransformerPtr { h: tx.h + 0 }).Factory().SplitStandardPrologue(node.Statements().Nodes())
-        let topLevelStatements = rt.Ptr.new<rt.Slice<ast.NodePtr>>(rt.Slice<ast.NodePtr> {})
+        let topLevelStatements = rt.Ptr.at<rt.Slice<ast.NodePtr>>(frame_.at, rt.Slice<ast.NodePtr> {})
         let t1_ = (transformers.TransformerPtr { h: tx.h + 0 }).Visitor()
         let t4_ = { let (t2_, t3_) = t1_.VisitSlice(prologue); core.FirstResult_Slice_NodePtr(t2_, rt.slice_of<rt.Iface>([rt.Iface { t: 4, d: gen.bool_bits(t3_) }])) }
         topLevelStatements.set(topLevelStatements.get().push_all(t4_))
@@ -120,7 +122,7 @@ pub fn UsingDeclarationTransformerPtr.visitSourceFile(tx: transformers.estransfo
                 while t10_ < t9_.len() {
                     let name = t9_.at(t10_)
                     let specifier = tx.exportBindings().get(name)
-                    debug.Assert(!specifier.is_nil(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Missing_export_binding_for_hoisted_expor.v }]))
+                    debug.Assert(!specifier.is_nil(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_Missing_export_binding_for_hoisted_expor.v }]))
                     exportSpecifiers = exportSpecifiers.push(specifier)
                     t10_ += 1
                 }
@@ -408,9 +410,11 @@ pub fn UsingDeclarationTransformerPtr.createDownlevelUsingStatements(tx: transfo
 // Go: using.go:306
 @overflow(wrap)
 pub fn UsingDeclarationTransformerPtr.transformUsingDeclarations(tx: transformers.estransforms.UsingDeclarationTransformerPtr, statementsIn: rt.Slice<ast.NodePtr>, envBinding: ast.NodePtr, topLevelStatements: rt.Ptr<rt.Slice<ast.NodePtr>>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    let statements = rt.Ptr.new<rt.Slice<ast.NodePtr>>(rt.Slice<ast.NodePtr> {})
-    let hoist = rt.Func { id: 59, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), topLevelStatements); rt.store<transformers.estransforms.UsingDeclarationTransformerPtr>(rt.addr(new_env_) + 4, tx); new_env_ } }
-    let hoistOrAppendNode = rt.Func { id: 7, env: { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), hoist); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, statements); new_env_ } }
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
+    let statements = rt.Ptr.at<rt.Slice<ast.NodePtr>>(frame_.at, rt.Slice<ast.NodePtr> {})
+    let hoist = rt.Func { id: 59, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), topLevelStatements); rt.store<transformers.estransforms.UsingDeclarationTransformerPtr>(rt.addr(new_env_) + 4, tx); new_env_ } }
+    let hoistOrAppendNode = rt.Func { id: 7, env: { let new_env_ = frame_.at + 3; rt.store<rt.Func>(rt.addr(new_env_), hoist); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, statements); new_env_ } }
     {
         let t1_ = statementsIn
         let t2_: i64 = 0

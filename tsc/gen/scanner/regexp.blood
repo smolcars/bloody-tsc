@@ -63,6 +63,8 @@ pub fn RegExpParserPtr.run(p: scanner.RegExpParserPtr) needs { rt.Go } {
 // Disjunction ::= Alternative ('|' Alternative)*
 @overflow(wrap)
 pub fn RegExpParserPtr.scanDisjunction(p: scanner.RegExpParserPtr, isInGroup: bool) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // Names defined by any of this disjunction's alternatives. Since exactly one
     // alternative is chosen at runtime, these names are unioned together (rather
     // than intersected) and, when this disjunction is nested inside a group,
@@ -70,19 +72,19 @@ pub fn RegExpParserPtr.scanDisjunction(p: scanner.RegExpParserPtr, isInGroup: bo
     // This ensures a name defined inside a nested group (e.g. `(?:(?<a>x))`) is
     // still visible to a duplicate check for a sibling group later in the same
     // enclosing alternative (e.g. `(?:(?<a>x))(?<a>z)`).
-    let disjunctionNames = collections.Set_StrPtr.new_(collections.Set_Str {})
+    let disjunctionNames = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     while true {
         p.set_namedCapturingGroups(p.namedCapturingGroups().push(rt.Map.make<rt.Str, bool>(0)))
         p.scanAlternative(isInGroup)
         let alternativeNames = p.namedCapturingGroups().at(p.namedCapturingGroups().len() - 1)
         p.set_namedCapturingGroups(p.namedCapturingGroups().sub(0, p.namedCapturingGroups().len() - 1))
         {
-            let t1_ = alternativeNames
-            let t2_ = t1_.first()
-            while t2_ >= 0 {
-                let name = t1_.key_at(t2_)
+            let t2_ = alternativeNames
+            let t3_ = t2_.first()
+            while t3_ >= 0 {
+                let name = t2_.key_at(t3_)
                 disjunctionNames.Add(name)
-                t2_ = t1_.next(t2_)
+                t3_ = t2_.next(t3_)
             }
         }
         if p.char() != 124 {
@@ -93,12 +95,12 @@ pub fn RegExpParserPtr.scanDisjunction(p: scanner.RegExpParserPtr, isInGroup: bo
     if isInGroup && p.namedCapturingGroups().len() > 0 {
         let parentScope = p.namedCapturingGroups().at(p.namedCapturingGroups().len() - 1)
         {
-            let t3_ = disjunctionNames.Keys()
-            let t4_ = t3_.first()
-            while t4_ >= 0 {
-                let name = t3_.key_at(t4_)
+            let t4_ = disjunctionNames.Keys()
+            let t5_ = t4_.first()
+            while t5_ >= 0 {
+                let name = t4_.key_at(t5_)
                 parentScope.set(name, true)
-                t4_ = t3_.next(t4_)
+                t5_ = t4_.next(t5_)
             }
         }
     }
@@ -1073,13 +1075,13 @@ pub fn RegExpParserPtr.getSpellingSuggestionForUnicodePropertyValue(p: scanner.R
     if values.is_nil() {
         return rt.Str { v: 0 }
     }
-    return core.GetSpellingSuggestionForStrings(value, go.maps.Keys_Map_Str_S152_Str_S152(values.Keys()))
+    return core.GetSpellingSuggestionForStrings(value, go.maps.Keys_Map_Str_S158_Str_S158(values.Keys()))
 }
 
 // Go: regexp.go:996
 @overflow(wrap)
 pub fn RegExpParserPtr.getSpellingSuggestionForUnicodePropertyNameOrValue(p: scanner.RegExpParserPtr, name: rt.Str) -> rt.Str needs { rt.Go } {
-    return core.GetSpellingSuggestionForStrings(name, core.ConcatenateSeq_Str(rt.slice_of<rt.Func>([go.maps.Keys_Map_Str_S152_Str_S152(scanner.valuesOfNonBinaryUnicodeProperties.get().get(lit.s_General_Category).Keys()), go.maps.Keys_Map_Str_S152_Str_S152(scanner.binaryUnicodeProperties.get().Keys()), go.maps.Keys_Map_Str_S152_Str_S152(scanner.binaryUnicodePropertiesOfStrings.get().Keys())])))
+    return core.GetSpellingSuggestionForStrings(name, core.ConcatenateSeq_Str(rt.slice_of<rt.Func>([go.maps.Keys_Map_Str_S158_Str_S158(scanner.valuesOfNonBinaryUnicodeProperties.get().get(lit.s_General_Category).Keys()), go.maps.Keys_Map_Str_S158_Str_S158(scanner.binaryUnicodeProperties.get().Keys()), go.maps.Keys_Map_Str_S158_Str_S158(scanner.binaryUnicodePropertiesOfStrings.get().Keys())])))
 }
 
 // Go: regexp.go:777

@@ -10,12 +10,14 @@ pub fn WatchManagerPtr.Lock(wm: execute.watchmanager.WatchManagerPtr) needs { rt
 // Go: watchmanager.go:67
 @overflow(wrap)
 pub fn WatchManagerPtr.EnsureDefaultBackend(wm: execute.watchmanager.WatchManagerPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if wm.backend().is_nil() {
         let fsw = fswatch.Default()
         wm.set_backend(rt.Iface { t: 270, d: execute.watchmanager.FSWatchBackendPtr.new_(execute.watchmanager.FSWatchBackend { Inner: fsw }).h.to_u64() })
         if !wm.DebugLog().is_nil() {
             let t1_ = gen.m_Name_2(fsw)
-            let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__using__s_backend_, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__using__s_backend_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         }
     }
 }
@@ -42,14 +44,20 @@ pub fn WatchManagerPtr.RunLoop(wm: execute.watchmanager.WatchManagerPtr, ctx: rt
             let t1_ = gen.m_Done(ctx)
             let t2_ = wm.doCycleCh()
             let t3_: i64 = -1
-            let t4_: (anon.S152, bool) = (anon.S152 {}, false)
-            let t5_: (anon.S152, bool) = (anon.S152 {}, false)
+            let t4_: (anon.S158, bool) = (anon.S158 {}, false)
+            let t5_: (anon.S158, bool) = (anon.S158 {}, false)
+            let t6_ = rt.select_first(2)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready0_, value0_, ok0_) = t1_.try_receive()
-                if ready0_ { t4_ = (value0_, ok0_); t3_ = 0; break }
-                let (ready1_, value1_, ok1_) = t2_.try_receive()
-                if ready1_ { t5_ = (value1_, ok1_); t3_ = 1; break }
+                for _ in 0..2 {
+                    match t6_ {
+                        0 => { let (ready_, value_, ok_) = t1_.try_receive(); if ready_ { t4_ = (value_, ok_); t3_ = 0 } }
+                        _ => { let (ready_, value_, ok_) = t2_.try_receive(); if ready_ { t5_ = (value_, ok_); t3_ = 1 } }
+                    }
+                    if t3_ >= 0 { break }
+                    t6_ = if t6_ == 1 { 0 } else { t6_ + 1 }
+                }
+                if t3_ >= 0 { break }
                 rt.chan_wait(seen_)
             }
             match t3_ {
@@ -129,6 +137,8 @@ pub fn WatchManagerPtr.CloseAllWatches(wm: execute.watchmanager.WatchManagerPtr)
 // Go: watchmanager.go:246
 @overflow(wrap)
 pub fn WatchManagerPtr.ReconcileWatches(wm: execute.watchmanager.WatchManagerPtr, desiredDirs: rt.Map<rt.Str, bool>) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     if wm.backend().is_nil() {
         return rt.Iface {}
     }
@@ -153,9 +163,9 @@ pub fn WatchManagerPtr.ReconcileWatches(wm: execute.watchmanager.WatchManagerPtr
             t2_ = t1_.next(t2_)
         }
     }
-    let additions = rt.Ptr.new<rt.Slice<execute.watchmanager.DirWatchUpdate>>(rt.Slice<execute.watchmanager.DirWatchUpdate> {})
-    let changes = rt.Ptr.new<rt.Slice<execute.watchmanager.DirWatchUpdate>>(rt.Slice<execute.watchmanager.DirWatchUpdate> {})
-    core.DiffMapsFunc_PathKey_WatchedDirPtr_DirWatchUpdate(wm.watchedDirs(), desiredByPath, rt.Func { id: 1, env: 0 }, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<execute.watchmanager.WatchManagerPtr>(rt.addr(new_env_), wm); rt.store<rt.Ptr<rt.Slice<execute.watchmanager.DirWatchUpdate>>>(rt.addr(new_env_) + 4, additions); new_env_ } }, rt.Func { id: 1, env: wm.h }, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<execute.watchmanager.WatchManagerPtr>(rt.addr(new_env_), wm); rt.store<rt.Ptr<rt.Slice<execute.watchmanager.DirWatchUpdate>>>(rt.addr(new_env_) + 4, changes); new_env_ } })
+    let additions = rt.Ptr.at<rt.Slice<execute.watchmanager.DirWatchUpdate>>(frame_.at, rt.Slice<execute.watchmanager.DirWatchUpdate> {})
+    let changes = rt.Ptr.at<rt.Slice<execute.watchmanager.DirWatchUpdate>>(frame_.at + 2, rt.Slice<execute.watchmanager.DirWatchUpdate> {})
+    core.DiffMapsFunc_PathKey_WatchedDirPtr_DirWatchUpdate(wm.watchedDirs(), desiredByPath, rt.Func { id: 1, env: 0 }, rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<execute.watchmanager.WatchManagerPtr>(rt.addr(new_env_), wm); rt.store<rt.Ptr<rt.Slice<execute.watchmanager.DirWatchUpdate>>>(rt.addr(new_env_) + 4, additions); new_env_ } }, rt.Func { id: 1, env: wm.h }, rt.Func { id: 1, env: { let new_env_ = frame_.at + 5; rt.store<execute.watchmanager.WatchManagerPtr>(rt.addr(new_env_), wm); rt.store<rt.Ptr<rt.Slice<execute.watchmanager.DirWatchUpdate>>>(rt.addr(new_env_) + 4, changes); new_env_ } })
     additions.set(additions.get().push_all(changes.get()))
     return wm.createDirWatches(additions.get())
 }
@@ -169,10 +179,12 @@ pub fn WatchManagerPtr_ReconcileWatches_f1(env: u32, wd: execute.watchmanager.Wa
 // Go: line 269
 @overflow(wrap)
 pub fn WatchManagerPtr_ReconcileWatches_f2(env: u32, p0_: rt.Str, desired: execute.watchmanager.DirWatchUpdate) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let wm = rt.load<execute.watchmanager.WatchManagerPtr>(rt.addr(env))
     let additions = rt.load<rt.Ptr<rt.Slice<execute.watchmanager.DirWatchUpdate>>>(rt.addr(env) + 4)
     if !wm.DebugLog().is_nil() {
-        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__watching_directory__s__recursive, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: desired.dir.v }, rt.Iface { t: 4, d: gen.bool_bits(desired.recursive) }]))
+        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__watching_directory__s__recursive, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 281, k: 1, d: desired.dir.v }, rt.Iface { t: 4, d: gen.bool_bits(desired.recursive) }]))
     }
     additions.set(additions.get().push(desired))
 }
@@ -180,9 +192,11 @@ pub fn WatchManagerPtr_ReconcileWatches_f2(env: u32, p0_: rt.Str, desired: execu
 // Go: line 275
 @overflow(wrap)
 pub fn WatchManagerPtr_ReconcileWatches_f3(env: u32, key: rt.Str, wd: execute.watchmanager.WatchedDirPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let wm = execute.watchmanager.WatchManagerPtr { h: env }
     if !wm.DebugLog().is_nil() {
-        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__closing_stale_dir_watch___s_, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: wd.dir().v }]))
+        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__closing_stale_dir_watch___s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 281, k: 1, d: wd.dir().v }]))
     }
     let _ = gen.m_Close_5(wd.closer())
     wm.watchedDirs().delete(key)
@@ -191,10 +205,12 @@ pub fn WatchManagerPtr_ReconcileWatches_f3(env: u32, key: rt.Str, wd: execute.wa
 // Go: line 282
 @overflow(wrap)
 pub fn WatchManagerPtr_ReconcileWatches_f4(env: u32, key: rt.Str, wd: execute.watchmanager.WatchedDirPtr, desired: execute.watchmanager.DirWatchUpdate) needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let wm = rt.load<execute.watchmanager.WatchManagerPtr>(rt.addr(env))
     let changes = rt.load<rt.Ptr<rt.Slice<execute.watchmanager.DirWatchUpdate>>>(rt.addr(env) + 4)
     if !wm.DebugLog().is_nil() {
-        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__recreating_dir_watch__s__recursi, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: wd.dir().v }, rt.Iface { t: 4, d: gen.bool_bits(wd.recursive()) }, rt.Iface { t: 4, d: gen.bool_bits(desired.recursive) }]))
+        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__recreating_dir_watch__s__recursi, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 281, k: 1, d: wd.dir().v }, rt.Iface { t: 4, d: gen.bool_bits(wd.recursive()) }, rt.Iface { t: 4, d: gen.bool_bits(desired.recursive) }]))
     }
     let _ = gen.m_Close_5(wd.closer())
     wm.watchedDirs().delete(key)
@@ -204,6 +220,8 @@ pub fn WatchManagerPtr_ReconcileWatches_f4(env: u32, key: rt.Str, wd: execute.wa
 // Go: watchmanager.go:295
 @overflow(wrap)
 pub fn WatchManagerPtr.createDirWatches(wm: execute.watchmanager.WatchManagerPtr, updates: rt.Slice<execute.watchmanager.DirWatchUpdate>) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if updates.len() == 0 {
         return rt.Iface {}
     }
@@ -240,7 +258,7 @@ pub fn WatchManagerPtr.createDirWatches(wm: execute.watchmanager.WatchManagerPtr
             let t6_: i64 = 0
             while t6_ < t5_.len() {
                 let update = t5_.at(t6_)
-                let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__failed_to_watch_directory__s___v, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: update.dir.v }, err]))
+                let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__failed_to_watch_directory__s___v, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 281, k: 1, d: update.dir.v }, err]))
                 t6_ += 1
             }
         }
@@ -270,8 +288,10 @@ pub fn WatchManagerPtr_createDirWatchRequest_f1(env: u32, events: rt.Slice<execu
 // Go: watchmanager.go:151
 @overflow(wrap)
 pub fn WatchManagerPtr.handleWatchTerminated(wm: execute.watchmanager.WatchManagerPtr, key: rt.Str, identity: execute.watchmanager.WatchedDirPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !wm.DebugLog().is_nil() {
-        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__watch_terminated___s_, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: identity.dir().v }]))
+        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__watch_terminated___s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 281, k: 1, d: identity.dir().v }]))
     }
     let staleCloser: rt.Iface = rt.Iface {}
     (go.sync.MutexPtr { h: wm.h + 0 }).Lock()
@@ -295,6 +315,8 @@ pub fn WatchManagerPtr.handleWatchTerminated(wm: execute.watchmanager.WatchManag
 // Go: watchmanager.go:108
 @overflow(wrap)
 pub fn WatchManagerPtr.onWatchEvents(wm: execute.watchmanager.WatchManagerPtr, events: rt.Slice<execute.watchmanager.WatchEvent>, err: rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(12)
+    defer { rt.unframe(frame_) }
     if !err.is_nil() {
         if go.errors.Is(err, fswatch.ErrOverflow.get()) {
             if !wm.DebugLog().is_nil() {
@@ -306,25 +328,25 @@ pub fn WatchManagerPtr.onWatchEvents(wm: execute.watchmanager.WatchManagerPtr, e
             wm.signalDoCycle()
             return
         }
-        let _ = go.fmt.Fprintf(wm.warnWriter(), lit.s_Warning__File_watch_error___v_, rt.slice_of<rt.Iface>([err]))
+        let _ = go.fmt.Fprintf(wm.warnWriter(), lit.s_Warning__File_watch_error___v_, rt.slice_at<rt.Iface>(frame_.at, [err]))
         return
     }
     if events.len() > 0 {
         if !wm.DebugLog().is_nil() {
-            let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch___d_event_s___, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: events.len().to_u64() }]))
+            let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch___d_event_s___, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 27, d: events.len().to_u64() }]))
             {
                 let t1_ = events
                 let i: i64 = 0
                 while i < t1_.len() {
                     let e = t1_.at(i)
                     if i > 0 {
-                        let _ = go.fmt.Fprint(wm.DebugLog(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x2c20.v }]))
+                        let _ = go.fmt.Fprint(wm.DebugLog(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: lit.s_x2c20.v }]))
                     }
                     if i >= 5 {
-                        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s_____and__d_more, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: (events.len() - i).to_u64() }]))
+                        let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s_____and__d_more, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 27, d: (events.len() - i).to_u64() }]))
                         break
                     }
-                    let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__s__s, rt.slice_of<rt.Iface>([rt.Iface { t: 282, d: e.Kind.to_u64() }, rt.Iface { t: 43, k: 1, d: e.Path.v }]))
+                    let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__s__s, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 282, d: e.Kind.to_u64() }, rt.Iface { t: 43, k: 1, d: e.Path.v }]))
                     i += 1
                 }
             }
@@ -353,11 +375,12 @@ pub fn WatchManagerPtr.onWatchEvents(wm: execute.watchmanager.WatchManagerPtr, e
 pub fn WatchManagerPtr.signalDoCycle(wm: execute.watchmanager.WatchManagerPtr) needs { rt.Go } {
     {
         let t1_ = wm.doCycleCh()
-        let t2_ = anon.S152 {}
+        let t2_ = anon.S158 {}
         let t3_: i64 = -1
         loop {
             let seen_ = rt.chan_ticket()
-            if t1_.try_send(t2_) { t3_ = 0; break }
+            if t1_.try_send(t2_) { t3_ = 0 }
+            if t3_ >= 0 { break }
             break
         }
         match t3_ {
@@ -374,6 +397,8 @@ pub fn WatchManagerPtr.signalDoCycle(wm: execute.watchmanager.WatchManagerPtr) n
 // Go: watchmanager.go:199
 @overflow(wrap)
 pub fn WatchManagerPtr.ResolveDesiredDirs(wm: execute.watchmanager.WatchManagerPtr, desiredDirs: rt.Map<rt.Str, bool>) -> rt.Map<rt.Str, bool> needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let resolvedByPath = rt.Map.make<rt.Str, execute.watchmanager.DirWatchUpdate>(desiredDirs.len())
     {
         let t1_ = desiredDirs
@@ -384,7 +409,7 @@ pub fn WatchManagerPtr.ResolveDesiredDirs(wm: execute.watchmanager.WatchManagerP
             // Only directories on disk can be watched. The embedded libs (bundled:///libs) exist in the FS but not on disk.
             if !tspath.IsRootedDiskPath(tspath.RootedDirectoryPath_AsString(dir)) {
                 if !wm.DebugLog().is_nil() {
-                    let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__not_a_disk_path___s_, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: dir.v }]))
+                    let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__not_a_disk_path___s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 281, k: 1, d: dir.v }]))
                 }
                 t2_ = t1_.next(t2_)
                 continue
@@ -405,13 +430,13 @@ pub fn WatchManagerPtr.ResolveDesiredDirs(wm: execute.watchmanager.WatchManagerP
             // project that lives near the filesystem root (say /app or /srv/app) would never be watched.
             if (!gen.call_RootedDirectoryPath__bool(wm.dirExists(), watchDir)) || (!rt.Str.eq(watchDir, dir) && (!execute.watchmanager.CanWatchDirectory(watchDir))) {
                 if !wm.DebugLog().is_nil() {
-                    let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__no_watchable_ancestor_for__s_, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: dir.v }]))
+                    let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__no_watchable_ancestor_for__s_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 281, k: 1, d: dir.v }]))
                 }
                 t2_ = t1_.next(t2_)
                 continue
             }
             if !rt.Str.eq(watchDir, dir) && !wm.DebugLog().is_nil() {
-                let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__resolved__s_to_ancestor__s_, rt.slice_of<rt.Iface>([rt.Iface { t: 281, k: 1, d: dir.v }, rt.Iface { t: 281, k: 1, d: watchDir.v }]))
+                let _ = go.fmt.Fprintf(wm.DebugLog(), lit.s__watch__resolved__s_to_ancestor__s_, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 281, k: 1, d: dir.v }, rt.Iface { t: 281, k: 1, d: watchDir.v }]))
             }
             let t3_ = tspath.RootedDirectoryPath_AsPath(watchDir)
             let key = tspath.CaseSensitivity_PathKey(wm.caseSensitivity(), t3_)
@@ -508,7 +533,7 @@ pub fn DirWatchSetPtr.Dirs(s: execute.watchmanager.DirWatchSetPtr) -> rt.Map<rt.
 // Go: watchmanager.go:53
 @overflow(wrap)
 pub fn NewWatchManager(warnWriter: rt.Iface, dirExists: rt.Func, caseSensitivity: u8) -> execute.watchmanager.WatchManagerPtr needs { rt.Go } {
-    return execute.watchmanager.WatchManagerPtr.new_(execute.watchmanager.WatchManager { watchedDirs: rt.Map.make<rt.Str, execute.watchmanager.WatchedDirPtr>(0), doCycleCh: rt.Chan.make<anon.S152>(1), warnWriter: warnWriter, dirExists: dirExists, caseSensitivity: caseSensitivity })
+    return execute.watchmanager.WatchManagerPtr.new_(execute.watchmanager.WatchManager { watchedDirs: rt.Map.make<rt.Str, execute.watchmanager.WatchedDirPtr>(0), doCycleCh: rt.Chan.make<anon.S158>(1), warnWriter: warnWriter, dirExists: dirExists, caseSensitivity: caseSensitivity })
 }
 
 // Go: watchmanager.go:63

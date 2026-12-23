@@ -143,6 +143,8 @@ pub fn Cut(s: rt.Str, sep: rt.Str) -> (rt.Str, rt.Str, bool) needs { rt.Go } {
 // from chars in s, or -1 if no Unicode code point from chars is present in s.
 @overflow(wrap)
 pub fn IndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(chars, rt.Str { v: 0 }) {
         // Avoid scanning all of s.
         return -1i64
@@ -158,7 +160,7 @@ pub fn IndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
     if go.strings.shouldUseASCIISet(s.len()) {
         {
             let (t1_, t2_) = go.strings.makeASCIISet(chars)
-            let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+            let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
             let isASCII = t2_
             if isASCII {
                 {
@@ -215,7 +217,7 @@ pub fn makeASCIISet(chars: rt.Str) -> ([bool; 256], bool) needs { rt.Go } {
             if c >= 128 {
                 return (r#as, false)
             }
-            r#as[c.to_u64()] = true
+            r#as[rt.index(c.to_i64(), 256)] = true
             i += 1
         }
     }
@@ -242,31 +244,33 @@ pub fn Contains(s: rt.Str, substr: rt.Str) -> bool needs { rt.Go } {
 // dropped from the string with no replacement.
 @overflow(wrap)
 pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let s = s
     // In the worst case, the string can grow when mapped, making
     // things unpleasant. But it's so rare we barge in assuming it's
     // fine. It could also shrink but that falls out naturally.
     // The output buffer b is initialized on demand, the first
     // time a character differs.
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
-        let t1_ = s
+        let t2_ = s
         let i: i64 = 0
-        while i < t1_.len() {
-            let (t3_, t2_) = t1_.rune_at(i)
-            let c = t3_
+        while i < t2_.len() {
+            let (t4_, t3_) = t2_.rune_at(i)
+            let c = t4_
             let r = gen.call_rune__rune(mapping, c)
             if r == c && c != 65533 {
-                i += t2_
+                i += t3_
                 continue
             }
             let width: i64 = 0i64
             if c == 65533 {
-                let (t4_, t5_) = go.unicode.utf8.DecodeRuneInString(s.from(i))
-                c = t4_
-                width = t5_
+                let (t5_, t6_) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+                c = t5_
+                width = t6_
                 if width != 1 && r == c {
-                    i += t2_
+                    i += t3_
                     continue
                 }
             } else {
@@ -287,11 +291,11 @@ pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
         return s
     }
     {
-        let t6_ = s
-        let t7_: i64 = 0
-        while t7_ < t6_.len() {
-            let (t9_, t8_) = t6_.rune_at(t7_)
-            let c = t9_
+        let t7_ = s
+        let t8_: i64 = 0
+        while t8_ < t7_.len() {
+            let (t10_, t9_) = t7_.rune_at(t8_)
+            let c = t10_
             let r = gen.call_rune__rune(mapping, c)
             if r >= 0 {
                 // common case
@@ -304,7 +308,7 @@ pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
                     let _ = b.WriteRune(r)
                 }
             }
-            t7_ += t8_
+            t8_ += t9_
         }
     }
     return b.String()
@@ -352,6 +356,8 @@ pub fn TrimPrefix(s: rt.Str, prefix: rt.Str) -> rt.Str needs { rt.Go } {
 // If n < 0, there is no limit on the number of replacements.
 @overflow(wrap)
 pub fn Replace(s: rt.Str, old: rt.Str, new: rt.Str, n: i64) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let n = n
     if rt.Str.eq(old, new) || n == 0 {
         return s
@@ -368,34 +374,34 @@ pub fn Replace(s: rt.Str, old: rt.Str, new: rt.Str, n: i64) -> rt.Str needs { rt
         }
     }
     // Apply replacements to buffer.
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     b.Grow(s.len() + (n * (new.len() - old.len())))
     let start = 0i64
     if old.len() > 0 {
         {
-            let t1_ = n
-            let t2_: i64 = 0
-            while t2_ < t1_ {
+            let t2_ = n
+            let t3_: i64 = 0
+            while t3_ < t2_ {
                 let j = start + go.strings.Index(s.from(start), old)
                 let _ = b.WriteString(s.sub(start, j))
                 let _ = b.WriteString(new)
                 start = j + old.len()
-                t2_ += 1
+                t3_ += 1
             }
         }
     } else {
         // len(old) == 0
         let _ = b.WriteString(new)
         {
-            let t3_ = n - 1
-            let t4_: i64 = 0
-            while t4_ < t3_ {
+            let t4_ = n - 1
+            let t5_: i64 = 0
+            while t5_ < t4_ {
                 let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(start))
                 let j = start + wid
                 let _ = b.WriteString(s.sub(start, j))
                 let _ = b.WriteString(new)
                 start = j
-                t4_ += 1
+                t5_ += 1
             }
         }
     }
@@ -432,6 +438,8 @@ pub fn Count(s: rt.Str, substr: rt.Str) -> i64 needs { rt.Go } {
 // ToLower returns s with all Unicode letters mapped to their lower case.
 @overflow(wrap)
 pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let isASCII = true
     let hasUpper = false
     {
@@ -451,7 +459,7 @@ pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
         if !hasUpper {
             return s
         }
-        let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+        let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
         let pos: i64 = 0i64
         b.Grow(s.len())
         {
@@ -696,6 +704,8 @@ pub fn ContainsRune(s: rt.Str, r: i32) -> bool needs { rt.Go } {
 // string sep is placed between elements in the resulting string.
 @overflow(wrap)
 pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     match elems.len() {
         0 => {
             return rt.Str { v: 0 }
@@ -724,17 +734,17 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
             t2_ += 1
         }
     }
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t3_ = go.strings.BuilderPtr { h: frame_.at }; t3_.set_(go.strings.Builder {}); t3_ }
     b.Grow(n)
     let _ = b.WriteString(elems.at(0))
     {
-        let t3_ = elems.from(1)
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let s = t3_.at(t4_)
+        let t4_ = elems.from(1)
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let s = t4_.at(t5_)
             let _ = b.WriteString(sep)
             let _ = b.WriteString(s)
-            t4_ += 1
+            t5_ += 1
         }
     }
     return b.String()
@@ -747,6 +757,8 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
 // overflows.
 @overflow(wrap)
 pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     match count {
         0 => {
             return rt.Str { v: 0 }
@@ -805,13 +817,13 @@ pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
             chunkMax = s.len()
         }
     }
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     b.Grow(n)
     let _ = b.WriteString(s)
     while b.Len() < n {
         let chunk = rt.min_i64(rt.min_i64(n - b.Len(), b.Len()), chunkMax)
-        let t1_ = b.String()
-        let _ = b.WriteString(t1_.sub(0, chunk))
+        let t2_ = b.String()
+        let _ = b.WriteString(t2_.sub(0, chunk))
     }
     return b.String()
 }
@@ -820,6 +832,8 @@ pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
 // ToUpper returns s with all Unicode letters mapped to their upper case.
 @overflow(wrap)
 pub fn ToUpper(s: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let isASCII = true
     let hasLower = false
     {
@@ -839,7 +853,7 @@ pub fn ToUpper(s: rt.Str) -> rt.Str needs { rt.Go } {
         if !hasLower {
             return s
         }
-        let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+        let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
         let pos: i64 = 0i64
         b.Grow(s.len())
         {
@@ -920,6 +934,8 @@ pub fn CutPrefix(s: rt.Str, prefix: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
 // To remove a suffix, use [TrimSuffix] instead.
 @overflow(wrap)
 pub fn TrimRight(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(s, rt.Str { v: 0 }) || rt.Str.eq(cutset, rt.Str { v: 0 }) {
         return s
     }
@@ -928,7 +944,7 @@ pub fn TrimRight(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
     }
     {
         let (t1_, t2_) = go.strings.makeASCIISet(cutset)
-        let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+        let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
             return go.strings.trimRightASCII(s, r#as)
@@ -987,6 +1003,8 @@ pub fn trimRightUnicode(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
 // To remove a prefix, use [TrimPrefix] instead.
 @overflow(wrap)
 pub fn TrimLeft(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(s, rt.Str { v: 0 }) || rt.Str.eq(cutset, rt.Str { v: 0 }) {
         return s
     }
@@ -995,7 +1013,7 @@ pub fn TrimLeft(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
     }
     {
         let (t1_, t2_) = go.strings.makeASCIISet(cutset)
-        let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+        let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
             return go.strings.trimLeftASCII(s, r#as)
@@ -1054,16 +1072,18 @@ pub fn TrimSuffix(s: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
 // replaced by the replacement string, which may be empty.
 @overflow(wrap)
 pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let s = s
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
-        let t1_ = s
+        let t2_ = s
         let i: i64 = 0
-        while i < t1_.len() {
-            let (t3_, t2_) = t1_.rune_at(i)
-            let c = t3_
+        while i < t2_.len() {
+            let (t4_, t3_) = t2_.rune_at(i)
+            let c = t4_
             if c != 65533 {
-                i += t2_
+                i += t3_
                 continue
             }
             let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(i))
@@ -1073,7 +1093,7 @@ pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
                 s = s.from(i)
                 break
             }
-            i += t2_
+            i += t3_
         }
     }
     // Fast path for unchanged input
@@ -1115,6 +1135,8 @@ pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
 // trailing Unicode code points contained in cutset removed.
 @overflow(wrap)
 pub fn Trim(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(s, rt.Str { v: 0 }) || rt.Str.eq(cutset, rt.Str { v: 0 }) {
         return s
     }
@@ -1123,7 +1145,7 @@ pub fn Trim(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
     }
     {
         let (t1_, t2_) = go.strings.makeASCIISet(cutset)
-        let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+        let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
             return go.strings.trimLeftASCII(go.strings.trimRightASCII(s, r#as), r#as)
@@ -1169,6 +1191,8 @@ pub fn CutSuffix(s: rt.Str, suffix: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
 // present in s.
 @overflow(wrap)
 pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(chars, rt.Str { v: 0 }) {
         // Avoid scanning all of s.
         return -1i64
@@ -1186,7 +1210,7 @@ pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
     if go.strings.shouldUseASCIISet(s.len()) {
         {
             let (t1_, t2_) = go.strings.makeASCIISet(chars)
-            let r#as = rt.Ptr.new<[bool; 256]>(t1_)
+            let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
             let isASCII = t2_
             if isASCII {
                 {

@@ -4,8 +4,10 @@ namespace execute.incremental
 // Go: buildinfotosnapshot.go:12
 @overflow(wrap)
 pub fn buildInfoToSnapshot(buildInfo: execute.incremental.BuildInfoPtr, config: tsoptions.ParsedCommandLinePtr, host: rt.Iface) -> execute.incremental.SnapshotPtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let to = execute.incremental.ToSnapshotPtr.new_(execute.incremental.ToSnapshot { buildInfo: buildInfo, buildInfoDirectory: tspath.RootedFilePath_Directory(config.GetBuildInfoFileName()), filePaths: rt.Slice.make<rt.Str>(0, buildInfo.FileNames().len()), filePathSet: rt.Slice.make<collections.Set_PathKeyPtr>(0, buildInfo.FileIdsList().len()) })
-    to.set_filePaths(core.Map_BuildInfoPath_PathKey(buildInfo.FileNames(), rt.Func { id: 1, env: { let new_env_ = rt.alloc(24); rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(new_env_), config); rt.store<execute.incremental.ToSnapshotPtr>(rt.addr(new_env_) + 4, to); rt.store<rt.Iface>(rt.addr(new_env_) + 8, host); new_env_ } }))
+    to.set_filePaths(core.Map_BuildInfoPath_PathKey(buildInfo.FileNames(), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(new_env_), config); rt.store<execute.incremental.ToSnapshotPtr>(rt.addr(new_env_) + 4, to); rt.store<rt.Iface>(rt.addr(new_env_) + 8, host); new_env_ } }))
     to.set_snapshot_fileOrder(to.filePaths())
     to.set_filePathSet(core.Map_Slice_BuildInfoFileId_Set_PathKeyPtr(buildInfo.FileIdsList(), rt.Func { id: 1, env: to.h }))
     to.setCompilerOptions()

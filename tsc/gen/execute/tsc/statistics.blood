@@ -16,6 +16,8 @@ pub fn statisticsFromProgram(input: execute.tsc.EmitInput, memStats: go.runtime.
 // Go: statistics.go:86
 @overflow(wrap)
 pub fn StatisticsPtr.Report(s: execute.tsc.StatisticsPtr, w: rt.Iface, testing: rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let t3_ = false
     let t1_: rt.Iface = rt.Iface {}
     let t2_: rt.Iface = rt.Iface {}
@@ -26,7 +28,7 @@ pub fn StatisticsPtr.Report(s: execute.tsc.StatisticsPtr, w: rt.Iface, testing: 
         t2_ = w
         t3_ = true
     }
-    let table = execute.tsc.TablePtr.new_(execute.tsc.Table {})
+    let table = { let t4_ = execute.tsc.TablePtr { h: frame_.at }; t4_.set_(execute.tsc.Table {}); t4_ }
     let prefix: rt.Str = rt.Str {}
     if s.isAggregate() {
         prefix = lit.s_Aggregate_
@@ -40,10 +42,10 @@ pub fn StatisticsPtr.Report(s: execute.tsc.StatisticsPtr, w: rt.Iface, testing: 
     execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Symbols), rt.Iface { t: 27, d: s.symbols().to_u64() })
     execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Types), rt.Iface { t: 27, d: s.types().to_u64() })
     execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Instantiations), rt.Iface { t: 27, d: s.instantiations().to_u64() })
-    let t4_ = go.fmt.Sprintf(lit.s__vK, rt.slice_of<rt.Iface>([rt.Iface { t: 36, d: s.memoryUsed() / 1024 }]))
-    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_used), rt.Iface { t: 9, k: 1, d: t4_.v })
-    let t5_ = go.strconv.FormatUint(s.memoryAllocs(), 10)
-    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_allocs), rt.Iface { t: 9, k: 1, d: t5_.v })
+    let t5_ = go.fmt.Sprintf(lit.s__vK, rt.slice_of<rt.Iface>([rt.Iface { t: 36, d: s.memoryUsed() / 1024 }]))
+    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_used), rt.Iface { t: 9, k: 1, d: t5_.v })
+    let t6_ = go.strconv.FormatUint(s.memoryAllocs(), 10)
+    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_allocs), rt.Iface { t: 9, k: 1, d: t6_.v })
     if s.compileTimes().ConfigTime() != 0 {
         execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Config_time), rt.Iface { t: 72, d: s.compileTimes().ConfigTime().to_u64() })
     }
@@ -71,6 +73,8 @@ pub fn StatisticsPtr.Report(s: execute.tsc.StatisticsPtr, w: rt.Iface, testing: 
 // Go: statistics.go:24
 @overflow(wrap)
 pub fn TablePtr.add(t: execute.tsc.TablePtr, name: rt.Str, value: rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let value = value
     {
         let (d, ok) = { if value.t == 72 { (value.d.to_i64(), true) } else { (0i64, false) } }
@@ -78,7 +82,7 @@ pub fn TablePtr.add(t: execute.tsc.TablePtr, name: rt.Str, value: rt.Iface) need
             value = rt.Iface { t: 9, k: 1, d: execute.tsc.formatDuration(d).v }
         }
     }
-    let t1_ = go.fmt.Sprint(rt.slice_of<rt.Iface>([value]))
+    let t1_ = go.fmt.Sprint(rt.slice_at<rt.Iface>(frame_.at, [value]))
     t.set_rows(t.rows().push(execute.tsc.TableRow { name: name, value: t1_ }))
 }
 
@@ -116,6 +120,8 @@ pub fn StatisticsPtr.addContentMapperStatistics(s: execute.tsc.StatisticsPtr, ta
 // Go: statistics.go:31
 @overflow(wrap)
 pub fn TablePtr.print(t: execute.tsc.TablePtr, w: rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let nameWidth = 0i64
     let valueWidth = 0i64
     {
@@ -133,7 +139,7 @@ pub fn TablePtr.print(t: execute.tsc.TablePtr, w: rt.Iface) needs { rt.Go } {
         let t4_: i64 = 0
         while t4_ < t3_.len() {
             let r = t3_.at(t4_)
-            let _ = go.fmt.Fprintf(w, lit.s____s___s_, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: (nameWidth + 1).to_u64() }, rt.Iface { t: 9, k: 1, d: r.name.concat(lit.s_x3a).v }, rt.Iface { t: 27, d: valueWidth.to_u64() }, rt.Iface { t: 9, k: 1, d: r.value.v }]))
+            let _ = go.fmt.Fprintf(w, lit.s____s___s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: (nameWidth + 1).to_u64() }, rt.Iface { t: 9, k: 1, d: r.name.concat(lit.s_x3a).v }, rt.Iface { t: 27, d: valueWidth.to_u64() }, rt.Iface { t: 9, k: 1, d: r.value.v }]))
             t4_ += 1
         }
     }
@@ -142,7 +148,9 @@ pub fn TablePtr.print(t: execute.tsc.TablePtr, w: rt.Iface) needs { rt.Go } {
 // Go: statistics.go:44
 @overflow(wrap)
 pub fn formatDuration(d: i64) -> rt.Str needs { rt.Go } {
-    return go.fmt.Sprintf(lit.s___3fs, rt.slice_of<rt.Iface>([rt.Iface { t: 24, k: 2, d: std.f64.to_bits(go.time.Duration_Seconds(d)) }]))
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return go.fmt.Sprintf(lit.s___3fs, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 24, k: 2, d: std.f64.to_bits(go.time.Duration_Seconds(d)) }]))
 }
 
 // Go: statistics.go:178

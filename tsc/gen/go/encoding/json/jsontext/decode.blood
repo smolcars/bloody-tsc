@@ -150,6 +150,8 @@ pub fn DecoderStatePtr.ReadValue(d: go.encoding.json.jsontext.DecoderStatePtr, f
 // This method is used for error reporting at the semantic layer.
 @overflow(wrap)
 pub fn DecodeBufferPtr.PreviousTokenOrValue(d: go.encoding.json.jsontext.DecodeBufferPtr) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
     let b = d.previousBuffer()
     // If peek was called, then the previous token or buffer is invalidated.
     if d.peekPos() > 0 || (b.len() > 0 && b.at(0) == 35) {
@@ -161,7 +163,7 @@ pub fn DecodeBufferPtr.PreviousTokenOrValue(d: go.encoding.json.jsontext.DecodeB
         b = d.r#buf().sub(0, d.prevEnd())
         // entirety of the previous buffer
         {
-            let t1_ = rt.slice_of<rt.Str>([lit.s_null, lit.s_false, lit.s_true, lit.s_x7b, lit.s_x7d, lit.s_x5b, lit.s_x5d])
+            let t1_ = rt.slice_at<rt.Str>(frame_.at, [lit.s_null, lit.s_false, lit.s_true, lit.s_x7b, lit.s_x7d, lit.s_x5b, lit.s_x5d])
             let t2_: i64 = 0
             while t2_ < t1_.len() {
                 let tok = t1_.at(t2_)
@@ -477,6 +479,8 @@ pub fn DecoderStatePtr.consumeNumber(d: go.encoding.json.jsontext.DecoderStatePt
 // It returns the new position in d.buf immediately after the object.
 @overflow(wrap)
 pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePtr, flags: rt.Ptr<u64>, pos: i64, depth: i64) -> (i64, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let pos = pos
     let depth = depth
     let newPos: i64 = 0i64
@@ -529,7 +533,7 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
                 }
             }
         }
-        let flags2 = rt.Ptr.new<u64>(0u64)
+        let flags2 = rt.Ptr.at<u64>(frame_.at, 0u64)
         {
             n = go.encoding.json.internal.jsonwire.ConsumeSimpleString(d.r#buf().from(pos))
             if n == 0 {
@@ -783,6 +787,8 @@ pub fn DecoderStatePtr.fetch(d: go.encoding.json.jsontext.DecoderStatePtr) -> rt
 // Go: decode.go:417
 @overflow(wrap)
 pub fn DecoderStatePtr.SkipValue(d: go.encoding.json.jsontext.DecoderStatePtr) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     match d.PeekKind() {
         123 | 91 => {
             // For JSON objects and arrays, keep skipping all tokens
@@ -803,7 +809,7 @@ pub fn DecoderStatePtr.SkipValue(d: go.encoding.json.jsontext.DecoderStatePtr) -
         _ => {
             // Trying to skip a value when the next token is a '}' or ']'
             // will result in an error being returned here.
-            let flags = rt.Ptr.new<u64>(0u64)
+            let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
             {
                 let (_, err) = d.ReadValue(flags)
                 if !err.is_nil() {
@@ -893,6 +899,8 @@ pub fn DecoderStatePtr.PeekKind(d: go.encoding.json.jsontext.DecoderStatePtr) ->
 // Go: decode.go:472
 @overflow(wrap)
 pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -> (go.encoding.json.jsontext.Token, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // Determine the next kind.
     let err: rt.Iface = rt.Iface {}
     let next: u8 = 0u8
@@ -1032,7 +1040,7 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             return (go.encoding.json.jsontext.True.get_(), rt.Iface {})
         }
         34 => {
-            let flags = rt.Ptr.new<u64>(0u64)
+            let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
             // TODO: Preserve this in Token?
             {
                 n = go.encoding.json.internal.jsonwire.ConsumeSimpleString(d.r#buf().from(pos))
@@ -1260,7 +1268,9 @@ pub fn DecodeBufferPtr.unreadBuffer(d: go.encoding.json.jsontext.DecodeBufferPtr
 // It returns [io.EOF] if there are no more values.
 @overflow(wrap)
 pub fn DecoderPtr.ReadValue(d: go.encoding.json.jsontext.DecoderPtr) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
-    let flags = rt.Ptr.new<u64>(0u64)
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
     return (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).ReadValue(flags)
 }
 
@@ -1300,9 +1310,11 @@ pub fn DecoderPtr.ReadToken(d: go.encoding.json.jsontext.DecoderPtr) -> (go.enco
 // Go: decode.go:149
 @overflow(wrap)
 pub fn DecoderStatePtr.reset(d: go.encoding.json.jsontext.DecoderStatePtr, b: rt.Slice<u8>, r: rt.Iface, opts: rt.Slice<rt.Iface>) needs { rt.Go } {
+    let frame_ = rt.frame(11)
+    defer { rt.unframe(frame_) }
     (go.encoding.json.jsontext.StatePtr { h: d.h + 0 }).reset()
     d.set_decodeBuffer(go.encoding.json.jsontext.DecodeBuffer { r#buf: b, rd: r })
-    let opts2 = go.encoding.json.internal.jsonopts.StructPtr.new_(go.encoding.json.internal.jsonopts.Struct {})
+    let opts2 = { let t1_ = go.encoding.json.internal.jsonopts.StructPtr { h: frame_.at }; t1_.set_(go.encoding.json.internal.jsonopts.Struct {}); t1_ }
     // avoid mutating d.Struct in case it is part of opts
     opts2.Join(opts)
     d.set_Struct(opts2.get_())
@@ -1375,6 +1387,8 @@ pub fn DecoderStatePtr.checkEOF(d: go.encoding.json.jsontext.DecoderStatePtr, po
 // If last, it verifies that the stream cleanly terminates with [io.EOF].
 @overflow(wrap)
 pub fn DecoderStatePtr.CheckNextValue(d: go.encoding.json.jsontext.DecoderStatePtr, last: bool) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let _ = d.PeekKind()
     // populates d.peekPos and d.peekErr
     let pos = d.peekPos()
@@ -1386,7 +1400,7 @@ pub fn DecoderStatePtr.CheckNextValue(d: go.encoding.json.jsontext.DecoderStateP
     if !err.is_nil() {
         return err
     }
-    let flags = rt.Ptr.new<u64>(0u64)
+    let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
     {
         let (pos, err) = d.consumeValue(flags, pos, d.Tokens().Depth())
         if !err.is_nil() {

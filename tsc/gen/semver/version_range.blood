@@ -55,18 +55,20 @@ pub fn testAlternative(alternative: rt.Slice<semver.VersionComparator>, version:
 // Go: version_range.go:125
 @overflow(wrap)
 pub fn testComparator(comparator: semver.VersionComparator, version: semver.VersionPtr) -> bool needs { rt.Go } {
-    let comparator = semver.VersionComparatorPtr.new_(comparator)
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
+    let comparator = { let t1_ = semver.VersionComparatorPtr { h: frame_.at }; t1_.set_(comparator); t1_ }
     let cmp = version.Compare(semver.VersionPtr { h: comparator.h + 1 })
-    let t1_ = comparator.operator()
-    if rt.Str.eq(t1_, lit.s_x3c) {
+    let t2_ = comparator.operator()
+    if rt.Str.eq(t2_, lit.s_x3c) {
         return cmp < 0
-    } else if rt.Str.eq(t1_, lit.s_x3c3d) {
+    } else if rt.Str.eq(t2_, lit.s_x3c3d) {
         return cmp <= 0
-    } else if rt.Str.eq(t1_, lit.s_x3d) {
+    } else if rt.Str.eq(t2_, lit.s_x3d) {
         return cmp == 0
-    } else if rt.Str.eq(t1_, lit.s_x3e3d) {
+    } else if rt.Str.eq(t2_, lit.s_x3e3d) {
         return cmp >= 0
-    } else if rt.Str.eq(t1_, lit.s_x3e) {
+    } else if rt.Str.eq(t2_, lit.s_x3e) {
         return cmp > 0
     } else {
         rt.panic(lit.s_Unexpected_operator__.concat(comparator.operator()))
@@ -137,6 +139,8 @@ pub fn parseAlternatives(text: rt.Str) -> (rt.Slice<rt.Slice<semver.VersionCompa
 // Go: version_range.go:188
 @overflow(wrap)
 pub fn parseHyphen(left: rt.Str, right: rt.Str) -> (rt.Slice<semver.VersionComparator>, bool) needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let (leftResult, leftOk) = semver.parsePartial(left)
     if !leftOk {
         return (rt.Slice<semver.VersionComparator> {}, false)
@@ -152,7 +156,7 @@ pub fn parseHyphen(left: rt.Str, right: rt.Str) -> (rt.Slice<semver.VersionCompa
     }
     if !semver.isWildcard(rightResult.majorStr) {
         let operator: rt.Str = rt.Str {}
-        let operand = semver.VersionPtr.new_(rightResult.version)
+        let operand = { let t1_ = semver.VersionPtr { h: frame_.at }; t1_.set_(rightResult.version); t1_ }
         if semver.isWildcard(rightResult.minorStr) {
             // `...-MAJOR.*.*` gives us `... <(MAJOR+1).0.0`
             operand.set_(operand.incrementMajor())
@@ -173,17 +177,19 @@ pub fn parseHyphen(left: rt.Str, right: rt.Str) -> (rt.Slice<semver.VersionCompa
 // Go: version_range.go:321
 @overflow(wrap)
 pub fn parseComparator(op: rt.Str, text: rt.Str) -> (rt.Slice<semver.VersionComparator>, bool) needs { rt.Go } {
+    let frame_ = rt.frame(21)
+    defer { rt.unframe(frame_) }
     let operator = op
     let (t1_, t2_) = semver.parsePartial(text)
-    let result = semver.PartialVersionPtr.new_(t1_)
+    let result = { let t3_ = semver.PartialVersionPtr { h: frame_.at }; t3_.set_(t1_); t3_ }
     let ok = t2_
     if !ok {
         return (rt.Slice<semver.VersionComparator> {}, false)
     }
     let comparatorsResult: rt.Slice<semver.VersionComparator> = rt.Slice<semver.VersionComparator> {}
     if !semver.isWildcard(result.majorStr()) {
-        let t3_ = operator
-        if rt.Str.eq(t3_, lit.s_x7e) {
+        let t4_ = operator
+        if rt.Str.eq(t4_, lit.s_x7e) {
             let first = semver.VersionComparator { operator: lit.s_x3e3d, operand: result.version() }
             let secondVersion: semver.Version = semver.Version {}
             if semver.isWildcard(result.minorStr()) {
@@ -193,7 +199,7 @@ pub fn parseComparator(op: rt.Str, text: rt.Str) -> (rt.Slice<semver.VersionComp
             }
             let second = semver.VersionComparator { operator: lit.s_x3c, operand: secondVersion }
             comparatorsResult = rt.slice_of<semver.VersionComparator>([first, second])
-        } else if rt.Str.eq(t3_, lit.s_x5e) {
+        } else if rt.Str.eq(t4_, lit.s_x5e) {
             let first = semver.VersionComparator { operator: lit.s_x3e3d, operand: result.version() }
             let secondVersion: semver.Version = semver.Version {}
             if result.version_major() > 0 || semver.isWildcard(result.minorStr()) {
@@ -205,14 +211,14 @@ pub fn parseComparator(op: rt.Str, text: rt.Str) -> (rt.Slice<semver.VersionComp
             }
             let second = semver.VersionComparator { operator: lit.s_x3c, operand: secondVersion }
             comparatorsResult = rt.slice_of<semver.VersionComparator>([first, second])
-        } else if rt.Str.eq(t3_, lit.s_x3c) || rt.Str.eq(t3_, lit.s_x3e3d) {
+        } else if rt.Str.eq(t4_, lit.s_x3c) || rt.Str.eq(t4_, lit.s_x3e3d) {
             let version = result.version()
             if semver.isWildcard(result.minorStr()) || semver.isWildcard(result.patchStr()) {
                 version.prerelease = rt.slice_of<rt.Str>([lit.s_0])
             }
             comparatorsResult = rt.slice_of<semver.VersionComparator>([semver.VersionComparator { operator: operator, operand: version }])
-        } else if rt.Str.eq(t3_, lit.s_x3c3d) || rt.Str.eq(t3_, lit.s_x3e) {
-            let version = semver.VersionPtr.new_(result.version())
+        } else if rt.Str.eq(t4_, lit.s_x3c3d) || rt.Str.eq(t4_, lit.s_x3e) {
+            let version = { let t5_ = semver.VersionPtr { h: frame_.at + 9 }; t5_.set_(result.version()); t5_ }
             if semver.isWildcard(result.minorStr()) {
                 if rt.Str.eq(operator, lit.s_x3c3d) {
                     operator = lit.s_x3c
@@ -231,11 +237,11 @@ pub fn parseComparator(op: rt.Str, text: rt.Str) -> (rt.Slice<semver.VersionComp
                 version.set_prerelease(rt.slice_of<rt.Str>([lit.s_0]))
             }
             comparatorsResult = rt.slice_of<semver.VersionComparator>([semver.VersionComparator { operator: operator, operand: version.get_() }])
-        } else if rt.Str.eq(t3_, lit.s_x3d) || rt.Str.eq(t3_, rt.Str { v: 0 }) {
+        } else if rt.Str.eq(t4_, lit.s_x3d) || rt.Str.eq(t4_, rt.Str { v: 0 }) {
             // normalize empty string to `=`
             operator = lit.s_x3d
             if semver.isWildcard(result.minorStr()) || semver.isWildcard(result.patchStr()) {
-                let originalVersion = semver.VersionPtr.new_(result.version())
+                let originalVersion = { let t6_ = semver.VersionPtr { h: frame_.at + 15 }; t6_.set_(result.version()); t6_ }
                 let firstVersion = originalVersion.get_()
                 firstVersion.prerelease = rt.slice_of<rt.Str>([lit.s_0])
                 let secondVersion: semver.Version = semver.Version {}
@@ -338,7 +344,9 @@ pub fn isWildcard(text: rt.Str) -> bool needs { rt.Go } {
 // Go: version_range.go:62
 @overflow(wrap)
 pub fn VersionRangePtr.String(v: semver.VersionRangePtr) -> rt.Str needs { rt.Go } {
-    let sb = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let sb = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     semver.formatDisjunction(sb, v.alternatives())
     return sb.String()
 }
@@ -384,7 +392,9 @@ pub fn formatAlternative(sb: go.strings.BuilderPtr, comparators: rt.Slice<semver
 // Go: version_range.go:92
 @overflow(wrap)
 pub fn formatComparator(sb: go.strings.BuilderPtr, comparator: semver.VersionComparator) needs { rt.Go } {
-    let comparator = semver.VersionComparatorPtr.new_(comparator)
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
+    let comparator = { let t1_ = semver.VersionComparatorPtr { h: frame_.at }; t1_.set_(comparator); t1_ }
     let _ = sb.WriteString(comparator.operator())
     let _ = sb.WriteString((semver.VersionPtr { h: comparator.h + 1 }).String())
 }

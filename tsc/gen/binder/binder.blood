@@ -551,6 +551,8 @@ pub fn BinderPtr.addLateBoundAssignmentDeclarationToSymbol(b: binder.BinderPtr, 
 // unless it is a well known Symbol.
 @overflow(wrap)
 pub fn BinderPtr.getDeclarationName(b: binder.BinderPtr, node: ast.NodePtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if ast.IsExportAssignment(node) {
         return core.IfElse_Str(node.AsExportAssignment().IsExportEquals(), lit.s_export_, lit.s_default)
     }
@@ -562,7 +564,7 @@ pub fn BinderPtr.getDeclarationName(b: binder.BinderPtr, node: ast.NodePtr) -> r
                 return lit.s__global
             }
             {
-                let pattern = core.PatternPtr.new_(core.TryParsePattern(moduleName))
+                let pattern = { let t1_ = core.PatternPtr { h: frame_.at }; t1_.set_(core.TryParsePattern(moduleName)); t1_ }
                 if pattern.IsValid() && pattern.StarIndex() >= 0 {
                     {
                         let attributes = node.AsModuleDeclaration().Attributes()
@@ -643,6 +645,8 @@ pub fn BinderPtr.declareSymbol(b: binder.BinderPtr, symbolTable: ast.SymbolMapPt
 // Go: binder.go:154
 @overflow(wrap)
 pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMapPtr, parent: ast.SymbolPtr, node: ast.NodePtr, includes: u32, excludes: u32, isReplaceableByMethod: bool, isComputedName: bool) -> ast.SymbolPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     debug.Assert(isComputedName || (!ast.HasDynamicName(node)), rt.Slice<rt.Iface> {})
     let isDefaultExport = ast.HasSyntacticModifier(node, ast.ModifierFlagsDefault) || (ast.IsExportSpecifier(node) && ast.ModuleExportNameIsDefault(node.AsExportSpecifier().Name()))
     // The exported symbol for an export default function/class node is always named "default"
@@ -739,7 +743,7 @@ pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMap
                 }
                 let diag: ast.DiagnosticPtr = ast.DiagnosticPtr {}
                 if messageNeedsName {
-                    diag = b.createDiagnosticForNode(declarationName, message, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: b.getDisplayName(node).v }]))
+                    diag = b.createDiagnosticForNode(declarationName, message, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: b.getDisplayName(node).v }]))
                 } else {
                     diag = b.createDiagnosticForNode(declarationName, message, rt.Slice<rt.Iface> {})
                 }
@@ -748,7 +752,7 @@ pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMap
                     let t1_ = node.AsTypeAliasDeclaration()
                     let t2_ = t1_.Name()
                     let t3_ = t2_.Text()
-                    let _ = diag.AddRelatedInfo(b.createDiagnosticForNode(node, diagnostics.Did_you_mean_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export_type___.concat(t3_).concat(lit.s_x207d).v }])))
+                    let _ = diag.AddRelatedInfo(b.createDiagnosticForNode(node, diagnostics.Did_you_mean_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_export_type___.concat(t3_).concat(lit.s_x207d).v }])))
                 }
                 {
                     let t4_ = symbol.Declarations()
@@ -761,7 +765,7 @@ pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMap
                         }
                         let d: ast.DiagnosticPtr = ast.DiagnosticPtr {}
                         if messageNeedsName {
-                            d = b.createDiagnosticForNode(decl, message, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: b.getDisplayName(declaration).v }]))
+                            d = b.createDiagnosticForNode(decl, message, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: b.getDisplayName(declaration).v }]))
                         } else {
                             d = b.createDiagnosticForNode(decl, message, rt.Slice<rt.Iface> {})
                         }
@@ -919,6 +923,8 @@ pub fn BinderPtr.getThisClassAndSymbolTable(b: binder.BinderPtr) -> (ast.SymbolP
 // [Yield] or [Await] contexts, respectively.
 @overflow(wrap)
 pub fn BinderPtr.checkContextualIdentifier(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     // Report error only if there are no parse errors in file
     if b.file().Diagnostics().len() == 0 && (node.Flags() & ast.NodeFlagsAmbient) == 0 && (node.Flags() & ast.NodeFlagsJSDoc) == 0 && (!ast.IsIdentifierName(node)) {
         // strict mode identifiers
@@ -927,18 +933,18 @@ pub fn BinderPtr.checkContextualIdentifier(b: binder.BinderPtr, node: ast.NodePt
             return
         }
         if originalKeywordKind >= ast.KindFirstFutureReservedWord && originalKeywordKind <= ast.KindLastFutureReservedWord {
-            b.errorOnNode(node, b.getStrictModeIdentifierMessage(node), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: scanner.DeclarationNameToString(node).v }]))
+            b.errorOnNode(node, b.getStrictModeIdentifierMessage(node), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: scanner.DeclarationNameToString(node).v }]))
         } else if originalKeywordKind == ast.KindAwaitKeyword {
             if ast.IsExternalModule(b.file()) && ast.IsInTopLevelContext(node) {
                 let t1_ = scanner.DeclarationNameToString(node)
-                b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_at_the_top_level_of_a_module.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+                b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_at_the_top_level_of_a_module.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
             } else if (node.Flags() & ast.NodeFlagsAwaitContext) != 0 {
                 let t2_ = scanner.DeclarationNameToString(node)
-                b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }]))
+                b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
             }
         } else if originalKeywordKind == ast.KindYieldKeyword && (node.Flags() & ast.NodeFlagsYieldContext) != 0 {
             let t3_ = scanner.DeclarationNameToString(node)
-            b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }]))
+            b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: t3_.v }]))
         }
     }
 }
@@ -946,11 +952,13 @@ pub fn BinderPtr.checkContextualIdentifier(b: binder.BinderPtr, node: ast.NodePt
 // Go: binder.go:1346
 @overflow(wrap)
 pub fn BinderPtr.checkPrivateIdentifier(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(node.Text(), lit.s__constructor_2) {
         // Report error only if there are no parse errors in file
         if b.file().Diagnostics().len() == 0 {
             let t1_ = scanner.DeclarationNameToString(node)
-            b.errorOnNode(node, diagnostics.X_constructor_is_a_reserved_word.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            b.errorOnNode(node, diagnostics.X_constructor_is_a_reserved_word.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         }
     }
 }
@@ -1290,6 +1298,8 @@ pub fn BinderPtr.bindFunctionExpression(b: binder.BinderPtr, node: ast.NodePtr) 
 // Go: binder.go:960
 @overflow(wrap)
 pub fn BinderPtr.bindClassLikeDeclaration(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let name = node.Name()
     if (node.Flags() & ast.NodeFlagsAmbient) == 0 {
         b.checkStrictModeEvalOrArguments(node, name)
@@ -1322,7 +1332,7 @@ pub fn BinderPtr.bindClassLikeDeclaration(b: binder.BinderPtr, node: ast.NodePtr
     if !symbolExport.is_nil() {
         let t1_ = symbolExport.Declarations()
         let t2_ = ast.SymbolName(prototypeSymbol)
-        b.errorOnNode(t1_.at(0), diagnostics.Duplicate_identifier_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }]))
+        b.errorOnNode(t1_.at(0), diagnostics.Duplicate_identifier_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
     }
     ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 12 }).Set(prototypeSymbol.Name(), prototypeSymbol)
     prototypeSymbol.SetParent(symbol)
@@ -1376,6 +1386,8 @@ pub fn BinderPtr.bindEnumDeclaration(b: binder.BinderPtr, node: ast.NodePtr) nee
 // Go: binder.go:778
 @overflow(wrap)
 pub fn BinderPtr.bindModuleDeclaration(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     b.setExportContextFlag(node)
     if ast.IsAmbientModule(node) {
         if ast.HasSyntacticModifier(node, ast.ModifierFlagsExport) {
@@ -1388,14 +1400,14 @@ pub fn BinderPtr.bindModuleDeclaration(b: binder.BinderPtr, node: ast.NodePtr) n
             let symbol = b.declareSymbolAndAddToSymbolTable(node, ast.SymbolFlagsValueModule, ast.SymbolFlagsValueModuleExcludes)
             if ast.IsStringLiteral(name) {
                 let attributes = node.AsModuleDeclaration().Attributes()
-                let pattern = core.PatternPtr.new_(core.TryParsePattern(name.Text()))
+                let pattern = { let t1_ = core.PatternPtr { h: frame_.at }; t1_.set_(core.TryParsePattern(name.Text())); t1_ }
                 if !pattern.IsValid() {
                     // An invalid pattern - must have multiple wildcards.
-                    let t1_ = name.Text()
-                    b.errorOnFirstToken(name, diagnostics.Pattern_0_can_have_at_most_one_Asterisk_character.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+                    let t2_ = name.Text()
+                    b.errorOnFirstToken(name, diagnostics.Pattern_0_can_have_at_most_one_Asterisk_character.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
                 } else if pattern.StarIndex() >= 0 {
-                    let t2_ = b.file().PatternAmbientModules().push(ast.PatternAmbientModulePtr.new_(ast.PatternAmbientModule { Pattern: pattern.get_(), Symbol: symbol }))
-                    b.file().set_PatternAmbientModules(t2_)
+                    let t3_ = b.file().PatternAmbientModules().push(ast.PatternAmbientModulePtr.new_(ast.PatternAmbientModule { Pattern: pattern.get_(), Symbol: symbol }))
+                    b.file().set_PatternAmbientModules(t3_)
                 } else if !attributes.is_nil() {
                     b.errorOnNode(name, diagnostics.An_ambient_module_declaration_with_import_attributes_must_use_a_pattern_name_with_an_Asterisk_character.get(), rt.Slice<rt.Iface> {})
                 }
@@ -1647,6 +1659,8 @@ pub fn BinderPtr.bindChildren(b: binder.BinderPtr, node: ast.NodePtr) needs { rt
 // used for a container is unique.
 @overflow(wrap)
 pub fn BinderPtr.bindContainer(b: binder.BinderPtr, node: ast.NodePtr, containerFlags: i32) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // Before we recurse into a node's children, we first save the existing parent, container
     // and block-container.  Then after we pop out of processing the children, we restore
     // these saved values.
@@ -1785,7 +1799,7 @@ pub fn BinderPtr.bindContainer(b: binder.BinderPtr, node: ast.NodePtr, container
                 t2_ += 1
             }
         }
-        debug.Assert(b.seenCommonJSModuleIndicator() == (!b.file().CommonJSModuleIndicator().is_nil()), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_binder_missed_a_CommonJS_module_indicato.v }]))
+        debug.Assert(b.seenCommonJSModuleIndicator() == (!b.file().CommonJSModuleIndicator().is_nil()), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_binder_missed_a_CommonJS_module_indicato.v }]))
         if b.seenCommonJSModuleIndicator() {
             b.declareCommonJSVariable(lit.s_module)
             b.declareCommonJSVariable(lit.s_exports)
@@ -3201,8 +3215,10 @@ pub fn BinderPtr.declareModuleSymbol(b: binder.BinderPtr, node: ast.NodePtr) -> 
 // in the walk, rather than up front, to preserve symbol creation order.
 @overflow(wrap)
 pub fn BinderPtr.setCommonJSModuleIndicator(b: binder.BinderPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if b.file().CommonJSModuleIndicator().is_nil() {
-        debug.Assert(!b.file().ExternalModuleIndicator().is_nil() && { let t1_ = (ast.NodePtr { h: b.file().h + 0 }).AsNode(); b.file().ExternalModuleIndicator() != t1_ }, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_parser_missed_a_CommonJS_module_indicato.v }]))
+        debug.Assert(!b.file().ExternalModuleIndicator().is_nil() && { let t1_ = (ast.NodePtr { h: b.file().h + 0 }).AsNode(); b.file().ExternalModuleIndicator() != t1_ }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_parser_missed_a_CommonJS_module_indicato.v }]))
         return false
     }
     if !b.seenCommonJSModuleIndicator() {
@@ -3263,10 +3279,12 @@ pub fn BinderPtr.declareModuleMember(b: binder.BinderPtr, node: ast.NodePtr, sym
 // Go: binder.go:1472
 @overflow(wrap)
 pub fn BinderPtr.checkStrictModeEvalOrArguments(b: binder.BinderPtr, contextNode: ast.NodePtr, name: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !name.is_nil() && binder.isEvalOrArgumentsIdentifier(name) {
         // We check first if the name is inside class declaration or class expression; if so give explicit message
         // otherwise report generic error message.
-        b.errorOnNode(name, b.getStrictModeEvalOrArgumentsMessage(contextNode), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: name.Text().v }]))
+        b.errorOnNode(name, b.getStrictModeEvalOrArgumentsMessage(contextNode), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: name.Text().v }]))
     }
 }
 

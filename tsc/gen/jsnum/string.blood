@@ -169,6 +169,8 @@ pub fn isNumberRune(r: i32) -> bool needs { rt.Go } {
 // Go: string.go:146
 @overflow(wrap)
 pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let s = s
     let i: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
@@ -218,7 +220,7 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
         return (i.to_f64(), true)
     }
     // Using this to parse large integers.
-    let (bi, ok) = go.math.big.IntPtr.new_(go.math.big.Int {}).SetString(s, 0)
+    let (bi, ok) = ({ let t10_ = go.math.big.IntPtr { h: frame_.at }; t10_.set_(go.math.big.Int {}); t10_ }).SetString(s, 0)
     if !ok {
         return (jsnum.NaN(), true)
     }
@@ -229,6 +231,8 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
 // Go: string.go:199
 @overflow(wrap)
 pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let hasDot: bool = false
     let hasExp: bool = false
     // <a>
@@ -258,7 +262,7 @@ pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
         c = t8_
         hasExp = t9_
     }
-    let sb = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let sb = { let t10_ = go.strings.BuilderPtr { h: frame_.at }; t10_.set_(go.strings.Builder {}); t10_ }
     sb.Grow(((a.len() + b.len()) + c.len()) + 3)
     if rt.Str.eq(a, rt.Str { v: 0 }) {
         if hasDot && rt.Str.eq(b, rt.Str { v: 0 }) {
@@ -293,8 +297,8 @@ pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
         if negative {
             let _ = sb.WriteString(lit.s_x2d)
         } else {
-            let (t10_, _) = go.strings.CutPrefix(c, lit.s_x2b)
-            c = t10_
+            let (t11_, _) = go.strings.CutPrefix(c, lit.s_x2b)
+            c = t11_
         }
         c = jsnum.trimLeadingZeros(c)
         if !jsnum.isAllDigits(c) {

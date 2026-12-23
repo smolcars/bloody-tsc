@@ -69,11 +69,13 @@ pub fn sourceFileMayBeEmitted_f1(env: u32) -> rt.Slice<rt.Str> needs { rt.Go } {
 // Go: emitter.go:564
 @overflow(wrap)
 pub fn getSourceFilesToEmit(host: rt.Iface, targetSourceFiles: rt.Slice<ast.SourceFilePtr>, forceDtsEmit: bool, forceJsEmit: bool) -> rt.Slice<ast.SourceFilePtr> needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let targetSourceFiles = targetSourceFiles
     if targetSourceFiles.is_nil() {
         targetSourceFiles = gen.m_SourceFiles_2(host)
     }
-    return core.Filter_SourceFilePtr(targetSourceFiles, rt.Func { id: 3, env: { let new_env_ = rt.alloc(18); rt.store<rt.Iface>(rt.addr(new_env_), host); rt.store<bool>(rt.addr(new_env_) + 16, forceDtsEmit); rt.store<bool>(rt.addr(new_env_) + 17, forceJsEmit); new_env_ } })
+    return core.Filter_SourceFilePtr(targetSourceFiles, rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<rt.Iface>(rt.addr(new_env_), host); rt.store<bool>(rt.addr(new_env_) + 16, forceDtsEmit); rt.store<bool>(rt.addr(new_env_) + 17, forceJsEmit); new_env_ } })
 }
 
 // Go: line 568
@@ -235,17 +237,16 @@ t1_ }, true)
         t3_ = true
     }
     let (t4_, t5_) = e.runDeclarationTransformers(emitResolver, sourceFile.get(), declarationFilePath, declarationMapPath)
-    let t6_ = sourceFile
-    t6_.set(t4_)
+    sourceFile.set(t4_)
     let diags = t5_
     {
-        let t7_ = diags
-        let t8_: i64 = 0
-        while t8_ < t7_.len() {
-            let elem = t7_.at(t8_)
+        let t6_ = diags
+        let t7_: i64 = 0
+        while t7_ < t6_.len() {
+            let elem = t6_.at(t7_)
             // Add declaration transform diagnostics to emit diagnostics
             let _ = (ast.DiagnosticsCollectionPtr { h: e.h + 3 }).Add(elem)
-            t8_ += 1
+            t7_ += 1
         }
     }
     if (!e.forceEmit()) && e.emitOnly() != compiler.EmitOnlyBuilderSignature && (options.NoEmit() == core.TSTrue || gen.m_IsEmitBlocked(e.host(), declarationFilePath)) {
@@ -257,10 +258,10 @@ t1_ }, true)
         e.set_emitResult_EmitSkipped(true)
         return
     }
-    let t9_ = core.Tristate_IsTrue(options.RemoveComments())
-    let t10_ = options.GetEmitScriptTarget()
-    let t11_ = core.Tristate_IsTrue(options.InlineSourceMap())
-    let printerOptions = printer.PrinterOptions { RemoveComments: t9_, NewLine: options.NewLine(), NoEmitHelpers: true, Target: t10_, SourceMap: emitDeclarationMap, InlineSourceMap: t11_, OnlyPrintJSDocStyle: true, OmitBraceSourceMapPositions: true }
+    let t8_ = core.Tristate_IsTrue(options.RemoveComments())
+    let t9_ = options.GetEmitScriptTarget()
+    let t10_ = core.Tristate_IsTrue(options.InlineSourceMap())
+    let printerOptions = printer.PrinterOptions { RemoveComments: t8_, NewLine: options.NewLine(), NoEmitHelpers: true, Target: t9_, SourceMap: emitDeclarationMap, InlineSourceMap: t10_, OnlyPrintJSDocStyle: true, OmitBraceSourceMapPositions: true }
     // Module: 			   options.Module, // NYI
     // ModuleResolution:   options.ModuleResolution, // NYI
     // InlineSources:       options.InlineSources.IsTrue(), // ignored, per strada
@@ -293,7 +294,7 @@ pub fn EmitterPtr_emitDeclarationFile_f1(env: u32, source: rt.Iface, pos: i64) -
     if !ok {
         return (rt.Iface {}, 0i64, false)
     }
-    return (rt.Iface { t: 364, d: originalSource.h.to_u64() }, mapped.to_i64(), true)
+    return (rt.Iface { t: 367, d: originalSource.h.to_u64() }, mapped.to_i64(), true)
 }
 
 // Go: line 313
@@ -306,8 +307,8 @@ pub fn EmitterPtr_emitDeclarationFile_f2(env: u32) needs { rt.Go } {
     let sourceFile = rt.load<rt.Ptr<ast.SourceFilePtr>>(rt.addr(env) + 24)
     let printer_ = rt.load<printer.PrinterPtr>(rt.addr(env) + 28)
     let declarationMapOptions = rt.load<core.CompilerOptionsPtr>(rt.addr(env) + 32)
-    let t12_ = compiler.shouldEmitSourceMaps(declarationMapOptions, sourceFile.get())
-    e.printSourceFile(emitContext, declarationFilePath, declarationMapPath, sourceFile.get(), printer_, declarationMapOptions, t12_)
+    let t11_ = compiler.shouldEmitSourceMaps(declarationMapOptions, sourceFile.get())
+    e.printSourceFile(emitContext, declarationFilePath, declarationMapPath, sourceFile.get(), printer_, declarationMapOptions, t11_)
 }
 
 // Go: emitter.go:95
@@ -347,6 +348,8 @@ pub fn newDeclarationMapSource(sourceFile: ast.SourceFilePtr) -> compiler.Declar
 // Go: emitter.go:337
 @overflow(wrap)
 pub fn EmitterPtr.printSourceFile(e: compiler.EmitterPtr, emitContext: printer.EmitContextPtr, jsFilePath: rt.Str, sourceMapFilePath: rt.Str, sourceFile: ast.SourceFilePtr, printer_: printer.PrinterPtr, mapOptions: core.CompilerOptionsPtr, shouldEmitSourceMaps: bool) needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     // !!! sourceMapGenerator
     let options = gen.m_Options_5(e.host())
     let sourceMapGenerator: sourcemap.GeneratorPtr = sourcemap.GeneratorPtr {}
@@ -379,7 +382,7 @@ pub fn EmitterPtr.printSourceFile(e: compiler.EmitterPtr, emitContext: printer.E
             let err = e.writeText(sourceMapFilePath, sourceMap, compiler.WriteFileDataPtr.new_(compiler.WriteFileData { SourceFile: e.sourceFile() }))
             if !err.is_nil() {
                 let t5_ = gen.m_Error(err)
-                let t6_ = ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: jsFilePath.v }, rt.Iface { t: 9, k: 1, d: t5_.v }]))
+                let t6_ = ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: jsFilePath.v }, rt.Iface { t: 9, k: 1, d: t5_.v }]))
                 let _ = (ast.DiagnosticsCollectionPtr { h: e.h + 3 }).Add(t6_)
             } else {
                 e.set_emitResult_EmittedFiles(e.emitResult_EmittedFiles().push(sourceMapFilePath))
@@ -398,7 +401,7 @@ pub fn EmitterPtr.printSourceFile(e: compiler.EmitterPtr, emitContext: printer.E
     let skippedDtsWrite = data.SkippedDtsWrite()
     if !err.is_nil() {
         let t7_ = gen.m_Error(err)
-        let t8_ = ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: jsFilePath.v }, rt.Iface { t: 9, k: 1, d: t7_.v }]))
+        let t8_ = ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 42, k: 1, d: jsFilePath.v }, rt.Iface { t: 9, k: 1, d: t7_.v }]))
         let _ = (ast.DiagnosticsCollectionPtr { h: e.h + 3 }).Add(t8_)
     } else if !skippedDtsWrite {
         e.set_emitResult_EmittedFiles(e.emitResult_EmittedFiles().push(jsFilePath))
@@ -480,7 +483,7 @@ pub fn EmitterPtr.getMapRootDirectory(e: compiler.EmitterPtr, mapRoot: rt.Str, s
 pub fn EmitterPtr.getDeclarationTransformers(e: compiler.EmitterPtr, emitResolver: rt.Iface, sourceFile: ast.SourceFilePtr, declarationFilePath: rt.Str) -> rt.Slice<rt.Iface> needs { rt.Go } {
     let forceDtsEmit = e.emitOnly() == compiler.EmitOnlyBuilderSignature || (e.forceEmit() && e.emitOnly() == compiler.EmitOnlyDts)
     let t1_ = gen.m_Options_5(e.host())
-    return rt.slice_of<rt.Iface>([rt.Iface { t: 367, d: transformers.declarations.NewDeclarationTransformer(e.host(), emitResolver, t1_, declarationFilePath).h.to_u64() }, rt.Iface { t: 368, d: transformers.declarations.NewSupplementalReferencesTransformer(e.host(), sourceFile, declarationFilePath, forceDtsEmit).h.to_u64() }])
+    return rt.slice_of<rt.Iface>([rt.Iface { t: 370, d: transformers.declarations.NewDeclarationTransformer(e.host(), emitResolver, t1_, declarationFilePath).h.to_u64() }, rt.Iface { t: 371, d: transformers.declarations.NewSupplementalReferencesTransformer(e.host(), sourceFile, declarationFilePath, forceDtsEmit).h.to_u64() }])
 }
 
 // Go: emitter.go:85

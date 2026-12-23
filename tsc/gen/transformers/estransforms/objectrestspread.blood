@@ -11,6 +11,8 @@ pub fn newObjectRestSpreadTransformer(opts: transformers.TransformOptionsPtr) ->
 // Go: objectrestspread.go:20
 @overflow(wrap)
 pub fn ObjectRestSpreadTransformerPtr.visit(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if (node.SubtreeFacts() & ast.SubtreeContainsESObjectRestOrSpread) == 0 && ch.parametersWithPrecedingObjectRestOrSpread().is_nil() {
         return node
     }
@@ -18,7 +20,7 @@ pub fn ObjectRestSpreadTransformerPtr.visit(ch: transformers.estransforms.Object
     // then reset to false for children (the default). Specific cases below override as needed.
     let expressionResultIsUnused = ch.expressionResultIsUnused()
     ch.set_expressionResultIsUnused(false)
-    let t1_ = { let new_env_ = rt.alloc(5); rt.store<transformers.estransforms.ObjectRestSpreadTransformerPtr>(rt.addr(new_env_), ch); rt.store<bool>(rt.addr(new_env_) + 4, expressionResultIsUnused); new_env_ }
+    let t1_ = { let new_env_ = frame_.at; rt.store<transformers.estransforms.ObjectRestSpreadTransformerPtr>(rt.addr(new_env_), ch); rt.store<bool>(rt.addr(new_env_) + 4, expressionResultIsUnused); new_env_ }
     defer { ObjectRestSpreadTransformerPtr_visit_f1(t1_) }
     match node.Kind() {
         ast.KindSourceFile => {
@@ -391,7 +393,7 @@ pub fn ObjectRestSpreadTransformerPtr.visitFunctionExpression(ch: transformers.e
 
 // Go: objectrestspread.go:125
 @overflow(wrap)
-pub fn ObjectRestSpreadTransformerPtr.enterParameterListContext(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, node: ast.NodePtr) -> rt.Map<ast.NodePtr, anon.S152> needs { rt.Go } {
+pub fn ObjectRestSpreadTransformerPtr.enterParameterListContext(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, node: ast.NodePtr) -> rt.Map<ast.NodePtr, anon.S158> needs { rt.Go } {
     let old = ch.parametersWithPrecedingObjectRestOrSpread()
     ch.set_parametersWithPrecedingObjectRestOrSpread(ch.collectParametersWithPrecedingObjectRestOrSpread(node))
     return old
@@ -399,7 +401,7 @@ pub fn ObjectRestSpreadTransformerPtr.enterParameterListContext(ch: transformers
 
 // Go: objectrestspread.go:131
 @overflow(wrap)
-pub fn ObjectRestSpreadTransformerPtr.exitParameterListContext(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, r#scope: rt.Map<ast.NodePtr, anon.S152>) needs { rt.Go } {
+pub fn ObjectRestSpreadTransformerPtr.exitParameterListContext(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, r#scope: rt.Map<ast.NodePtr, anon.S158>) needs { rt.Go } {
     ch.set_parametersWithPrecedingObjectRestOrSpread(r#scope)
 }
 
@@ -457,6 +459,8 @@ pub fn ObjectRestSpreadTransformerPtr.transformFunctionBody(ch: transformers.est
 // Go: objectrestspread.go:288
 @overflow(wrap)
 pub fn ObjectRestSpreadTransformerPtr.collectObjectRestAssignments(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, node: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let containsPrecedingObjectRestOrSpread = false
     let results: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
     {
@@ -473,7 +477,7 @@ pub fn ObjectRestSpreadTransformerPtr.collectObjectRestAssignments(ch: transform
                         let declarations = transformers.FlattenDestructuringBinding(transformers.TransformerPtr { h: ch.h + 0 }, parameter, (transformers.TransformerPtr { h: ch.h + 0 }).Factory().NewGeneratedNameForNode(parameter), transformers.FlattenLevelAll, false, false)
                         if !declarations.is_nil() {
                             let declarationList = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: ch.h + 0 }).Factory().h + 0 }).NewVariableDeclarationList((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: ch.h + 0 }).Factory().h + 0 }).NewNodeList(rt.Slice.make<ast.NodePtr>(0, 0)), ast.NodeFlagsNone)
-                            let decls = rt.slice_of<ast.NodePtr>([declarations])
+                            let decls = rt.slice_at<ast.NodePtr>(frame_.at, [declarations])
                             if declarations.Kind() == ast.KindSyntaxList {
                                 decls = declarations.AsSyntaxList().Children()
                             }
@@ -525,7 +529,7 @@ pub fn ObjectRestSpreadTransformerPtr.collectObjectRestAssignments(ch: transform
                 let declarations = transformers.FlattenDestructuringBinding(transformers.TransformerPtr { h: ch.h + 0 }, parameter, (transformers.TransformerPtr { h: ch.h + 0 }).Factory().NewGeneratedNameForNode(parameter), transformers.FlattenLevelObjectRest, false, true)
                 if !declarations.is_nil() {
                     let declarationList = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: ch.h + 0 }).Factory().h + 0 }).NewVariableDeclarationList((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: ch.h + 0 }).Factory().h + 0 }).NewNodeList(rt.Slice.make<ast.NodePtr>(0, 0)), ast.NodeFlagsNone)
-                    let decls = rt.slice_of<ast.NodePtr>([declarations])
+                    let decls = rt.slice_at<ast.NodePtr>(frame_.at + 1, [declarations])
                     if declarations.Kind() == ast.KindSyntaxList {
                         decls = declarations.AsSyntaxList().Children()
                     }
@@ -546,17 +550,17 @@ pub fn ObjectRestSpreadTransformerPtr.collectObjectRestAssignments(ch: transform
 
 // Go: objectrestspread.go:111
 @overflow(wrap)
-pub fn ObjectRestSpreadTransformerPtr.collectParametersWithPrecedingObjectRestOrSpread(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, node: ast.NodePtr) -> rt.Map<ast.NodePtr, anon.S152> needs { rt.Go } {
-    let result: rt.Map<ast.NodePtr, anon.S152> = rt.Map<ast.NodePtr, anon.S152> {}
+pub fn ObjectRestSpreadTransformerPtr.collectParametersWithPrecedingObjectRestOrSpread(ch: transformers.estransforms.ObjectRestSpreadTransformerPtr, node: ast.NodePtr) -> rt.Map<ast.NodePtr, anon.S158> needs { rt.Go } {
+    let result: rt.Map<ast.NodePtr, anon.S158> = rt.Map<ast.NodePtr, anon.S158> {}
     {
         let t1_ = node.Parameters()
         let t2_: i64 = 0
         while t2_ < t1_.len() {
             let parameter = t1_.at(t2_)
             if !result.is_nil() {
-                result.set(parameter, anon.S152 {})
+                result.set(parameter, anon.S158 {})
             } else if (parameter.SubtreeFacts() & ast.SubtreeContainsObjectRestOrSpread) != 0 {
-                result = rt.Map.make<ast.NodePtr, anon.S152>(0)
+                result = rt.Map.make<ast.NodePtr, anon.S158>(0)
             }
             t2_ += 1
         }

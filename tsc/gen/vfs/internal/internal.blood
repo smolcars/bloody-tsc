@@ -47,18 +47,20 @@ pub fn RootLength(p: rt.Str) -> i64 needs { rt.Go } {
 // Go: internal.go:69
 @overflow(wrap)
 pub fn CommonPtr.GetAccessibleEntries(vfs_: vfs.internal.CommonPtr, path: rt.Str) -> vfs.Entries needs { rt.Go } {
-    let result = vfs.EntriesPtr.new_(vfs.Entries {})
-    result.set_Symlinks({ let t1_ = rt.Map.make<rt.Str, anon.S152>(0)
-t1_ })
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
+    let result = { let t1_ = vfs.EntriesPtr { h: frame_.at }; t1_.set_(vfs.Entries {}); t1_ }
+    result.set_Symlinks({ let t2_ = rt.Map.make<rt.Str, anon.S158>(0)
+t2_ })
     let addToResult = rt.Func { id: 1, env: result.h }
     {
-        let t2_ = vfs_.getEntries(path)
-        let t3_: i64 = 0
-        while t3_ < t2_.len() {
-            let entry = t2_.at(t3_)
+        let t3_ = vfs_.getEntries(path)
+        let t4_: i64 = 0
+        while t4_ < t3_.len() {
+            let entry = t3_.at(t4_)
             let entryType = gen.m_Type(entry)
             if gen.call_Str_FileMode_bool__bool(addToResult, gen.m_Name_3(entry), entryType, false) {
-                t3_ += 1
+                t4_ += 1
                 continue
             }
             if (entryType & go.io.fs.ModeSymlink) != 0 {
@@ -69,15 +71,15 @@ t1_ })
                         let _ = gen.call_Str_FileMode_bool__bool(addToResult, gen.m_Name_3(entry), gen.m_Mode(stat), true)
                     }
                 }
-                t3_ += 1
+                t4_ += 1
                 continue
             }
             if (entryType & go.io.fs.ModeIrregular) != 0 && !vfs_.IsReparsePoint().is_nil() {
                 // Could be a Windows junction or other reparse point.
                 // Check using the OS-specific helper.
                 let fullPath = tspath.RootedDirectoryPath_ResolveFile(path, gen.m_Name_3(entry))
-                let t4_ = tspath.RootedFilePath_AsString(fullPath)
-                if gen.call_Str__bool(vfs_.IsReparsePoint(), t4_) {
+                let t5_ = tspath.RootedFilePath_AsString(fullPath)
+                if gen.call_Str__bool(vfs_.IsReparsePoint(), t5_) {
                     {
                         let stat = vfs_.Stat(tspath.RootedFilePath_AsPath(fullPath))
                         if !stat.is_nil() {
@@ -85,10 +87,10 @@ t1_ })
                         }
                     }
                 }
-                t3_ += 1
+                t4_ += 1
                 continue
             }
-            t3_ += 1
+            t4_ += 1
         }
     }
     return result.get_()
@@ -107,7 +109,7 @@ pub fn CommonPtr_GetAccessibleEntries_f1(env: u32, name: rt.Str, mode: u32, isLi
         return false
     }
     if isLink {
-        result.Symlinks().set(name, anon.S152 {})
+        result.Symlinks().set(name, anon.S158 {})
     }
     return true
 }
@@ -178,9 +180,9 @@ pub fn decodeBytes(s: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
         bom = [s.at(0), s.at(1)]
         let t1_ = bom
         if t1_ == [255, 254] {
-            return (vfs.internal.decodeUtf16(s.from(2), rt.Iface { t: 378, k: 3, d: rt.Ptr.new<go.encoding.binary.LittleEndian_>(go.encoding.binary.LittleEndian.get_()).h.to_u64() }), true)
+            return (vfs.internal.decodeUtf16(s.from(2), rt.Iface { t: 381, k: 3, d: rt.Ptr.new<go.encoding.binary.LittleEndian_>(go.encoding.binary.LittleEndian.get_()).h.to_u64() }), true)
         } else if t1_ == [254, 255] {
-            return (vfs.internal.decodeUtf16(s.from(2), rt.Iface { t: 379, k: 3, d: rt.Ptr.new<go.encoding.binary.BigEndian_>(go.encoding.binary.BigEndian.get_()).h.to_u64() }), true)
+            return (vfs.internal.decodeUtf16(s.from(2), rt.Iface { t: 382, k: 3, d: rt.Ptr.new<go.encoding.binary.BigEndian_>(go.encoding.binary.BigEndian.get_()).h.to_u64() }), true)
         }
     }
     if s.len() >= 3 && s.at(0) == 239 && s.at(1) == 187 && s.at(2) == 191 {
@@ -192,9 +194,11 @@ pub fn decodeBytes(s: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
 // Go: internal.go:177
 @overflow(wrap)
 pub fn decodeUtf16(s: rt.Str, order: rt.Iface) -> rt.Str needs { rt.Go } {
-    let ints = rt.Ptr.new<rt.Slice<u16>>({ let t1_ = s.len() / 2; rt.Slice.make<u16>(t1_, t1_) })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let ints = rt.Ptr.at<rt.Slice<u16>>(frame_.at, { let t1_ = s.len() / 2; rt.Slice.make<u16>(t1_, t1_) })
     {
-        let err = go.encoding.binary.Read(rt.Iface { t: 106, d: go.strings.NewReader(s).h.to_u64() }, order, rt.Iface { t: 380, d: ints.h.to_u64() })
+        let err = go.encoding.binary.Read(rt.Iface { t: 106, d: go.strings.NewReader(s).h.to_u64() }, order, rt.Iface { t: 383, d: ints.h.to_u64() })
         if !err.is_nil() {
             return rt.Str { v: 0 }
         }

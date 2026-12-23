@@ -32,6 +32,8 @@ pub fn Parse(s: rt.Str) -> (go.golang_org.x.text.internal.language.Tag, rt.Iface
 
 @overflow(wrap)
 pub fn Parse_body(s: rt.Str, t_res: go.golang_org.x.text.internal.language.TagPtr, err_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
+    let frame_ = rt.frame(15)
+    defer { rt.unframe(frame_) }
     // TODO: consider supporting old-style locale key-value pairs.
     if rt.Str.eq(s, rt.Str { v: 0 }) {
         let t1_ = go.golang_org.x.text.internal.language.Und.get_()
@@ -40,7 +42,7 @@ pub fn Parse_body(s: rt.Str, t_res: go.golang_org.x.text.internal.language.TagPt
         err_res.set(t2_)
         return
     }
-    rt.catch_defer(rt.Func { id: 12, env: { let new_env_ = rt.alloc(8); rt.store<go.golang_org.x.text.internal.language.TagPtr>(rt.addr(new_env_), t_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err_res); new_env_ } })
+    rt.catch_defer(rt.Func { id: 12, env: { let new_env_ = frame_.at; rt.store<go.golang_org.x.text.internal.language.TagPtr>(rt.addr(new_env_), t_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err_res); new_env_ } })
     if s.len() <= go.golang_org.x.text.internal.language.maxAltTaglen {
         let b = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
         {
@@ -55,7 +57,7 @@ pub fn Parse_body(s: rt.Str, t_res: go.golang_org.x.text.internal.language.TagPt
                 } else if c == 95 {
                     c = 45
                 }
-                b[i.to_u64()] = c.to_u8()
+                b[rt.index(i, 11)] = c.to_u8()
                 i += t4_
             }
         }
@@ -70,12 +72,12 @@ pub fn Parse_body(s: rt.Str, t_res: go.golang_org.x.text.internal.language.TagPt
             }
         }
     }
-    let scan = go.golang_org.x.text.internal.language.ScannerPtr.new_(go.golang_org.x.text.internal.language.makeScannerString(s))
-    let (t8_, t9_) = go.golang_org.x.text.internal.language.parse(scan, s)
-    let t10_ = t8_
+    let scan = { let t8_ = go.golang_org.x.text.internal.language.ScannerPtr { h: frame_.at + 1 }; t8_.set_(go.golang_org.x.text.internal.language.makeScannerString(s)); t8_ }
+    let (t9_, t10_) = go.golang_org.x.text.internal.language.parse(scan, s)
     let t11_ = t9_
-    t_res.set_(t10_)
-    err_res.set(t11_)
+    let t12_ = t10_
+    t_res.set_(t11_)
+    err_res.set(t12_)
     return
 }
 
@@ -137,7 +139,9 @@ pub fn nextExtension(s: rt.Str, p: i64) -> i64 needs { rt.Go } {
 // b is not copied and may be modified by the scanner routines.
 @overflow(wrap)
 pub fn makeScanner(b: rt.Slice<u8>) -> go.golang_org.x.text.internal.language.Scanner needs { rt.Go } {
-    let scan = go.golang_org.x.text.internal.language.ScannerPtr.new_(go.golang_org.x.text.internal.language.Scanner { b: b })
+    let frame_ = rt.frame(14)
+    defer { rt.unframe(frame_) }
+    let scan = { let t1_ = go.golang_org.x.text.internal.language.ScannerPtr { h: frame_.at }; t1_.set_(go.golang_org.x.text.internal.language.Scanner { b: b }); t1_ }
     scan.init()
     return scan.get_()
 }
@@ -483,7 +487,9 @@ pub fn parseVariants(scan: go.golang_org.x.text.internal.language.ScannerPtr, en
 // NewValueError creates a new ValueError.
 @overflow(wrap)
 pub fn NewValueError(tag: rt.Slice<u8>) -> go.golang_org.x.text.internal.language.ValueError needs { rt.Go } {
-    let e = go.golang_org.x.text.internal.language.ValueErrorPtr.new_(go.golang_org.x.text.internal.language.ValueError {})
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let e = { let t1_ = go.golang_org.x.text.internal.language.ValueErrorPtr { h: frame_.at }; t1_.set_(go.golang_org.x.text.internal.language.ValueError {}); t1_ }
     let _ = rt.Slice.copy_from<u8>(rt.Slice<u8> { off: rt.addr(e.h), len: 8, cap: 8 }, tag)
     return e.get_()
 }
@@ -735,7 +741,9 @@ pub fn makeScannerString(s: rt.Str) -> go.golang_org.x.text.internal.language.Sc
 // Error implements the error interface.
 @overflow(wrap)
 pub fn ValueError.Error(e: go.golang_org.x.text.internal.language.ValueError) -> rt.Str needs { rt.Go } {
-    return go.fmt.Sprintf(lit.s_language__subtag__q_is_well_formed_but_u, rt.slice_of<rt.Iface>([rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(e.tag()).h.to_u64() }]))
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return go.fmt.Sprintf(lit.s_language__subtag__q_is_well_formed_but_u, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(e.tag()).h.to_u64() }]))
 }
 
 // Go: parse.go:416

@@ -4,12 +4,14 @@ namespace execute.incremental
 // Go: snapshottobuildinfo.go:17
 @overflow(wrap)
 pub fn snapshotToBuildInfo(snapshot: execute.incremental.SnapshotPtr, program: compiler.ProgramPtr, buildInfoFileName: rt.Str) -> (execute.incremental.BuildInfoPtr, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     let (contentMapperIdentities, err) = execute.incremental.ContentMapperIdentities(program.ContentMapperProject())
     if !err.is_nil() {
         return (execute.incremental.BuildInfoPtr {}, err)
     }
     let buildInfo = execute.incremental.BuildInfoPtr.new_(execute.incremental.BuildInfo { Version: core.Version(), ContentMapperIdentities: contentMapperIdentities })
-    let to = execute.incremental.ToBuildInfoPtr.new_(execute.incremental.ToBuildInfo { snapshot: snapshot, program: program, buildInfo: buildInfo, buildInfoDirectory: tspath.RootedFilePath_Directory(buildInfoFileName), caseSensitivity: program.CaseSensitivity(), fileNameToFileId: rt.Map.make<rt.Str, i64>(0), fileNamesToFileIdListId: rt.Map.make<rt.Str, i64>(0), roots: rt.Map.make<ast.SourceFilePtr, rt.Str>(0) })
+    let to = { let t1_ = execute.incremental.ToBuildInfoPtr { h: frame_.at }; t1_.set_(execute.incremental.ToBuildInfo { snapshot: snapshot, program: program, buildInfo: buildInfo, buildInfoDirectory: tspath.RootedFilePath_Directory(buildInfoFileName), caseSensitivity: program.CaseSensitivity(), fileNameToFileId: rt.Map.make<rt.Str, i64>(0), fileNamesToFileIdListId: rt.Map.make<rt.Str, i64>(0), roots: rt.Map.make<ast.SourceFilePtr, rt.Str>(0) }); t1_ }
     if snapshot.options().IsIncremental() {
         to.collectRootFiles()
         to.setFileInfoAndEmitSignatures()
@@ -84,7 +86,7 @@ pub fn ToBuildInfoPtr_setFileInfoAndEmitSignatures_f1(env: u32, file: ast.Source
             if libFile.is_nil() || libFile.Replaced() || !rt.Str.eq(execute.incremental.BuildInfoPath_AsString(t.buildInfo().FileNames().at(fileId - 1)), libFile.Name()) {
                 let t6_ = file.PathKey()
                 let t7_ = t.serializedPathKeyRelativeToBuildInfo(t6_)
-                rt.panic(go.fmt.Sprintf(lit.s_File_name_at_index__d_does_not_match_exp, rt.slice_of<rt.Iface>([rt.Iface { t: 306, d: (fileId - 1).to_u64() }, rt.Iface { t: 307, k: 1, d: t.buildInfo().FileNames().at(fileId - 1).v }, rt.Iface { t: 307, k: 1, d: t7_.v }])))
+                rt.panic(go.fmt.Sprintf(lit.s_File_name_at_index__d_does_not_match_exp, rt.slice_of<rt.Iface>([rt.Iface { t: 309, d: (fileId - 1).to_u64() }, rt.Iface { t: 310, k: 1, d: t.buildInfo().FileNames().at(fileId - 1).v }, rt.Iface { t: 310, k: 1, d: t7_.v }])))
             }
         }
     }
@@ -369,7 +371,9 @@ pub fn ToBuildInfoPtr.toBuildInfoDiagnosticsOfFile(t: execute.incremental.ToBuil
 // Go: snapshottobuildinfo.go:183
 @overflow(wrap)
 pub fn ToBuildInfoPtr.toBuildInfoDiagnosticsFromDiagnostics(t: execute.incremental.ToBuildInfoPtr, filePath: rt.Str, diagnostics_: rt.Slice<ast.DiagnosticPtr>) -> rt.Slice<execute.incremental.BuildInfoDiagnosticPtr> needs { rt.Go } {
-    return core.Map_DiagnosticPtr_BuildInfoDiagnosticPtr(diagnostics_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<rt.Str>(rt.addr(new_env_), filePath); rt.store<execute.incremental.ToBuildInfoPtr>(rt.addr(new_env_) + 8, t); new_env_ } })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return core.Map_DiagnosticPtr_BuildInfoDiagnosticPtr(diagnostics_, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), filePath); rt.store<execute.incremental.ToBuildInfoPtr>(rt.addr(new_env_) + 8, t); new_env_ } })
 }
 
 // Go: line 184
@@ -419,7 +423,7 @@ pub fn toBuildInfoRepopulateInfo(info: ast.RepopulateDiagnosticInfoPtr) -> execu
 // Go: snapshottobuildinfo.go:107
 @overflow(wrap)
 pub fn ToBuildInfoPtr.toFileIdListId(t: execute.incremental.ToBuildInfoPtr, set: collections.Set_PathKeyPtr) -> i64 needs { rt.Go } {
-    let fileIds = core.Map_PathKey_BuildInfoFileId(go.slices.Collect_PathKey(go.maps.Keys_Map_PathKey_S152_PathKey_S152(set.Keys())), rt.Func { id: 1, env: t.h })
+    let fileIds = core.Map_PathKey_BuildInfoFileId(go.slices.Collect_PathKey(go.maps.Keys_Map_PathKey_S158_PathKey_S158(set.Keys())), rt.Func { id: 1, env: t.h })
     go.slices.Sort_Slice_BuildInfoFileId_BuildInfoFileId(fileIds)
     let key = go.strings.Join(core.Map_BuildInfoFileId_Str(fileIds, rt.Func { id: 1, env: 0 }), lit.s_x2c)
     let fileIdListId = t.fileNamesToFileIdListId().get(key)
@@ -435,7 +439,9 @@ pub fn ToBuildInfoPtr.toFileIdListId(t: execute.incremental.ToBuildInfoPtr, set:
 // Go: line 110
 @overflow(wrap)
 pub fn ToBuildInfoPtr_toFileIdListId_f1(env: u32, id: i64) -> rt.Str needs { rt.Go } {
-    return go.fmt.Sprintf(lit.s__d_2, rt.slice_of<rt.Iface>([rt.Iface { t: 306, d: id.to_u64() }]))
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return go.fmt.Sprintf(lit.s__d_2, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 309, d: id.to_u64() }]))
 }
 
 // Go: snapshottobuildinfo.go:123
@@ -446,11 +452,11 @@ pub fn ToBuildInfoPtr.toRelativeToBuildInfoCompilerOptionValue(t: execute.increm
             {
                 let t1_ = v
                 match t1_.t {
-                    362 => {
+                    365 => {
                         let paths = rt.load<rt.Slice<rt.Str>>(t1_.d * 8)
                         return rt.Iface { t: 46, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_RootedFilePath_Str(paths, rt.Func { id: 6, env: t.h })).h.to_u64() }
                     }
-                    361 => {
+                    364 => {
                         let paths = rt.load<rt.Slice<rt.Str>>(t1_.d * 8)
                         return rt.Iface { t: 46, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_RootedDirectoryPath_Str(paths, rt.Func { id: 5, env: t.h })).h.to_u64() }
                     }

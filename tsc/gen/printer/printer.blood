@@ -2707,13 +2707,15 @@ pub fn PrinterPtr.emitJsxFragment(p: printer.PrinterPtr, node: ast.JsxFragmentPt
 // Go: printer.go:3023
 @overflow(wrap)
 pub fn PrinterPtr.emitPartiallyEmittedExpression(p: printer.PrinterPtr, node: ast.PartiallyEmittedExpressionPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let node = node
     // avoid reprinting parens for nested partially emitted expressions
-    let stack = core.Stack_EntryPtr.new_(core.Stack_Entry {})
+    let stack = { let t1_ = core.Stack_EntryPtr { h: frame_.at }; t1_.set_(core.Stack_Entry {}); t1_ }
     while true {
         let state = p.enterNode((ast.NodePtr { h: node.h + 0 }).AsNode())
-        let t1_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
-        let emitFlags = p.emitContext().EmitFlags(t1_)
+        let t2_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
+        let emitFlags = p.emitContext().EmitFlags(t2_)
         if (emitFlags & printer.EFNoLeadingComments) == 0 && (ast.NodePtr { h: node.h + 0 }).Pos() != node.Expression().Pos() {
             p.emitTrailingCommentsOfPosition(node.Expression().Pos(), false, false)
             // prefixSpace
@@ -2729,8 +2731,8 @@ pub fn PrinterPtr.emitPartiallyEmittedExpression(p: printer.PrinterPtr, node: as
     // unwind stack
     while stack.Len() > 0 {
         let entry = stack.Pop()
-        let t2_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
-        let emitFlags = p.emitContext().EmitFlags(t2_)
+        let t3_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
+        let emitFlags = p.emitContext().EmitFlags(t3_)
         if (emitFlags & printer.EFNoTrailingComments) == 0 && (ast.NodePtr { h: node.h + 0 }).End() != node.Expression().End() {
             p.emitLeadingCommentsOfPosition(node.Expression().End())
         }
@@ -3210,6 +3212,8 @@ pub fn getClosingBracket(format_: i64) -> rt.Str needs { rt.Go } {
 // Go: printer.go:508
 @overflow(wrap)
 pub fn PrinterPtr.getLeadingLineTerminatorCount(p: printer.PrinterPtr, parentNode: ast.NodePtr, firstChild: ast.NodePtr, format_: i64) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (format_ & printer.LFPreserveLines) != 0 || p.Options_PreserveSourceNewlines() {
         if (format_ & printer.LFPreferNewLine) != 0 {
             return 1i64
@@ -3242,7 +3246,7 @@ pub fn PrinterPtr.getLeadingLineTerminatorCount(p: printer.PrinterPtr, parentNod
         if !p.currentSourceFile().is_nil() && !parentNode.is_nil() && (!ast.PositionIsSynthesized(parentNode.Pos())) && (!ast.NodeIsSynthesized(firstChild)) && firstChild.Parent().is_nil() {
             // || getOriginalNode(firstChild.Parent) == getOriginalNode(parentNode)
             if p.Options_PreserveSourceNewlines() {
-                return p.getEffectiveLines(rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<ast.NodePtr>(rt.addr(new_env_), firstChild); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, parentNode); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 8, p); new_env_ } })
+                return p.getEffectiveLines(rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<ast.NodePtr>(rt.addr(new_env_), firstChild); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, parentNode); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 8, p); new_env_ } })
             }
             return core.IfElse_int(printer.RangeStartPositionsAreOnSameLine(parentNode.Loc(), firstChild.Loc(), p.currentSourceFile()), 0, 1)
         }
@@ -3304,6 +3308,8 @@ pub fn PrinterPtr.shouldEmitTrailingComments(p: printer.PrinterPtr, node: ast.No
 // Go: printer.go:564
 @overflow(wrap)
 pub fn PrinterPtr.getSeparatingLineTerminatorCount(p: printer.PrinterPtr, previousNode: ast.NodePtr, nextNode: ast.NodePtr, format_: i64) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (format_ & printer.LFPreserveLines) != 0 || p.Options_PreserveSourceNewlines() {
         if previousNode.is_nil() || nextNode.is_nil() {
             return 0i64
@@ -3313,7 +3319,7 @@ pub fn PrinterPtr.getSeparatingLineTerminatorCount(p: printer.PrinterPtr, previo
             return 0i64
         } else if !p.currentSourceFile().is_nil() && (!ast.NodeIsSynthesized(previousNode)) && (!ast.NodeIsSynthesized(nextNode)) {
             if p.Options_PreserveSourceNewlines() && printer.siblingNodePositionsAreComparable(p.emitContext(), previousNode, nextNode) {
-                return p.getEffectiveLines(rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<ast.NodePtr>(rt.addr(new_env_), previousNode); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, nextNode); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 8, p); new_env_ } })
+                return p.getEffectiveLines(rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<ast.NodePtr>(rt.addr(new_env_), previousNode); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, nextNode); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 8, p); new_env_ } })
             } else if (!p.Options_PreserveSourceNewlines()) && printer.originalNodesHaveSameParent(p.emitContext(), previousNode, nextNode) {
                 // If `preserveSourceNewlines` is `false` we do not intend to preserve the effective lines between the
                 // previous and next node. Instead we naively check whether nodes are on separate lines within the
@@ -3370,6 +3376,8 @@ pub fn PrinterPtr.emitToken(p: printer.PrinterPtr, token: i16, pos: i64, writeKi
 // Go: printer.go:604
 @overflow(wrap)
 pub fn PrinterPtr.getClosingLineTerminatorCount(p: printer.PrinterPtr, parentNode: ast.NodePtr, lastChild: ast.NodePtr, format_: i64, childrenTextRange: core.TextRange) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (format_ & printer.LFPreserveLines) != 0 || p.Options_PreserveSourceNewlines() {
         if (format_ & printer.LFPreferNewLine) != 0 {
             return 1i64
@@ -3380,7 +3388,7 @@ pub fn PrinterPtr.getClosingLineTerminatorCount(p: printer.PrinterPtr, parentNod
         if !p.currentSourceFile().is_nil() && !parentNode.is_nil() && (!ast.PositionIsSynthesized(parentNode.Pos())) && (!ast.NodeIsSynthesized(lastChild)) && (lastChild.Parent().is_nil() || lastChild.Parent() == parentNode) {
             if p.Options_PreserveSourceNewlines() {
                 let end = printer.greatestEnd(lastChild.End(), rt.slice_of<rt.Iface>([rt.Iface { t: 97, k: 3, d: rt.Ptr.new<core.TextRange>(childrenTextRange).h.to_u64() }]))
-                return p.getEffectiveLines(rt.Func { id: 3, env: { let new_env_ = rt.alloc(16); rt.store<i64>(rt.addr(new_env_), end); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parentNode); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 12, p); new_env_ } })
+                return p.getEffectiveLines(rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<i64>(rt.addr(new_env_), end); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parentNode); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 12, p); new_env_ } })
             }
             return core.IfElse_int(printer.rangeEndPositionsAreOnSameLine(parentNode.Loc(), lastChild.Loc(), p.currentSourceFile()), 0, 1)
         }
@@ -4319,9 +4327,11 @@ pub fn PrinterPtr.emitTemplateSpanNode(p: printer.PrinterPtr, node: ast.NodePtr)
 // Go: printer.go:449
 @overflow(wrap)
 pub fn PrinterPtr.getLinesBetweenNodes(p: printer.PrinterPtr, parent: ast.NodePtr, node1: ast.NodePtr, node2: ast.NodePtr) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let parent = parent
-    let node1 = rt.Ptr.new<ast.NodePtr>(node1)
-    let node2 = rt.Ptr.new<ast.NodePtr>(node2)
+    let node1 = rt.Ptr.at<ast.NodePtr>(frame_.at, node1)
+    let node2 = rt.Ptr.at<ast.NodePtr>(frame_.at + 1, node2)
     if p.shouldElideIndentation(parent) {
         return 0i64
     }
@@ -4334,7 +4344,7 @@ pub fn PrinterPtr.getLinesBetweenNodes(p: printer.PrinterPtr, parent: ast.NodePt
     }
     if !p.currentSourceFile().is_nil() && (!ast.NodeIsSynthesized(parent)) && (!ast.NodeIsSynthesized(node1.get())) && (!ast.NodeIsSynthesized(node2.get())) {
         if p.Options_PreserveSourceNewlines() {
-            return p.getEffectiveLines(rt.Func { id: 4, env: { let new_env_ = rt.alloc(12); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), node1); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, node2); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 8, p); new_env_ } })
+            return p.getEffectiveLines(rt.Func { id: 4, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), node1); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, node2); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 8, p); new_env_ } })
         }
         return core.IfElse_int(printer.rangeEndIsOnSameLineAsRangeStart(node1.get().Loc(), node2.get().Loc(), p.currentSourceFile()), 0, 1)
     }
@@ -4813,7 +4823,7 @@ pub fn PrinterPtr.emitDetachedComments(p: printer.PrinterPtr, textRange: core.Te
             {
                 let t1_ = scanner.GetLeadingCommentRanges((ast.NodeFactoryPtr { h: p.emitContext().Factory().h + 0 }).AsNodeFactory(), text, textRange.Pos())
                 let t2_ = rt.Ptr.new<i64>(0)
-                let t3_ = anon.S735Ptr.new_(anon.S735 {})
+                let t3_ = anon.S741Ptr.new_(anon.S741 {})
                 gen.call_Func_5(t1_, rt.Func { id: 6, env: { let new_env_ = rt.alloc(12); rt.store<rt.Str>(rt.addr(new_env_), text); rt.store<rt.Ptr<rt.Slice<ast.CommentRange>>>(rt.addr(new_env_) + 8, leadingComments); new_env_ } })
             }
         }
@@ -6635,8 +6645,10 @@ pub fn PrinterPtr.isEmptyBlock(p: printer.PrinterPtr, block: ast.NodePtr, statem
 // Go: printer.go:1108
 @overflow(wrap)
 pub fn PrinterPtr.emitTabStop(p: printer.PrinterPtr, node: ast.NodePtr, snippetElement: printer.SnippetElementPtr) needs { rt.Go } {
-    debug.Assert(node.Kind() == ast.KindEmptyStatement, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Snippet_tab_stops_can_only_be_emitted_on.v }]))
-    let t1_ = go.fmt.Sprintf(lit.s___d_2, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: snippetElement.Order().to_u64() }]))
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
+    debug.Assert(node.Kind() == ast.KindEmptyStatement, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Snippet_tab_stops_can_only_be_emitted_on.v }]))
+    let t1_ = go.fmt.Sprintf(lit.s___d_2, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 27, d: snippetElement.Order().to_u64() }]))
     gen.m_RawWrite(p.writer(), t1_)
 }
 
@@ -6664,6 +6676,8 @@ pub fn PrinterPtr.emitTripleSlashDirectives(p: printer.PrinterPtr, node: ast.Sou
 // Go: printer.go:4718
 @overflow(wrap)
 pub fn PrinterPtr.emitDirective(p: printer.PrinterPtr, kind: rt.Str, refs: rt.Slice<ast.FileReferencePtr>) needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     {
         let t1_ = refs
         let t2_: i64 = 0
@@ -6671,10 +6685,10 @@ pub fn PrinterPtr.emitDirective(p: printer.PrinterPtr, kind: rt.Str, refs: rt.Sl
             let ref = t1_.at(t2_)
             let resolutionMode: rt.Str = rt.Str {}
             if ref.ResolutionMode() != core.ResolutionModeNone {
-                resolutionMode = go.fmt.Sprintf(lit.s_resolution_mode___s__, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: core.IfElse_Str(ref.ResolutionMode() == core.ResolutionModeESM, lit.s_import, lit.s_require).v }]))
+                resolutionMode = go.fmt.Sprintf(lit.s_resolution_mode___s__, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: core.IfElse_Str(ref.ResolutionMode() == core.ResolutionModeESM, lit.s_import, lit.s_require).v }]))
             }
             let t3_ = core.IfElse_Str(ref.Preserve(), lit.s_preserve__true__, rt.Str { v: 0 })
-            p.writeComment(go.fmt.Sprintf(lit.s______reference__s___s___s_s__, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: kind.v }, rt.Iface { t: 9, k: 1, d: ref.FileName().v }, rt.Iface { t: 9, k: 1, d: resolutionMode.v }, rt.Iface { t: 9, k: 1, d: t3_.v }])))
+            p.writeComment(go.fmt.Sprintf(lit.s______reference__s___s___s_s__, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: kind.v }, rt.Iface { t: 9, k: 1, d: ref.FileName().v }, rt.Iface { t: 9, k: 1, d: resolutionMode.v }, rt.Iface { t: 9, k: 1, d: t3_.v }])))
             p.writeLine()
             t2_ += 1
         }

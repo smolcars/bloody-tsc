@@ -590,6 +590,8 @@ pub fn EmitContextPtr.endAndMergeVariableEnvironment(c: printer.EmitContextPtr, 
 // Go: emitcontext.go:240
 @overflow(wrap)
 pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt.Slice<ast.NodePtr>, declarations: rt.Slice<ast.NodePtr>) -> (rt.Slice<ast.NodePtr>, bool) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if declarations.len() == 0 {
         return (statements, false)
     }
@@ -656,15 +658,15 @@ pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt
             left = core.Splice_NodePtr(left, 0, 0, declarations.sub(0, rightStandardPrologueEnd))
             changed = true
         } else {
-            let leftPrologues = collections.Set_StrPtr.new_(collections.Set_Str {})
+            let leftPrologues = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
             {
-                let t1_ = leftStandardPrologueEnd
+                let t2_ = leftStandardPrologueEnd
                 let i: i64 = 0
-                while i < t1_ {
+                while i < t2_ {
                     let leftPrologue = statements.at(i)
-                    let t2_ = leftPrologue.Expression()
-                    let t3_ = t2_.Text()
-                    leftPrologues.Add(t3_)
+                    let t3_ = leftPrologue.Expression()
+                    let t4_ = t3_.Text()
+                    leftPrologues.Add(t4_)
                     i += 1
                 }
             }
@@ -672,9 +674,9 @@ pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt
                 let i = rightStandardPrologueEnd - 1
                 while i >= 0 {
                     let rightPrologue = declarations.at(i)
-                    let t4_ = rightPrologue.Expression()
-                    let t5_ = t4_.Text()
-                    if !leftPrologues.Has(t5_) {
+                    let t5_ = rightPrologue.Expression()
+                    let t6_ = t5_.Text()
+                    if !leftPrologues.Has(t6_) {
                         left = core.Concatenate_NodePtr(rt.slice_of<ast.NodePtr>([rightPrologue]), left)
                         changed = true
                     }

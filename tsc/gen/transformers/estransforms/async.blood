@@ -265,36 +265,38 @@ pub fn AsyncTransformerPtr.visitForOfStatementInAsyncBody(tx: transformers.estra
 // Go: async.go:195
 @overflow(wrap)
 pub fn AsyncTransformerPtr.visitCatchClauseInAsyncBody(tx: transformers.estransforms.AsyncTransformerPtr, node: ast.CatchClausePtr) -> ast.NodePtr needs { rt.Go } {
-    let catchClauseNames = collections.Set_StrPtr.new_(collections.Set_Str {})
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let catchClauseNames = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     if !node.VariableDeclaration().is_nil() {
         tx.recordDeclarationName(node.VariableDeclaration(), catchClauseNames)
     }
     // names declared in a catch variable are block scoped
     let catchClauseUnshadowedNames: collections.Set_StrPtr = collections.Set_StrPtr {}
     {
-        let t1_ = catchClauseNames.Keys()
-        let t2_ = t1_.first()
-        while t2_ >= 0 {
-            let escapedName = t1_.key_at(t2_)
+        let t2_ = catchClauseNames.Keys()
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let escapedName = t2_.key_at(t3_)
             if !tx.enclosingFunctionParameterNames().is_nil() && tx.enclosingFunctionParameterNames().Has(escapedName) {
                 if catchClauseUnshadowedNames.is_nil() {
                     catchClauseUnshadowedNames = tx.enclosingFunctionParameterNames().Clone()
                 }
                 catchClauseUnshadowedNames.Delete(escapedName)
             }
-            t2_ = t1_.next(t2_)
+            t3_ = t2_.next(t3_)
         }
     }
     if !catchClauseUnshadowedNames.is_nil() {
         let savedEnclosingFunctionParameterNames = tx.enclosingFunctionParameterNames()
         tx.set_enclosingFunctionParameterNames(catchClauseUnshadowedNames)
-        let t3_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
-        let result = tx.asyncBodyVisitor().VisitEachChild(t3_)
+        let t4_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
+        let result = tx.asyncBodyVisitor().VisitEachChild(t4_)
         tx.set_enclosingFunctionParameterNames(savedEnclosingFunctionParameterNames)
         return result
     }
-    let t4_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
-    return tx.asyncBodyVisitor().VisitEachChild(t4_)
+    let t5_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
+    return tx.asyncBodyVisitor().VisitEachChild(t5_)
 }
 
 // Go: async.go:502
@@ -627,6 +629,8 @@ pub fn AsyncTransformerPtr.visitFunctionExpression(tx: transformers.estransforms
 // - The node is marked async
 @overflow(wrap)
 pub fn AsyncTransformerPtr.visitArrowFunction(tx: transformers.estransforms.AsyncTransformerPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let t2_ = false
     let t1_: u32 = 0u32
     defer { if t2_ { AsyncTransformerPtr_visitArrowFunction_f1(t1_) } }
@@ -637,7 +641,7 @@ pub fn AsyncTransformerPtr.visitArrowFunction(tx: transformers.estransforms.Asyn
     if ((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().EmitFlags(node) & printer.EFNoLexicalArguments) != 0 {
         let savedLexicalArguments = tx.lexicalArguments()
         tx.set_lexicalArguments(transformers.estransforms.LexicalArgumentsInfo {})
-        t1_ = { let new_env_ = rt.alloc(12); rt.store<transformers.estransforms.AsyncTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.estransforms.LexicalArgumentsInfo>(rt.addr(new_env_) + 4, savedLexicalArguments); new_env_ }
+        t1_ = { let new_env_ = frame_.at; rt.store<transformers.estransforms.AsyncTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.estransforms.LexicalArgumentsInfo>(rt.addr(new_env_) + 4, savedLexicalArguments); new_env_ }
         t2_ = true
     }
     let decl = node.AsArrowFunction()
@@ -740,6 +744,8 @@ pub fn AsyncTransformerPtr.visitDefault(tx: transformers.estransforms.AsyncTrans
 // Go: async.go:608
 @overflow(wrap)
 pub fn AsyncTransformerPtr.transformMethodBody(tx: transformers.estransforms.AsyncTransformerPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let savedCapturedSuperProperties = tx.capturedSuperProperties()
     let savedHasSuperElementAccess = tx.hasSuperElementAccess()
     let savedHasSuperPropertyAssignment = tx.hasSuperPropertyAssignment()
@@ -769,9 +775,9 @@ pub fn AsyncTransformerPtr.transformMethodBody(tx: transformers.estransforms.Asy
     }
     if emitSuperHelpers && tx.hasSuperElementAccess() {
         if tx.hasSuperPropertyAssignment() {
-            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(updated, rt.slice_of<printer.EmitHelperPtr>([printer.AdvancedAsyncSuperHelper.get()]))
+            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(updated, rt.slice_at<printer.EmitHelperPtr>(frame_.at, [printer.AdvancedAsyncSuperHelper.get()]))
         } else {
-            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(updated, rt.slice_of<printer.EmitHelperPtr>([printer.AsyncSuperHelper.get()]))
+            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(updated, rt.slice_at<printer.EmitHelperPtr>(frame_.at + 1, [printer.AsyncSuperHelper.get()]))
         }
     }
     tx.set_capturedSuperProperties(savedCapturedSuperProperties)
@@ -829,6 +835,8 @@ pub fn AsyncTransformerPtr.transformAsyncFunctionParameterList(tx: transformers.
 // Go: async.go:712
 @overflow(wrap)
 pub fn AsyncTransformerPtr.transformAsyncFunctionBody(tx: transformers.estransforms.AsyncTransformerPtr, node: ast.NodePtr, outerParameters: ast.NodeListPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let isArrow = node.Kind() == ast.KindArrowFunction
     let savedCapturedSuperProperties = tx.capturedSuperProperties()
     let savedHasSuperElementAccess = tx.hasSuperElementAccess()
@@ -923,9 +931,9 @@ pub fn AsyncTransformerPtr.transformAsyncFunctionBody(tx: transformers.estransfo
         block.set_Loc(node.Body().Loc())
         if emitSuperHelpers && tx.hasSuperElementAccess() {
             if tx.hasSuperPropertyAssignment() {
-                (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_of<printer.EmitHelperPtr>([printer.AdvancedAsyncSuperHelper.get()]))
+                (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_at<printer.EmitHelperPtr>(frame_.at, [printer.AdvancedAsyncSuperHelper.get()]))
             } else {
-                (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_of<printer.EmitHelperPtr>([printer.AsyncSuperHelper.get()]))
+                (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_at<printer.EmitHelperPtr>(frame_.at + 1, [printer.AsyncSuperHelper.get()]))
             }
         }
         result = block
@@ -937,7 +945,7 @@ pub fn AsyncTransformerPtr.transformAsyncFunctionBody(tx: transformers.estransfo
             if !ast.IsBlock(result) {
                 (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().SetOriginal(block.StatementList().Nodes().at(0), result)
             }
-            result = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateBlock(block.AsBlock(), (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().MergeEnvironmentList(block.StatementList(), rt.slice_of<ast.NodePtr>([tx.createCaptureArgumentsStatement()])), block.AsBlock().MultiLine())
+            result = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateBlock(block.AsBlock(), (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().MergeEnvironmentList(block.StatementList(), rt.slice_at<ast.NodePtr>(frame_.at + 2, [tx.createCaptureArgumentsStatement()])), block.AsBlock().MultiLine())
         }
     }
     tx.set_enclosingFunctionParameterNames(savedEnclosingFunctionParameterNames)

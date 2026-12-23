@@ -142,7 +142,9 @@ pub fn ObjectNameStackPtr.copyQuotedBuffer(ns: go.encoding.json.jsontext.ObjectN
 // Invariant: Must call s.names.copyQuotedBuffer beforehand.
 @overflow(wrap)
 pub fn State.appendStackPointer(s: go.encoding.json.jsontext.State, b: rt.Slice<u8>, r#where: i64) -> rt.Slice<u8> needs { rt.Go } {
-    let s = go.encoding.json.jsontext.StatePtr.new_(s)
+    let frame_ = rt.frame(9)
+    defer { rt.unframe(frame_) }
+    let s = { let t1_ = go.encoding.json.jsontext.StatePtr { h: frame_.at }; t1_.set_(s); t1_ }
     let b = b
     let objectDepth: i64 = 0i64
     {
@@ -454,7 +456,7 @@ pub fn ObjectNamespacePtr.insert(ns: go.encoding.json.jsontext.ObjectNamespacePt
     // Switch to a map if the buffer is too large for linear search.
     // This does not add the current name to the map.
     if ns.mapNames().is_nil() && (ns.length() > 64 || ns.allUnquotedNames().len() > 1024) {
-        ns.set_mapNames(rt.Map.make<rt.Str, anon.S152>(0))
+        ns.set_mapNames(rt.Map.make<rt.Str, anon.S158>(0))
         let startOffset: u64 = 0u64
         {
             let t2_ = ns.endOffsets()
@@ -462,7 +464,7 @@ pub fn ObjectNamespacePtr.insert(ns: go.encoding.json.jsontext.ObjectNamespacePt
             while t3_ < t2_.len() {
                 let endOffset = t2_.at(t3_)
                 let name = ns.allUnquotedNames().sub(startOffset.to_i64(), endOffset.to_i64())
-                ns.mapNames().set(rt.Str.from_bytes(name), anon.S152 {})
+                ns.mapNames().set(rt.Str.from_bytes(name), anon.S158 {})
                 // allocates a new string
                 startOffset = endOffset
                 t3_ += 1
@@ -494,7 +496,7 @@ pub fn ObjectNamespacePtr.insert(ns: go.encoding.json.jsontext.ObjectNamespacePt
                 return false
             }
         }
-        ns.mapNames().set(rt.Str.from_bytes(name), anon.S152 {})
+        ns.mapNames().set(rt.Str.from_bytes(name), anon.S158 {})
         // allocates a new string
     }
     ns.set_allUnquotedNames(allNames)
@@ -534,7 +536,7 @@ pub fn Ptr_objectNamespaceStack_pop(nss: rt.Ptr<rt.Slice<go.encoding.json.jsonte
 pub fn ObjectNamespacePtr.reset(ns: go.encoding.json.jsontext.ObjectNamespacePtr) needs { rt.Go } {
     ns.set_endOffsets(ns.endOffsets().sub(0, 0))
     ns.set_allUnquotedNames(ns.allUnquotedNames().sub(0, 0))
-    ns.set_mapNames(rt.Map<rt.Str, anon.S152> {})
+    ns.set_mapNames(rt.Map<rt.Str, anon.S158> {})
     if ns.endOffsets().cap() > 64 {
         ns.set_endOffsets(rt.Slice<u64> {})
         // avoid pinning arbitrarily large amounts of memory

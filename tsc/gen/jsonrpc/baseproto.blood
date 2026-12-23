@@ -19,8 +19,10 @@ pub fn NewWriter(w: rt.Iface) -> jsonrpc.WriterPtr needs { rt.Go } {
 // Write writes a message payload with Content-Length header.
 @overflow(wrap)
 pub fn WriterPtr.Write(w: jsonrpc.WriterPtr, data: rt.Slice<u8>) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     {
-        let (_, err) = go.fmt.Fprintf(rt.Iface { t: 265, d: w.w().h.to_u64() }, lit.s_Content_Length___d____, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: data.len().to_u64() }]))
+        let (_, err) = go.fmt.Fprintf(rt.Iface { t: 265, d: w.w().h.to_u64() }, lit.s_Content_Length___d____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: data.len().to_u64() }]))
         if !err.is_nil() {
             return err
         }
@@ -38,6 +40,8 @@ pub fn WriterPtr.Write(w: jsonrpc.WriterPtr, data: rt.Slice<u8>) -> rt.Iface nee
 // Read reads the next message payload.
 @overflow(wrap)
 pub fn ReaderPtr.Read(r: jsonrpc.ReaderPtr) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(16)
+    defer { rt.unframe(frame_) }
     let contentLength: i64 = 0i64
     while true {
         let (line, err) = r.r().ReadBytes(10)
@@ -45,24 +49,24 @@ pub fn ReaderPtr.Read(r: jsonrpc.ReaderPtr) -> (rt.Slice<u8>, rt.Iface) needs { 
             if go.errors.Is(err, go.io.EOF.get()) {
                 return (rt.Slice<u8> {}, go.io.EOF.get())
             }
-            return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s_jsonrpc__read_header___w, rt.slice_of<rt.Iface>([err])))
+            return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s_jsonrpc__read_header___w, rt.slice_at<rt.Iface>(frame_.at, [err])))
         }
         if go.bytes.Equal(line, lit.s_x0d0a.bytes()) {
             break
         }
         let (key, value, ok) = go.bytes.Cut(line, lit.s_x3a.bytes())
         if !ok {
-            return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s__w___q, rt.slice_of<rt.Iface>([jsonrpc.ErrInvalidHeader.get(), rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(line).h.to_u64() }])))
+            return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s__w___q, rt.slice_at<rt.Iface>(frame_.at + 2, [jsonrpc.ErrInvalidHeader.get(), rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(line).h.to_u64() }])))
         }
         if go.bytes.Equal(key, lit.s_Content_Length.bytes()) {
             let (t1_, t2_) = go.strconv.ParseInt(rt.Str.from_bytes(go.bytes.TrimSpace(value)), 10, 64)
             contentLength = t1_
             err = t2_
             if !err.is_nil() {
-                return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s__w__parse_error___w, rt.slice_of<rt.Iface>([jsonrpc.ErrInvalidContentLength.get(), err])))
+                return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s__w__parse_error___w, rt.slice_at<rt.Iface>(frame_.at + 6, [jsonrpc.ErrInvalidContentLength.get(), err])))
             }
             if contentLength < 0 {
-                return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s__w__negative_value__d, rt.slice_of<rt.Iface>([jsonrpc.ErrInvalidContentLength.get(), rt.Iface { t: 31, d: contentLength.to_u64() }])))
+                return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s__w__negative_value__d, rt.slice_at<rt.Iface>(frame_.at + 10, [jsonrpc.ErrInvalidContentLength.get(), rt.Iface { t: 31, d: contentLength.to_u64() }])))
             }
         }
     }
@@ -73,7 +77,7 @@ pub fn ReaderPtr.Read(r: jsonrpc.ReaderPtr) -> (rt.Slice<u8>, rt.Iface) needs { 
     {
         let (_, err) = go.io.ReadFull(rt.Iface { t: 211, d: r.r().h.to_u64() }, data)
         if !err.is_nil() {
-            return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s_jsonrpc__read_content___w, rt.slice_of<rt.Iface>([err])))
+            return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s_jsonrpc__read_content___w, rt.slice_at<rt.Iface>(frame_.at + 14, [err])))
         }
     }
     return (data, rt.Iface {})

@@ -496,7 +496,8 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
             if n > max {
                 max = n
             }
-            count[n.to_u64()] += 1
+            let t3_ = rt.index(n, 16)
+            count[t3_] += 1
             t2_ += 1
         }
     }
@@ -516,8 +517,8 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
         let i = min
         while i <= max {
             code = code << 1
-            nextcode[i.to_u64()] = code
-            code += count[i.to_u64()]
+            nextcode[rt.index(i, 16)] = code
+            code += count[rt.index(i, 16)]
             i += 1
         }
     }
@@ -535,7 +536,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
         h.set_linkMask((numLinks - 1).to_u32())
         // create link tables
         let link = nextcode[10] >> 1
-        h.set_links({ let t3_ = 512i64 - link; rt.Slice.make<rt.Slice<u32>>(t3_, t3_) })
+        h.set_links({ let t4_ = 512i64 - link; rt.Slice.make<rt.Slice<u32>>(t4_, t4_) })
         {
             let j = link.to_u64()
             while j < 512 {
@@ -552,16 +553,17 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
         }
     }
     {
-        let t4_ = lengths
+        let t5_ = lengths
         let i: i64 = 0
-        while i < t4_.len() {
-            let n = t4_.at(i)
+        while i < t5_.len() {
+            let n = t5_.at(i)
             if n == 0 {
                 i += 1
                 continue
             }
-            let code = nextcode[n.to_u64()]
-            nextcode[n.to_u64()] += 1
+            let code = nextcode[rt.index(n, 16)]
+            let t6_ = rt.index(n, 16)
+            nextcode[t6_] += 1
             let chunk = ((i << 4) | n).to_u32()
             let reverse = go.math.bits.Reverse16(code.to_u16()).to_i64()
             reverse = rt.shr<i64>(reverse, (16i64 - n).to_u64())
@@ -610,10 +612,10 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
         // an existing entry. Here we additionally check that
         // we filled the tables completely.
         {
-            let t5_ = h.chunks()
+            let t7_ = h.chunks()
             let i: i64 = 0
             while i < 512 {
-                let chunk = t5_[i.to_u64()]
+                let chunk = t7_[i.to_u64()]
                 if chunk == 0 {
                     // As an exception, in the degenerate
                     // single-code case, we allow odd
@@ -628,22 +630,22 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
             }
         }
         {
-            let t6_ = h.links()
-            let t7_: i64 = 0
-            while t7_ < t6_.len() {
-                let linktab = t6_.at(t7_)
+            let t8_ = h.links()
+            let t9_: i64 = 0
+            while t9_ < t8_.len() {
+                let linktab = t8_.at(t9_)
                 {
-                    let t8_ = linktab
-                    let t9_: i64 = 0
-                    while t9_ < t8_.len() {
-                        let chunk = t8_.at(t9_)
+                    let t10_ = linktab
+                    let t11_: i64 = 0
+                    while t11_ < t10_.len() {
+                        let chunk = t10_.at(t11_)
                         if chunk == 0 {
                             rt.panic(lit.s_impossible__missing_chunk)
                         }
-                        t9_ += 1
+                        t11_ += 1
                     }
                 }
-                t7_ += 1
+                t9_ += 1
             }
         }
     }

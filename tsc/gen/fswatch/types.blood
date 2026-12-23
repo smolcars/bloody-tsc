@@ -37,6 +37,9 @@ pub fn Watcher_Ptr.name(p: Watcher_Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.S
 pub fn Watcher_Ptr.factory(p: Watcher_Ptr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 32) }
 @inline(always)
 @overflow(wrap)
+pub fn Watcher_Ptr.set_factory(p: Watcher_Ptr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 32, v) }
+@inline(always)
+@overflow(wrap)
 pub fn Watcher_Ptr.dirWatches(p: Watcher_Ptr) -> rt.Map<rt.Str, fswatch.DirWatchPtr> needs { rt.Go } { rt.load<rt.Map<rt.Str, fswatch.DirWatchPtr>>(rt.addr(p.h) + 40) }
 @inline(always)
 @overflow(wrap)
@@ -86,6 +89,402 @@ pub fn FallbackWatcherPtr.primary(p: FallbackWatcherPtr) -> rt.Iface needs { rt.
 @inline(always)
 @overflow(wrap)
 pub fn FallbackWatcherPtr.secondary(p: FallbackWatcherPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 16) }
+
+// Go: windows_watch.go:50
+@repr(C)
+@derive(Copy)
+pub struct WindowsBackend {
+    watcherBase: fswatch.WatcherBase = fswatch.WatcherBase {},
+}
+/// `*WindowsBackend`
+@repr(C)
+@derive(Copy, Eq)
+pub struct WindowsBackendPtr { h: u32 = 0 }
+@inline(always)
+pub fn WindowsBackendPtr.is_nil(p: WindowsBackendPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn WindowsBackendPtr.get_(p: WindowsBackendPtr) -> fswatch.WindowsBackend needs { rt.Go } { rt.load<fswatch.WindowsBackend>(rt.addr(p.h)) }
+@inline(always)
+pub fn WindowsBackendPtr.set_(p: WindowsBackendPtr, v: fswatch.WindowsBackend) needs { rt.Go } { rt.store<fswatch.WindowsBackend>(rt.addr(p.h), v) }
+@inline(always)
+pub fn WindowsBackendPtr.new_(v: fswatch.WindowsBackend) -> WindowsBackendPtr needs { rt.Go } {
+    let p = WindowsBackendPtr { h: rt.alloc(48) }
+    p.set_(v)
+    p
+}
+
+// Go: watcher.go:666
+@repr(C)
+@derive(Copy)
+pub struct WatcherBase {
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    subscriptions: rt.Map<fswatch.DirWatchPtr, anon.S158> = rt.Map<fswatch.DirWatchPtr, anon.S158> {},
+    started: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
+    startErr: rt.Iface = rt.Iface {},
+    r#self: rt.Iface = rt.Iface {},
+}
+/// `*WatcherBase`
+@repr(C)
+@derive(Copy, Eq)
+pub struct WatcherBasePtr { h: u32 = 0 }
+@inline(always)
+pub fn WatcherBasePtr.is_nil(p: WatcherBasePtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn WatcherBasePtr.get_(p: WatcherBasePtr) -> fswatch.WatcherBase needs { rt.Go } { rt.load<fswatch.WatcherBase>(rt.addr(p.h)) }
+@inline(always)
+pub fn WatcherBasePtr.set_(p: WatcherBasePtr, v: fswatch.WatcherBase) needs { rt.Go } { rt.store<fswatch.WatcherBase>(rt.addr(p.h), v) }
+@inline(always)
+pub fn WatcherBasePtr.new_(v: fswatch.WatcherBase) -> WatcherBasePtr needs { rt.Go } {
+    let p = WatcherBasePtr { h: rt.alloc(48) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.r#self(p: WatcherBasePtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 32) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.set_self(p: WatcherBasePtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 32, v) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.subscriptions(p: WatcherBasePtr) -> rt.Map<fswatch.DirWatchPtr, anon.S158> needs { rt.Go } { rt.load<rt.Map<fswatch.DirWatchPtr, anon.S158>>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.set_subscriptions(p: WatcherBasePtr, v: rt.Map<fswatch.DirWatchPtr, anon.S158>) needs { rt.Go } { rt.store<rt.Map<fswatch.DirWatchPtr, anon.S158>>(rt.addr(p.h) + 8, v) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.started(p: WatcherBasePtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h) + 12) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.set_started(p: WatcherBasePtr, v: rt.Chan<anon.S158>) needs { rt.Go } { rt.store<rt.Chan<anon.S158>>(rt.addr(p.h) + 12, v) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.startErr(p: WatcherBasePtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn WatcherBasePtr.set_startErr(p: WatcherBasePtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 16, v) }
+
+// Go: watcher.go:823
+@repr(C)
+@derive(Copy)
+pub struct DirWatch {
+    dir: rt.Str = rt.Str {},
+    physicalDir: rt.Str = rt.Str {},
+    recursive: bool = false,
+    events: fswatch.EventList = fswatch.EventList {},
+    comparer: fswatch.PathComparer_ = fswatch.PathComparer_ {},
+    dirFold: rt.Str = rt.Str {},
+    physicalDirFold: rt.Str = rt.Str {},
+    state: rt.Iface = rt.Iface {},
+    sequence: rt.Func = rt.Func {},
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    callbacks: rt.Slice<fswatch.Callback> = rt.Slice<fswatch.Callback> {},
+    debounce: fswatch.DebouncePtr = fswatch.DebouncePtr {},
+    nextCBID: u64 = 0,
+}
+/// `*DirWatch`
+@repr(C)
+@derive(Copy, Eq)
+pub struct DirWatchPtr { h: u32 = 0 }
+@inline(always)
+pub fn DirWatchPtr.is_nil(p: DirWatchPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn DirWatchPtr.get_(p: DirWatchPtr) -> fswatch.DirWatch needs { rt.Go } { rt.load<fswatch.DirWatch>(rt.addr(p.h)) }
+@inline(always)
+pub fn DirWatchPtr.set_(p: DirWatchPtr, v: fswatch.DirWatch) needs { rt.Go } { rt.store<fswatch.DirWatch>(rt.addr(p.h), v) }
+@inline(always)
+pub fn DirWatchPtr.new_(v: fswatch.DirWatch) -> DirWatchPtr needs { rt.Go } {
+    let p = DirWatchPtr { h: rt.alloc(152) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.callbacks(p: DirWatchPtr) -> rt.Slice<fswatch.Callback> needs { rt.Go } { rt.load<rt.Slice<fswatch.Callback>>(rt.addr(p.h) + 120) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_callbacks(p: DirWatchPtr, v: rt.Slice<fswatch.Callback>) needs { rt.Go } { rt.store<rt.Slice<fswatch.Callback>>(rt.addr(p.h) + 120, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.sequence(p: DirWatchPtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 104) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_sequence(p: DirWatchPtr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 104, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.recursive(p: DirWatchPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_recursive(p: DirWatchPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.nextCBID(p: DirWatchPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 144) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_nextCBID(p: DirWatchPtr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 144, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.comparer(p: DirWatchPtr) -> fswatch.PathComparer_ needs { rt.Go } { rt.load<fswatch.PathComparer_>(rt.addr(p.h) + 64) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_comparer(p: DirWatchPtr, v: fswatch.PathComparer_) needs { rt.Go } { rt.store<fswatch.PathComparer_>(rt.addr(p.h) + 64, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.dir(p: DirWatchPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.physicalDir(p: DirWatchPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.debounce(p: DirWatchPtr) -> fswatch.DebouncePtr needs { rt.Go } { rt.load<fswatch.DebouncePtr>(rt.addr(p.h) + 136) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_debounce(p: DirWatchPtr, v: fswatch.DebouncePtr) needs { rt.Go } { rt.store<fswatch.DebouncePtr>(rt.addr(p.h) + 136, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.dirFold(p: DirWatchPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_dirFold(p: DirWatchPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 72, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_physicalDirFold(p: DirWatchPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 80, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.state(p: DirWatchPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchPtr.set_state(p: DirWatchPtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 88, v) }
+
+// Go: kqueue.go:128
+@repr(C)
+@derive(Copy)
+pub struct KqueueBackend {
+    watcherBase: fswatch.WatcherBase = fswatch.WatcherBase {},
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    kq: i64 = 0,
+    pipeFDs: [i64; 2] = [0; 2],
+    pipeWriteFD: go.sync.atomic.Int32 = go.sync.atomic.Int32 {},
+    subsByPath: rt.Map<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>> = rt.Map<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>> {},
+    fdToEntry: rt.Map<i64, fswatch.DirEntryPtr> = rt.Map<i64, fswatch.DirEntryPtr> {},
+    entriesByWatch: rt.Map<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>> = rt.Map<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>> {},
+    endedSignal: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
+    watchersTouched: rt.Map<fswatch.DirWatchPtr, anon.S158> = rt.Map<fswatch.DirWatchPtr, anon.S158> {},
+}
+/// `*KqueueBackend`
+@repr(C)
+@derive(Copy, Eq)
+pub struct KqueueBackendPtr { h: u32 = 0 }
+@inline(always)
+pub fn KqueueBackendPtr.is_nil(p: KqueueBackendPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn KqueueBackendPtr.get_(p: KqueueBackendPtr) -> fswatch.KqueueBackend needs { rt.Go } { rt.load<fswatch.KqueueBackend>(rt.addr(p.h)) }
+@inline(always)
+pub fn KqueueBackendPtr.set_(p: KqueueBackendPtr, v: fswatch.KqueueBackend) needs { rt.Go } { rt.store<fswatch.KqueueBackend>(rt.addr(p.h), v) }
+@inline(always)
+pub fn KqueueBackendPtr.new_(v: fswatch.KqueueBackend) -> KqueueBackendPtr needs { rt.Go } {
+    let p = KqueueBackendPtr { h: rt.alloc(112) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.endedSignal(p: KqueueBackendPtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h) + 100) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.kq(p: KqueueBackendPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 56) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.set_kq(p: KqueueBackendPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 56, v) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.watchersTouched(p: KqueueBackendPtr) -> rt.Map<fswatch.DirWatchPtr, anon.S158> needs { rt.Go } { rt.load<rt.Map<fswatch.DirWatchPtr, anon.S158>>(rt.addr(p.h) + 104) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.fdToEntry(p: KqueueBackendPtr) -> rt.Map<i64, fswatch.DirEntryPtr> needs { rt.Go } { rt.load<rt.Map<i64, fswatch.DirEntryPtr>>(rt.addr(p.h) + 92) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.set_fdToEntry(p: KqueueBackendPtr, v: rt.Map<i64, fswatch.DirEntryPtr>) needs { rt.Go } { rt.store<rt.Map<i64, fswatch.DirEntryPtr>>(rt.addr(p.h) + 92, v) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.entriesByWatch(p: KqueueBackendPtr) -> rt.Map<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>> needs { rt.Go } { rt.load<rt.Map<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>>>(rt.addr(p.h) + 96) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.set_entriesByWatch(p: KqueueBackendPtr, v: rt.Map<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>>) needs { rt.Go } { rt.store<rt.Map<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>>>(rt.addr(p.h) + 96, v) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.subsByPath(p: KqueueBackendPtr) -> rt.Map<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>> needs { rt.Go } { rt.load<rt.Map<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>>>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueBackendPtr.set_subsByPath(p: KqueueBackendPtr, v: rt.Map<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>>) needs { rt.Go } { rt.store<rt.Map<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>>>(rt.addr(p.h) + 88, v) }
+
+// Go: kqueue.go:120
+@repr(C)
+@derive(Copy)
+pub struct KqueueSubscription {
+    dirWatch: fswatch.DirWatchPtr = fswatch.DirWatchPtr {},
+    path: rt.Str = rt.Str {},
+    entries: rt.Map<rt.Str, fswatch.DirEntryPtr> = rt.Map<rt.Str, fswatch.DirEntryPtr> {},
+}
+/// `*KqueueSubscription`
+@repr(C)
+@derive(Copy, Eq)
+pub struct KqueueSubscriptionPtr { h: u32 = 0 }
+@inline(always)
+pub fn KqueueSubscriptionPtr.is_nil(p: KqueueSubscriptionPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn KqueueSubscriptionPtr.get_(p: KqueueSubscriptionPtr) -> fswatch.KqueueSubscription needs { rt.Go } { rt.load<fswatch.KqueueSubscription>(rt.addr(p.h)) }
+@inline(always)
+pub fn KqueueSubscriptionPtr.set_(p: KqueueSubscriptionPtr, v: fswatch.KqueueSubscription) needs { rt.Go } { rt.store<fswatch.KqueueSubscription>(rt.addr(p.h), v) }
+@inline(always)
+pub fn KqueueSubscriptionPtr.new_(v: fswatch.KqueueSubscription) -> KqueueSubscriptionPtr needs { rt.Go } {
+    let p = KqueueSubscriptionPtr { h: rt.alloc(24) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn KqueueSubscriptionPtr.entries(p: KqueueSubscriptionPtr) -> rt.Map<rt.Str, fswatch.DirEntryPtr> needs { rt.Go } { rt.load<rt.Map<rt.Str, fswatch.DirEntryPtr>>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueSubscriptionPtr.dirWatch(p: KqueueSubscriptionPtr) -> fswatch.DirWatchPtr needs { rt.Go } { rt.load<fswatch.DirWatchPtr>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn KqueueSubscriptionPtr.path(p: KqueueSubscriptionPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
+
+// Go: kqueue.go:97
+@repr(C)
+@derive(Copy)
+pub struct DirEntry {
+    path: rt.Str = rt.Str {},
+    watchPath: rt.Str = rt.Str {},
+    isDir: bool = false,
+    state: rt.Iface = rt.Iface {},
+    identity: fswatch.KqueueIdentity = fswatch.KqueueIdentity {},
+}
+/// `*DirEntry`
+@repr(C)
+@derive(Copy, Eq)
+pub struct DirEntryPtr { h: u32 = 0 }
+@inline(always)
+pub fn DirEntryPtr.is_nil(p: DirEntryPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn DirEntryPtr.get_(p: DirEntryPtr) -> fswatch.DirEntry needs { rt.Go } { rt.load<fswatch.DirEntry>(rt.addr(p.h)) }
+@inline(always)
+pub fn DirEntryPtr.set_(p: DirEntryPtr, v: fswatch.DirEntry) needs { rt.Go } { rt.store<fswatch.DirEntry>(rt.addr(p.h), v) }
+@inline(always)
+pub fn DirEntryPtr.new_(v: fswatch.DirEntry) -> DirEntryPtr needs { rt.Go } {
+    let p = DirEntryPtr { h: rt.alloc(56) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.isDir(p: DirEntryPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.set_isDir(p: DirEntryPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.path(p: DirEntryPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.state(p: DirEntryPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 24) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.set_state(p: DirEntryPtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 24, v) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.watchPath(p: DirEntryPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.identity(p: DirEntryPtr) -> fswatch.KqueueIdentity needs { rt.Go } { rt.load<fswatch.KqueueIdentity>(rt.addr(p.h) + 40) }
+@inline(always)
+@overflow(wrap)
+pub fn DirEntryPtr.set_identity(p: DirEntryPtr, v: fswatch.KqueueIdentity) needs { rt.Go } { rt.store<fswatch.KqueueIdentity>(rt.addr(p.h) + 40, v) }
+
+// Go: inotify_linux.go:99
+@repr(C)
+@derive(Copy)
+pub struct InotifyBackend {
+    watcherBase: fswatch.WatcherBase = fswatch.WatcherBase {},
+    pipeFDs: [i64; 2] = [0; 2],
+    pipeWriteFD: go.sync.atomic.Int32 = go.sync.atomic.Int32 {},
+    inotify: i64 = 0,
+    subscriptions: rt.Map<i64, rt.Slice<fswatch.InotifySubscriptionPtr>> = rt.Map<i64, rt.Slice<fswatch.InotifySubscriptionPtr>> {},
+    endedSignal: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
+    readBuf: rt.Slice<u8> = rt.Slice<u8> {},
+    watchersTouched: rt.Map<fswatch.DirWatchPtr, anon.S158> = rt.Map<fswatch.DirWatchPtr, anon.S158> {},
+}
+/// `*InotifyBackend`
+@repr(C)
+@derive(Copy, Eq)
+pub struct InotifyBackendPtr { h: u32 = 0 }
+@inline(always)
+pub fn InotifyBackendPtr.is_nil(p: InotifyBackendPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn InotifyBackendPtr.get_(p: InotifyBackendPtr) -> fswatch.InotifyBackend needs { rt.Go } { rt.load<fswatch.InotifyBackend>(rt.addr(p.h)) }
+@inline(always)
+pub fn InotifyBackendPtr.set_(p: InotifyBackendPtr, v: fswatch.InotifyBackend) needs { rt.Go } { rt.store<fswatch.InotifyBackend>(rt.addr(p.h), v) }
+@inline(always)
+pub fn InotifyBackendPtr.new_(v: fswatch.InotifyBackend) -> InotifyBackendPtr needs { rt.Go } {
+    let p = InotifyBackendPtr { h: rt.alloc(112) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn InotifyBackendPtr.endedSignal(p: InotifyBackendPtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h) + 84) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifyBackendPtr.inotify(p: InotifyBackendPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifyBackendPtr.set_inotify(p: InotifyBackendPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 72, v) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifyBackendPtr.subscriptions(p: InotifyBackendPtr) -> rt.Map<i64, rt.Slice<fswatch.InotifySubscriptionPtr>> needs { rt.Go } { rt.load<rt.Map<i64, rt.Slice<fswatch.InotifySubscriptionPtr>>>(rt.addr(p.h) + 80) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifyBackendPtr.readBuf(p: InotifyBackendPtr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifyBackendPtr.watchersTouched(p: InotifyBackendPtr) -> rt.Map<fswatch.DirWatchPtr, anon.S158> needs { rt.Go } { rt.load<rt.Map<fswatch.DirWatchPtr, anon.S158>>(rt.addr(p.h) + 104) }
+
+// Go: inotify_linux.go:91
+@repr(C)
+@derive(Copy)
+pub struct InotifySubscription {
+    path: rt.Str = rt.Str {},
+    watchPath: rt.Str = rt.Str {},
+    dirWatch: fswatch.DirWatchPtr = fswatch.DirWatchPtr {},
+    wd: i64 = 0,
+}
+/// `*InotifySubscription`
+@repr(C)
+@derive(Copy, Eq)
+pub struct InotifySubscriptionPtr { h: u32 = 0 }
+@inline(always)
+pub fn InotifySubscriptionPtr.is_nil(p: InotifySubscriptionPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn InotifySubscriptionPtr.get_(p: InotifySubscriptionPtr) -> fswatch.InotifySubscription needs { rt.Go } { rt.load<fswatch.InotifySubscription>(rt.addr(p.h)) }
+@inline(always)
+pub fn InotifySubscriptionPtr.set_(p: InotifySubscriptionPtr, v: fswatch.InotifySubscription) needs { rt.Go } { rt.store<fswatch.InotifySubscription>(rt.addr(p.h), v) }
+@inline(always)
+pub fn InotifySubscriptionPtr.new_(v: fswatch.InotifySubscription) -> InotifySubscriptionPtr needs { rt.Go } {
+    let p = InotifySubscriptionPtr { h: rt.alloc(32) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn InotifySubscriptionPtr.dirWatch(p: InotifySubscriptionPtr) -> fswatch.DirWatchPtr needs { rt.Go } { rt.load<fswatch.DirWatchPtr>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifySubscriptionPtr.path(p: InotifySubscriptionPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn InotifySubscriptionPtr.watchPath(p: InotifySubscriptionPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
 
 // Go: watcher.go:118
 @repr(C)
@@ -208,92 +607,6 @@ pub fn PreparedWatchPtr.new_(v: fswatch.PreparedWatch) -> PreparedWatchPtr needs
     p
 }
 
-// Go: watcher.go:823
-@repr(C)
-@derive(Copy)
-pub struct DirWatch {
-    dir: rt.Str = rt.Str {},
-    physicalDir: rt.Str = rt.Str {},
-    recursive: bool = false,
-    events: fswatch.EventList = fswatch.EventList {},
-    comparer: fswatch.PathComparer_ = fswatch.PathComparer_ {},
-    dirFold: rt.Str = rt.Str {},
-    physicalDirFold: rt.Str = rt.Str {},
-    state: rt.Iface = rt.Iface {},
-    sequence: rt.Func = rt.Func {},
-    mu: go.sync.Mutex = go.sync.Mutex {},
-    callbacks: rt.Slice<fswatch.Callback> = rt.Slice<fswatch.Callback> {},
-    debounce: fswatch.DebouncePtr = fswatch.DebouncePtr {},
-    nextCBID: u64 = 0,
-}
-/// `*DirWatch`
-@repr(C)
-@derive(Copy, Eq)
-pub struct DirWatchPtr { h: u32 = 0 }
-@inline(always)
-pub fn DirWatchPtr.is_nil(p: DirWatchPtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn DirWatchPtr.get_(p: DirWatchPtr) -> fswatch.DirWatch needs { rt.Go } { rt.load<fswatch.DirWatch>(rt.addr(p.h)) }
-@inline(always)
-pub fn DirWatchPtr.set_(p: DirWatchPtr, v: fswatch.DirWatch) needs { rt.Go } { rt.store<fswatch.DirWatch>(rt.addr(p.h), v) }
-@inline(always)
-pub fn DirWatchPtr.new_(v: fswatch.DirWatch) -> DirWatchPtr needs { rt.Go } {
-    let p = DirWatchPtr { h: rt.alloc(152) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.callbacks(p: DirWatchPtr) -> rt.Slice<fswatch.Callback> needs { rt.Go } { rt.load<rt.Slice<fswatch.Callback>>(rt.addr(p.h) + 120) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_callbacks(p: DirWatchPtr, v: rt.Slice<fswatch.Callback>) needs { rt.Go } { rt.store<rt.Slice<fswatch.Callback>>(rt.addr(p.h) + 120, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.sequence(p: DirWatchPtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 104) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_sequence(p: DirWatchPtr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 104, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.recursive(p: DirWatchPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 16) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_recursive(p: DirWatchPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 16, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.nextCBID(p: DirWatchPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 144) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_nextCBID(p: DirWatchPtr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 144, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.comparer(p: DirWatchPtr) -> fswatch.PathComparer_ needs { rt.Go } { rt.load<fswatch.PathComparer_>(rt.addr(p.h) + 64) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_comparer(p: DirWatchPtr, v: fswatch.PathComparer_) needs { rt.Go } { rt.store<fswatch.PathComparer_>(rt.addr(p.h) + 64, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.dir(p: DirWatchPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.physicalDir(p: DirWatchPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.debounce(p: DirWatchPtr) -> fswatch.DebouncePtr needs { rt.Go } { rt.load<fswatch.DebouncePtr>(rt.addr(p.h) + 136) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_debounce(p: DirWatchPtr, v: fswatch.DebouncePtr) needs { rt.Go } { rt.store<fswatch.DebouncePtr>(rt.addr(p.h) + 136, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.dirFold(p: DirWatchPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 72) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_dirFold(p: DirWatchPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 72, v) }
-@inline(always)
-@overflow(wrap)
-pub fn DirWatchPtr.set_physicalDirFold(p: DirWatchPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 80, v) }
-
 // Go: watcher.go:124
 @repr(C)
 @derive(Copy)
@@ -410,6 +723,9 @@ pub fn EventListPtr.new_(v: fswatch.EventList) -> EventListPtr needs { rt.Go } {
 pub fn EventListPtr.seq(p: EventListPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 32) }
 @inline(always)
 @overflow(wrap)
+pub fn EventListPtr.set_seq(p: EventListPtr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 32, v) }
+@inline(always)
+@overflow(wrap)
 pub fn EventListPtr.err(p: EventListPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
@@ -481,6 +797,27 @@ pub fn CallbackPtr.new_(v: fswatch.Callback) -> CallbackPtr needs { rt.Go } {
     p.set_(v)
     p
 }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.sinceSeq(p: CallbackPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 64) }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.terminal(p: CallbackPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.set_terminal(p: CallbackPtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 72, v) }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.delivered(p: CallbackPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.dirComparison(p: CallbackPtr) -> fswatch.ComparisonPath needs { rt.Go } { rt.load<fswatch.ComparisonPath>(rt.addr(p.h) + 96) }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.physicalComparison(p: CallbackPtr) -> fswatch.ComparisonPath needs { rt.Go } { rt.load<fswatch.ComparisonPath>(rt.addr(p.h) + 120) }
+@inline(always)
+@overflow(wrap)
+pub fn CallbackPtr.comparer(p: CallbackPtr) -> fswatch.PathComparer_ needs { rt.Go } { rt.load<fswatch.PathComparer_>(rt.addr(p.h) + 89) }
 
 // Go: pathcompare.go:14
 @repr(C)
@@ -526,6 +863,29 @@ pub fn ComparisonPathPtr.folded(p: ComparisonPathPtr) -> rt.Str needs { rt.Go } 
 @overflow(wrap)
 pub fn ComparisonPathPtr.set_folded(p: ComparisonPathPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 8, v) }
 
+// Go: pathkey.go:14
+@repr(C)
+@derive(Copy)
+pub struct PathComparer {
+    comparer: fswatch.PathComparer_ = fswatch.PathComparer_ {},
+}
+/// `*PathComparer`
+@repr(C)
+@derive(Copy, Eq)
+pub struct PathComparerPtr { h: u32 = 0 }
+@inline(always)
+pub fn PathComparerPtr.is_nil(p: PathComparerPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn PathComparerPtr.get_(p: PathComparerPtr) -> fswatch.PathComparer needs { rt.Go } { rt.load<fswatch.PathComparer>(rt.addr(p.h)) }
+@inline(always)
+pub fn PathComparerPtr.set_(p: PathComparerPtr, v: fswatch.PathComparer) needs { rt.Go } { rt.store<fswatch.PathComparer>(rt.addr(p.h), v) }
+@inline(always)
+pub fn PathComparerPtr.new_(v: fswatch.PathComparer) -> PathComparerPtr needs { rt.Go } {
+    let p = PathComparerPtr { h: rt.alloc(1) }
+    p.set_(v)
+    p
+}
+
 // Go: debounce.go:28
 @repr(C)
 @derive(Copy)
@@ -534,8 +894,8 @@ pub struct Debounce {
     callbacks: rt.Map<rt.Iface, rt.Func> = rt.Map<rt.Iface, rt.Func> {},
     lastTime: go.time.Time = go.time.Time {},
     latchMu: go.sync.Mutex = go.sync.Mutex {},
-    waitCh: rt.Chan<anon.S152> = rt.Chan<anon.S152> {},
-    triggerCh: rt.Chan<anon.S152> = rt.Chan<anon.S152> {},
+    waitCh: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
+    triggerCh: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
     notified: bool = false,
 }
 /// `*Debounce`
@@ -565,10 +925,10 @@ pub fn DebouncePtr.lastTime(p: DebouncePtr) -> go.time.Time needs { rt.Go } { rt
 pub fn DebouncePtr.set_lastTime(p: DebouncePtr, v: go.time.Time) needs { rt.Go } { rt.store<go.time.Time>(rt.addr(p.h) + 16, v) }
 @inline(always)
 @overflow(wrap)
-pub fn DebouncePtr.triggerCh(p: DebouncePtr) -> rt.Chan<anon.S152> needs { rt.Go } { rt.load<rt.Chan<anon.S152>>(rt.addr(p.h) + 52) }
+pub fn DebouncePtr.triggerCh(p: DebouncePtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h) + 52) }
 @inline(always)
 @overflow(wrap)
-pub fn DebouncePtr.set_triggerCh(p: DebouncePtr, v: rt.Chan<anon.S152>) needs { rt.Go } { rt.store<rt.Chan<anon.S152>>(rt.addr(p.h) + 52, v) }
+pub fn DebouncePtr.set_triggerCh(p: DebouncePtr, v: rt.Chan<anon.S158>) needs { rt.Go } { rt.store<rt.Chan<anon.S158>>(rt.addr(p.h) + 52, v) }
 @inline(always)
 @overflow(wrap)
 pub fn DebouncePtr.notified(p: DebouncePtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 56) }
@@ -577,10 +937,10 @@ pub fn DebouncePtr.notified(p: DebouncePtr) -> bool needs { rt.Go } { rt.load<bo
 pub fn DebouncePtr.set_notified(p: DebouncePtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 56, v) }
 @inline(always)
 @overflow(wrap)
-pub fn DebouncePtr.waitCh(p: DebouncePtr) -> rt.Chan<anon.S152> needs { rt.Go } { rt.load<rt.Chan<anon.S152>>(rt.addr(p.h) + 48) }
+pub fn DebouncePtr.waitCh(p: DebouncePtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h) + 48) }
 @inline(always)
 @overflow(wrap)
-pub fn DebouncePtr.set_waitCh(p: DebouncePtr, v: rt.Chan<anon.S152>) needs { rt.Go } { rt.store<rt.Chan<anon.S152>>(rt.addr(p.h) + 48, v) }
+pub fn DebouncePtr.set_waitCh(p: DebouncePtr, v: rt.Chan<anon.S158>) needs { rt.Go } { rt.store<rt.Chan<anon.S158>>(rt.addr(p.h) + 48, v) }
 
 // Go: event.go:32
 @repr(C)
@@ -615,10 +975,159 @@ pub fn EventEntryPtr.includedWatchRoot(p: EventEntryPtr) -> bool needs { rt.Go }
 pub fn EventEntryPtr.deletedSeq(p: EventEntryPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
+pub fn EventEntryPtr.set_deletedSeq(p: EventEntryPtr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
 pub fn EventEntryPtr.updatedSeq(p: EventEntryPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
+pub fn EventEntryPtr.set_updatedSeq(p: EventEntryPtr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 8, v) }
+@inline(always)
+@overflow(wrap)
 pub fn EventEntryPtr.createdSeq(p: EventEntryPtr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn EventEntryPtr.set_createdSeq(p: EventEntryPtr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h), v) }
+
+// Go: kqueue.go:105
+@repr(C)
+@derive(Copy)
+pub struct KqueueIdentity {
+    device: u64 = 0,
+    inode: u64 = 0,
+}
+/// `*KqueueIdentity`
+@repr(C)
+@derive(Copy, Eq)
+pub struct KqueueIdentityPtr { h: u32 = 0 }
+@inline(always)
+pub fn KqueueIdentityPtr.is_nil(p: KqueueIdentityPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn KqueueIdentityPtr.get_(p: KqueueIdentityPtr) -> fswatch.KqueueIdentity needs { rt.Go } { rt.load<fswatch.KqueueIdentity>(rt.addr(p.h)) }
+@inline(always)
+pub fn KqueueIdentityPtr.set_(p: KqueueIdentityPtr, v: fswatch.KqueueIdentity) needs { rt.Go } { rt.store<fswatch.KqueueIdentity>(rt.addr(p.h), v) }
+@inline(always)
+pub fn KqueueIdentityPtr.new_(v: fswatch.KqueueIdentity) -> KqueueIdentityPtr needs { rt.Go } {
+    let p = KqueueIdentityPtr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+pub fn KqueueIdentity.same(a: KqueueIdentity, b: KqueueIdentity) -> bool needs { rt.Go } { (a.device == b.device) && (a.inode == b.inode) }
+
+// Go: windows_watch.go:67
+@repr(C)
+@derive(Copy)
+pub struct WindowsSubscription {
+    backend: fswatch.WindowsBackendPtr = fswatch.WindowsBackendPtr {},
+    dirWatch: fswatch.DirWatchPtr = fswatch.DirWatchPtr {},
+    handle: i64 = 0,
+    state: rt.Ptr<[u64; 4]> = rt.Ptr<[u64; 4]> {},
+    r#buf: rt.Slice<u8> = rt.Slice<u8> {},
+    done: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
+    pad0_: [u8; 4] = [0; 4],
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    stopped: bool = false,
+}
+/// `*WindowsSubscription`
+@repr(C)
+@derive(Copy, Eq)
+pub struct WindowsSubscriptionPtr { h: u32 = 0 }
+@inline(always)
+pub fn WindowsSubscriptionPtr.is_nil(p: WindowsSubscriptionPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn WindowsSubscriptionPtr.get_(p: WindowsSubscriptionPtr) -> fswatch.WindowsSubscription needs { rt.Go } { rt.load<fswatch.WindowsSubscription>(rt.addr(p.h)) }
+@inline(always)
+pub fn WindowsSubscriptionPtr.set_(p: WindowsSubscriptionPtr, v: fswatch.WindowsSubscription) needs { rt.Go } { rt.store<fswatch.WindowsSubscription>(rt.addr(p.h), v) }
+@inline(always)
+pub fn WindowsSubscriptionPtr.new_(v: fswatch.WindowsSubscription) -> WindowsSubscriptionPtr needs { rt.Go } {
+    let p = WindowsSubscriptionPtr { h: rt.alloc(64) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.state(p: WindowsSubscriptionPtr) -> rt.Ptr<[u64; 4]> needs { rt.Go } { rt.load<rt.Ptr<[u64; 4]>>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.handle(p: WindowsSubscriptionPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.set_handle(p: WindowsSubscriptionPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 8, v) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.done(p: WindowsSubscriptionPtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h) + 40) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.stopped(p: WindowsSubscriptionPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 56) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.set_stopped(p: WindowsSubscriptionPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 56, v) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.dirWatch(p: WindowsSubscriptionPtr) -> fswatch.DirWatchPtr needs { rt.Go } { rt.load<fswatch.DirWatchPtr>(rt.addr(p.h) + 4) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.r#buf(p: WindowsSubscriptionPtr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 24) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.set_buf(p: WindowsSubscriptionPtr, v: rt.Slice<u8>) needs { rt.Go } { rt.store<rt.Slice<u8>>(rt.addr(p.h) + 24, v) }
+@inline(always)
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr.backend(p: WindowsSubscriptionPtr) -> fswatch.WindowsBackendPtr needs { rt.Go } { rt.load<fswatch.WindowsBackendPtr>(rt.addr(p.h)) }
+
+// Go: watcher.go:813
+@repr(C)
+@derive(Copy)
+pub struct DirWatchError {
+    err: rt.Iface = rt.Iface {},
+    dirWatch: fswatch.DirWatchPtr = fswatch.DirWatchPtr {},
+}
+/// `*DirWatchError`
+@repr(C)
+@derive(Copy, Eq)
+pub struct DirWatchErrorPtr { h: u32 = 0 }
+@inline(always)
+pub fn DirWatchErrorPtr.is_nil(p: DirWatchErrorPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn DirWatchErrorPtr.get_(p: DirWatchErrorPtr) -> fswatch.DirWatchError needs { rt.Go } { rt.load<fswatch.DirWatchError>(rt.addr(p.h)) }
+@inline(always)
+pub fn DirWatchErrorPtr.set_(p: DirWatchErrorPtr, v: fswatch.DirWatchError) needs { rt.Go } { rt.store<fswatch.DirWatchError>(rt.addr(p.h), v) }
+@inline(always)
+pub fn DirWatchErrorPtr.new_(v: fswatch.DirWatchError) -> DirWatchErrorPtr needs { rt.Go } {
+    let p = DirWatchErrorPtr { h: rt.alloc(24) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchErrorPtr.dirWatch(p: DirWatchErrorPtr) -> fswatch.DirWatchPtr needs { rt.Go } { rt.load<fswatch.DirWatchPtr>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn DirWatchErrorPtr.err(p: DirWatchErrorPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
+
+// Go: kqueue.go:537
+@repr(C)
+@derive(Copy)
+pub struct DiskSnapshot {
+    entries: rt.Slice<rt.Iface> = rt.Slice<rt.Iface> {},
+    currentDisplayPaths: rt.Map<rt.Str, anon.S158> = rt.Map<rt.Str, anon.S158> {},
+}
+/// `*DiskSnapshot`
+@repr(C)
+@derive(Copy, Eq)
+pub struct DiskSnapshotPtr { h: u32 = 0 }
+@inline(always)
+pub fn DiskSnapshotPtr.is_nil(p: DiskSnapshotPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn DiskSnapshotPtr.get_(p: DiskSnapshotPtr) -> fswatch.DiskSnapshot needs { rt.Go } { rt.load<fswatch.DiskSnapshot>(rt.addr(p.h)) }
+@inline(always)
+pub fn DiskSnapshotPtr.set_(p: DiskSnapshotPtr, v: fswatch.DiskSnapshot) needs { rt.Go } { rt.store<fswatch.DiskSnapshot>(rt.addr(p.h), v) }
+@inline(always)
+pub fn DiskSnapshotPtr.new_(v: fswatch.DiskSnapshot) -> DiskSnapshotPtr needs { rt.Go } {
+    let p = DiskSnapshotPtr { h: rt.alloc(24) }
+    p.set_(v)
+    p
+}
 impl rt.Key for DirWatchPtr {
     @inline(always) fn parts(_k: Self) -> u64 { 1 }
     @inline(always) fn part(k: Self, _i: u64) -> rt.Part { rt.Part.of_bits(k.h.to_u64()) }

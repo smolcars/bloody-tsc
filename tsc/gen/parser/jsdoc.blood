@@ -91,7 +91,9 @@ pub fn ParserPtr.parseJSDocComment(p: parser.ParserPtr, parent: ast.NodePtr, sta
 // 
 @overflow(wrap)
 pub fn ParserPtr.parseJSDocCommentWorker(p: parser.ParserPtr, start: i64, end: i64, fullStart: i64, indent: i64) -> ast.NodePtr needs { rt.Go } {
-    let indent = rt.Ptr.new<i64>(indent)
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
+    let indent = rt.Ptr.at<i64>(frame_.at, indent)
     // Initially we can parse out a tag.  We also have seen a starting asterisk.
     // This is so that /** * @type */ doesn't parse.
     let tags = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice(1).sub(0, 0)
@@ -101,11 +103,11 @@ pub fn ParserPtr.parseJSDocCommentWorker(p: parser.ParserPtr, start: i64, end: i
     let backtickCount = 0i64
     let inFencedCodeBlock = false
     let commentParts = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice(1).sub(0, 0)
-    let comments = rt.Ptr.new<rt.Slice<rt.Str>>(p.jsdocCommentsSpace())
+    let comments = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at + 1, p.jsdocCommentsSpace())
     let commentsPos = -1i64
     let linkEnd = start
-    let margin = rt.Ptr.new<i64>(-1i64)
-    let pushComment = rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), margin); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, indent); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 8, comments); new_env_ } }
+    let margin = rt.Ptr.at<i64>(frame_.at + 3, -1i64)
+    let pushComment = rt.Func { id: 2, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), margin); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, indent); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 8, comments); new_env_ } }
     let _ = p.nextTokenJSDoc()
     while p.parseOptionalJsdoc(ast.KindWhitespaceTrivia) {
     }
@@ -553,6 +555,8 @@ pub fn ParserPtr.isNextNonwhitespaceTokenEndOfFile(p: parser.ParserPtr) -> bool 
 // Go: jsdoc.go:431
 @overflow(wrap)
 pub fn ParserPtr.skipWhitespaceOrAsterisk(p: parser.ParserPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if p.token() == ast.KindWhitespaceTrivia || p.token() == ast.KindNewLineTrivia {
         if p.lookAhead(rt.Func { id: 2 }) {
             return rt.Str { v: 0 }
@@ -561,7 +565,7 @@ pub fn ParserPtr.skipWhitespaceOrAsterisk(p: parser.ParserPtr) -> rt.Str needs {
     }
     let precedingLineBreak = p.scanner().HasPrecedingLineBreak()
     let seenLineBreak = false
-    let indents = rt.Slice.make<rt.Str>(0, 4)
+    let indents = rt.Slice.make_at<rt.Str>(frame_.at, 0, 4)
     while (precedingLineBreak && p.token() == ast.KindAsteriskToken) || p.token() == ast.KindWhitespaceTrivia || p.token() == ast.KindNewLineTrivia {
         indents = indents.push(p.scanner().TokenText())
         if p.token() == ast.KindNewLineTrivia {
@@ -590,12 +594,14 @@ pub fn isJSDocLinkTag(kind: rt.Str) -> bool needs { rt.Go } {
 // Go: jsdoc.go:1337
 @overflow(wrap)
 pub fn ParserPtr.parseJSDocIdentifierName(p: parser.ParserPtr, diagnosticMessage: diagnostics.MessagePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !parser.tokenIsIdentifierOrKeyword(p.token()) {
         if !diagnosticMessage.is_nil() {
             let _ = p.parseErrorAtCurrentToken(diagnosticMessage, rt.Slice<rt.Iface> {})
         } else if parser.isReservedWord(p.token()) {
             let t1_ = p.scanner().TokenText()
-            let _ = p.parseErrorAtCurrentToken(diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let _ = p.parseErrorAtCurrentToken(diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         }
         return p.finishNode(p.newIdentifier(rt.Str { v: 0 }), p.nodePos())
     }
@@ -668,11 +674,13 @@ pub fn ParserPtr.parseParameterOrPropertyTag(p: parser.ParserPtr, start: i64, ta
 // Go: jsdoc.go:885
 @overflow(wrap)
 pub fn ParserPtr.parseReturnTag(p: parser.ParserPtr, previousTags: rt.Slice<ast.NodePtr>, start: i64, tagName: ast.NodePtr, indent: i64, indentText: rt.Str) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if core.Some_NodePtr(previousTags, rt.Func { id: 46 }) {
         let t1_ = tagName.Pos()
         let t2_ = p.scanner().TokenStart()
         let t3_ = tagName.Text()
-        let _ = p.parseErrorAt(t1_, t2_, diagnostics.X_0_tag_already_specified.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }]))
+        let _ = p.parseErrorAt(t1_, t2_, diagnostics.X_0_tag_already_specified.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t3_.v }]))
     }
     let typeExpression = p.tryParseTypeExpression()
     let t4_ = p.nodePos()
@@ -709,11 +717,13 @@ pub fn ParserPtr.parseTemplateTag(p: parser.ParserPtr, start: i64, tagName: ast.
 // pass indent=-1 to skip parsing trailing comments (as when a type tag is nested in a typedef)
 @overflow(wrap)
 pub fn ParserPtr.parseTypeTag(p: parser.ParserPtr, previousTags: rt.Slice<ast.NodePtr>, start: i64, tagName: ast.NodePtr, indent: i64, indentText: rt.Str) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if core.Some_NodePtr(previousTags, rt.Func { id: 47 }) {
         let t1_ = tagName.Pos()
         let t2_ = p.scanner().TokenStart()
         let t3_ = tagName.Text()
-        let _ = p.parseErrorAt(t1_, t2_, diagnostics.X_0_tag_already_specified.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }]))
+        let _ = p.parseErrorAt(t1_, t2_, diagnostics.X_0_tag_already_specified.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t3_.v }]))
     }
     let typeExpression = p.parseJSDocTypeExpression(true)
     let comments: ast.NodeListPtr = ast.NodeListPtr {}
@@ -906,12 +916,14 @@ pub fn ParserPtr.parseUnknownTag(p: parser.ParserPtr, start: i64, tagName: ast.N
 // Go: jsdoc.go:534
 @overflow(wrap)
 pub fn ParserPtr.parseTrailingTagComments(p: parser.ParserPtr, pos: i64, end: i64, margin: i64, indentText: rt.Str) -> ast.NodeListPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let margin = margin
     // some tags, like typedef and callback, have already parsed their comments earlier
     if indentText.len() == 0 {
         margin += end - pos
     }
-    let initialMargin = rt.Ptr.new<rt.Str>(rt.Str {})
+    let initialMargin = rt.Ptr.at<rt.Str>(frame_.at, rt.Str {})
     if margin < indentText.len() {
         initialMargin.set(indentText.from(margin))
     }
@@ -921,9 +933,11 @@ pub fn ParserPtr.parseTrailingTagComments(p: parser.ParserPtr, pos: i64, end: i6
 // Go: jsdoc.go:546
 @overflow(wrap)
 pub fn ParserPtr.parseTagComments(p: parser.ParserPtr, indent: i64, initialMargin: rt.Ptr<rt.Str>) -> ast.NodeListPtr needs { rt.Go } {
-    let indent = rt.Ptr.new<i64>(indent)
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
+    let indent = rt.Ptr.at<i64>(frame_.at, indent)
     let commentsPos = p.nodePos()
-    let comments = rt.Ptr.new<rt.Slice<rt.Str>>(p.jsdocTagCommentsSpace())
+    let comments = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at + 1, p.jsdocTagCommentsSpace())
     p.set_jsdocTagCommentsSpace(rt.Slice<rt.Str> {})
     // !!! can parseTagComments call itself?
     let parts = p.jsdocTagCommentsPartsSpace()
@@ -935,8 +949,8 @@ pub fn ParserPtr.parseTagComments(p: parser.ParserPtr, indent: i64, initialMargi
     if indent.get() < 0 {
         rt.panic(lit.s_indent_must_be_a_natural_number)
     }
-    let margin = rt.Ptr.new<i64>(-1i64)
-    let pushComment = rt.Func { id: 3, env: { let new_env_ = rt.alloc(12); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), margin); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, indent); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 8, comments); new_env_ } }
+    let margin = rt.Ptr.at<i64>(frame_.at + 3, -1i64)
+    let pushComment = rt.Func { id: 3, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), margin); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, indent); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 8, comments); new_env_ } }
     if !initialMargin.is_nil() {
         // jump straight to saving comments if there is some initial indentation
         if !rt.Str.eq(initialMargin.get(), rt.Str { v: 0 }) {

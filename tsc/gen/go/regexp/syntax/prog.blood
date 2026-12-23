@@ -36,6 +36,8 @@ pub fn ProgPtr.StartCond(p: go.regexp.syntax.ProgPtr) -> u8 needs { rt.Go } {
 // is the entire match.
 @overflow(wrap)
 pub fn ProgPtr.Prefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let prefix: rt.Str = rt.Str {}
     let complete: bool = false
     let i = p.skipNop(p.Start().to_u32())
@@ -44,7 +46,7 @@ pub fn ProgPtr.Prefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool) needs { rt.
         return (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch)
     }
     // Have prefix; gather characters.
-    let r#buf = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let r#buf = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     while i.op() == go.regexp.syntax.InstRune && i.Rune().len() == 1 && (i.Arg().to_u16() & go.regexp.syntax.FoldCase) == 0 && i.Rune().at(0) != 65533 {
         let _ = r#buf.WriteRune(i.Rune().at(0))
         i = p.skipNop(i.Out())
@@ -176,7 +178,9 @@ pub fn IsWordChar(r: i32) -> bool needs { rt.Go } {
 // Go: prog.go:122
 @overflow(wrap)
 pub fn ProgPtr.String(p: go.regexp.syntax.ProgPtr) -> rt.Str needs { rt.Go } {
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     go.regexp.syntax.dumpProg(b, p)
     return b.String()
 }
@@ -184,7 +188,9 @@ pub fn ProgPtr.String(p: go.regexp.syntax.ProgPtr) -> rt.Str needs { rt.Go } {
 // Go: prog.go:284
 @overflow(wrap)
 pub fn InstPtr.String(i: go.regexp.syntax.InstPtr) -> rt.Str needs { rt.Go } {
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     go.regexp.syntax.dumpInst(b, i)
     return b.String()
 }
@@ -201,47 +207,49 @@ pub fn InstOp_String(i: u8) -> rt.Str needs { rt.Go } {
 // Go: prog.go:316
 @overflow(wrap)
 pub fn dumpInst(b: go.strings.BuilderPtr, i: go.regexp.syntax.InstPtr) needs { rt.Go } {
+    let frame_ = rt.frame(34)
+    defer { rt.unframe(frame_) }
     match i.Op() {
         go.regexp.syntax.InstAlt => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_alt____, go.regexp.syntax.u32(i.Out()), lit.s_x2c20, go.regexp.syntax.u32(i.Arg())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at, [lit.s_alt____, go.regexp.syntax.u32(i.Out()), lit.s_x2c20, go.regexp.syntax.u32(i.Arg())]))
         }
         go.regexp.syntax.InstAltMatch => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_altmatch____, go.regexp.syntax.u32(i.Out()), lit.s_x2c20, go.regexp.syntax.u32(i.Arg())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 4, [lit.s_altmatch____, go.regexp.syntax.u32(i.Out()), lit.s_x2c20, go.regexp.syntax.u32(i.Arg())]))
         }
         go.regexp.syntax.InstCapture => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_cap_, go.regexp.syntax.u32(i.Arg()), lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 8, [lit.s_cap_, go.regexp.syntax.u32(i.Arg()), lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
         }
         go.regexp.syntax.InstEmptyWidth => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_empty_, go.regexp.syntax.u32(i.Arg()), lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 12, [lit.s_empty_, go.regexp.syntax.u32(i.Arg()), lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
         }
         go.regexp.syntax.InstMatch => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_match]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 16, [lit.s_match]))
         }
         go.regexp.syntax.InstFail => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_fail]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 17, [lit.s_fail]))
         }
         go.regexp.syntax.InstNop => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_nop____, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 18, [lit.s_nop____, go.regexp.syntax.u32(i.Out())]))
         }
         go.regexp.syntax.InstRune => {
             if i.Rune().is_nil() {
                 // shouldn't happen
-                go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_rune__nil_]))
+                go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 20, [lit.s_rune__nil_]))
             }
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_rune_, go.strconv.QuoteToASCII(rt.Str.from_runes(i.Rune()))]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 21, [lit.s_rune_, go.strconv.QuoteToASCII(rt.Str.from_runes(i.Rune()))]))
             if (i.Arg().to_u16() & go.regexp.syntax.FoldCase) != 0 {
-                go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s__i_2]))
+                go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 23, [lit.s__i_2]))
             }
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 24, [lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
         }
         go.regexp.syntax.InstRune1 => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_rune1_, go.strconv.QuoteToASCII(rt.Str.from_runes(i.Rune())), lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 26, [lit.s_rune1_, go.strconv.QuoteToASCII(rt.Str.from_runes(i.Rune())), lit.s_x202d3e20, go.regexp.syntax.u32(i.Out())]))
         }
         go.regexp.syntax.InstRuneAny => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_any____, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 30, [lit.s_any____, go.regexp.syntax.u32(i.Out())]))
         }
         go.regexp.syntax.InstRuneAnyNotNL => {
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_anynotnl____, go.regexp.syntax.u32(i.Out())]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 32, [lit.s_anynotnl____, go.regexp.syntax.u32(i.Out())]))
         }
         _ => {}
     }
@@ -270,6 +278,8 @@ pub fn u32(i: u32) -> rt.Str needs { rt.Go } {
 // Go: prog.go:296
 @overflow(wrap)
 pub fn dumpProg(b: go.strings.BuilderPtr, p: go.regexp.syntax.ProgPtr) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     {
         let t1_ = p.Inst()
         let j: i64 = 0
@@ -282,9 +292,9 @@ pub fn dumpProg(b: go.strings.BuilderPtr, p: go.regexp.syntax.ProgPtr) needs { r
             if j == p.Start() {
                 pc = pc.concat(lit.s_x2a)
             }
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([pc, lit.s_x09]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at, [pc, lit.s_x09]))
             go.regexp.syntax.dumpInst(b, i)
-            go.regexp.syntax.bw(b, rt.slice_of<rt.Str>([lit.s_x0a]))
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 2, [lit.s_x0a]))
             j += 1
         }
     }

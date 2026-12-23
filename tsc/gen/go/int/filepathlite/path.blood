@@ -71,6 +71,8 @@ pub fn VolumeName(path: rt.Str) -> rt.Str needs { rt.Go } {
 // Clean is filepath.Clean.
 @overflow(wrap)
 pub fn Clean(path: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let path = path
     let originalPath = path
     let volLen = go.int.filepathlite.volumeNameLen(path)
@@ -89,15 +91,15 @@ pub fn Clean(path: rt.Str) -> rt.Str needs { rt.Go } {
     //	dotdot is index in buf where .. must stop, either because
     //		it is the leading slash or it is a leading ../../.. prefix.
     let n = path.len()
-    let out = go.int.filepathlite.LazybufPtr.new_(go.int.filepathlite.Lazybuf { path: path, volAndPath: originalPath, volLen: volLen })
+    let out = { let t1_ = go.int.filepathlite.LazybufPtr { h: frame_.at }; t1_.set_(go.int.filepathlite.Lazybuf { path: path, volAndPath: originalPath, volLen: volLen }); t1_ }
     let r = 0i64
     let dotdot = 0i64
     if rooted {
         out.append(go.int.filepathlite.Separator.get())
-        let t1_ = 1i64
         let t2_ = 1i64
-        r = t1_
-        dotdot = t2_
+        let t3_ = 1i64
+        r = t2_
+        dotdot = t3_
     }
     while r < n {
         if go.int.filepathlite.IsPathSeparator(path.at(r)) {

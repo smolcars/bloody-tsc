@@ -932,6 +932,8 @@ pub fn ParserPtr.wrapInJSDocNamespace(p: parser.ParserPtr, fullName: ast.NodePtr
 // Go: reparser.go:148
 @overflow(wrap)
 pub fn ParserPtr.reparseJSDocSignature(p: parser.ParserPtr, jsSignature: ast.NodePtr, fun: ast.NodePtr, jsDoc: ast.NodePtr, tag: ast.NodePtr, modifiers: ast.ModifierListPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let signature: ast.NodePtr = ast.NodePtr {}
     let clonedModifiers = (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparseModifiers(modifiers)
     match fun.Kind() {
@@ -1002,41 +1004,41 @@ pub fn ParserPtr.reparseJSDocSignature(p: parser.ParserPtr, jsSignature: ast.Nod
                 let name = jsparam.Name()
                 if ast.IsIdentifier(name) && (!scanner.IsValidIdentifier(name.AsIdentifier().Text())) {
                     // drop invalid chars for _, if empty, write _0, etc., so we have a valid param name to emit later
-                    let result = go.strings.BuilderPtr.new_(go.strings.Builder {})
+                    let result = { let t9_ = go.strings.BuilderPtr { h: frame_.at }; t9_.set_(go.strings.Builder {}); t9_ }
                     {
-                        let t9_ = name.AsIdentifier().Text()
+                        let t10_ = name.AsIdentifier().Text()
                         let i: i64 = 0
-                        while i < t9_.len() {
-                            let (t11_, t10_) = t9_.rune_at(i)
-                            let ch = t11_
+                        while i < t10_.len() {
+                            let (t12_, t11_) = t10_.rune_at(i)
+                            let ch = t12_
                             if i == 0 {
                                 if !scanner.IsIdentifierStart(ch) {
                                     let _ = result.WriteRune(95)
                                 } else {
                                     let _ = result.WriteRune(ch)
                                 }
-                                i += t10_
+                                i += t11_
                                 continue
                             } else if !scanner.IsIdentifierPart(ch) {
                                 let _ = result.WriteRune(95)
                             } else {
                                 let _ = result.WriteRune(ch)
                             }
-                            i += t10_
+                            i += t11_
                         }
                     }
                     if result.Len() == 0 {
                         let _ = result.WriteRune(95)
-                        let t12_ = go.strconv.Itoa(pi)
-                        let _ = result.WriteString(t12_)
+                        let t13_ = go.strconv.Itoa(pi)
+                        let _ = result.WriteString(t13_)
                     }
-                    let t13_ = result.String()
-                    name = p.addTransformedReparse((ast.NodeFactoryPtr { h: p.h + 1 }).NewIdentifier(t13_), name)
+                    let t14_ = result.String()
+                    name = p.addTransformedReparse((ast.NodeFactoryPtr { h: p.h + 1 }).NewIdentifier(t14_), name)
                 } else {
                     name = p.addDeepCloneReparse(name)
                 }
-                let t14_ = p.makeQuestionIfOptional(jsparam)
-                parameter = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, dotDotDotToken, name, t14_, paramType, ast.NodePtr {})
+                let t15_ = p.makeQuestionIfOptional(jsparam)
+                parameter = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, dotDotDotToken, name, t15_, paramType, ast.NodePtr {})
             }
             p.finishReparsedNode(parameter, param)
             parameters = parameters.push(parameter)

@@ -250,7 +250,7 @@ t2_ }
     {
         let t3_ = p.getOutputDeclarationAndSourceFileNames()
         let t4_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_24(t3_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(new_env_), p); rt.store<rt.Map<rt.Str, tsoptions.SourceOutputAndProjectReferencePtr>>(rt.addr(new_env_) + 4, outputDtsToSource); rt.store<rt.Map<rt.Str, tsoptions.SourceOutputAndProjectReferencePtr>>(rt.addr(new_env_) + 8, sourceToOutput); new_env_ } })
+        gen.call_Func_20(t3_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(new_env_), p); rt.store<rt.Map<rt.Str, tsoptions.SourceOutputAndProjectReferencePtr>>(rt.addr(new_env_) + 4, outputDtsToSource); rt.store<rt.Map<rt.Str, tsoptions.SourceOutputAndProjectReferencePtr>>(rt.addr(new_env_) + 8, sourceToOutput); new_env_ } })
     }
     p.set_outputDtsToProjectReference(outputDtsToSource)
     p.set_sourceToProjectReference(sourceToOutput)
@@ -395,17 +395,21 @@ pub fn ParsedCommandLinePtr.PossiblyMatchesDirectoryName(p: tsoptions.ParsedComm
 // Go: parsedcommandline.go:295
 @overflow(wrap)
 pub fn ParsedCommandLinePtr.WildcardDirectoryGlobs(p: tsoptions.ParsedCommandLinePtr) -> rt.Slice<glob.GlobPtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let wildcardDirectories = p.WildcardDirectories()
     if wildcardDirectories.is_nil() {
         return rt.Slice<glob.GlobPtr> {}
     }
-    (go.sync.OncePtr { h: p.h + 12 }).Do(rt.Func { id: 102, env: { let new_env_ = rt.alloc(8); rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(new_env_), p); rt.store<rt.Map<rt.Str, bool>>(rt.addr(new_env_) + 4, wildcardDirectories); new_env_ } })
+    (go.sync.OncePtr { h: p.h + 12 }).Do(rt.Func { id: 102, env: { let new_env_ = frame_.at; rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(new_env_), p); rt.store<rt.Map<rt.Str, bool>>(rt.addr(new_env_) + 4, wildcardDirectories); new_env_ } })
     return p.includeGlobs()
 }
 
 // Go: line 301
 @overflow(wrap)
 pub fn ParsedCommandLinePtr_WildcardDirectoryGlobs_f1(env: u32) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let p = rt.load<tsoptions.ParsedCommandLinePtr>(rt.addr(env))
     let wildcardDirectories = rt.load<rt.Map<rt.Str, bool>>(rt.addr(env) + 4)
     if p.includeGlobs().is_nil() {
@@ -417,7 +421,7 @@ pub fn ParsedCommandLinePtr_WildcardDirectoryGlobs_f1(env: u32) needs { rt.Go } 
             while t2_ >= 0 {
                 let dir = t1_.key_at(t2_)
                 let recursive = t1_.value_at(t2_)
-                let pattern = tspath.CombinePaths(tspath.RootedDirectoryPath_AsString(dir), rt.slice_of<rt.Str>([core.IfElse_Str(recursive, recursiveFileGlob, fileGlob)]))
+                let pattern = tspath.CombinePaths(tspath.RootedDirectoryPath_AsString(dir), rt.slice_at<rt.Str>(frame_.at, [core.IfElse_Str(recursive, recursiveFileGlob, fileGlob)]))
                 {
                     let (parsed, err) = glob.Parse(pattern)
                     if err.is_nil() {
@@ -458,6 +462,8 @@ pub fn ParsedCommandLinePtr_WildcardDirectories_f1(env: u32) needs { rt.Go } {
 // content-mapped files are recognized as possible root files.
 @overflow(wrap)
 pub fn ParsedCommandLinePtr.fileGlobPatterns(p: tsoptions.ParsedCommandLinePtr) -> (rt.Str, rt.Str) needs { rt.Go } {
+    let frame_ = rt.frame(9)
+    defer { rt.unframe(frame_) }
     let fileGlob: rt.Str = rt.Str {}
     let recursiveFileGlob: rt.Str = rt.Str {}
     let mapperExtensions = p.ContentMapperExtensions()
@@ -465,7 +471,7 @@ pub fn ParsedCommandLinePtr.fileGlobPatterns(p: tsoptions.ParsedCommandLinePtr) 
         return (lit.s____js_jsx_mjs_cjs_ts_tsx_mts_cts_json_, lit.s_______js_jsx_mjs_cjs_ts_tsx_mts_cts_json)
     }
     let extensions = rt.Slice.make<rt.Str>(0, 9i64 + mapperExtensions.len())
-    extensions = extensions.push_all(rt.slice_of<rt.Str>([lit.s_js, lit.s_jsx, lit.s_mjs, lit.s_cjs, lit.s_ts, lit.s_tsx, lit.s_mts, lit.s_cts, lit.s_json]))
+    extensions = extensions.push_all(rt.slice_at<rt.Str>(frame_.at, [lit.s_js, lit.s_jsx, lit.s_mjs, lit.s_cjs, lit.s_ts, lit.s_tsx, lit.s_mts, lit.s_cts, lit.s_json]))
     {
         let t1_ = mapperExtensions
         let t2_: i64 = 0
@@ -495,13 +501,15 @@ pub fn ParsedCommandLinePtr.IsExcludedDirectory(p: tsoptions.ParsedCommandLinePt
 // Go: line 535
 @overflow(wrap)
 pub fn ParsedCommandLinePtr_IsExcludedDirectory_f1(env: u32, spec: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let text = tspath.PathPattern_AsString(spec)
     {
         let (before, ok) = go.strings.CutSuffix(text, lit.s_x2f2a)
         if ok {
             text = before.concat(lit.s_x2f2a2a)
         } else if vfs.vfsmatch.IsImplicitGlob(tspath.GetBaseFileName(text)) {
-            text = tspath.CombinePaths(text, rt.slice_of<rt.Str>([lit.s_x2a2a]))
+            text = tspath.CombinePaths(text, rt.slice_at<rt.Str>(frame_.at, [lit.s_x2a2a]))
         }
     }
     return tspath.ToPathPattern(text)
@@ -606,9 +614,11 @@ pub fn ParsedCommandLinePtr_GetOutputFileNames_f1(env: u32, yield: rt.Func) need
 // Go: parsedcommandline.go:471
 @overflow(wrap)
 pub fn ParsedCommandLinePtr.GetConfigFileParsingDiagnostics(p: tsoptions.ParsedCommandLinePtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if !p.ConfigFile().is_nil() {
         // todo: !!! should be ConfigFile.ParseDiagnostics, check if they are the same
-        return go.slices.Concat_Slice_DiagnosticPtr_DiagnosticPtr(rt.slice_of<rt.Slice<ast.DiagnosticPtr>>([p.ConfigFile().SourceFile().Diagnostics(), p.Errors()]))
+        return go.slices.Concat_Slice_DiagnosticPtr_DiagnosticPtr(rt.slice_at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, [p.ConfigFile().SourceFile().Diagnostics(), p.Errors()]))
     }
     return p.Errors()
 }

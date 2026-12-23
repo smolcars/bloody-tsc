@@ -710,6 +710,8 @@ pub fn getExistingNodeTreeVisitor_f9(env: u32, node: ast.NodePtr) -> ast.NodePtr
 // Go: line 831
 @overflow(wrap)
 pub fn getExistingNodeTreeVisitor_f11(env: u32, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let bound = rt.load<checker.RecoveryBoundaryPtr>(rt.addr(env))
     let b = rt.load<checker.NodeBuilderImplPtr>(rt.addr(env) + 4)
     let visitExistingNodeTreeSymbolsWorker = rt.load<rt.Func>(rt.addr(env) + 8)
@@ -733,7 +735,7 @@ pub fn getExistingNodeTreeVisitor_f11(env: u32, node: ast.NodePtr) -> ast.NodePt
         } else if ast.IsMappedTypeNode(node) {
             let t78_ = node.AsMappedTypeNode()
             let t79_ = b.ch().getSymbolOfDeclaration(t78_.TypeParameter())
-            typeParams = rt.slice_of<checker.TypePtr>([b.ch().getDeclaredTypeOfTypeParameter(t79_)])
+            typeParams = rt.slice_at<checker.TypePtr>(frame_.at, [b.ch().getDeclaredTypeOfTypeParameter(t79_)])
         }
         exit = b.enterNewScope(node, params, typeParams, rt.Slice<ast.SymbolPtr> {}, checker.TypeMapperPtr {})
     }

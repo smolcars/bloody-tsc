@@ -4,13 +4,15 @@ namespace stringutil
 // Go: js_case.go:44
 @overflow(wrap)
 pub fn ToUpperJS(str: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     {
         let (ascii, ok) = stringutil.toUpperASCII(str)
         if ok {
             return ascii
         }
     }
-    let builder = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let builder = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     builder.Grow(str.len())
     {
         let i = 0i64
@@ -40,13 +42,15 @@ pub fn ToUpperJS(str: rt.Str) -> rt.Str needs { rt.Go } {
 // Go: js_case.go:9
 @overflow(wrap)
 pub fn ToLowerJS(str: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     {
         let (ascii, ok) = stringutil.toLowerASCII(str)
         if ok {
             return ascii
         }
     }
-    let builder = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let builder = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     builder.Grow(str.len())
     // casedBefore tracks whether the most recent non-Case_Ignorable code point is
     // "cased", which is the backward half of the Final_Sigma context. We
@@ -61,8 +65,8 @@ pub fn ToLowerJS(str: rt.Str) -> rt.Str needs { rt.Go } {
                 // A lone surrogate has no case mapping; preserve it verbatim, matching
                 // String.prototype.toLowerCase. EncodeJSStringRune restores the sentinel
                 // bytes because WriteRune would re-encode the surrogate as U+FFFD.
-                let t1_ = stringutil.EncodeJSStringRune(r)
-                let _ = builder.WriteString(t1_)
+                let t2_ = stringutil.EncodeJSStringRune(r)
+                let _ = builder.WriteString(t2_)
             } else {
                 {
                     let (mapping, ok) = stringutil.specialCasingMappings.get().get2(r)

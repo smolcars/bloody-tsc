@@ -7,10 +7,12 @@ namespace module
 // This returns a diagnostic even if the module will be an untyped module.
 @overflow(wrap)
 pub fn GetResolutionDiagnostic(options: core.CompilerOptionsPtr, resolvedModule: module.ResolvedModulePtr, file: ast.SourceFilePtr) -> diagnostics.MessagePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let needJsx = rt.Func { id: 1, env: options.h }
     let needAllowJs = rt.Func { id: 2, env: options.h }
     let needResolveJsonModule = rt.Func { id: 3, env: options.h }
-    let needAllowArbitraryExtensions = rt.Func { id: 4, env: { let new_env_ = rt.alloc(8); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), file); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 4, options); new_env_ } }
+    let needAllowArbitraryExtensions = rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<ast.SourceFilePtr>(rt.addr(new_env_), file); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 4, options); new_env_ } }
     if resolvedModule.ResolvedUsingExtraExtensions() {
         return diagnostics.MessagePtr {}
     }
@@ -107,11 +109,13 @@ pub fn TryGetJSExtensionForFileName(fileName: rt.Str, options: core.CompilerOpti
 // Go: util.go:17
 @overflow(wrap)
 pub fn IsApplicableVersionedTypesKey(key: rt.Str) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !go.strings.HasPrefix(key, lit.s_types_) {
         return false
     }
     let (t1_, t2_) = semver.TryParseVersionRange(key.from(6))
-    let range_ = semver.VersionRangePtr.new_(t1_)
+    let range_ = { let t3_ = semver.VersionRangePtr { h: frame_.at }; t3_.set_(t1_); t3_ }
     let ok = t2_
     if !ok {
         return false

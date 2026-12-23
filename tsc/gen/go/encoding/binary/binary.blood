@@ -87,6 +87,8 @@ pub fn LittleEndian_.String(recv_: go.encoding.binary.LittleEndian_) -> rt.Str n
 // Read returns [io.ErrUnexpectedEOF].
 @overflow(wrap)
 pub fn Read(r: rt.Iface, order: rt.Iface, data: rt.Iface) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     // Fast path for basic types and slices.
     {
         let (n, _) = go.encoding.binary.intDataSize(data)
@@ -119,7 +121,7 @@ pub fn Read(r: rt.Iface, order: rt.Iface, data: rt.Iface) -> rt.Iface needs { rt
     if size < 0 {
         return go.errors.New(lit.s_binary_Read__invalid_type_.concat(gen.m_String(go.reflect.TypeOf(data))))
     }
-    let d = go.encoding.binary.DecoderPtr.new_(go.encoding.binary.Decoder { order: order, r#buf: rt.Slice.make<u8>(size, size) })
+    let d = { let t1_ = go.encoding.binary.DecoderPtr { h: frame_.at }; t1_.set_(go.encoding.binary.Decoder { order: order, r#buf: rt.Slice.make<u8>(size, size) }); t1_ }
     {
         let (_, err) = go.io.ReadFull(r, d.r#buf())
         if !err.is_nil() {
@@ -139,14 +141,14 @@ pub fn intDataSize(data: rt.Iface) -> (i64, rt.Slice<u8>) needs { rt.Go } {
     {
         let t1_ = data
         match t1_.t {
-            4 | 28 | 33 | 154 | 381 | 382 => {
+            4 | 28 | 33 | 154 | 384 | 385 => {
                 return (1i64, rt.Slice<u8> {})
             }
-            383 => {
+            386 => {
                 let data = rt.load<rt.Slice<bool>>(t1_.d * 8)
                 return (data.len(), rt.Slice<u8> {})
             }
-            384 => {
+            387 => {
                 let data = rt.load<rt.Slice<i8>>(t1_.d * 8)
                 return (data.len(), rt.Slice<u8> {})
             }
@@ -154,50 +156,50 @@ pub fn intDataSize(data: rt.Iface) -> (i64, rt.Slice<u8>) needs { rt.Go } {
                 let data = rt.load<rt.Slice<u8>>(t1_.d * 8)
                 return (data.len(), data)
             }
-            29 | 34 | 385 | 386 => {
+            29 | 34 | 388 | 389 => {
                 return (2i64, rt.Slice<u8> {})
             }
-            387 => {
+            390 => {
                 let data = rt.load<rt.Slice<i16>>(t1_.d * 8)
                 return (2i64 * data.len(), rt.Slice<u8> {})
             }
-            388 => {
+            391 => {
                 let data = rt.load<rt.Slice<u16>>(t1_.d * 8)
                 return (2i64 * data.len(), rt.Slice<u8> {})
             }
-            30 | 35 | 323 | 389 => {
+            30 | 35 | 326 | 392 => {
                 return (4i64, rt.Slice<u8> {})
             }
             163 => {
                 let data = rt.load<rt.Slice<i32>>(t1_.d * 8)
                 return (4i64 * data.len(), rt.Slice<u8> {})
             }
-            390 => {
+            393 => {
                 let data = rt.load<rt.Slice<u32>>(t1_.d * 8)
                 return (4i64 * data.len(), rt.Slice<u8> {})
             }
-            31 | 36 | 391 | 392 => {
+            31 | 36 | 394 | 395 => {
                 return (8i64, rt.Slice<u8> {})
             }
-            393 => {
+            396 => {
                 let data = rt.load<rt.Slice<i64>>(t1_.d * 8)
                 return (8i64 * data.len(), rt.Slice<u8> {})
             }
-            394 => {
+            397 => {
                 let data = rt.load<rt.Slice<u64>>(t1_.d * 8)
                 return (8i64 * data.len(), rt.Slice<u8> {})
             }
-            23 | 395 => {
+            23 | 398 => {
                 return (4i64, rt.Slice<u8> {})
             }
             24 | 152 => {
                 return (8i64, rt.Slice<u8> {})
             }
-            396 => {
+            399 => {
                 let data = rt.load<rt.Slice<f32>>(t1_.d * 8)
                 return (4i64 * data.len(), rt.Slice<u8> {})
             }
-            397 => {
+            400 => {
                 let data = rt.load<rt.Slice<f64>>(t1_.d * 8)
                 return (8i64 * data.len(), rt.Slice<u8> {})
             }
@@ -217,39 +219,39 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                 let data = rt.Ptr<bool> { h: t1_.d.to_u32() }
                 data.set(bs.at(0) != 0)
             }
-            381 => {
+            384 => {
                 let data = rt.Ptr<i8> { h: t1_.d.to_u32() }
                 data.set(bs.at(0).to_i8())
             }
-            382 => {
+            385 => {
                 let data = rt.Ptr<u8> { h: t1_.d.to_u32() }
                 data.set(bs.at(0))
             }
-            385 => {
+            388 => {
                 let data = rt.Ptr<i16> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint16(order, bs).to_i16())
             }
-            386 => {
+            389 => {
                 let data = rt.Ptr<u16> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint16(order, bs))
             }
-            323 => {
+            326 => {
                 let data = rt.Ptr<i32> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint32(order, bs).to_i32())
             }
-            389 => {
+            392 => {
                 let data = rt.Ptr<u32> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint32(order, bs))
             }
-            391 => {
+            394 => {
                 let data = rt.Ptr<i64> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint64(order, bs).to_i64())
             }
-            392 => {
+            395 => {
                 let data = rt.Ptr<u64> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint64(order, bs))
             }
-            395 => {
+            398 => {
                 let data = rt.Ptr<f32> { h: t1_.d.to_u32() }
                 data.set(go.math.Float32frombits(gen.m_Uint32(order, bs)))
             }
@@ -257,7 +259,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                 let data = rt.Ptr<f64> { h: t1_.d.to_u32() }
                 data.set(go.math.Float64frombits(gen.m_Uint64(order, bs)))
             }
-            383 => {
+            386 => {
                 let data = rt.load<rt.Slice<bool>>(t1_.d * 8)
                 {
                     let t2_ = bs
@@ -270,7 +272,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            384 => {
+            387 => {
                 let data = rt.load<rt.Slice<i8>>(t1_.d * 8)
                 {
                     let t3_ = bs
@@ -286,7 +288,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                 let data = rt.load<rt.Slice<u8>>(t1_.d * 8)
                 let _ = rt.Slice.copy_from<u8>(data, bs)
             }
-            387 => {
+            390 => {
                 let data = rt.load<rt.Slice<i16>>(t1_.d * 8)
                 {
                     let t4_ = data
@@ -297,7 +299,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            388 => {
+            391 => {
                 let data = rt.load<rt.Slice<u16>>(t1_.d * 8)
                 {
                     let t5_ = data
@@ -319,7 +321,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            390 => {
+            393 => {
                 let data = rt.load<rt.Slice<u32>>(t1_.d * 8)
                 {
                     let t7_ = data
@@ -330,7 +332,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            393 => {
+            396 => {
                 let data = rt.load<rt.Slice<i64>>(t1_.d * 8)
                 {
                     let t8_ = data
@@ -341,7 +343,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            394 => {
+            397 => {
                 let data = rt.load<rt.Slice<u64>>(t1_.d * 8)
                 {
                     let t9_ = data
@@ -352,7 +354,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            396 => {
+            399 => {
                 let data = rt.load<rt.Slice<f32>>(t1_.d * 8)
                 {
                     let t10_ = data
@@ -363,7 +365,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            397 => {
+            400 => {
                 let data = rt.load<rt.Slice<f64>>(t1_.d * 8)
                 {
                     let t11_ = data

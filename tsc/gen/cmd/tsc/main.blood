@@ -19,11 +19,13 @@ pub fn runMain() -> i64 needs { rt.Go } {
 // including profile flushing. A second signal terminates without waiting.
 @overflow(wrap)
 pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let (ctx, cancel) = go.context.WithCancel(go.context.Background())
     let t1_ = cancel
     defer { gen.call(t1_) }
     let signals = rt.Chan.make<rt.Iface>(2)
-    let stopSignals = cmd.tsc.notifySignals(signals, rt.slice_of<rt.Iface>([rt.Iface { t: 3, d: 2i64.to_u64() }, rt.Iface { t: 3, d: 15i64.to_u64() }]))
+    let stopSignals = cmd.tsc.notifySignals(signals, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 3, d: 2i64.to_u64() }, rt.Iface { t: 3, d: 15i64.to_u64() }]))
     let t2_ = stopSignals
     defer { gen.call(t2_) }
     let done = rt.Chan.make<i64>(1)
@@ -36,18 +38,24 @@ pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
             let t5_: i64 = -1
             let t6_: (rt.Iface, bool) = (rt.Iface {}, false)
             let t7_: (i64, bool) = (0i64, false)
+            let t8_ = rt.select_first(2)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready0_, value0_, ok0_) = t3_.try_receive()
-                if ready0_ { t6_ = (value0_, ok0_); t5_ = 0; break }
-                let (ready1_, value1_, ok1_) = t4_.try_receive()
-                if ready1_ { t7_ = (value1_, ok1_); t5_ = 1; break }
+                for _ in 0..2 {
+                    match t8_ {
+                        0 => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t6_ = (value_, ok_); t5_ = 0 } }
+                        _ => { let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t7_ = (value_, ok_); t5_ = 1 } }
+                    }
+                    if t5_ >= 0 { break }
+                    t8_ = if t8_ == 1 { 0 } else { t8_ + 1 }
+                }
+                if t5_ >= 0 { break }
                 rt.chan_wait(seen_)
             }
             match t5_ {
                 0 => {
-                    let (t8_, t9_) = t6_
-                    let sig = t8_
+                    let (t9_, t10_) = t6_
+                    let sig = t9_
                     if !interrupted.is_nil() {
                         osutil.ExitWithSignal(sig)
                     }
@@ -55,26 +63,26 @@ pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
                     gen.call(cancel)
                 }
                 1 => {
-                    let (t10_, t11_) = t7_
-                    let status = t10_
+                    let (t11_, t12_) = t7_
+                    let status = t11_
                     gen.call(cancel)
                     gen.call(stopSignals)
                     if interrupted.is_nil() {
                         // Account for a signal queued as the command finished.
                         {
-                            let t12_ = signals
-                            let t13_: i64 = -1
-                            let t14_: (rt.Iface, bool) = (rt.Iface {}, false)
+                            let t13_ = signals
+                            let t14_: i64 = -1
+                            let t15_: (rt.Iface, bool) = (rt.Iface {}, false)
                             loop {
                                 let seen_ = rt.chan_ticket()
-                                let (ready0_, value0_, ok0_) = t12_.try_receive()
-                                if ready0_ { t14_ = (value0_, ok0_); t13_ = 0; break }
+                                let (ready_, value_, ok_) = t13_.try_receive(); if ready_ { t15_ = (value_, ok_); t14_ = 0 }
+                                if t14_ >= 0 { break }
                                 break
                             }
-                            match t13_ {
+                            match t14_ {
                                 0 => {
-                                    let (t15_, t16_) = t14_
-                                    let sig = t15_
+                                    let (t17_, t18_) = t15_
+                                    let sig = t17_
                                     interrupted = sig
                                 }
                                 _ => {

@@ -97,16 +97,18 @@ pub fn encodeDynamicURIPathRootAware(path: rt.Str, preserveFinalExtension: bool)
 // Go: dynamic.go:73
 @overflow(wrap)
 pub fn encodeDynamicURIPath(path: rt.Str, preserveFinalExtension: bool) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let path = path
     if !tspath.dynamicURIPathNeedsEncoding(path) {
         return path
     }
-    let result = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let result = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     result.Grow(path.len() + 15)
     while true {
         let (segment, rest, found) = go.strings.Cut(path, lit.s_x2f)
-        let t1_ = tspath.encodeDynamicURIPathSegment(segment, preserveFinalExtension && (!found))
-        let _ = result.WriteString(t1_)
+        let t2_ = tspath.encodeDynamicURIPathSegment(segment, preserveFinalExtension && (!found))
+        let _ = result.WriteString(t2_)
         if !found {
             return result.String()
         }
@@ -233,21 +235,23 @@ pub fn EncodeDynamicModuleSpecifier(specifier: rt.Str) -> rt.Str needs { rt.Go }
 // Go: dynamic.go:103
 @overflow(wrap)
 pub fn encodeDynamicModuleSpecifier(specifier: rt.Str, preserveFinalExtension: bool) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let specifier = specifier
     if (!go.strings.Contains(specifier, lit.s__ts_uri_escape_)) && (!go.strings.Contains(specifier, lit.s__ts_uri_spec_)) {
         return specifier
     }
-    let result = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let result = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     result.Grow(specifier.len() + 15)
     while true {
         let separator = go.strings.IndexAny(specifier, lit.s_x2f5c)
         if separator == (-1) {
-            let t1_ = tspath.encodeDynamicModuleSpecifierSegment(specifier, preserveFinalExtension)
-            let _ = result.WriteString(t1_)
+            let t2_ = tspath.encodeDynamicModuleSpecifierSegment(specifier, preserveFinalExtension)
+            let _ = result.WriteString(t2_)
             return result.String()
         }
-        let t2_ = tspath.encodeDynamicModuleSpecifierSegment(specifier.sub(0, separator), false)
-        let _ = result.WriteString(t2_)
+        let t3_ = tspath.encodeDynamicModuleSpecifierSegment(specifier.sub(0, separator), false)
+        let _ = result.WriteString(t3_)
         let _ = result.WriteByte(specifier.at(separator))
         specifier = specifier.from(separator + 1)
     }

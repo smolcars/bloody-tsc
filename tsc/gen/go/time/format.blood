@@ -64,6 +64,8 @@ pub fn Parse(layout: rt.Str, value: rt.Str) -> (go.time.Time, rt.Iface) needs { 
 // Go: format.go:1051
 @overflow(wrap)
 pub fn parse(layout: rt.Str, value: rt.Str, defaultLocation: go.time.LocationPtr, local: go.time.LocationPtr) -> (go.time.Time, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let layout = layout
     let value = value
     let alayout = layout
@@ -675,7 +677,7 @@ pub fn parse(layout: rt.Str, value: rt.Str, defaultLocation: go.time.LocationPtr
         return (go.time.Date(year, month, day, hour, min, sec, nsec, z), rt.Iface {})
     }
     if zoneOffset != (-1) {
-        let t = go.time.TimePtr.new_(go.time.Date(year, month, day, hour, min, sec, nsec, go.time.UTC.get()))
+        let t = { let t122_ = go.time.TimePtr { h: frame_.at }; t122_.set_(go.time.Date(year, month, day, hour, min, sec, nsec, go.time.UTC.get())); t122_ }
         t.addSec(-zoneOffset)
         // Look for local zone with the given offset.
         // If that zone was in effect at the given time, use it.
@@ -687,12 +689,12 @@ pub fn parse(layout: rt.Str, value: rt.Str, defaultLocation: go.time.LocationPtr
         // Otherwise create fake zone to record offset.
         let zoneNameCopy = go.int.stringslite.Clone(zoneName)
         // avoid leaking the input value
-        let t122_ = go.time.FixedZone(zoneNameCopy, zoneOffset)
-        t.setLoc(t122_)
+        let t123_ = go.time.FixedZone(zoneNameCopy, zoneOffset)
+        t.setLoc(t123_)
         return (t.get_(), rt.Iface {})
     }
     if !rt.Str.eq(zoneName, rt.Str { v: 0 }) {
-        let t = go.time.TimePtr.new_(go.time.Date(year, month, day, hour, min, sec, nsec, go.time.UTC.get()))
+        let t = { let t124_ = go.time.TimePtr { h: frame_.at + 3 }; t124_.set_(go.time.Date(year, month, day, hour, min, sec, nsec, go.time.UTC.get())); t124_ }
         // Look for local zone with the given offset.
         // If that zone was in effect at the given time, use it.
         let (offset, ok) = local.lookupName(zoneName, t.unixSec())
@@ -703,15 +705,15 @@ pub fn parse(layout: rt.Str, value: rt.Str, defaultLocation: go.time.LocationPtr
         }
         // Otherwise, create fake zone with unknown offset.
         if zoneName.len() > 3 && rt.Str.eq(zoneName.sub(0, 3), lit.s_GMT) {
-            let (t123_, _) = go.time.atoi_Str(zoneName.from(3))
-            offset = t123_
+            let (t125_, _) = go.time.atoi_Str(zoneName.from(3))
+            offset = t125_
             // Guaranteed OK by parseGMT.
             offset *= 3600
         }
         let zoneNameCopy = go.int.stringslite.Clone(zoneName)
         // avoid leaking the input value
-        let t124_ = go.time.FixedZone(zoneNameCopy, offset)
-        t.setLoc(t124_)
+        let t126_ = go.time.FixedZone(zoneNameCopy, offset)
+        t.setLoc(t126_)
         return (t.get_(), rt.Iface {})
     }
     // Otherwise, fall back to default.
@@ -1648,6 +1650,8 @@ pub fn Time.appendFormat(t: go.time.Time, b: rt.Slice<u8>, layout: rt.Str) -> rt
 // Duplicates functionality in strconv, but avoids dependency.
 @overflow(wrap)
 pub fn appendInt(b: rt.Slice<u8>, x: i64, width: i64) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let b = b
     let u = x.to_u64()
     if x < 0 {
@@ -1659,7 +1663,7 @@ pub fn appendInt(b: rt.Slice<u8>, x: i64, width: i64) -> rt.Slice<u8> needs { rt
     if width == 2 && u < 100 {
         return b.push2(gen.call_uint__byte(utod, u / 10), gen.call_uint__byte(utod, u % 10))
     } else if width == 4 && u < 10000 {
-        return b.push_all(rt.slice_of<u8>([gen.call_uint__byte(utod, u / 1000), gen.call_uint__byte(utod, (u / 100) % 10), gen.call_uint__byte(utod, (u / 10) % 10), gen.call_uint__byte(utod, u % 10)]))
+        return b.push_all(rt.slice_at<u8>(frame_.at, [gen.call_uint__byte(utod, u / 1000), gen.call_uint__byte(utod, (u / 100) % 10), gen.call_uint__byte(utod, (u / 10) % 10), gen.call_uint__byte(utod, u % 10)]))
     }
     // Compute the number of decimal digits.
     let n: i64 = 0i64
@@ -1685,7 +1689,7 @@ pub fn appendInt(b: rt.Slice<u8>, x: i64, width: i64) -> rt.Slice<u8> needs { rt
     if (b.len() + n) <= b.cap() {
         b = b.sub(0, b.len() + n)
     } else {
-        b = b.push_all(rt.Slice.make<u8>(n, n))
+        b = b.push_zeros(n)
     }
     // Assemble decimal in reverse order.
     let i = b.len() - 1
@@ -1902,10 +1906,12 @@ pub fn leadingFraction(s: rt.Str) -> (u64, f64, rt.Str) needs { rt.Go } {
 // of the layout string in detail and is a good reference.
 @overflow(wrap)
 pub fn Time.Format(t: go.time.Time, layout: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let b: rt.Slice<u8> = rt.Slice<u8> {}
     let max = layout.len() + 10
     if max < 64 {
-        let r#buf = rt.Ptr.new<[u8; 64]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
+        let r#buf = rt.Ptr.at<[u8; 64]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         b = rt.Slice<u8> { off: rt.addr(r#buf.h), len: 64, cap: 64 }.sub(0, 0)
     } else {
         b = rt.Slice.make<u8>(0, max)
@@ -1936,10 +1942,12 @@ pub fn ParseDurationErrorPtr.Error(e: go.time.ParseDurationErrorPtr) -> rt.Str n
 // code.
 @overflow(wrap)
 pub fn Time.GoString(t: go.time.Time) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(9)
+    defer { rt.unframe(frame_) }
     let abs = t.absSec()
     let (year, month, day) = go.time.absDays_date(go.time.absSeconds_days(abs))
     let (hour, minute, second) = go.time.absSeconds_clock(abs)
-    let r#buf = rt.Slice.make<u8>(0, 70)
+    let r#buf = rt.Slice.make_at<u8>(frame_.at, 0, 70)
     r#buf = rt.push_str(r#buf, lit.s_time_Date_)
     r#buf = go.time.appendInt(r#buf, year, 0)
     if go.time.January <= month && month <= go.time.December {
@@ -2007,6 +2015,8 @@ pub fn Time.GoString(t: go.time.Time) -> rt.Str needs { rt.Go } {
 // with an explicit format string.
 @overflow(wrap)
 pub fn Time.String(t: go.time.Time) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let s = t.Format(lit.s_2006_01_02_15_04_05_999999999__0700_MST)
     // Format monotonic clock reading as m=±ddd.nnnnnnnnn.
     if (t.wall & 9223372036854775808) != 0 {
@@ -2024,7 +2034,7 @@ pub fn Time.String(t: go.time.Time) -> rt.Str needs { rt.Go } {
         let t4_ = m1 % 1000000000
         let m0 = t3_
         m1 = t4_
-        let r#buf = rt.Slice.make<u8>(0, 24)
+        let r#buf = rt.Slice.make_at<u8>(frame_.at, 0, 24)
         r#buf = rt.push_str(r#buf, lit.s__m_)
         r#buf = r#buf.push(sign)
         let wid = 0i64

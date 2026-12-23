@@ -210,30 +210,32 @@ pub fn IsTruthy(v: rt.Iface) -> bool needs { rt.Go } {
 // Go: evaluator.go:124
 @overflow(wrap)
 pub fn evaluateTemplateExpression(expr: ast.NodePtr, location: ast.NodePtr, evaluate: rt.Func) -> evaluator.Result needs { rt.Go } {
-    let sb = go.strings.BuilderPtr.new_(go.strings.Builder {})
-    let t1_ = expr.AsTemplateExpression()
-    let t2_ = t1_.Head().Text()
-    let _ = sb.WriteString(t2_)
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let sb = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
+    let t2_ = expr.AsTemplateExpression()
+    let t3_ = t2_.Head().Text()
+    let _ = sb.WriteString(t3_)
     let resolvedOtherFiles = false
     let hasExternalReferences = false
     {
-        let t3_ = expr.AsTemplateExpression().TemplateSpans().Nodes()
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let span = t3_.at(t4_)
+        let t4_ = expr.AsTemplateExpression().TemplateSpans().Nodes()
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let span = t4_.at(t5_)
             let spanResult = gen.call_NodePtr_NodePtr__Result(evaluate, span.Expression(), location)
             if spanResult.Value.is_nil() {
                 return evaluator.Result { Value: rt.Iface {}, IsSyntacticallyString: true, ResolvedOtherFiles: false, HasExternalReferences: false }
                 // isSyntacticallyString
             }
-            let t5_ = evaluator.AnyToString(spanResult.Value)
-            let _ = sb.WriteString(t5_)
-            let t6_ = span.AsTemplateSpan()
-            let t7_ = t6_.Literal().Text()
-            let _ = sb.WriteString(t7_)
+            let t6_ = evaluator.AnyToString(spanResult.Value)
+            let _ = sb.WriteString(t6_)
+            let t7_ = span.AsTemplateSpan()
+            let t8_ = t7_.Literal().Text()
+            let _ = sb.WriteString(t8_)
             resolvedOtherFiles = resolvedOtherFiles || spanResult.ResolvedOtherFiles
             hasExternalReferences = hasExternalReferences || spanResult.HasExternalReferences
-            t4_ += 1
+            t5_ += 1
         }
     }
     return evaluator.Result { Value: rt.Iface { t: 9, k: 1, d: sb.String().v }, IsSyntacticallyString: true, ResolvedOtherFiles: resolvedOtherFiles, HasExternalReferences: hasExternalReferences }

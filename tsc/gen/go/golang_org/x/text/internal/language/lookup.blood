@@ -35,12 +35,14 @@ pub fn Script_String(s: u16) -> rt.Str needs { rt.Go } {
 // It returns "ZZ" for an unspecified region.
 @overflow(wrap)
 pub fn Region_String(r: u16) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let r = r
     if r < 32 {
         if r == 0 {
             return lit.s_ZZ
         }
-        return go.fmt.Sprintf(lit.s__03d, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: go.golang_org.x.text.internal.language.Region_M49(r).to_u64() }]))
+        return go.fmt.Sprintf(lit.s__03d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: go.golang_org.x.text.internal.language.Region_M49(r).to_u64() }]))
     }
     r -= 32
     return go.golang_org.x.text.internal.tag.Index_Elem(lit.s_AAAAACSCADNDAEREAFFGAGTGAIIAALLBAMRMANNT, r.to_i64()).sub(0, 2)
@@ -93,10 +95,12 @@ pub fn Language_Canonicalize(id: u16) -> (u16, i8) needs { rt.Go } {
 // TODO: consider mapping split up regions to new most populous one (like CLDR).
 @overflow(wrap)
 pub fn normRegion(r: u16) -> u16 needs { rt.Go } {
+    let frame_ = rt.frame(11)
+    defer { rt.unframe(frame_) }
     let m = go.golang_org.x.text.internal.language.regionOldMap.get()
-    let k = go.sort.Search(20, rt.Func { id: 1, env: { let new_env_ = rt.alloc(82); rt.store<[go.golang_org.x.text.internal.language.FromTo; 20]>(rt.addr(new_env_), m); rt.store<u16>(rt.addr(new_env_) + 80, r); new_env_ } })
-    if k < 20 && m[k.to_u64()].From == r {
-        return m[k.to_u64()].To
+    let k = go.sort.Search(20, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<[go.golang_org.x.text.internal.language.FromTo; 20]>(rt.addr(new_env_), m); rt.store<u16>(rt.addr(new_env_) + 80, r); new_env_ } })
+    if k < 20 && m[rt.index(k, 20)].From == r {
+        return m[rt.index(k, 20)].To
     }
     return 0u16
 }
@@ -106,14 +110,16 @@ pub fn normRegion(r: u16) -> u16 needs { rt.Go } {
 pub fn normRegion_f1(env: u32, i: i64) -> bool needs { rt.Go } {
     let m = rt.load<[go.golang_org.x.text.internal.language.FromTo; 20]>(rt.addr(env))
     let r = rt.load<u16>(rt.addr(env) + 80)
-    return m[i.to_u64()].From >= r
+    return m[rt.index(i, 20)].From >= r
 }
 
 // Go: lookup.go:54
 // normLang returns the mapped langID of id according to mapping m.
 @overflow(wrap)
 pub fn normLang(id: u16) -> (u16, i8) needs { rt.Go } {
-    let k = go.sort.Search(193, rt.Func { id: 2, env: { let new_env_ = rt.alloc(2); rt.store<u16>(rt.addr(new_env_), id); new_env_ } })
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let k = go.sort.Search(193, rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<u16>(rt.addr(new_env_), id); new_env_ } })
     if k < 193 && rt.load<u16>(rt.addr(go.golang_org.x.text.internal.language.AliasMap.h) + rt.index(k, 193) * 4) == id {
         return (rt.load<u16>(rt.addr(go.golang_org.x.text.internal.language.AliasMap.h) + rt.index(k, 193) * 4 + 2), rt.load<i8>(rt.addr(go.golang_org.x.text.internal.language.AliasTypes.h) + rt.index(k, 193) * 1))
     }
@@ -144,12 +150,14 @@ pub fn getLangID(s: rt.Slice<u8>) -> (u16, rt.Iface) needs { rt.Go } {
 // used is consistent with that of Base in which this type is embedded.
 @overflow(wrap)
 pub fn Language_String(b: u16) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let b = b
     if b == 0 {
         return lit.s_und
     } else if b >= 1330 {
         b -= 1330
-        let r#buf = rt.Ptr.new<[u8; 3]>([0u8, 0u8, 0u8])
+        let r#buf = rt.Ptr.at<[u8; 3]>(frame_.at, [0u8, 0u8, 0u8])
         go.golang_org.x.text.internal.language.intToStr(b.to_u64(), rt.Slice<u8> { off: rt.addr(r#buf.h), len: 3, cap: 3 })
         return rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(r#buf.h), len: 3, cap: 3 })
     }
@@ -223,12 +231,14 @@ pub fn getRegionISO3(s: rt.Slice<u8>) -> (u16, rt.Iface) needs { rt.Go } {
 // Go: lookup.go:241
 @overflow(wrap)
 pub fn getRegionM49(n: i64) -> (u16, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     if 0i64 < n && n <= 999 {
         let idx = n >> 7
         let r#buf = rt.Slice<u16> { off: rt.addr(go.golang_org.x.text.internal.language.fromM49.h), len: 333, cap: 333 }.sub(rt.load<i16>(rt.addr(go.golang_org.x.text.internal.language.m49Index.h) + rt.index(idx, 9) * 2).to_i64(), rt.load<i16>(rt.addr(go.golang_org.x.text.internal.language.m49Index.h) + rt.index(idx + 1, 9) * 2).to_i64())
         let val = n.to_u16() << 9
         // we rely on bits shifting out
-        let i = go.sort.Search(r#buf.len(), rt.Func { id: 4, env: { let new_env_ = rt.alloc(18); rt.store<rt.Slice<u16>>(rt.addr(new_env_), r#buf); rt.store<u16>(rt.addr(new_env_) + 16, val); new_env_ } })
+        let i = go.sort.Search(r#buf.len(), rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<rt.Slice<u16>>(rt.addr(new_env_), r#buf); rt.store<u16>(rt.addr(new_env_) + 16, val); new_env_ } })
         {
             let r = rt.load<u16>(rt.addr(go.golang_org.x.text.internal.language.fromM49.h) + rt.index(rt.load<i16>(rt.addr(go.golang_org.x.text.internal.language.m49Index.h) + rt.index(idx, 9) * 2).to_i64() + i, 333) * 2)
             if (r & ~511) == val {
@@ -237,7 +247,7 @@ pub fn getRegionM49(n: i64) -> (u16, rt.Iface) needs { rt.Go } {
         }
     }
     let e = go.golang_org.x.text.internal.language.ValueErrorPtr.new_(go.golang_org.x.text.internal.language.ValueError {})
-    let _ = go.fmt.Fprint(rt.Iface { t: 62, d: go.bytes.NewBuffer(rt.Slice<u8> { off: rt.addr(e.h), len: 8, cap: 8 }).h.to_u64() }, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: n.to_u64() }]))
+    let _ = go.fmt.Fprint(rt.Iface { t: 62, d: go.bytes.NewBuffer(rt.Slice<u8> { off: rt.addr(e.h), len: 8, cap: 8 }).h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at + 3, [rt.Iface { t: 27, d: n.to_u64() }]))
     return (0u16, rt.Iface { t: 60, k: 3, d: rt.Ptr.new<go.golang_org.x.text.internal.language.ValueError>(e.get_()).h.to_u64() })
 }
 

@@ -446,6 +446,8 @@ pub fn getAssignedNameOfIdentifier(emitContext: printer.EmitContextPtr, name: as
 // Go: namedevaluation.go:118
 @overflow(wrap)
 pub fn getAssignedNameOfPropertyName(emitContext: printer.EmitContextPtr, name: ast.NodePtr, assignedNameText: rt.Str) -> (ast.NodePtr, ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let assignedName: ast.NodePtr = ast.NodePtr {}
     let updatedName: ast.NodePtr = ast.NodePtr {}
     let factory = emitContext.Factory()
@@ -462,7 +464,7 @@ pub fn getAssignedNameOfPropertyName(emitContext: printer.EmitContextPtr, name: 
         let assignedName = factory.NewStringLiteralFromNode(expression)
         return (assignedName, name)
     }
-    debug.Assert(ast.IsComputedPropertyName(name), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Expected_computed_property_name.v }]))
+    debug.Assert(ast.IsComputedPropertyName(name), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Expected_computed_property_name.v }]))
     assignedName = factory.NewGeneratedNameForNode(name)
     emitContext.AddVariableDeclaration(assignedName)
     let key = factory.NewPropKeyHelper(expression)

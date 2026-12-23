@@ -51,6 +51,8 @@ pub fn mustReorderObjects(b: rt.Slice<u8>) needs { rt.Go } {
 // where n is len(v) and m is the total number of object members.
 @overflow(wrap)
 pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, scratch: rt.Ptr<rt.Slice<u8>>) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let t2_ = false
     let t1_: rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> = rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> {}
     defer { if t2_ { go.encoding.json.jsontext.putObjectMembers(t1_) } }
@@ -68,7 +70,7 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
                 // offset after '{'
                 while d.PeekKind() != 125 {
                     let beforeName = d.InputOffset()
-                    let flags = rt.Ptr.new<u64>(0u64)
+                    let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
                     let (name, _) = (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).ReadValue(flags)
                     name = go.encoding.json.internal.jsonwire.UnquoteMayCopy(name, go.encoding.json.internal.jsonwire.ValueFlags_IsVerbatim(flags.get()))
                     go.encoding.json.jsontext.mustReorderObjectsFromDecoder(d, scratch)

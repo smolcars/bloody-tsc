@@ -5,6 +5,8 @@ namespace go.encoding.json.v2
 // marshalEmbeddedFallbackAll marshals all the members in an embedded fallback.
 @overflow(wrap)
 pub fn marshalEmbeddedFallbackAll(enc: go.encoding.json.jsontext.EncoderPtr, va: go.encoding.json.v2.AddressableValue, mo: go.encoding.json.internal.jsonopts.StructPtr, f: go.encoding.json.v2.StructFieldPtr, insertUnquotedName: rt.Func) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let v = go.encoding.json.v2.AddressableValue { Value: go.reflect.Value.Field(va.Value, f.index0()), forcedAddr: va.forcedAddr }
     // addressable if struct value is addressable
     if f.index().len() > 0 {
@@ -46,7 +48,7 @@ pub fn marshalEmbeddedFallbackAll(enc: go.encoding.json.jsontext.EncoderPtr, va:
         }
         while dec.PeekKind() != 125 {
             // Parse the JSON object name.
-            let flags = rt.Ptr.new<u64>(0u64)
+            let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
             let (val, err) = xd.ReadValue(flags)
             if !err.is_nil() {
                 return go.encoding.json.v2.newMarshalErrorBefore(enc, go.reflect.Value.Type(v.Value), err)
@@ -99,7 +101,7 @@ pub fn marshalEmbeddedFallbackAll(enc: go.encoding.json.jsontext.EncoderPtr, va:
         }
         let mk = go.encoding.json.v2.newAddressableValue(gen.m_Key(go.reflect.Value.Type(m.Value)))
         let mv = go.encoding.json.v2.newAddressableValue(gen.m_Elem(go.reflect.Value.Type(m.Value)))
-        let marshalKey = rt.Func { id: 1, env: { let new_env_ = rt.alloc(40); rt.store<go.encoding.json.jsontext.EncoderPtr>(rt.addr(new_env_), enc); rt.store<go.encoding.json.internal.jsonopts.StructPtr>(rt.addr(new_env_) + 4, mo); rt.store<go.encoding.json.v2.AddressableValue>(rt.addr(new_env_) + 8, m); rt.store<rt.Func>(rt.addr(new_env_) + 32, insertUnquotedName); new_env_ } }
+        let marshalKey = rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<go.encoding.json.jsontext.EncoderPtr>(rt.addr(new_env_), enc); rt.store<go.encoding.json.internal.jsonopts.StructPtr>(rt.addr(new_env_) + 4, mo); rt.store<go.encoding.json.v2.AddressableValue>(rt.addr(new_env_) + 8, m); rt.store<rt.Func>(rt.addr(new_env_) + 32, insertUnquotedName); new_env_ } }
         let marshalVal = f.fncs().marshal()
         if !mo.Marshalers().is_nil() {
             let t6_ = go.reflect.Value.Type(mv.Value)

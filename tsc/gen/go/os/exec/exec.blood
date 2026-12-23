@@ -50,7 +50,7 @@ pub fn Command(name: rt.Str, arg: rt.Slice<rt.Str>) -> go.os.exec.CmdPtr needs {
                 }
                 cmd_.set_createdByStack(stack)
             }
-            go.runtime.SetFinalizer(rt.Iface { t: 354, d: cmd_.h.to_u64() }, rt.Iface { t: 355, k: 3, d: rt.Ptr.new<rt.Func>(rt.Func { id: 1, env: 0 }).h.to_u64() })
+            go.runtime.SetFinalizer(rt.Iface { t: 357, d: cmd_.h.to_u64() }, rt.Iface { t: 358, k: 3, d: rt.Ptr.new<rt.Func>(rt.Func { id: 1, env: 0 }).h.to_u64() })
         }
     }
     if rt.Str.eq(go.path.filepath.Base(name), name) {
@@ -166,14 +166,16 @@ pub fn CmdPtr.StdoutPipe(c: go.os.exec.CmdPtr) -> (rt.Iface, rt.Iface) needs { r
 // order to release associated system resources.
 @overflow(wrap)
 pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     // Check for doubled Start calls before we defer failure cleanup. If the prior
     // call to Start succeeded, we don't want to spuriously close its pipes.
     // It is an error to call Start twice even if the first call did not create a process.
     if rt.native.swap_i32(rt.Ptr<i32> { h: c.h + 35 }, 1) != 0 {
         return go.errors.New(lit.s_exec__already_started)
     }
-    let started = rt.Ptr.new<bool>(false)
-    let t1_ = { let new_env_ = rt.alloc(8); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, started); new_env_ }
+    let started = rt.Ptr.at<bool>(frame_.at, false)
+    let t1_ = { let new_env_ = frame_.at + 1; rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, started); new_env_ }
     defer { CmdPtr_Start_f1(t1_) }
     if rt.Str.eq(c.Path(), rt.Str { v: 0 }) && c.Err().is_nil() && c.lookPathErr().is_nil() {
         c.set_Err(go.errors.New(lit.s_exec__no_command))
@@ -222,11 +224,11 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         {
             let t4_ = gen.m_Done(c.ctx())
             let t5_: i64 = -1
-            let t6_: (anon.S152, bool) = (anon.S152 {}, false)
+            let t6_: (anon.S158, bool) = (anon.S158 {}, false)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready0_, value0_, ok0_) = t4_.try_receive()
-                if ready0_ { t6_ = (value0_, ok0_); t5_ = 0; break }
+                let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t6_ = (value_, ok_); t5_ = 0 }
+                if t5_ >= 0 { break }
                 break
             }
             match t5_ {
@@ -244,30 +246,30 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         return err
     }
     childFiles = childFiles.push(stdin)
-    let (t7_, t8_) = c.childStdout()
-    let stdout = t7_
-    err = t8_
+    let (t8_, t9_) = c.childStdout()
+    let stdout = t8_
+    err = t9_
     if !err.is_nil() {
         return err
     }
     childFiles = childFiles.push(stdout)
-    let (t9_, t10_) = c.childStderr(stdout)
-    let stderr = t9_
-    err = t10_
+    let (t10_, t11_) = c.childStderr(stdout)
+    let stderr = t10_
+    err = t11_
     if !err.is_nil() {
         return err
     }
     childFiles = childFiles.push(stderr)
     childFiles = childFiles.push_all(c.ExtraFiles())
-    let (t11_, t12_) = c.environ()
-    let env_ = t11_
-    err = t12_
+    let (t12_, t13_) = c.environ()
+    let env_ = t12_
+    err = t13_
     if !err.is_nil() {
         return err
     }
-    let (t13_, t14_) = go.os.StartProcess(lp, c.argv(), go.os.ProcAttrPtr.new_(go.os.ProcAttr { Dir: c.Dir(), Files: childFiles, Env: env_, Sys: c.SysProcAttr() }))
-    c.set_Process(t13_)
-    err = t14_
+    let (t15_, t16_) = go.os.StartProcess(lp, c.argv(), { let t14_ = go.os.ProcAttrPtr { h: frame_.at + 2 }; t14_.set_(go.os.ProcAttr { Dir: c.Dir(), Files: childFiles, Env: env_, Sys: c.SysProcAttr() }); t14_ })
+    c.set_Process(t15_)
+    err = t16_
     if !err.is_nil() {
         return err
     }
@@ -279,12 +281,12 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         let statusc = rt.Chan.make<go.os.exec.GoroutineStatus>(1)
         statusc.send(go.os.exec.GoroutineStatus { running: c.goroutine().len() })
         {
-            let t15_ = c.goroutine()
-            let t16_: i64 = 0
-            while t16_ < t15_.len() {
-                let r#fn = t15_.at(t16_)
+            let t17_ = c.goroutine()
+            let t18_: i64 = 0
+            while t18_ < t17_.len() {
+                let r#fn = t17_.at(t18_)
                 rt.go(rt.Func { id: 134, env: { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), { let new_env_ = rt.alloc(8); rt.store<rt.Chan<go.os.exec.GoroutineStatus>>(rt.addr(new_env_), statusc); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 4, goroutineErr); new_env_ }); rt.store<rt.Func>(rt.addr(new_env_) + 4, r#fn); new_env_ } })
-                t16_ += 1
+                t18_ += 1
             }
         }
         c.set_goroutine(rt.Slice<rt.Func> {})
@@ -339,16 +341,16 @@ pub fn CmdPtr_Start_f2(env: u32, r#fn: rt.Func) needs { rt.Go } {
 
 @overflow(wrap)
 pub fn CmdPtr_Start_go3(env: u32) needs { rt.Go } {
-    let t17_ = rt.load<u32>(rt.addr(env))
-    let t18_ = rt.load<rt.Func>(rt.addr(env) + 4)
-    CmdPtr_Start_f2(t17_, t18_)
+    let t19_ = rt.load<u32>(rt.addr(env))
+    let t20_ = rt.load<rt.Func>(rt.addr(env) + 4)
+    CmdPtr_Start_f2(t19_, t20_)
 }
 
 @overflow(wrap)
 pub fn CmdPtr_Start_go4(env: u32) needs { rt.Go } {
-    let t19_ = rt.load<go.os.exec.CmdPtr>(rt.addr(env))
-    let t20_ = rt.load<rt.Chan<go.os.exec.CtxResult>>(rt.addr(env) + 4)
-    t19_.watchCtx(t20_)
+    let t21_ = rt.load<go.os.exec.CmdPtr>(rt.addr(env))
+    let t22_ = rt.load<rt.Chan<go.os.exec.CtxResult>>(rt.addr(env) + 4)
+    t21_.watchCtx(t22_)
 }
 
 // Go: exec.go:620
@@ -499,12 +501,19 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
         let t2_ = go.os.exec.CtxResult {}
         let t3_ = gen.m_Done(c.ctx())
         let t4_: i64 = -1
-        let t5_: (anon.S152, bool) = (anon.S152 {}, false)
+        let t5_: (anon.S158, bool) = (anon.S158 {}, false)
+        let t6_ = rt.select_first(2)
         loop {
             let seen_ = rt.chan_ticket()
-            if t1_.try_send(t2_) { t4_ = 0; break }
-            let (ready1_, value1_, ok1_) = t3_.try_receive()
-            if ready1_ { t5_ = (value1_, ok1_); t4_ = 1; break }
+            for _ in 0..2 {
+                match t6_ {
+                    0 => { if t1_.try_send(t2_) { t4_ = 0 } }
+                    _ => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t5_ = (value_, ok_); t4_ = 1 } }
+                }
+                if t4_ >= 0 { break }
+                t6_ = if t6_ == 1 { 0 } else { t6_ + 1 }
+            }
+            if t4_ >= 0 { break }
             rt.chan_wait(seen_)
         }
         match t4_ {
@@ -531,7 +540,7 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
                 // (Perhaps c.Wait hadn't been called, or perhaps it happened to race with
                 // c.ctx being canceled.) Don't inject a needless error.
             } else {
-                err = rt.Iface { t: 357, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__canceling_Cmd, err: interruptErr }).h.to_u64() }
+                err = rt.Iface { t: 360, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__canceling_Cmd, err: interruptErr }).h.to_u64() }
             }
         }
     }
@@ -541,19 +550,26 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
     }
     let timer = go.time.NewTimer(c.WaitDelay())
     {
-        let t6_ = resultc
-        let t7_ = go.os.exec.CtxResult { err: err, timer: timer }
-        let t8_ = timer.C()
-        let t9_: i64 = -1
-        let t10_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let t7_ = resultc
+        let t8_ = go.os.exec.CtxResult { err: err, timer: timer }
+        let t9_ = timer.C()
+        let t10_: i64 = -1
+        let t11_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let t12_ = rt.select_first(2)
         loop {
             let seen_ = rt.chan_ticket()
-            if t6_.try_send(t7_) { t9_ = 0; break }
-            let (ready1_, value1_, ok1_) = t8_.try_receive()
-            if ready1_ { t10_ = (value1_, ok1_); t9_ = 1; break }
+            for _ in 0..2 {
+                match t12_ {
+                    0 => { if t7_.try_send(t8_) { t10_ = 0 } }
+                    _ => { let (ready_, value_, ok_) = t9_.try_receive(); if ready_ { t11_ = (value_, ok_); t10_ = 1 } }
+                }
+                if t10_ >= 0 { break }
+                t12_ = if t12_ == 1 { 0 } else { t12_ + 1 }
+            }
+            if t10_ >= 0 { break }
             rt.chan_wait(seen_)
         }
-        match t9_ {
+        match t10_ {
             0 => {
                 // c.Process.Wait returned and we've handed the timer off to c.Wait.
                 // It will take care of goroutine shutdown from here.
@@ -575,24 +591,24 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
             // so don't set err to anything here.
             killed = true
         } else if !go.errors.Is(killErr, go.os.ErrProcessDone.get()) {
-            err = rt.Iface { t: 357, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__killing_Cmd, err: killErr }).h.to_u64() }
+            err = rt.Iface { t: 360, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__killing_Cmd, err: killErr }).h.to_u64() }
         }
     }
     if !c.goroutineErr().is_nil() {
         {
-            let t11_ = c.goroutineErr()
-            let t12_: i64 = -1
-            let t13_: (rt.Iface, bool) = (rt.Iface {}, false)
+            let t13_ = c.goroutineErr()
+            let t14_: i64 = -1
+            let t15_: (rt.Iface, bool) = (rt.Iface {}, false)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready0_, value0_, ok0_) = t11_.try_receive()
-                if ready0_ { t13_ = (value0_, ok0_); t12_ = 0; break }
+                let (ready_, value_, ok_) = t13_.try_receive(); if ready_ { t15_ = (value_, ok_); t14_ = 0 }
+                if t14_ >= 0 { break }
                 break
             }
-            match t12_ {
+            match t14_ {
                 0 => {
-                    let (t14_, t15_) = t13_
-                    let goroutineErr = t14_
+                    let (t17_, t18_) = t15_
+                    let goroutineErr = t17_
                     // Forward goroutineErr only if we don't have reason to believe it was
                     // caused by a call to Cancel or Kill above.
                     if err.is_nil() && (!killed) {
@@ -842,21 +858,23 @@ pub fn ErrorPtr.Error(e: go.os.exec.ErrorPtr) -> rt.Str needs { rt.Go } {
 // The output of String may vary across Go releases.
 @overflow(wrap)
 pub fn CmdPtr.String(c: go.os.exec.CmdPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !c.Err().is_nil() || !c.lookPathErr().is_nil() {
         // failed to resolve path; report the original requested path (plus args)
         return go.strings.Join(c.Args(), lit.s_x20)
     }
     // report the exact executable path (plus args)
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let _ = b.WriteString(c.Path())
     {
-        let t1_ = c.argv().from(1)
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let a = t1_.at(t2_)
+        let t2_ = c.argv().from(1)
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let a = t2_.at(t3_)
             let _ = b.WriteByte(32)
             let _ = b.WriteString(a)
-            t2_ += 1
+            t3_ += 1
         }
     }
     return b.String()
@@ -905,7 +923,7 @@ pub fn CmdPtr.Wait(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
     }
     let (state, err) = c.Process().Wait()
     if err.is_nil() && (!state.Success()) {
-        err = rt.Iface { t: 414, d: go.os.exec.ExitErrorPtr.new_(go.os.exec.ExitError { ProcessState: state }).h.to_u64() }
+        err = rt.Iface { t: 417, d: go.os.exec.ExitErrorPtr.new_(go.os.exec.ExitError { ProcessState: state }).h.to_u64() }
     }
     c.set_ProcessState(state)
     let timer: go.time.TimerPtr = go.time.TimerPtr {}
@@ -943,8 +961,10 @@ pub fn CmdPtr.Wait(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
 // If timer is non-nil, it must send to timer.C at the end of c.WaitDelay.
 @overflow(wrap)
 pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> rt.Iface needs { rt.Go } {
-    let timer = rt.Ptr.new<go.time.TimerPtr>(timer)
-    let t1_ = { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<go.time.TimerPtr>>(rt.addr(new_env_), timer); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_) + 4, c); new_env_ }
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let timer = rt.Ptr.at<go.time.TimerPtr>(frame_.at, timer)
+    let t1_ = { let new_env_ = frame_.at + 1; rt.store<rt.Ptr<go.time.TimerPtr>>(rt.addr(new_env_), timer); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_) + 4, c); new_env_ }
     defer { CmdPtr_awaitGoroutines_f1(t1_) }
     if c.goroutineErr().is_nil() {
         return rt.Iface {}
@@ -960,14 +980,14 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
             let t4_: (rt.Iface, bool) = (rt.Iface {}, false)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready0_, value0_, ok0_) = t2_.try_receive()
-                if ready0_ { t4_ = (value0_, ok0_); t3_ = 0; break }
+                let (ready_, value_, ok_) = t2_.try_receive(); if ready_ { t4_ = (value_, ok_); t3_ = 0 }
+                if t3_ >= 0 { break }
                 break
             }
             match t3_ {
                 0 => {
-                    let (t5_, t6_) = t4_
-                    let err = t5_
+                    let (t6_, t7_) = t4_
+                    let err = t6_
                     // Avoid the overhead of starting a timer.
                     return err
                 }
@@ -980,20 +1000,26 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
         timer.set(go.time.NewTimer(c.WaitDelay()))
     }
     {
-        let t7_ = timer.get().C()
-        let t8_ = c.goroutineErr()
-        let t9_: i64 = -1
-        let t10_: (go.time.Time, bool) = (go.time.Time {}, false)
-        let t11_: (rt.Iface, bool) = (rt.Iface {}, false)
+        let t8_ = timer.get().C()
+        let t9_ = c.goroutineErr()
+        let t10_: i64 = -1
+        let t11_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let t12_: (rt.Iface, bool) = (rt.Iface {}, false)
+        let t13_ = rt.select_first(2)
         loop {
             let seen_ = rt.chan_ticket()
-            let (ready0_, value0_, ok0_) = t7_.try_receive()
-            if ready0_ { t10_ = (value0_, ok0_); t9_ = 0; break }
-            let (ready1_, value1_, ok1_) = t8_.try_receive()
-            if ready1_ { t11_ = (value1_, ok1_); t9_ = 1; break }
+            for _ in 0..2 {
+                match t13_ {
+                    0 => { let (ready_, value_, ok_) = t8_.try_receive(); if ready_ { t11_ = (value_, ok_); t10_ = 0 } }
+                    _ => { let (ready_, value_, ok_) = t9_.try_receive(); if ready_ { t12_ = (value_, ok_); t10_ = 1 } }
+                }
+                if t10_ >= 0 { break }
+                t13_ = if t13_ == 1 { 0 } else { t13_ + 1 }
+            }
+            if t10_ >= 0 { break }
             rt.chan_wait(seen_)
         }
-        match t9_ {
+        match t10_ {
             0 => {
                 go.os.exec.closeDescriptors(c.parentIOPipes())
                 // Wait for the copying goroutines to finish, but ignore any error
@@ -1002,8 +1028,8 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
                 return go.os.exec.ErrWaitDelay.get()
             }
             1 => {
-                let (t12_, t13_) = t11_
-                let err = t12_
+                let (t14_, t15_) = t12_
+                let err = t14_
                 return err
             }
             _ => {

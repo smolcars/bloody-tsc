@@ -27,6 +27,8 @@ pub fn NewMatcher(t: rt.Slice<go.golang_org.x.text.language.Tag>, options: rt.Sl
 // for a given tag.
 @overflow(wrap)
 pub fn newMatcher(supported: rt.Slice<go.golang_org.x.text.language.Tag>, options: rt.Slice<rt.Func>) -> go.golang_org.x.text.language.Matcher_Ptr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let m = go.golang_org.x.text.language.Matcher_Ptr.new_(go.golang_org.x.text.language.Matcher_ { index: rt.Map.make<u16, go.golang_org.x.text.language.MatchHeaderPtr>(0), preferSameScript: true })
     {
         let t1_ = options
@@ -47,10 +49,10 @@ pub fn newMatcher(supported: rt.Slice<go.golang_org.x.text.language.Tag>, option
         let t3_ = supported
         let i: i64 = 0
         while i < t3_.len() {
-            let tag = go.golang_org.x.text.language.TagPtr.new_(t3_.at(i))
+            let tag = { let t4_ = go.golang_org.x.text.language.TagPtr { h: frame_.at }; t4_.set_(t3_.at(i)); t4_ }
             let tt = tag.tag()
-            let (t4_, _) = go.golang_org.x.text.language.makeHaveTag(tt, i)
-            let pair = go.golang_org.x.text.language.HaveTagPtr.new_(t4_)
+            let (t5_, _) = go.golang_org.x.text.language.makeHaveTag(tt, i)
+            let pair = go.golang_org.x.text.language.HaveTagPtr.new_(t5_)
             m.header(tt.LangID).addIfNew(pair.get_(), true)
             m.set_supported(m.supported().push(pair))
             i += 1
@@ -60,10 +62,10 @@ pub fn newMatcher(supported: rt.Slice<go.golang_org.x.text.language.Tag>, option
     // Keep these in two different loops to support the case that two equivalent
     // languages are distinguished, such as iw and he.
     {
-        let t5_ = supported
+        let t6_ = supported
         let i: i64 = 0
-        while i < t5_.len() {
-            let tag = go.golang_org.x.text.language.TagPtr.new_(t5_.at(i))
+        while i < t6_.len() {
+            let tag = { let t7_ = go.golang_org.x.text.language.TagPtr { h: frame_.at + 3 }; t7_.set_(t6_.at(i)); t7_ }
             let tt = tag.tag()
             let (pair, max) = go.golang_org.x.text.language.makeHaveTag(tt, i)
             if max != tt.LangID {
@@ -79,15 +81,15 @@ pub fn newMatcher(supported: rt.Slice<go.golang_org.x.text.language.Tag>, option
     // Add entries for languages with mutual intelligibility as defined by CLDR's
     // languageMatch data.
     {
-        let t8_ = go.golang_org.x.text.language.matchLang.get()
-        let t9_: i64 = 0
-        while t9_ < t8_.len() {
-            let ml = t8_.at(t9_)
+        let t10_ = go.golang_org.x.text.language.matchLang.get()
+        let t11_: i64 = 0
+        while t11_ < t10_.len() {
+            let ml = t10_.at(t11_)
             gen.call_uint16_uint16_Confidence(update, ml.want, ml.have, go.golang_org.x.text.language.toConf(ml.distance))
             if !ml.oneway {
                 gen.call_uint16_uint16_Confidence(update, ml.have, ml.want, go.golang_org.x.text.language.toConf(ml.distance))
             }
-            t9_ += 1
+            t11_ += 1
         }
     }
     // Add entries for possible canonicalizations. This is an optimization to
@@ -96,10 +98,10 @@ pub fn newMatcher(supported: rt.Slice<go.golang_org.x.text.language.Tag>, option
     // (their canonicalization simply substitutes a different language code, but
     // nothing else), the match confidence is Exact, otherwise it is High.
     {
-        let t10_ = go.golang_org.x.text.internal.language.AliasMap.get()
+        let t12_ = go.golang_org.x.text.internal.language.AliasMap.get()
         let i: i64 = 0
         while i < 193 {
-            let lm = t10_[i.to_u64()]
+            let lm = t12_[i.to_u64()]
             // If deprecated codes match and there is no fiddling with the script
             // or region, we consider it an exact match.
             let conf = go.golang_org.x.text.language.Exact
@@ -128,10 +130,10 @@ pub fn newMatcher_f1(env: u32, want: u16, have: u16, conf: i64) needs { rt.Go } 
             }
             let hw = m.header(want)
             {
-                let t6_ = hh.haveTags()
-                let t7_: i64 = 0
-                while t7_ < t6_.len() {
-                    let ht = t6_.at(t7_)
+                let t8_ = hh.haveTags()
+                let t9_: i64 = 0
+                while t9_ < t8_.len() {
+                    let ht = t8_.at(t9_)
                     let v = ht.get_()
                     if conf < v.conf {
                         v.conf = conf
@@ -142,7 +144,7 @@ pub fn newMatcher_f1(env: u32, want: u16, have: u16, conf: i64) needs { rt.Go } 
                         v.altScript = go.golang_org.x.text.language.altScript(want, v.maxScript)
                     }
                     hw.addIfNew(v, conf == go.golang_org.x.text.language.Exact && hh.original())
-                    t7_ += 1
+                    t9_ += 1
                 }
             }
         }
@@ -152,18 +154,18 @@ pub fn newMatcher_f1(env: u32, want: u16, have: u16, conf: i64) needs { rt.Go } 
 // Go: match.go:294
 @overflow(wrap)
 pub fn makeHaveTag(tag: go.golang_org.x.text.internal.language.Tag, index: i64) -> (go.golang_org.x.text.language.HaveTag, u16) needs { rt.Go } {
-    let max = go.golang_org.x.text.internal.language.TagPtr.new_(tag)
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
+    let max = { let t1_ = go.golang_org.x.text.internal.language.TagPtr { h: frame_.at }; t1_.set_(tag); t1_ }
     if tag.LangID != 0 || tag.RegionID != 0 || tag.ScriptID != 0 {
-        let (t1_, _) = go.golang_org.x.text.language.canonicalize(go.golang_org.x.text.language.All, max.get_())
-        let t2_ = max
-        t2_.set_(t1_)
+        let (t2_, _) = go.golang_org.x.text.language.canonicalize(go.golang_org.x.text.language.All, max.get_())
+        max.set_(t2_)
         let (t3_, _) = max.get_().Maximize()
-        let t4_ = max
-        t4_.set_(t3_)
+        max.set_(t3_)
         max.RemakeString()
     }
-    let t5_ = go.golang_org.x.text.language.altScript(max.LangID(), max.ScriptID())
-    return (go.golang_org.x.text.language.HaveTag { tag: tag, index: index, conf: go.golang_org.x.text.language.Exact, maxRegion: max.RegionID(), maxScript: max.ScriptID(), altScript: t5_, nextMax: 0 }, max.LangID())
+    let t4_ = go.golang_org.x.text.language.altScript(max.LangID(), max.ScriptID())
+    return (go.golang_org.x.text.language.HaveTag { tag: tag, index: index, conf: go.golang_org.x.text.language.Exact, maxRegion: max.RegionID(), maxScript: max.ScriptID(), altScript: t4_, nextMax: 0 }, max.LangID())
 }
 
 // Go: match.go:320
@@ -286,19 +288,20 @@ pub fn equalsRest(a: go.golang_org.x.text.internal.language.Tag, b: go.golang_or
 // Go: match.go:81
 @overflow(wrap)
 pub fn Matcher_Ptr.Match(m: go.golang_org.x.text.language.Matcher_Ptr, want: rt.Slice<go.golang_org.x.text.language.Tag>) -> (go.golang_org.x.text.language.Tag, i64, i64) needs { rt.Go } {
+    let frame_ = rt.frame(11)
+    defer { rt.unframe(frame_) }
     let t: go.golang_org.x.text.language.Tag = go.golang_org.x.text.language.Tag {}
     let index: i64 = 0i64
     let c: i64 = 0i64
-    let tt = go.golang_org.x.text.internal.language.TagPtr.new_(go.golang_org.x.text.internal.language.Tag {})
-    let (t1_, t2_, t3_) = m.getBest(want)
-    let r#match = t1_
-    let w = t2_
-    c = t3_
+    let tt = { let t1_ = go.golang_org.x.text.internal.language.TagPtr { h: frame_.at }; t1_.set_(go.golang_org.x.text.internal.language.Tag {}); t1_ }
+    let (t2_, t3_, t4_) = m.getBest(want)
+    let r#match = t2_
+    let w = t3_
+    c = t4_
     if !r#match.is_nil() {
-        let t4_ = tt
         let t5_ = r#match.tag()
         let t6_ = r#match.index()
-        t4_.set_(t5_)
+        tt.set_(t5_)
         index = t6_
     } else {
         // TODO: this should be an option
@@ -323,11 +326,10 @@ pub fn Matcher_Ptr.Match(m: go.golang_org.x.text.language.Matcher_Ptr, want: rt.
                         while i < t9_.len() {
                             let h = t9_.at(i)
                             if script.scriptID == h.maxScript() {
-                                let t11_ = tt
-                                let t12_ = h.tag()
-                                let t13_ = i
-                                t11_.set_(t12_)
-                                index = t13_
+                                let t11_ = h.tag()
+                                let t12_ = i
+                                tt.set_(t11_)
+                                index = t12_
                                 t10_ = 1
                                 break
                             }
@@ -352,10 +354,9 @@ pub fn Matcher_Ptr.Match(m: go.golang_org.x.text.language.Matcher_Ptr, want: rt.
                 let r = go.golang_org.x.text.internal.language.Region_String(w.RegionID)
                 if r.len() == 2 {
                     // TODO: also filter macro and deprecated.
-                    let t14_ = go.strings.ToLower(r)
-                    let (t15_, _) = tt.get_().SetTypeForKey(lit.s_rg, t14_.concat(lit.s_zzzz))
-                    let t16_ = tt
-                    t16_.set_(t15_)
+                    let t13_ = go.strings.ToLower(r)
+                    let (t14_, _) = tt.get_().SetTypeForKey(lit.s_rg, t13_.concat(lit.s_zzzz))
+                    tt.set_(t14_)
                 }
             }
         }
@@ -367,15 +368,15 @@ pub fn Matcher_Ptr.Match(m: go.golang_org.x.text.language.Matcher_Ptr, want: rt.
     {
         let e = w.Extensions()
         if e.len() > 0 {
-            let b = go.golang_org.x.text.internal.language.BuilderPtr.new_(go.golang_org.x.text.internal.language.Builder {})
+            let b = { let t15_ = go.golang_org.x.text.internal.language.BuilderPtr { h: frame_.at + 3 }; t15_.set_(go.golang_org.x.text.internal.language.Builder {}); t15_ }
             b.SetTag(tt.get_())
             {
-                let t17_ = e
-                let t18_: i64 = 0
-                while t18_ < t17_.len() {
-                    let e = t17_.at(t18_)
+                let t16_ = e
+                let t17_: i64 = 0
+                while t17_ < t16_.len() {
+                    let e = t16_.at(t17_)
                     b.AddExt(e)
-                    t18_ += 1
+                    t17_ += 1
                 }
             }
             tt.set_(b.Make())
@@ -389,15 +390,17 @@ pub fn Matcher_Ptr.Match(m: go.golang_org.x.text.language.Matcher_Ptr, want: rt.
 // account the order of preference of the given tags.
 @overflow(wrap)
 pub fn Matcher_Ptr.getBest(m: go.golang_org.x.text.language.Matcher_Ptr, want: rt.Slice<go.golang_org.x.text.language.Tag>) -> (go.golang_org.x.text.language.HaveTagPtr, go.golang_org.x.text.internal.language.Tag, i64) needs { rt.Go } {
+    let frame_ = rt.frame(13)
+    defer { rt.unframe(frame_) }
     let got: go.golang_org.x.text.language.HaveTagPtr = go.golang_org.x.text.language.HaveTagPtr {}
     let orig: go.golang_org.x.text.internal.language.Tag = go.golang_org.x.text.internal.language.Tag {}
     let c: i64 = 0i64
-    let best = go.golang_org.x.text.language.BestMatchPtr.new_(go.golang_org.x.text.language.BestMatch {})
+    let best = { let t1_ = go.golang_org.x.text.language.BestMatchPtr { h: frame_.at }; t1_.set_(go.golang_org.x.text.language.BestMatch {}); t1_ }
     {
-        let t1_ = want
+        let t2_ = want
         let i: i64 = 0
-        while i < t1_.len() {
-            let ww = go.golang_org.x.text.language.TagPtr.new_(t1_.at(i))
+        while i < t2_.len() {
+            let ww = { let t3_ = go.golang_org.x.text.language.TagPtr { h: frame_.at + 7 }; t3_.set_(t2_.at(i)); t3_ }
             let w = ww.tag()
             let max: go.golang_org.x.text.internal.language.Tag = go.golang_org.x.text.internal.language.Tag {}
             // Check for exact match first.
@@ -408,8 +411,8 @@ pub fn Matcher_Ptr.getBest(m: go.golang_org.x.text.language.Matcher_Ptr, want: r
                     continue
                 }
                 // Base language is defined.
-                let (t2_, _) = go.golang_org.x.text.language.canonicalize(55, w)
-                max = t2_
+                let (t4_, _) = go.golang_org.x.text.language.canonicalize(55, w)
+                max = t4_
                 // A region that is added through canonicalization is stronger than
                 // a maximized region: set it in the original (e.g. mo -> ro-MD).
                 if w.RegionID != max.RegionID {
@@ -417,20 +420,20 @@ pub fn Matcher_Ptr.getBest(m: go.golang_org.x.text.language.Matcher_Ptr, want: r
                 }
                 // TODO: should we do the same for scripts?
                 // See test case: en, sr, nl ; sh ; sr
-                let (t3_, _) = max.Maximize()
-                max = t3_
+                let (t5_, _) = max.Maximize()
+                max = t5_
             } else {
                 // Base language is not defined.
                 if !h.is_nil() {
                     {
-                        let t4_ = h.haveTags()
-                        let it5_: i64 = 0
-                        while it5_ < t4_.len() {
-                            let have = h.haveTags().at(it5_)
+                        let t6_ = h.haveTags()
+                        let it7_: i64 = 0
+                        while it7_ < t6_.len() {
+                            let have = h.haveTags().at(it7_)
                             if go.golang_org.x.text.language.equalsRest(have.tag(), w) {
                                 return (have, w, go.golang_org.x.text.language.Exact)
                             }
-                            it5_ += 1
+                            it7_ += 1
                         }
                     }
                 }
@@ -440,8 +443,8 @@ pub fn Matcher_Ptr.getBest(m: go.golang_org.x.text.language.Matcher_Ptr, want: r
                     i += 1
                     continue
                 }
-                let (t6_, _) = w.Maximize()
-                max = t6_
+                let (t8_, _) = w.Maximize()
+                max = t8_
                 {
                     h = m.index().get(max.LangID)
                     if h.is_nil() {
@@ -452,23 +455,23 @@ pub fn Matcher_Ptr.getBest(m: go.golang_org.x.text.language.Matcher_Ptr, want: r
             }
             let pin = true
             {
-                let t7_ = want.from(i + 1)
-                let t8_: i64 = 0
-                while t8_ < t7_.len() {
-                    let t = go.golang_org.x.text.language.TagPtr.new_(t7_.at(t8_))
+                let t9_ = want.from(i + 1)
+                let t10_: i64 = 0
+                while t10_ < t9_.len() {
+                    let t = { let t11_ = go.golang_org.x.text.language.TagPtr { h: frame_.at + 10 }; t11_.set_(t9_.at(t10_)); t11_ }
                     if w.LangID == t.lang() {
                         pin = false
                         break
                     }
-                    t8_ += 1
+                    t10_ += 1
                 }
             }
             // Check for match based on maximized tag.
             {
-                let t9_ = h.haveTags()
-                let it10_: i64 = 0
-                while it10_ < t9_.len() {
-                    let have = h.haveTags().at(it10_)
+                let t12_ = h.haveTags()
+                let it13_: i64 = 0
+                while it13_ < t12_.len() {
+                    let have = h.haveTags().at(it13_)
                     best.update(have, w, max.ScriptID, max.RegionID, pin)
                     if best.conf() == go.golang_org.x.text.language.Exact {
                         while have.nextMax() != 0 {
@@ -477,7 +480,7 @@ pub fn Matcher_Ptr.getBest(m: go.golang_org.x.text.language.Matcher_Ptr, want: r
                         }
                         return (best.have(), best.want(), best.conf())
                     }
-                    it10_ += 1
+                    it13_ += 1
                 }
             }
             i += 1

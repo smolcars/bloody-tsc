@@ -79,6 +79,8 @@ pub fn MetadataSerializerPtr.serializeReturnTypeOfNode(s: transformers.tstransfo
 // 
 @overflow(wrap)
 pub fn MetadataSerializerPtr.serializeTypeNode(s: transformers.tstransforms.MetadataSerializerPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let node = node
     if node.is_nil() {
         return (ast.NodeFactoryPtr { h: s.f().h + 0 }).NewIdentifier(lit.s_Object)
@@ -136,11 +138,11 @@ pub fn MetadataSerializerPtr.serializeTypeNode(s: transformers.tstransforms.Meta
         ast.KindConditionalType => {
             let oldState = s.c_serializingConditionalTypeBranch()
             s.set_c_serializingConditionalTypeBranch(true)
-            t1_ = { let new_env_ = rt.alloc(5); rt.store<transformers.tstransforms.MetadataSerializerPtr>(rt.addr(new_env_), s); rt.store<bool>(rt.addr(new_env_) + 4, oldState); new_env_ }
+            t1_ = { let new_env_ = frame_.at; rt.store<transformers.tstransforms.MetadataSerializerPtr>(rt.addr(new_env_), s); rt.store<bool>(rt.addr(new_env_) + 4, oldState); new_env_ }
             t2_ = true
             let t3_ = node.AsConditionalTypeNode()
             let t4_ = node.AsConditionalTypeNode()
-            return s.serializeUnionOrIntersectionConstituents(rt.slice_of<ast.NodePtr>([t3_.TrueType(), t4_.FalseType()]), false)
+            return s.serializeUnionOrIntersectionConstituents(rt.slice_at<ast.NodePtr>(frame_.at + 1, [t3_.TrueType(), t4_.FalseType()]), false)
         }
         ast.KindTypeOperator => {
             if node.AsTypeOperatorNode().Operator() == ast.KindReadonlyKeyword {
@@ -234,6 +236,8 @@ pub fn MetadataSerializerPtr.serializeBigIntConstructor(s: transformers.tstransf
 // 
 @overflow(wrap)
 pub fn MetadataSerializerPtr.serializeTypeReferenceNode(s: transformers.tstransforms.MetadataSerializerPtr, node: ast.TypeReferenceNodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let serialScope = s.c_currentNameScope()
     if serialScope.is_nil() {
         serialScope = s.c_currentLexicalScope()
@@ -291,7 +295,7 @@ pub fn MetadataSerializerPtr.serializeTypeReferenceNode(s: transformers.tstransf
             return (ast.NodeFactoryPtr { h: s.f().h + 0 }).NewIdentifier(lit.s_Object)
         }
         _ => {
-            debug.AssertNever(rt.Iface { t: 376, d: kind.to_u64() }, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_unknown_type_reference_serialization_kin.v }]))
+            debug.AssertNever(rt.Iface { t: 379, d: kind.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_unknown_type_reference_serialization_kin.v }]))
             return ast.NodePtr {}
         }
     }

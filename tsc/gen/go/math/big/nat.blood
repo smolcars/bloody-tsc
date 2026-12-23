@@ -629,7 +629,7 @@ pub fn nat_expNNMontgomery(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Sl
     {
         let i = 2i64
         while i < 16 {
-            powers[i.to_u64()] = go.math.big.nat_montgomery(powers[i.to_u64()], powers[(i - 1).to_u64()], powers[1], m, k0, numWords)
+            powers[rt.index(i, 16)] = go.math.big.nat_montgomery(powers[rt.index(i, 16)], powers[rt.index(i - 1, 16)], powers[1], m, k0, numWords)
             i += 1
         }
     }
@@ -651,7 +651,7 @@ pub fn nat_expNNMontgomery(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Sl
                         zz = go.math.big.nat_montgomery(zz, z, z, m, k0, numWords)
                         z = go.math.big.nat_montgomery(z, zz, zz, m, k0, numWords)
                     }
-                    zz = go.math.big.nat_montgomery(zz, z, powers[yi >> 60], m, k0, numWords)
+                    zz = go.math.big.nat_montgomery(zz, z, powers[rt.index((yi >> 60).to_i64(), 16)], m, k0, numWords)
                     let t3_ = zz
                     let t4_ = z
                     z = t3_
@@ -703,6 +703,8 @@ pub fn nat_isPow2(x: rt.Slice<u64>) -> (u64, bool) needs { rt.Go } {
 // where m = 2**logM.
 @overflow(wrap)
 pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y: rt.Slice<u64>, logM: u64) -> rt.Slice<u64> needs { rt.Go } {
+    let frame_ = rt.frame(32)
+    defer { rt.unframe(frame_) }
     let z = z
     if y.len() <= 1 {
         rt.panic(lit.s_big__misuse_of_expNNWindowed)
@@ -722,7 +724,7 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
     let w = (((logM + 64) - 1) / 64).to_i64()
     let zz = stk.nat(w)
     // powers[i] contains x^i.
-    let powers = rt.Ptr.new<[rt.Slice<u64>; 16]>([rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}])
+    let powers = rt.Ptr.at<[rt.Slice<u64>; 16]>(frame_.at, [rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}, rt.Slice<u64> {}])
     {
         let i: i64 = 0
         while i < 16 {

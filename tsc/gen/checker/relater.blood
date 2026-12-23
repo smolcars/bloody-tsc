@@ -88,12 +88,14 @@ pub fn CheckerPtr.isTypeRelatedTo(c: checker.CheckerPtr, source: checker.TypePtr
 // inheritance hierarchy.
 @overflow(wrap)
 pub fn CheckerPtr.isTypeDerivedFrom(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TypePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     if (source.flags() & checker.TypeFlagsUnion) != 0 {
-        return core.Every_TypePtr(source.AsUnionType().types(), rt.Func { id: 13, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); new_env_ } })
+        return core.Every_TypePtr(source.AsUnionType().types(), rt.Func { id: 13, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); new_env_ } })
     } else if (target.flags() & checker.TypeFlagsUnion) != 0 {
-        return core.Some_TypePtr(target.AsUnionType().types(), rt.Func { id: 14, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, source); new_env_ } })
+        return core.Some_TypePtr(target.AsUnionType().types(), rt.Func { id: 14, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, source); new_env_ } })
     } else if (source.flags() & checker.TypeFlagsIntersection) != 0 {
-        return core.Some_TypePtr(source.AsIntersectionType().types(), rt.Func { id: 15, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); new_env_ } })
+        return core.Some_TypePtr(source.AsIntersectionType().types(), rt.Func { id: 15, env: { let new_env_ = frame_.at + 2; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); new_env_ } })
     } else if (source.flags() & checker.TypeFlagsInstantiableNonPrimitive) != 0 {
         let constraint = c.getBaseConstraintOfType(source)
         if constraint.is_nil() {
@@ -443,6 +445,8 @@ pub fn CheckerPtr.checkTypeAssignableToEx(c: checker.CheckerPtr, source: checker
 // this function only reports zero or one error to diagnosticOutput (unlike checkTypeRelatedToAndOptionallyElaborate).
 @overflow(wrap)
 pub fn CheckerPtr.checkTypeRelatedToEx(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TypePtr, relation: checker.RelationPtr, errorNode: ast.NodePtr, headMessage: diagnostics.MessagePtr, diagnosticOutput: rt.Ptr<rt.Slice<ast.DiagnosticPtr>>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let errorNode = errorNode
     let r = c.getRelater()
     r.set_relation(relation)
@@ -471,7 +475,7 @@ t1_ })
         }
         let t2_ = c.TypeToString(source)
         let t3_ = c.TypeToString(target)
-        c.reportDiagnostic(checker.NewDiagnosticForNode(errorNode, diagnostics.Excessive_complexity_comparing_types_0_and_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: t3_.v }])), diagnosticOutput)
+        c.reportDiagnostic(checker.NewDiagnosticForNode(errorNode, diagnostics.Excessive_complexity_comparing_types_0_and_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: t3_.v }])), diagnosticOutput)
     } else if !r.errorChain().is_nil() {
         // Check if we should issue an extra diagnostic to produce a quickfix for a slightly incorrect import statement
         if !headMessage.is_nil() && !errorNode.is_nil() && result == checker.TernaryFalse && !source.symbol().is_nil() && (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 115 }).Has(source.symbol()) {
@@ -747,6 +751,8 @@ pub fn RelaterPtr.reportError(r: checker.RelaterPtr, message: diagnostics.Messag
 // Go: relater.go:4847
 @overflow(wrap)
 pub fn RelaterPtr.reportErrorResults(r: checker.RelaterPtr, originalSource: checker.TypePtr, originalTarget: checker.TypePtr, source: checker.TypePtr, target: checker.TypePtr, headMessage: diagnostics.MessagePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let source = source
     let target = target
     let sourceHasBase = !r.c().getSingleBaseForNonAugmentingSubtype(originalSource).is_nil()
@@ -793,7 +799,7 @@ pub fn RelaterPtr.reportErrorResults(r: checker.RelaterPtr, originalSource: chec
         if r.c().hasNonCircularBaseConstraint(syntheticParam) {
             let targetConstraintString = r.c().TypeToString(target)
             let t3_ = source.symbol().Declarations()
-            let t4_ = checker.NewDiagnosticForNode(t3_.at(0), diagnostics.This_type_parameter_might_need_an_extends_0_constraint.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: targetConstraintString.v }]))
+            let t4_ = checker.NewDiagnosticForNode(t3_.at(0), diagnostics.This_type_parameter_might_need_an_extends_0_constraint.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: targetConstraintString.v }]))
             r.set_relatedInfo(r.relatedInfo().push(t4_))
         }
     }
@@ -1027,6 +1033,8 @@ t5_ }, false)
 // Go: relater.go:2828
 @overflow(wrap)
 pub fn RelaterPtr.hasExcessProperties(r: checker.RelaterPtr, source: checker.TypePtr, target: checker.TypePtr, reportErrors: bool) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if (!checker.isExcessPropertyCheckTarget(target)) || ((!r.c().noImplicitAny()) && (target.objectFlags() & checker.ObjectFlagsJSLiteral) != 0) {
         // Disable excess property checks on JS literals to simulate having an implicit "index signature" - but only outside of noImplicitAny
         return false
@@ -1082,7 +1090,7 @@ pub fn RelaterPtr.hasExcessProperties(r: checker.RelaterPtr, source: checker.Typ
                             }
                         } else {
                             // use the property's value declaration if the property is assigned inside the literal itself
-                            let objectLiteralDeclaration = rt.Ptr.new<ast.NodePtr>(ast.NodePtr {})
+                            let objectLiteralDeclaration = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
                             if !source.symbol().is_nil() {
                                 objectLiteralDeclaration.set(core.FirstOrNil_NodePtr(source.symbol().Declarations()))
                             }
@@ -1132,6 +1140,8 @@ pub fn RelaterPtr_hasExcessProperties_f1(env: u32, d: ast.NodePtr) -> bool needs
 // Go: relater.go:4893
 @overflow(wrap)
 pub fn RelaterPtr.reportRelationError(r: checker.RelaterPtr, message: diagnostics.MessagePtr, source: checker.TypePtr, target: checker.TypePtr) needs { rt.Go } {
+    let frame_ = rt.frame(14)
+    defer { rt.unframe(frame_) }
     let message = message
     let (sourceType, targetType) = r.c().getTypeNamesForErrorDisplay(source, target)
     let generalizedSource = source
@@ -1193,19 +1203,19 @@ pub fn RelaterPtr.reportRelationError(r: checker.RelaterPtr, message: diagnostic
     } else if t5_ == diagnostics.Excessive_complexity_comparing_types_0_and_1.get() || t5_ == diagnostics.The_type_0_is_readonly_and_cannot_be_assigned_to_the_mutable_type_1.get() {
         // Suppress if next message is an excessive complexity/stack depth message for source and target or a readonly
         // vs. mutable error for source and target
-        if r.chainArgsMatch(rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: generalizedSourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }])) {
+        if r.chainArgsMatch(rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: generalizedSourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }])) {
             return
         }
     } else if t5_ == diagnostics.Property_0_is_missing_in_type_1_but_required_in_type_2.get() {
         // Suppress if next message is a missing property message for source and target and we're not
         // reporting on conversion or interface implementation
-        if (!checker.isConversionOrInterfaceImplementationMessage(message)) && r.chainArgsMatch(rt.slice_of<rt.Iface>([rt.Iface {}, rt.Iface { t: 9, k: 1, d: generalizedSourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }])) {
+        if (!checker.isConversionOrInterfaceImplementationMessage(message)) && r.chainArgsMatch(rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface {}, rt.Iface { t: 9, k: 1, d: generalizedSourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }])) {
             return
         }
     } else if t5_ == diagnostics.Type_0_is_missing_the_following_properties_from_type_1_Colon_2_and_3_more.get() || t5_ == diagnostics.Type_0_is_missing_the_following_properties_from_type_1_Colon_2.get() {
         // Suppress if next message is a missing property message for source and target and we're not
         // reporting on conversion or interface implementation
-        if (!checker.isConversionOrInterfaceImplementationMessage(message)) && r.chainArgsMatch(rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: generalizedSourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }])) {
+        if (!checker.isConversionOrInterfaceImplementationMessage(message)) && r.chainArgsMatch(rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: generalizedSourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }])) {
             return
         }
     }
@@ -1628,8 +1638,10 @@ pub fn CheckerPtr_findBestTypeForObjectLiteral_f1(env: u32, t: checker.TypePtr) 
 // Go: relater.go:931
 @overflow(wrap)
 pub fn CheckerPtr.findBestTypeForInvokable(c: checker.CheckerPtr, source: checker.TypePtr, unionTarget: checker.TypePtr, kind: i32) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if c.getSignaturesOfType(source, kind).len() != 0 {
-        return core.Find_TypePtr(unionTarget.Types(), rt.Func { id: 57, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<i32>(rt.addr(new_env_) + 4, kind); new_env_ } })
+        return core.Find_TypePtr(unionTarget.Types(), rt.Func { id: 57, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<i32>(rt.addr(new_env_) + 4, kind); new_env_ } })
     }
     return checker.TypePtr {}
 }
@@ -1645,6 +1657,8 @@ pub fn CheckerPtr_findBestTypeForInvokable_f1(env: u32, t: checker.TypePtr) -> b
 // Go: relater.go:938
 @overflow(wrap)
 pub fn CheckerPtr.findMostOverlappyType(c: checker.CheckerPtr, source: checker.TypePtr, unionTarget: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let bestMatch: checker.TypePtr = checker.TypePtr {}
     if (source.flags() & 14811132) == 0 {
         let matchingCount = 0i64
@@ -1654,7 +1668,7 @@ pub fn CheckerPtr.findMostOverlappyType(c: checker.CheckerPtr, source: checker.T
             while t2_ < t1_.len() {
                 let target = t1_.at(t2_)
                 if (target.flags() & 14811132) == 0 {
-                    let overlap = c.getIntersectionType(rt.slice_of<checker.TypePtr>([c.getIndexType(source), c.getIndexType(target)]))
+                    let overlap = c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at, [c.getIndexType(source), c.getIndexType(target)]))
                     if (overlap.flags() & checker.TypeFlagsIndex) != 0 {
                         // perfect overlap of keys
                         return target
@@ -2227,6 +2241,8 @@ pub fn RelationPtr.get(r: checker.RelationPtr, key: checker.CacheHashKey) -> u32
 // Go: relater.go:3324
 @overflow(wrap)
 pub fn RelaterPtr.structuredTypeRelatedTo(r: checker.RelaterPtr, source: checker.TypePtr, target: checker.TypePtr, reportErrors: bool, intersectionState: u32) -> i8 needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let saveErrorState = r.getErrorState()
     let result = r.structuredTypeRelatedToWorker(source, target, reportErrors, intersectionState)
     if r.relation() != r.c().identityRelation() {
@@ -2248,7 +2264,7 @@ pub fn RelaterPtr.structuredTypeRelatedTo(r: checker.RelaterPtr, source: checker
             if (source.flags() & checker.TypeFlagsIntersection) != 0 {
                 sourceTypes = source.Types()
             } else {
-                sourceTypes = rt.slice_of<checker.TypePtr>([source])
+                sourceTypes = rt.slice_at<checker.TypePtr>(frame_.at, [source])
             }
             let constraint = r.c().getEffectiveConstraintOfIntersection(sourceTypes, (target.flags() & checker.TypeFlagsUnion) != 0)
             if !constraint.is_nil() && checker.everyType(constraint, rt.Func { id: 66, env: source.h }) {
@@ -2327,10 +2343,12 @@ pub fn RelaterPtr.getErrorState(r: checker.RelaterPtr) -> checker.ErrorState nee
 // Go: relater.go:3438
 @overflow(wrap)
 pub fn RelaterPtr.structuredTypeRelatedToWorker(r: checker.RelaterPtr, source: checker.TypePtr, target: checker.TypePtr, reportErrors: bool, intersectionState: u32) -> i8 needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let source = source
     let result: i8 = 0i8
-    let varianceCheckFailed = rt.Ptr.new<bool>(false)
-    let originalErrorChain = rt.Ptr.new<checker.ErrorChainPtr>(checker.ErrorChainPtr {})
+    let varianceCheckFailed = rt.Ptr.at<bool>(frame_.at, false)
+    let originalErrorChain = rt.Ptr.at<checker.ErrorChainPtr>(frame_.at + 1, checker.ErrorChainPtr {})
     let saveErrorState = r.getErrorState()
     if r.relation() == r.c().identityRelation() {
         // We've already checked that source.flags and target.flags are identical
@@ -2598,7 +2616,7 @@ pub fn RelaterPtr.structuredTypeRelatedToWorker(r: checker.RelaterPtr, source: c
                     // missing from the `constraintType` which will otherwise be mapped in the object
                     let mappedKeys = r.c().getApparentMappedTypeKeys(nameType, targetType)
                     // We still need to include the non-apparent (and thus still generic) keys in the target side of the comparison (in case they're in the source side)
-                    targetKeys = r.c().getUnionType(rt.slice_of<checker.TypePtr>([mappedKeys, nameType]))
+                    targetKeys = r.c().getUnionType(rt.slice_at<checker.TypePtr>(frame_.at + 2, [mappedKeys, nameType]))
                 } else if !nameType.is_nil() {
                     targetKeys = nameType
                 } else {
@@ -2726,7 +2744,7 @@ pub fn RelaterPtr.structuredTypeRelatedToWorker(r: checker.RelaterPtr, source: c
                         if keysRemapped {
                             indexingType = core.OrElse_TypePtr(filteredByApplicability, targetKeys)
                         } else if !filteredByApplicability.is_nil() {
-                            indexingType = r.c().getIntersectionType(rt.slice_of<checker.TypePtr>([filteredByApplicability, typeParameter]))
+                            indexingType = r.c().getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at + 3, [filteredByApplicability, typeParameter]))
                         }
                         let indexedAccessType = r.c().getIndexedAccessType(source, indexingType)
                         // Compare `S[indexingType]` to `T`, where `T` is the type of a property of the target type.
@@ -3065,7 +3083,9 @@ pub fn CheckerPtr.getEffectiveConstraintOfIntersection(c: checker.CheckerPtr, ty
 // Go: relater.go:4242
 @overflow(wrap)
 pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.TypePtr, target: checker.TypePtr, reportErrors: bool, excludedProperties: collections.Set_Str, optionalsOnly: bool, intersectionState: u32) -> i8 needs { rt.Go } {
-    let excludedProperties = collections.Set_StrPtr.new_(excludedProperties)
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let excludedProperties = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(excludedProperties); t1_ }
     if r.relation() == r.c().identityRelation() {
         return r.propertiesIdenticalTo(source, target, excludedProperties.get_())
     }
@@ -3120,9 +3140,9 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
             let targetEndCount = checker.getEndElementCount(target.TargetTupleType(), checker.ElementFlagsNonRest)
             let canExcludeDiscriminants = excludedProperties.Len() != 0
             {
-                let t1_ = sourceArity
+                let t2_ = sourceArity
                 let sourcePosition: i64 = 0
-                while sourcePosition < t1_ {
+                while sourcePosition < t2_ {
                     let sourceFlags: u32 = 0u32
                     if checker.isTupleType(source) {
                         sourceFlags = rt.load<u32>(source.TargetTupleType().elementInfos().addr(sourcePosition))
@@ -3169,7 +3189,7 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
                         if (sourceFlags & checker.ElementFlagsVariable) != 0 || (targetFlags & checker.ElementFlagsVariable) != 0 {
                             canExcludeDiscriminants = false
                         }
-                        if (canExcludeDiscriminants && { let t2_ = go.strconv.Itoa(sourcePosition); excludedProperties.Has(t2_) }) {
+                        if (canExcludeDiscriminants && { let t3_ = go.strconv.Itoa(sourcePosition); excludedProperties.Has(t3_) }) {
                             sourcePosition += 1
                             continue
                         }
@@ -3215,20 +3235,20 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
     }
     if checker.isObjectLiteralType(target) {
         {
-            let t3_ = checker.excludeProperties(r.c().getPropertiesOfType(source), excludedProperties.get_())
-            let t4_: i64 = 0
-            while t4_ < t3_.len() {
-                let sourceProp = t3_.at(t4_)
-                let t5_ = sourceProp.Name()
-                if r.c().getPropertyOfObjectType(target, t5_).is_nil() {
+            let t4_ = checker.excludeProperties(r.c().getPropertiesOfType(source), excludedProperties.get_())
+            let t5_: i64 = 0
+            while t5_ < t4_.len() {
+                let sourceProp = t4_.at(t5_)
+                let t6_ = sourceProp.Name()
+                if r.c().getPropertyOfObjectType(target, t6_).is_nil() {
                     if reportErrors {
-                        let t6_ = r.c().symbolToString(sourceProp)
-                        let t7_ = r.c().TypeToString(target)
-                        r.reportError(diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t6_.v }, rt.Iface { t: 9, k: 1, d: t7_.v }]))
+                        let t7_ = r.c().symbolToString(sourceProp)
+                        let t8_ = r.c().TypeToString(target)
+                        r.reportError(diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t7_.v }, rt.Iface { t: 9, k: 1, d: t8_.v }]))
                     }
                     return checker.TernaryFalse
                 }
-                t4_ += 1
+                t5_ += 1
             }
         }
     }
@@ -3237,10 +3257,10 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
     let properties = r.c().getPropertiesOfType(target)
     let numericNamesOnly = checker.isTupleType(source) && checker.isTupleType(target)
     {
-        let t8_ = checker.excludeProperties(properties, excludedProperties.get_())
-        let t9_: i64 = 0
-        while t9_ < t8_.len() {
-            let targetProp = t8_.at(t9_)
+        let t9_ = checker.excludeProperties(properties, excludedProperties.get_())
+        let t10_: i64 = 0
+        while t10_ < t9_.len() {
+            let targetProp = t9_.at(t10_)
             let name = targetProp.Name()
             if (targetProp.Flags() & ast.SymbolFlagsPrototype) == 0 && ((!numericNamesOnly) || jsnum.IsNumericLiteralName(name) || rt.Str.eq(name, lit.s_length)) && ((!optionalsOnly) || (targetProp.Flags() & ast.SymbolFlagsOptional) != 0) {
                 let sourceProp = r.c().getPropertyOfType(source, name)
@@ -3252,7 +3272,7 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
                     result &= related
                 }
             }
-            t9_ += 1
+            t10_ += 1
         }
     }
     return result
@@ -3512,6 +3532,8 @@ pub fn CheckerPtr.shouldReportUnmatchedPropertyError(c: checker.CheckerPtr, sour
 // Go: relater.go:4487
 @overflow(wrap)
 pub fn RelaterPtr.reportUnmatchedProperty(r: checker.RelaterPtr, source: checker.TypePtr, target: checker.TypePtr, unmatchedProperty: ast.SymbolPtr, requireOptionalProperties: bool) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // give specific error in case where private names have the same description
     if !unmatchedProperty.ValueDeclaration().is_nil() && !unmatchedProperty.ValueDeclaration().Name().is_nil() && ast.IsPrivateIdentifier(unmatchedProperty.ValueDeclaration().Name()) && !source.symbol().is_nil() && (source.symbol().Flags() & ast.SymbolFlagsClass) != 0 {
         let privateIdentifierDescription = unmatchedProperty.ValueDeclaration().Name().Text()
@@ -3531,7 +3553,7 @@ pub fn RelaterPtr.reportUnmatchedProperty(r: checker.RelaterPtr, source: checker
         r.reportError(diagnostics.Property_0_is_missing_in_type_1_but_required_in_type_2.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: propName.v }, rt.Iface { t: 9, k: 1, d: sourceType.v }, rt.Iface { t: 9, k: 1, d: targetType.v }]))
         if unmatchedProperty.Declarations().len() != 0 {
             let t3_ = unmatchedProperty.Declarations()
-            let t4_ = checker.createDiagnosticForNode(t3_.at(0), diagnostics.X_0_is_declared_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: propName.v }]))
+            let t4_ = checker.createDiagnosticForNode(t3_.at(0), diagnostics.X_0_is_declared_here.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: propName.v }]))
             r.set_relatedInfo(r.relatedInfo().push(t4_))
         }
     } else if r.tryElaborateArrayLikeErrors(source, target, false) {
@@ -3550,19 +3572,21 @@ pub fn RelaterPtr.reportUnmatchedProperty(r: checker.RelaterPtr, source: checker
 // Go: relater.go:1032
 @overflow(wrap)
 pub fn excludeProperties(properties: rt.Slice<ast.SymbolPtr>, excludedProperties: collections.Set_Str) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
-    let excludedProperties = collections.Set_StrPtr.new_(excludedProperties)
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let excludedProperties = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(excludedProperties); t1_ }
     if excludedProperties.Len() == 0 || properties.len() == 0 {
         return properties
     }
     let reduced: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
     let excluded: bool = false
     {
-        let t1_ = properties
+        let t2_ = properties
         let i: i64 = 0
-        while i < t1_.len() {
-            let r#prop = t1_.at(i)
-            let t2_ = r#prop.Name()
-            if !excludedProperties.Has(t2_) {
+        while i < t2_.len() {
+            let r#prop = t2_.at(i)
+            let t3_ = r#prop.Name()
+            if !excludedProperties.Has(t3_) {
                 if excluded {
                     reduced = reduced.push(r#prop)
                 }
@@ -3680,7 +3704,9 @@ pub fn RelaterPtr.isPropertySymbolTypeRelated(r: checker.RelaterPtr, sourceProp:
 // Go: relater.go:993
 @overflow(wrap)
 pub fn CheckerPtr.getUnmatchedProperties(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TypePtr, requireOptionalProperties: bool, matchDiscriminantProperties: bool) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
-    let props = rt.Ptr.new<rt.Slice<ast.SymbolPtr>>(rt.Slice<ast.SymbolPtr> {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let props = rt.Ptr.at<rt.Slice<ast.SymbolPtr>>(frame_.at, rt.Slice<ast.SymbolPtr> {})
     let _ = c.getUnmatchedPropertiesWorker(source, target, requireOptionalProperties, matchDiscriminantProperties, props)
     return props.get()
 }
@@ -4084,6 +4110,8 @@ pub fn RelaterPtr.signaturesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
 // Go: relater.go:4131
 @overflow(wrap)
 pub fn RelaterPtr.typeRelatedToDiscriminatedType(r: checker.RelaterPtr, source: checker.TypePtr, target: checker.TypePtr) -> i8 needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     // 1. Generate the combinations of discriminant properties & types 'source' can satisfy.
     //    a. If the number of combinations is above a set limit, the comparison is too complex.
     // 2. Filter 'target' to the subset of types whose discriminants exist in the matrix.
@@ -4131,26 +4159,26 @@ t3_ })
     }
     // Compute the set of types for each discriminant property.
     let sourceDiscriminantTypes = { let t4_ = sourcePropertiesFiltered.len(); rt.Slice.make<rt.Slice<checker.TypePtr>>(t4_, t4_) }
-    let excludedProperties = collections.Set_StrPtr.new_(collections.Set_Str {})
+    let excludedProperties = { let t5_ = collections.Set_StrPtr { h: frame_.at }; t5_.set_(collections.Set_Str {}); t5_ }
     {
-        let t5_ = sourcePropertiesFiltered
+        let t6_ = sourcePropertiesFiltered
         let i: i64 = 0
-        while i < t5_.len() {
-            let sourceProperty = t5_.at(i)
+        while i < t6_.len() {
+            let sourceProperty = t6_.at(i)
             let sourcePropertyType = r.c().getNonMissingTypeOfSymbol(sourceProperty)
             sourceDiscriminantTypes.set(i, sourcePropertyType.Distributed())
-            let t6_ = sourceProperty.Name()
-            excludedProperties.Add(t6_)
+            let t7_ = sourceProperty.Name()
+            excludedProperties.Add(t7_)
             i += 1
         }
     }
     // Build the cartesian product
     let discriminantCombinations = rt.Slice.make<rt.Slice<checker.TypePtr>>(numCombinations, numCombinations)
     {
-        let t7_ = numCombinations
+        let t8_ = numCombinations
         let i: i64 = 0
-        while i < t7_ {
-            let combination = { let t8_ = sourceDiscriminantTypes.len(); rt.Slice.make<checker.TypePtr>(t8_, t8_) }
+        while i < t8_ {
+            let combination = { let t9_ = sourceDiscriminantTypes.len(); rt.Slice.make<checker.TypePtr>(t9_, t9_) }
             let n = i
             {
                 let j = sourceDiscriminantTypes.len() - 1
@@ -4170,26 +4198,26 @@ t3_ })
     // constituents of 'target'. If any combination does not have a match then 'source' is not relatable.
     let matchingTypes: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
     {
-        let t9_ = discriminantCombinations
-        let t10_: i64 = 0
-        while t10_ < t9_.len() {
-            let combination = t9_.at(t10_)
+        let t10_ = discriminantCombinations
+        let t11_: i64 = 0
+        while t11_ < t10_.len() {
+            let combination = t10_.at(t11_)
             let hasMatch = false
             {
-                let t11_ = target.Types()
-                let t12_: i64 = 0
-                while t12_ < t11_.len() {
-                    let t = t11_.at(t12_)
+                let t12_ = target.Types()
+                let t13_: i64 = 0
+                while t13_ < t12_.len() {
+                    let t = t12_.at(t13_)
                     {
-                        let t13_ = sourcePropertiesFiltered
+                        let t14_ = sourcePropertiesFiltered
                         let i: i64 = 0
-                        let t14_: i64 = 0
-                        while i < t13_.len() {
+                        let t15_: i64 = 0
+                        while i < t14_.len() {
                             let sourceProperty = sourcePropertiesFiltered.at(i)
-                            let t15_ = sourceProperty.Name()
-                            let targetProperty = r.c().getPropertyOfType(t, t15_)
+                            let t16_ = sourceProperty.Name()
+                            let targetProperty = r.c().getPropertyOfType(t, t16_)
                             if targetProperty.is_nil() {
-                                t14_ = 4
+                                t15_ = 4
                                 break
                             }
                             if sourceProperty == targetProperty {
@@ -4197,41 +4225,41 @@ t3_ })
                                 continue
                             }
                             // We compare the source property to the target in the context of a single discriminant type.
-                            let related = r.propertyRelatedTo(source, target, sourceProperty, targetProperty, rt.Func { id: 3, env: { let new_env_ = rt.alloc(24); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), combination); rt.store<i64>(rt.addr(new_env_) + 16, i); new_env_ } }, false, checker.IntersectionStateNone, r.c().strictNullChecks() || r.relation() == r.c().comparableRelation())
+                            let related = r.propertyRelatedTo(source, target, sourceProperty, targetProperty, rt.Func { id: 3, env: { let new_env_ = frame_.at + 1; rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), combination); rt.store<i64>(rt.addr(new_env_) + 16, i); new_env_ } }, false, checker.IntersectionStateNone, r.c().strictNullChecks() || r.relation() == r.c().comparableRelation())
                             // reportErrors
                             // skipOptional
                             // If the target property could not be found, or if the properties were not related,
                             // then this constituent is not a match.
                             if related == checker.TernaryFalse {
-                                t14_ = 4
+                                t15_ = 4
                                 break
                             }
                             i += 1
                         }
-                        if t14_ == 4 {
-                            t12_ += 1
+                        if t15_ == 4 {
+                            t13_ += 1
                             continue
                         }
                     }
                     matchingTypes = core.AppendIfUnique_TypePtr(matchingTypes, t)
                     hasMatch = true
-                    t12_ += 1
+                    t13_ += 1
                 }
             }
             if !hasMatch {
                 // We failed to match any type for this combination.
                 return checker.TernaryFalse
             }
-            t10_ += 1
+            t11_ += 1
         }
     }
     // Compare the remaining non-discriminant properties of each match.
     let result = checker.TernaryTrue
     {
-        let t16_ = matchingTypes
-        let t17_: i64 = 0
-        while t17_ < t16_.len() {
-            let t = t16_.at(t17_)
+        let t17_ = matchingTypes
+        let t18_: i64 = 0
+        while t18_ < t17_.len() {
+            let t = t17_.at(t18_)
             result &= r.propertiesRelatedTo(source, t, false, excludedProperties.get_(), false, checker.IntersectionStateNone)
             // reportErrors
             // optionalsOnly
@@ -4255,7 +4283,7 @@ t3_ })
             if result == checker.TernaryFalse {
                 return result
             }
-            t17_ += 1
+            t18_ += 1
         }
     }
     return result
@@ -4869,6 +4897,8 @@ pub fn CheckerPtr.getUnionOrIntersectionTypePredicate(c: checker.CheckerPtr, sig
 // Go: relater.go:2142
 @overflow(wrap)
 pub fn CheckerPtr.createTypePredicateFromTypePredicateNode(c: checker.CheckerPtr, node: ast.NodePtr, signature: checker.SignaturePtr) -> checker.TypePredicatePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let predicateNode = node.AsTypePredicateNode()
     let t: checker.TypePtr = checker.TypePtr {}
     if !predicateNode.Type().is_nil() {
@@ -4882,7 +4912,7 @@ pub fn CheckerPtr.createTypePredicateFromTypePredicateNode(c: checker.CheckerPtr
     }
     let kind = core.IfElse_TypePredicateKind(!predicateNode.AssertsModifier().is_nil(), checker.TypePredicateKindAssertsIdentifier, checker.TypePredicateKindIdentifier)
     let name = predicateNode.ParameterName().Text()
-    let index = core.FindIndex_SymbolPtr(signature.parameters(), rt.Func { id: 18, env: { let new_env_ = rt.alloc(8); rt.store<rt.Str>(rt.addr(new_env_), name); new_env_ } })
+    let index = core.FindIndex_SymbolPtr(signature.parameters(), rt.Func { id: 18, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), name); new_env_ } })
     return c.newTypePredicate(kind, name, index.to_i32(), t)
 }
 
@@ -5213,12 +5243,14 @@ pub fn visibilityToString(flags: u32) -> rt.Str needs { rt.Go } {
 // returns an empty slice when invoked recursively for the given generic type.
 @overflow(wrap)
 pub fn CheckerPtr.getVariancesWorker(c: checker.CheckerPtr, symbol: ast.SymbolPtr, typeParameters: rt.Slice<checker.TypePtr>) -> rt.Slice<u32> needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let links = (core.LinkStore_SymbolPtr_VarianceLinksPtr { h: c.h + 120 }).Get(symbol)
     let t6_ = false
     let t5_: u32 = 0u32
     defer { if t6_ { CheckerPtr_getVariancesWorker_f1(t5_) } }
     if links.variances().is_nil() {
-        let traceArgs = rt.Ptr.new<rt.Map<rt.Str, rt.Iface>>(rt.Map<rt.Str, rt.Iface> {})
+        let traceArgs = rt.Ptr.at<rt.Map<rt.Str, rt.Iface>>(frame_.at, rt.Map<rt.Str, rt.Iface> {})
         {
             let tr = c.tracer()
             if !tr.is_nil() {
@@ -5228,7 +5260,7 @@ t2_.set(lit.s_arity, rt.Iface { t: 27, d: typeParameters.len().to_u64() })
 t2_.set(lit.s_id, rt.Iface { t: 175, d: t1_.id().to_u64() })
 t2_ })
                 let popFn = tr.Push(lit.s_checkTypes, lit.s_getVariancesWorker, traceArgs.get(), true)
-                t5_ = { let new_env_ = rt.alloc(16); rt.store<checker.VarianceLinksPtr>(rt.addr(new_env_), links); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, traceArgs); rt.store<rt.Func>(rt.addr(new_env_) + 8, popFn); new_env_ }
+                t5_ = { let new_env_ = frame_.at + 1; rt.store<checker.VarianceLinksPtr>(rt.addr(new_env_), links); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, traceArgs); rt.store<rt.Func>(rt.addr(new_env_) + 8, popFn); new_env_ }
                 t6_ = true
             }
         }
@@ -5416,11 +5448,13 @@ pub fn CheckerPtr.applyTargetStringMappingToSource(c: checker.CheckerPtr, source
 // Go: relater.go:2451
 @overflow(wrap)
 pub fn CheckerPtr.inferTypesFromTemplateLiteralType(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TemplateLiteralTypePtr, compareTypes: rt.Func) -> rt.Slice<checker.TypePtr> needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     if (source.flags() & checker.TypeFlagsStringLiteral) != 0 {
-        return c.inferFromLiteralPartsToTemplateLiteral(rt.slice_of<rt.Str>([checker.getStringLiteralValue(source)]), rt.Slice<checker.TypePtr> {}, target)
+        return c.inferFromLiteralPartsToTemplateLiteral(rt.slice_at<rt.Str>(frame_.at, [checker.getStringLiteralValue(source)]), rt.Slice<checker.TypePtr> {}, target)
     } else if (source.flags() & checker.TypeFlagsTemplateLiteral) != 0 {
         if go.slices.Equal_Slice_Str_Str(source.AsTemplateLiteralType().texts(), target.texts()) {
-            return core.MapIndex_TypePtr_TypePtr(source.AsTemplateLiteralType().types(), rt.Func { id: 3, env: { let new_env_ = rt.alloc(16); rt.store<rt.Func>(rt.addr(new_env_), compareTypes); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<checker.TemplateLiteralTypePtr>(rt.addr(new_env_) + 12, target); new_env_ } })
+            return core.MapIndex_TypePtr_TypePtr(source.AsTemplateLiteralType().types(), rt.Func { id: 3, env: { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), compareTypes); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<checker.TemplateLiteralTypePtr>(rt.addr(new_env_) + 12, target); new_env_ } })
         }
         let t1_ = source.AsTemplateLiteralType()
         let t2_ = source.AsTemplateLiteralType()
@@ -5447,8 +5481,10 @@ pub fn CheckerPtr_inferTypesFromTemplateLiteralType_f1(env: u32, s: checker.Type
 // Go: relater.go:2582
 @overflow(wrap)
 pub fn CheckerPtr.isValidTypeForTemplateLiteralPlaceholder(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TypePtr, compareTypes: rt.Func) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (target.flags() & checker.TypeFlagsIntersection) != 0 {
-        return core.Every_TypePtr(target.Types(), rt.Func { id: 111, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, source); rt.store<rt.Func>(rt.addr(new_env_) + 8, compareTypes); new_env_ } })
+        return core.Every_TypePtr(target.Types(), rt.Func { id: 111, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, source); rt.store<rt.Func>(rt.addr(new_env_) + 8, compareTypes); new_env_ } })
     } else if (target.flags() & checker.TypeFlagsString) != 0 || gen.call_TypePtr_TypePtr_bool__Ternary(compareTypes, source, target, false) != checker.TernaryFalse {
         return true
     } else if (source.flags() & checker.TypeFlagsStringLiteral) != 0 {
@@ -5496,6 +5532,8 @@ pub fn CheckerPtr_isValidTypeForTemplateLiteralPlaceholder_f1(env: u32, t: check
 // inference, the template literal type `<${number}-${number}>`.
 @overflow(wrap)
 pub fn CheckerPtr.inferFromLiteralPartsToTemplateLiteral(c: checker.CheckerPtr, sourceTexts: rt.Slice<rt.Str>, sourceTypes: rt.Slice<checker.TypePtr>, target: checker.TemplateLiteralTypePtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } {
+    let frame_ = rt.frame(16)
+    defer { rt.unframe(frame_) }
     let lastSourceIndex = sourceTexts.len() - 1
     let sourceStartText = sourceTexts.at(0)
     let sourceEndText = sourceTexts.at(lastSourceIndex)
@@ -5507,11 +5545,11 @@ pub fn CheckerPtr.inferFromLiteralPartsToTemplateLiteral(c: checker.CheckerPtr, 
         return rt.Slice<checker.TypePtr> {}
     }
     let remainingEndText = sourceEndText.sub(0, sourceEndText.len() - targetEndText.len())
-    let seg = rt.Ptr.new<i64>(0i64)
-    let pos = rt.Ptr.new<i64>(targetStartText.len())
-    let matches = rt.Ptr.new<rt.Slice<checker.TypePtr>>(rt.Slice<checker.TypePtr> {})
-    let getSourceText = rt.Func { id: 2, env: { let new_env_ = rt.alloc(32); rt.store<i64>(rt.addr(new_env_), lastSourceIndex); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 8, sourceTexts); rt.store<rt.Str>(rt.addr(new_env_) + 24, remainingEndText); new_env_ } }
-    let addMatch = rt.Func { id: 2, env: { let new_env_ = rt.alloc(60); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), seg); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Func>(rt.addr(new_env_) + 8, getSourceText); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 16, pos); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 24, sourceTexts); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_) + 40, sourceTypes); rt.store<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(new_env_) + 56, matches); new_env_ } }
+    let seg = rt.Ptr.at<i64>(frame_.at, 0i64)
+    let pos = rt.Ptr.at<i64>(frame_.at + 1, targetStartText.len())
+    let matches = rt.Ptr.at<rt.Slice<checker.TypePtr>>(frame_.at + 2, rt.Slice<checker.TypePtr> {})
+    let getSourceText = rt.Func { id: 2, env: { let new_env_ = frame_.at + 4; rt.store<i64>(rt.addr(new_env_), lastSourceIndex); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 8, sourceTexts); rt.store<rt.Str>(rt.addr(new_env_) + 24, remainingEndText); new_env_ } }
+    let addMatch = rt.Func { id: 2, env: { let new_env_ = frame_.at + 8; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), seg); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Func>(rt.addr(new_env_) + 8, getSourceText); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 16, pos); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 24, sourceTexts); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_) + 40, sourceTypes); rt.store<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(new_env_) + 56, matches); new_env_ } }
     {
         let i = 1i64
         while i < lastTargetIndex {
@@ -5610,10 +5648,12 @@ pub fn CheckerPtr_inferFromLiteralPartsToTemplateLiteral_f2(env: u32, s: i64, p:
 // Go: relater.go:2575
 @overflow(wrap)
 pub fn CheckerPtr.getStringLikeTypeForType(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     if (t.flags() & 12583969) != 0 {
         return t
     }
-    return c.getTemplateLiteralType(rt.slice_of<rt.Str>([rt.Str { v: 0 }, rt.Str { v: 0 }]), rt.slice_of<checker.TypePtr>([t]))
+    return c.getTemplateLiteralType(rt.slice_at<rt.Str>(frame_.at, [rt.Str { v: 0 }, rt.Str { v: 0 }]), rt.slice_at<checker.TypePtr>(frame_.at + 2, [t]))
 }
 
 // Go: relater.go:4045
@@ -6000,8 +6040,10 @@ pub fn CheckerPtr.isOrHasGenericConditional(c: checker.CheckerPtr, t: checker.Ty
 // Go: relater.go:500
 @overflow(wrap)
 pub fn CheckerPtr.elaborateDidYouMeanToCallOrConstruct(c: checker.CheckerPtr, node: ast.NodePtr, source: checker.TypePtr, target: checker.TypePtr, relation: checker.RelationPtr, kind: i32, headMessage: diagnostics.MessagePtr, diagnosticOutput: rt.Ptr<rt.Slice<ast.DiagnosticPtr>>) -> bool needs { rt.Go } {
-    if core.Some_SignaturePtr(c.getSignaturesOfType(source, kind), rt.Func { id: 10, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); rt.store<checker.RelationPtr>(rt.addr(new_env_) + 8, relation); new_env_ } }) {
-        let diags = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
+    if core.Some_SignaturePtr(c.getSignaturesOfType(source, kind), rt.Func { id: 10, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); rt.store<checker.RelationPtr>(rt.addr(new_env_) + 8, relation); new_env_ } }) {
+        let diags = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at + 2, rt.Slice<ast.DiagnosticPtr> {})
         if !c.checkTypeRelatedToEx(source, target, relation, node, headMessage, diags) {
             let diagnostic = diags.get().at(0)
             let message = core.IfElse_MessagePtr(kind == checker.SignatureKindConstruct, diagnostics.Did_you_mean_to_use_new_with_this_expression.get(), diagnostics.Did_you_mean_to_call_this_expression.get())
@@ -6098,6 +6140,8 @@ pub fn CheckerPtr.elaborateArrayLiteral(c: checker.CheckerPtr, node: ast.NodePtr
 // Go: relater.go:661
 @overflow(wrap)
 pub fn CheckerPtr.elaborateArrowFunction(c: checker.CheckerPtr, node: ast.NodePtr, source: checker.TypePtr, target: checker.TypePtr, relation: checker.RelationPtr, diagnosticOutput: rt.Ptr<rt.Slice<ast.DiagnosticPtr>>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // Don't elaborate blocks or functions with annotated parameter types
     if ast.IsBlock(node.Body()) || core.Some_NodePtr(node.Parameters(), rt.Func { id: 99 }) {
         return false
@@ -6121,7 +6165,7 @@ pub fn CheckerPtr.elaborateArrowFunction(c: checker.CheckerPtr, node: ast.NodePt
         // headMessage
         return true
     }
-    let diags = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let diags = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     let _ = c.checkTypeRelatedToEx(sourceReturn, targetReturn, relation, returnExpression, diagnostics.MessagePtr {}, diags)
     // headMessage
     if diags.get().len() != 0 {
@@ -6142,6 +6186,8 @@ pub fn CheckerPtr.elaborateArrowFunction(c: checker.CheckerPtr, node: ast.NodePt
 // Go: relater.go:566
 @overflow(wrap)
 pub fn CheckerPtr.elaborateElement(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TypePtr, relation: checker.RelationPtr, r#prop: ast.NodePtr, next: ast.NodePtr, nameType: checker.TypePtr, errorMessage: diagnostics.MessagePtr, diagnosticFactory: rt.Func, diagnosticOutput: rt.Ptr<rt.Slice<ast.DiagnosticPtr>>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let targetPropType = c.getBestMatchIndexedAccessTypeOrUndefined(source, target, nameType)
     if targetPropType.is_nil() || (targetPropType.flags() & checker.TypeFlagsIndexedAccess) != 0 {
         // Don't elaborate on indexes on generic variables
@@ -6158,7 +6204,7 @@ pub fn CheckerPtr.elaborateElement(c: checker.CheckerPtr, source: checker.TypePt
         return true
     }
     // Issue error on the prop itself, since the prop couldn't elaborate the error
-    let diags = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let diags = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     // Use the expression type, if available
     let specificSource = sourcePropType
     if !next.is_nil() {
@@ -6171,7 +6217,7 @@ pub fn CheckerPtr.elaborateElement(c: checker.CheckerPtr, source: checker.TypePt
     } else if c.exactOptionalPropertyTypes() && c.isExactOptionalPropertyMismatch(specificSource, targetPropType) {
         let t2_ = c.TypeToString(specificSource)
         let t3_ = c.TypeToString(targetPropType)
-        let t4_ = checker.createDiagnosticForNode(r#prop, diagnostics.Type_0_is_not_assignable_to_type_1_with_exactOptionalPropertyTypes_Colon_true_Consider_adding_undefined_to_the__aca80ff0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: t3_.v }]))
+        let t4_ = checker.createDiagnosticForNode(r#prop, diagnostics.Type_0_is_not_assignable_to_type_1_with_exactOptionalPropertyTypes_Colon_true_Consider_adding_undefined_to_the__aca80ff0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: t3_.v }]))
         diags.set(diags.get().push(t4_))
     } else {
         let propName = c.getPropertyNameFromIndex(nameType, ast.NodePtr {})
@@ -6218,7 +6264,7 @@ pub fn CheckerPtr.elaborateElement(c: checker.CheckerPtr, source: checker.TypePt
         let t8_ = t7_.PathKey()
         if !gen.m_IsSourceFileDefaultLibrary(c.program(), t8_) {
             let t9_ = c.TypeToString(target)
-            let _ = diagnostic.AddRelatedInfo(checker.createDiagnosticForNode(targetNode, diagnostics.The_expected_type_comes_from_property_0_which_is_declared_here_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: propertyName.v }, rt.Iface { t: 9, k: 1, d: t9_.v }])))
+            let _ = diagnostic.AddRelatedInfo(checker.createDiagnosticForNode(targetNode, diagnostics.The_expected_type_comes_from_property_0_which_is_declared_here_on_type_1.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: propertyName.v }, rt.Iface { t: 9, k: 1, d: t9_.v }])))
         }
     }
     c.reportDiagnostic(diagnostic, diagnosticOutput)

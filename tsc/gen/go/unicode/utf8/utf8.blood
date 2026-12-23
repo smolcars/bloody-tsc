@@ -100,6 +100,8 @@ pub fn ValidRune(r: i32) -> bool needs { rt.Go } {
 // Go: utf8.go:418
 @overflow(wrap)
 pub fn appendRuneNonASCII(p: rt.Slice<u8>, r: i32) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // Negative values are erroneous. Making it unsigned addresses the problem.
     {
         let i = r.to_u32()
@@ -108,7 +110,7 @@ pub fn appendRuneNonASCII(p: rt.Slice<u8>, r: i32) -> rt.Slice<u8> needs { rt.Go
         } else if i < 55296 || (57343u32 < i && i <= 65535) {
             return p.push3(224u8 | (r >> 12).to_u8(), 128u8 | ((r >> 6).to_u8() & 63), 128u8 | (r.to_u8() & 63))
         } else if i > 65535 && i <= 1114111 {
-            return p.push_all(rt.slice_of<u8>([240u8 | (r >> 18).to_u8(), 128u8 | ((r >> 12).to_u8() & 63), 128u8 | ((r >> 6).to_u8() & 63), 128u8 | (r.to_u8() & 63)]))
+            return p.push_all(rt.slice_at<u8>(frame_.at, [240u8 | (r >> 18).to_u8(), 128u8 | ((r >> 12).to_u8() & 63), 128u8 | ((r >> 6).to_u8() & 63), 128u8 | (r.to_u8() & 63)]))
         } else {
             return p.push3(239, 191, 189)
         }

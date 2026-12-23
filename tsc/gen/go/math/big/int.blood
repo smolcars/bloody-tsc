@@ -34,6 +34,8 @@ pub fn IntPtr.SetString(z: go.math.big.IntPtr, s: rt.Str, base: i64) -> (go.math
 // and an indication of any rounding that occurred.
 @overflow(wrap)
 pub fn IntPtr.Float64(x: go.math.big.IntPtr) -> (f64, i8) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let n = go.math.big.nat_bitLen(x.abs())
     // NB: still uses slow crypto impl!
     if n == 0 {
@@ -47,7 +49,7 @@ pub fn IntPtr.Float64(x: go.math.big.IntPtr) -> (f64, i8) needs { rt.Go } {
         }
         return (f, go.math.big.Exact)
     }
-    return go.math.big.FloatPtr.new_(go.math.big.Float {}).SetInt(x).Float64()
+    return ({ let t1_ = go.math.big.FloatPtr { h: frame_.at }; t1_.set_(go.math.big.Float {}); t1_ }).SetInt(x).Float64()
 }
 
 // Go: int.go:499
@@ -175,8 +177,10 @@ pub fn IntPtr.Set(z: go.math.big.IntPtr, x: go.math.big.IntPtr) -> go.math.big.I
 // Go: int.go:1001
 @overflow(wrap)
 pub fn nat_modInverse(z: rt.Slice<u64>, g: rt.Slice<u64>, n: rt.Slice<u64>) -> rt.Slice<u64> needs { rt.Go } {
+    let frame_ = rt.frame(9)
+    defer { rt.unframe(frame_) }
     // TODO(rsc): ModInverse should be implemented in terms of this function.
-    return go.math.big.IntPtr.new_(go.math.big.Int { abs: z }).ModInverse(go.math.big.IntPtr.new_(go.math.big.Int { abs: g }), go.math.big.IntPtr.new_(go.math.big.Int { abs: n })).abs()
+    return ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int { abs: z }); t1_ }).ModInverse({ let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int { abs: g }); t2_ }, { let t3_ = go.math.big.IntPtr { h: frame_.at + 6 }; t3_.set_(go.math.big.Int { abs: n }); t3_ }).abs()
 }
 
 // Go: int.go:973
@@ -186,19 +190,21 @@ pub fn nat_modInverse(z: rt.Slice<u64>, g: rt.Slice<u64>, n: rt.Slice<u64>) -> r
 // is nil. If n == 0, a division-by-zero run-time panic occurs.
 @overflow(wrap)
 pub fn IntPtr.ModInverse(z: go.math.big.IntPtr, g: go.math.big.IntPtr, n: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
+    let frame_ = rt.frame(12)
+    defer { rt.unframe(frame_) }
     let g = g
     let n = n
     // GCD expects parameters a and b to be > 0.
     if n.neg() {
-        let n2 = go.math.big.IntPtr.new_(go.math.big.Int {})
+        let n2 = { let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }
         n = n2.Neg(n)
     }
     if g.neg() {
-        let g2 = go.math.big.IntPtr.new_(go.math.big.Int {})
+        let g2 = { let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int {}); t2_ }
         g = g2.Mod(g, n)
     }
-    let d = go.math.big.IntPtr.new_(go.math.big.Int {})
-    let x = go.math.big.IntPtr.new_(go.math.big.Int {})
+    let d = { let t3_ = go.math.big.IntPtr { h: frame_.at + 6 }; t3_.set_(go.math.big.Int {}); t3_ }
+    let x = { let t4_ = go.math.big.IntPtr { h: frame_.at + 9 }; t4_.set_(go.math.big.Int {}); t4_ }
     let _ = d.GCD(x, go.math.big.IntPtr {}, g, n)
     // if and only if d==1, g and n are relatively prime
     if d.Cmp(go.math.big.intOne.get()) != 0 {
@@ -220,12 +226,14 @@ pub fn IntPtr.ModInverse(z: go.math.big.IntPtr, g: go.math.big.IntPtr, n: go.mat
 // Mod implements Euclidean modulus (unlike Go); see [Int.DivMod] for more details.
 @overflow(wrap)
 pub fn IntPtr.Mod(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let y0 = y
     // save y
     if z == y || go.math.big.alias(z.abs(), y.abs()) {
-        y0 = go.math.big.IntPtr.new_(go.math.big.Int {}).Set(y)
+        y0 = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }).Set(y)
     }
-    let q = go.math.big.IntPtr.new_(go.math.big.Int {})
+    let q = { let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int {}); t2_ }
     let _ = q.QuoRem(x, y, z)
     if z.neg() {
         if y0.neg() {
@@ -332,31 +340,33 @@ pub fn IntPtr.SetUint64(z: go.math.big.IntPtr, x: u64) -> go.math.big.IntPtr nee
 // Cohen et al. "Handbook of Elliptic and Hyperelliptic Curve Cryptography" pp 192.
 @overflow(wrap)
 pub fn IntPtr.lehmerGCD(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr, a: go.math.big.IntPtr, b: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
+    let frame_ = rt.frame(18)
+    defer { rt.unframe(frame_) }
     let A: go.math.big.IntPtr = go.math.big.IntPtr {}
     let B: go.math.big.IntPtr = go.math.big.IntPtr {}
     let Ua: go.math.big.IntPtr = go.math.big.IntPtr {}
     let Ub: go.math.big.IntPtr = go.math.big.IntPtr {}
-    A = go.math.big.IntPtr.new_(go.math.big.Int {}).Abs(a)
-    B = go.math.big.IntPtr.new_(go.math.big.Int {}).Abs(b)
+    A = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }).Abs(a)
+    B = ({ let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int {}); t2_ }).Abs(b)
     let extended = !x.is_nil() || !y.is_nil()
     if extended {
         // Ua (Ub) tracks how many times input a has been accumulated into A (B).
-        Ua = go.math.big.IntPtr.new_(go.math.big.Int {}).SetInt64(1)
-        Ub = go.math.big.IntPtr.new_(go.math.big.Int {})
+        Ua = ({ let t3_ = go.math.big.IntPtr { h: frame_.at + 6 }; t3_.set_(go.math.big.Int {}); t3_ }).SetInt64(1)
+        Ub = { let t4_ = go.math.big.IntPtr { h: frame_.at + 9 }; t4_.set_(go.math.big.Int {}); t4_ }
     }
     // temp variables for multiprecision update
-    let q = go.math.big.IntPtr.new_(go.math.big.Int {})
-    let r = go.math.big.IntPtr.new_(go.math.big.Int {})
+    let q = { let t5_ = go.math.big.IntPtr { h: frame_.at + 12 }; t5_.set_(go.math.big.Int {}); t5_ }
+    let r = { let t6_ = go.math.big.IntPtr { h: frame_.at + 15 }; t6_.set_(go.math.big.Int {}); t6_ }
     // ensure A >= B
     if go.math.big.nat_cmp(A.abs(), B.abs()) < 0 {
-        let t1_ = B
-        let t2_ = A
-        A = t1_
-        B = t2_
-        let t3_ = Ua
-        let t4_ = Ub
-        Ub = t3_
-        Ua = t4_
+        let t7_ = B
+        let t8_ = A
+        A = t7_
+        B = t8_
+        let t9_ = Ua
+        let t10_ = Ub
+        Ub = t9_
+        Ua = t10_
     }
     // loop invariant A >= B
     while B.abs().len() > 1 {
@@ -376,24 +386,24 @@ pub fn IntPtr.lehmerGCD(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math
         } else {
             // Single-digit calculations failed to simulate any quotients.
             // Do a standard Euclidean step.
-            let (t5_, t6_, t7_, t8_, t9_) = go.math.big.euclidUpdate(A, B, Ua, Ub, q, r, extended)
-            A = t5_
-            B = t6_
-            r = t7_
-            Ua = t8_
-            Ub = t9_
+            let (t11_, t12_, t13_, t14_, t15_) = go.math.big.euclidUpdate(A, B, Ua, Ub, q, r, extended)
+            A = t11_
+            B = t12_
+            r = t13_
+            Ua = t14_
+            Ub = t15_
         }
     }
     if B.abs().len() > 0 {
         // extended Euclidean algorithm base case if B is a single Word
         if A.abs().len() > 1 {
             // A is longer than a single Word, so one update is needed.
-            let (t10_, t11_, t12_, t13_, t14_) = go.math.big.euclidUpdate(A, B, Ua, Ub, q, r, extended)
-            A = t10_
-            B = t11_
-            r = t12_
-            Ua = t13_
-            Ub = t14_
+            let (t16_, t17_, t18_, t19_, t20_) = go.math.big.euclidUpdate(A, B, Ua, Ub, q, r, extended)
+            A = t16_
+            B = t17_
+            r = t18_
+            Ua = t19_
+            Ub = t20_
         }
         if B.abs().len() > 0 {
             // A and B are both a single Word.
@@ -404,30 +414,30 @@ pub fn IntPtr.lehmerGCD(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math
                 let ub: u64 = 0u64
                 let va: u64 = 0u64
                 let vb: u64 = 0u64
-                let t15_ = 1u64
-                let t16_ = 0u64
-                ua = t15_
-                ub = t16_
-                let t17_ = 0u64
-                let t18_ = 1u64
-                va = t17_
-                vb = t18_
+                let t21_ = 1u64
+                let t22_ = 0u64
+                ua = t21_
+                ub = t22_
+                let t23_ = 0u64
+                let t24_ = 1u64
+                va = t23_
+                vb = t24_
                 let even = true
                 while bWord != 0 {
                     let q = rt.div<u64>(aWord, bWord)
                     let r = rt.rem<u64>(aWord, bWord)
-                    let t19_ = bWord
-                    let t20_ = r
-                    aWord = t19_
-                    bWord = t20_
-                    let t21_ = ub
-                    let t22_ = ua + (q * ub)
-                    ua = t21_
-                    ub = t22_
-                    let t23_ = vb
-                    let t24_ = va + (q * vb)
-                    va = t23_
-                    vb = t24_
+                    let t25_ = bWord
+                    let t26_ = r
+                    aWord = t25_
+                    bWord = t26_
+                    let t27_ = ub
+                    let t28_ = ua + (q * ub)
+                    ua = t27_
+                    ub = t28_
+                    let t29_ = vb
+                    let t30_ = va + (q * vb)
+                    va = t29_
+                    vb = t30_
                     even = !even
                 }
                 go.math.big.mulW(Ua, Ua, !even, ua)
@@ -435,10 +445,10 @@ pub fn IntPtr.lehmerGCD(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math
                 let _ = Ua.Add(Ua, Ub)
             } else {
                 while bWord != 0 {
-                    let t25_ = bWord
-                    let t26_ = rt.rem<u64>(aWord, bWord)
-                    aWord = t25_
-                    bWord = t26_
+                    let t31_ = bWord
+                    let t32_ = rt.rem<u64>(aWord, bWord)
+                    aWord = t31_
+                    bWord = t32_
                 }
             }
             A.abs().set(0, aWord)
@@ -643,9 +653,11 @@ pub fn mulW(z: go.math.big.IntPtr, x: go.math.big.IntPtr, neg: bool, w: u64) nee
 // Div implements Euclidean division (unlike Go); see [Int.DivMod] for more details.
 @overflow(wrap)
 pub fn IntPtr.Div(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let y_neg = y.neg()
     // z may be an alias for y
-    let r = go.math.big.IntPtr.new_(go.math.big.Int {})
+    let r = { let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }
     let _ = z.QuoRem(x, y, r)
     if r.neg() {
         if y_neg {
@@ -739,6 +751,8 @@ pub fn NewInt(x: i64) -> go.math.big.IntPtr needs { rt.Go } {
 // Go: int.go:658
 @overflow(wrap)
 pub fn IntPtr.exp(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr, m: go.math.big.IntPtr, slow: bool) -> go.math.big.IntPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let m = m
     // See Knuth, volume 2, section 4.6.3.
     let xWords = x.abs()
@@ -747,7 +761,7 @@ pub fn IntPtr.exp(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.I
             return z.SetInt64(1)
         }
         // for y < 0: x**y mod m == (x**(-1))**|y| mod m
-        let inverse = go.math.big.IntPtr.new_(go.math.big.Int {}).ModInverse(x, m)
+        let inverse = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }).ModInverse(x, m)
         if inverse.is_nil() {
             return go.math.big.IntPtr {}
         }
@@ -757,7 +771,7 @@ pub fn IntPtr.exp(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.I
     let mWords: rt.Slice<u64> = rt.Slice<u64> {}
     if !m.is_nil() {
         if z == m || go.math.big.alias(z.abs(), m.abs()) {
-            m = go.math.big.IntPtr.new_(go.math.big.Int {}).Set(m)
+            m = ({ let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int {}); t2_ }).Set(m)
         }
         mWords = m.abs()
         // m.abs may be nil for m == 0

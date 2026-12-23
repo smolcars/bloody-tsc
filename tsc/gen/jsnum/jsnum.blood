@@ -102,6 +102,8 @@ pub fn Number_BitwiseXOR(x: f64, y: f64) -> f64 needs { rt.Go } {
 // https://tc39.es/ecma262/2024/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-exponentiate
 @overflow(wrap)
 pub fn Number_Exponentiate(base: f64, exponent: f64) -> f64 needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
     if (base == 1.0 || base == (-1.0)) && jsnum.Number_IsInf(exponent) {
         return jsnum.NaN()
     } else if base == 1.0 && jsnum.Number_IsNaN(exponent) {
@@ -121,8 +123,8 @@ pub fn Number_Exponentiate(base: f64, exponent: f64) -> f64 needs { rt.Go } {
     if b >= (-9223372036854775808.0) && b < 9223372036854775808.0 && b == go.math.Trunc(b) && e >= 0.0 && e < 9223372036854775808.0 && e == go.math.Trunc(e) && (!go.math.IsInf(e, 0)) {
         let magnitude = e * go.math.Log2(go.math.Abs(b))
         if magnitude > 53.0 && magnitude <= go.math.Log2(1.7976931348623157e308) {
-            let ri = go.math.big.IntPtr.new_(go.math.big.Int {}).Exp(go.math.big.NewInt(b.to_i64()), go.math.big.NewInt(e.to_i64()), go.math.big.IntPtr {})
-            let (result, _) = go.math.big.FloatPtr.new_(go.math.big.Float {}).SetPrec(256).SetInt(ri).Float64()
+            let ri = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }).Exp(go.math.big.NewInt(b.to_i64()), go.math.big.NewInt(e.to_i64()), go.math.big.IntPtr {})
+            let (result, _) = ({ let t2_ = go.math.big.FloatPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Float {}); t2_ }).SetPrec(256).SetInt(ri).Float64()
             return result
         }
     }

@@ -253,6 +253,8 @@ pub fn ParserPtr.createIdentifier(p: parser.ParserPtr, isIdentifier: bool) -> as
 // Go: parser.go:6055
 @overflow(wrap)
 pub fn ParserPtr.createIdentifierWithDiagnostic(p: parser.ParserPtr, isIdentifier: bool, diagnosticMessage: diagnostics.MessagePtr, privateIdentifierDiagnosticMessage: diagnostics.MessagePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if isIdentifier {
         let pos: i64 = 0i64
         if p.scanner().HasPrecedingJSDocLeadingAsterisks() {
@@ -286,10 +288,10 @@ pub fn ParserPtr.createIdentifierWithDiagnostic(p: parser.ParserPtr, isIdentifie
         if reportAtCurrentPosition {
             let pos = p.scanner().TokenFullStart()
             let t1_ = p.scanner().TokenText()
-            let _ = p.parseErrorAt(pos, pos, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let _ = p.parseErrorAt(pos, pos, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         } else {
             let t2_ = p.scanner().TokenText()
-            let _ = p.parseErrorAtCurrentToken(diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }]))
+            let _ = p.parseErrorAtCurrentToken(diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
         }
     } else {
         if reportAtCurrentPosition {
@@ -530,6 +532,8 @@ pub fn ParserPtr.tryParseImportAttributes(p: parser.ParserPtr) -> ast.NodePtr ne
 // Go: parser.go:3236
 @overflow(wrap)
 pub fn ParserPtr.parseImportAttributes(p: parser.ParserPtr, token: i16, skipKeyword: bool) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     if !skipKeyword {
         let _ = p.parseExpected(token)
@@ -544,7 +548,7 @@ pub fn ParserPtr.parseImportAttributes(p: parser.ParserPtr, token: i16, skipKeyw
             if p.diagnostics().len() != 0 {
                 let lastDiagnostic = p.diagnostics().at(p.diagnostics().len() - 1)
                 if lastDiagnostic.Code() == diagnostics.X_0_expected.get().Code() {
-                    let related = ast.NewDiagnostic(ast.SourceFilePtr {}, core.NewTextRange(openBracePosition, openBracePosition), diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }, rt.Iface { t: 9, k: 1, d: lit.s_x7d.v }]))
+                    let related = ast.NewDiagnostic(ast.SourceFilePtr {}, core.NewTextRange(openBracePosition, openBracePosition), diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }, rt.Iface { t: 9, k: 1, d: lit.s_x7d.v }]))
                     let _ = lastDiagnostic.AddRelatedInfo(related)
                 }
             }
@@ -565,10 +569,12 @@ pub fn ParserPtr.parseExpected(p: parser.ParserPtr, kind: i16) -> bool needs { r
 // Return a non-nil (but possibly empty) slice if parsing was successful, or nil if parseElement returned nil
 @overflow(wrap)
 pub fn ParserPtr.parseDelimitedList(p: parser.ParserPtr, kind: i64, parseElement: rt.Func) -> ast.NodeListPtr needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let saveParsingContexts = p.parsingContexts()
     p.set_parsingContexts(p.parsingContexts() | rt.shl<i64>(1i64, rt.shift_count(kind)))
-    let list = rt.Slice.make<ast.NodePtr>(0, 16)
+    let list = rt.Slice.make_at<ast.NodePtr>(frame_.at, 0, 16)
     while true {
         if p.isListElement(kind, false) {
             // inErrorRecovery
@@ -875,7 +881,9 @@ pub fn ParserPtr.parseBinaryExpressionOrHigher(p: parser.ParserPtr, precedence: 
 // Go: parser.go:4692
 @overflow(wrap)
 pub fn ParserPtr.parseSimpleArrowFunctionExpression(p: parser.ParserPtr, pos: i64, identifier: ast.NodePtr, allowReturnTypeInArrowFunction: bool, jsdoc: u8, asyncModifier: ast.ModifierListPtr) -> ast.NodePtr needs { rt.Go } {
-    debug.Assert(p.token() == ast.KindEqualsGreaterThanToken, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_parseSimpleArrowFunctionExpression_shoul.v }]))
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    debug.Assert(p.token() == ast.KindEqualsGreaterThanToken, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_parseSimpleArrowFunctionExpression_shoul.v }]))
     let parameter = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, ast.NodePtr {}, identifier, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {}), identifier.Pos())
     // modifiers
     // dotDotDotToken
@@ -955,10 +963,12 @@ pub fn ParserPtr.parseOptionalToken(p: parser.ParserPtr, kind: i16) -> ast.NodeP
 // Go: parser.go:1087
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedToken(p: parser.ParserPtr, kind: i16) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let token = p.parseOptionalToken(kind)
     if token.is_nil() {
         let t1_ = scanner.TokenToString(kind)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         token = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewToken(kind), p.nodePos())
     }
     return token
@@ -1356,6 +1366,8 @@ pub fn ParserPtr.parseBlock(p: parser.ParserPtr, ignoreMissingOpenBrace: bool, d
 // Go: parser.go:1064
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedWithDiagnostic(p: parser.ParserPtr, kind: i16, message: diagnostics.MessagePtr, shouldAdvance: bool) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if p.token() == kind {
         if shouldAdvance {
             let _ = p.nextToken()
@@ -1367,7 +1379,7 @@ pub fn ParserPtr.parseExpectedWithDiagnostic(p: parser.ParserPtr, kind: i16, mes
         let _ = p.parseErrorAtCurrentToken(message, rt.Slice<rt.Iface> {})
     } else {
         let t1_ = scanner.TokenToString(kind)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
     }
     return false
 }
@@ -1375,8 +1387,10 @@ pub fn ParserPtr.parseExpectedWithDiagnostic(p: parser.ParserPtr, kind: i16, mes
 // Go: parser.go:704
 @overflow(wrap)
 pub fn ParserPtr.parseList(p: parser.ParserPtr, kind: i64, parseElement: rt.Func) -> ast.NodeListPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
-    let nodes = p.parseListIndex(kind, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), parseElement); new_env_ } })
+    let nodes = p.parseListIndex(kind, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), parseElement); new_env_ } })
     return p.newNodeList(core.NewTextRange(pos, p.nodePos()), nodes)
 }
 
@@ -1480,12 +1494,14 @@ pub fn ParserPtr.parseStatement(p: parser.ParserPtr) -> ast.NodePtr needs { rt.G
 // Go: parser.go:1033
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedMatchingBrackets(p: parser.ParserPtr, openKind: i16, closeKind: i16, openParsed: bool, openPosition: i64) needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     if p.token() == closeKind {
         let _ = p.nextToken()
         return
     }
     let t1_ = scanner.TokenToString(closeKind)
-    let lastError = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+    let lastError = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
     if !openParsed {
         return
     }
@@ -1493,7 +1509,7 @@ pub fn ParserPtr.parseExpectedMatchingBrackets(p: parser.ParserPtr, openKind: i1
         let t2_ = core.NewTextRange(openPosition, openPosition)
         let t3_ = scanner.TokenToString(openKind)
         let t4_ = scanner.TokenToString(closeKind)
-        let related = ast.NewDiagnostic(ast.SourceFilePtr {}, t2_, diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }, rt.Iface { t: 9, k: 1, d: t4_.v }]))
+        let related = ast.NewDiagnostic(ast.SourceFilePtr {}, t2_, diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t3_.v }, rt.Iface { t: 9, k: 1, d: t4_.v }]))
         let _ = lastError.AddRelatedInfo(related)
     }
 }
@@ -1922,6 +1938,8 @@ pub fn ParserPtr.tryParseSemicolon(p: parser.ParserPtr) -> bool needs { rt.Go } 
 // Go: parser.go:2116
 @overflow(wrap)
 pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     // Tagged template literals are sometimes used in places where only simple strings are allowed, i.e.:
     //   module `M1` {
     //   ^^^^^^^^^^^ This block is parsed as a template literal like module`M1`.
@@ -1936,7 +1954,7 @@ pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: a
     }
     if rt.Str.eq(expressionText, rt.Str { v: 0 }) {
         let t1_ = scanner.TokenToString(ast.KindSemicolonToken)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         return
     }
     let t2_ = node.Pos()
@@ -1968,7 +1986,7 @@ pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: a
         suggestion = parser.getSpaceSuggestion(expressionText)
     }
     if !rt.Str.eq(suggestion, rt.Str { v: 0 }) {
-        let _ = p.parseErrorAt(pos, node.End(), diagnostics.Unknown_keyword_or_identifier_Did_you_mean_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: suggestion.v }]))
+        let _ = p.parseErrorAt(pos, node.End(), diagnostics.Unknown_keyword_or_identifier_Did_you_mean_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: suggestion.v }]))
         return
     }
     // Unknown tokens are handled with their own errors in the scanner
@@ -1989,10 +2007,12 @@ pub fn ParserPtr.skipRangeTrivia(p: parser.ParserPtr, textRange: core.TextRange)
 // Go: parser.go:2181
 @overflow(wrap)
 pub fn ParserPtr.parseErrorForInvalidName(p: parser.ParserPtr, nameDiagnostic: diagnostics.MessagePtr, blankDiagnostic: diagnostics.MessagePtr, tokenIfBlankName: i16) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if p.token() == tokenIfBlankName {
         let _ = p.parseErrorAtCurrentToken(blankDiagnostic, rt.Slice<rt.Iface> {})
     } else {
-        let _ = p.parseErrorAtCurrentToken(nameDiagnostic, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: p.scanner().TokenValue().v }]))
+        let _ = p.parseErrorAtCurrentToken(nameDiagnostic, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: p.scanner().TokenValue().v }]))
     }
 }
 
@@ -2024,6 +2044,8 @@ pub fn ParserPtr.canParseSemicolon(p: parser.ParserPtr) -> bool needs { rt.Go } 
 // Go: parser.go:4010
 @overflow(wrap)
 pub fn ParserPtr.parseModifiersEx(p: parser.ParserPtr, allowDecorators: bool, permitConstAsModifier: bool, stopOnStartOfClassStaticBlock: bool) -> ast.ModifierListPtr needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let hasLeadingModifier: bool = false
     let hasTrailingDecorator: bool = false
     let hasTrailingModifier: bool = false
@@ -2033,7 +2055,7 @@ pub fn ParserPtr.parseModifiersEx(p: parser.ParserPtr, allowDecorators: bool, pe
     // It is illegal to have both leadingDecorators and trailingDecorators, but we will report that as a grammar check in the checker.
     // parse leading decorators
     let pos = p.nodePos()
-    let list = rt.Slice.make<ast.NodePtr>(0, 16)
+    let list = rt.Slice.make_at<ast.NodePtr>(frame_.at, 0, 16)
     while true {
         if allowDecorators && p.token() == ast.KindAtToken && (!hasTrailingModifier) {
             let decorator = p.parseDecorator()
@@ -2363,6 +2385,8 @@ pub fn ParserPtr.parseSemicolon(p: parser.ParserPtr) -> bool needs { rt.Go } {
 // Go: parser.go:6926
 @overflow(wrap)
 pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(20)
+    defer { rt.unframe(frame_) }
     if (node.Flags() & ast.NodeFlagsJavaScriptFile) == 0 || (node.Flags() & 4194312) != 0 {
         return node
     }
@@ -2371,7 +2395,7 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
             {
                 let token = node.QuestionToken()
                 if !token.is_nil() && (token.Flags() & ast.NodeFlagsReparsed) == 0 && ast.IsQuestionToken(token) {
-                    p.jsErrorAtRange(token.Loc(), diagnostics.The_0_modifier_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x3f.v }]))
+                    p.jsErrorAtRange(token.Loc(), diagnostics.The_0_modifier_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_x3f.v }]))
                 }
             }
             if ast.IsFunctionLike(node) && node.Body().is_nil() {
@@ -2401,23 +2425,23 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
             {
                 let clause = node.ImportClause()
                 if !clause.is_nil() && clause.IsTypeOnly() {
-                    p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_import_type.v }]))
+                    p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_import_type.v }]))
                 }
             }
         }
         ast.KindExportDeclaration => {
             if node.IsTypeOnly() {
-                p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export_type.v }]))
+                p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: lit.s_export_type.v }]))
             }
         }
         ast.KindImportSpecifier => {
             if node.IsTypeOnly() {
-                p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_import___type.v }]))
+                p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: lit.s_import___type.v }]))
             }
         }
         ast.KindExportSpecifier => {
             if node.IsTypeOnly() {
-                p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export___type.v }]))
+                p.jsErrorAtRange(node.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: lit.s_export___type.v }]))
             }
         }
         ast.KindImportEqualsDeclaration => {
@@ -2434,19 +2458,19 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
             }
         }
         ast.KindInterfaceDeclaration => {
-            p.jsErrorAtRange(node.Name().Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_interface.v }]))
+            p.jsErrorAtRange(node.Name().Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: lit.s_interface.v }]))
         }
         ast.KindModuleDeclaration => {
             let t1_ = node.Name()
             let t2_ = node.AsModuleDeclaration()
             let t3_ = scanner.TokenToString(t2_.Keyword())
-            p.jsErrorAtRange(t1_.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }]))
+            p.jsErrorAtRange(t1_.Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: t3_.v }]))
         }
         ast.KindTypeAliasDeclaration => {
             p.jsErrorAtRange(node.Name().Loc(), diagnostics.Type_aliases_can_only_be_used_in_TypeScript_files.get(), rt.Slice<rt.Iface> {})
         }
         ast.KindEnumDeclaration => {
-            p.jsErrorAtRange(node.Name().Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_enum.v }]))
+            p.jsErrorAtRange(node.Name().Loc(), diagnostics.X_0_declarations_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 9, k: 1, d: lit.s_enum.v }]))
         }
         ast.KindNonNullExpression => {
             p.jsErrorAtRange(node.Loc(), diagnostics.Non_null_assertions_can_only_be_used_in_TypeScript_files.get(), rt.Slice<rt.Iface> {})
@@ -2477,7 +2501,7 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
                     let modifier = t4_.at(t5_)
                     if (modifier.Flags() & ast.NodeFlagsReparsed) == 0 && modifier.Kind() != ast.KindDecorator && (ast.ModifierToFlag(modifier.Kind()) & ast.ModifierFlagsJavaScript) == 0 {
                         let t6_ = scanner.TokenToString(modifier.Kind())
-                        p.jsErrorAtRange(modifier.Loc(), diagnostics.The_0_modifier_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t6_.v }]))
+                        p.jsErrorAtRange(modifier.Loc(), diagnostics.The_0_modifier_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 9, k: 1, d: t6_.v }]))
                     }
                     t5_ += 1
                 }
@@ -2491,7 +2515,7 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
                     let modifier = t7_.at(t8_)
                     if (modifier.Flags() & ast.NodeFlagsReparsed) == 0 && modifier.Kind() != ast.KindDecorator && (ast.ModifierToFlag(modifier.Kind()) & ast.ModifierFlagsJavaScript) == 0 {
                         let t9_ = scanner.TokenToString(modifier.Kind())
-                        p.jsErrorAtRange(modifier.Loc(), diagnostics.The_0_modifier_can_only_be_used_in_TypeScript_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t9_.v }]))
+                        p.jsErrorAtRange(modifier.Loc(), diagnostics.The_0_modifier_can_only_be_used_in_TypeScript_files.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 9, k: 1, d: t9_.v }]))
                     }
                     t8_ += 1
                 }
@@ -3203,11 +3227,13 @@ pub fn ParserPtr.isStartOfFunctionTypeOrConstructorType(p: parser.ParserPtr) -> 
 // Go: parser.go:3927
 @overflow(wrap)
 pub fn ParserPtr.parseFunctionOrConstructorType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let jsdoc = p.jsdocScannerInfo()
     let modifiers = p.parseModifiersForConstructorType()
     let isConstructorType = p.parseOptional(ast.KindNewKeyword)
-    debug.Assert(modifiers.is_nil() || isConstructorType, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Per_isStartOfFunctionOrConstructorType__.v }]))
+    debug.Assert(modifiers.is_nil() || isConstructorType, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Per_isStartOfFunctionOrConstructorType__.v }]))
     let typeParameters = p.parseTypeParameters()
     let parameters = p.parseParameters(parser.ParseFlagsType)
     let returnType = p.parseReturnType(ast.KindEqualsGreaterThanToken, false)
@@ -3248,6 +3274,8 @@ pub fn ParserPtr.doInContext_NodePtr(p: parser.ParserPtr, flags: u32, value: boo
 // Go: parser.go:2773
 @overflow(wrap)
 pub fn ParserPtr.parseUnionOrIntersectionType(p: parser.ParserPtr, operator: i16, parseConstituentType: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let isUnionType = operator == ast.KindBarToken
     let hasLeadingOperator = p.parseOptional(operator)
@@ -3258,7 +3286,7 @@ pub fn ParserPtr.parseUnionOrIntersectionType(p: parser.ParserPtr, operator: i16
         typeNode = gen.call_ParserPtr__NodePtr(parseConstituentType, p)
     }
     if p.token() == operator || hasLeadingOperator {
-        let types = rt.Slice.make<ast.NodePtr>(1, 8)
+        let types = rt.Slice.make_at<ast.NodePtr>(frame_.at, 1, 8)
         types.set(0, typeNode)
         while p.parseOptional(operator) {
             types = types.push(p.parseFunctionOrConstructorTypeToError(isUnionType, parseConstituentType))
@@ -3638,6 +3666,8 @@ pub fn ParserPtr.nextIsStartOfTypeOfImportType(p: parser.ParserPtr) -> bool need
 // Go: parser.go:3177
 @overflow(wrap)
 pub fn ParserPtr.parseImportType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     p.set_sourceFlags(p.sourceFlags() | ast.NodeFlagsPossiblyContainsDynamicImport)
     let pos = p.nodePos()
     let isTypeOf = p.parseOptional(ast.KindTypeOfKeyword)
@@ -3656,7 +3686,7 @@ pub fn ParserPtr.parseImportType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
             let _ = p.nextToken()
         } else {
             let t1_ = scanner.TokenToString(ast.KindWithKeyword)
-            let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         }
         let _ = p.parseExpected(ast.KindColonToken)
         attributes = p.parseImportAttributes(currentToken, true)
@@ -3666,7 +3696,7 @@ pub fn ParserPtr.parseImportType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
             if p.diagnostics().len() != 0 {
                 let lastDiagnostic = p.diagnostics().at(p.diagnostics().len() - 1)
                 if lastDiagnostic.Code() == diagnostics.X_0_expected.get().Code() {
-                    let related = ast.NewDiagnostic(ast.SourceFilePtr {}, core.NewTextRange(openBracePosition, openBracePosition), diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }, rt.Iface { t: 9, k: 1, d: lit.s_x7d.v }]))
+                    let related = ast.NewDiagnostic(ast.SourceFilePtr {}, core.NewTextRange(openBracePosition, openBracePosition), diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }, rt.Iface { t: 9, k: 1, d: lit.s_x7d.v }]))
                     let _ = lastDiagnostic.AddRelatedInfo(related)
                 }
             }
@@ -3836,12 +3866,14 @@ pub fn ParserPtr.parseTemplateTypeSpan(p: parser.ParserPtr) -> ast.NodePtr needs
 // Go: parser.go:3877
 @overflow(wrap)
 pub fn ParserPtr.parseLiteralOfTemplateSpan(p: parser.ParserPtr, isTaggedTemplate: bool) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if p.token() == ast.KindCloseBraceToken {
         let _ = p.reScanTemplateToken(isTaggedTemplate)
         return p.parseTemplateMiddleOrTail()
     }
     let t1_ = scanner.TokenToString(ast.KindCloseBraceToken)
-    let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+    let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateTail(rt.Str { v: 0 }, rt.Str { v: 0 }, ast.TokenFlagsNone), p.nodePos())
 }
 
@@ -4198,6 +4230,8 @@ pub fn ParserPtr.parseArrayBindingElement(p: parser.ParserPtr) -> ast.NodePtr ne
 // Go: parser.go:3539
 @overflow(wrap)
 pub fn ParserPtr.shouldParseReturnType(p: parser.ParserPtr, returnToken: i16, isType: bool) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if returnToken == ast.KindEqualsGreaterThanToken {
         let _ = p.parseExpected(returnToken)
         return true
@@ -4206,7 +4240,7 @@ pub fn ParserPtr.shouldParseReturnType(p: parser.ParserPtr, returnToken: i16, is
     } else if isType && p.token() == ast.KindEqualsGreaterThanToken {
         // This is easy to get backward, especially in type contexts, so parse the type anyway
         let t1_ = scanner.TokenToString(ast.KindColonToken)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         let _ = p.nextToken()
         return true
     }
@@ -4234,6 +4268,8 @@ pub fn ParserPtr.parseTypeOrTypePredicate(p: parser.ParserPtr) -> ast.NodePtr ne
 // Go: parser.go:3433
 @overflow(wrap)
 pub fn ParserPtr.parseParametersWorker(p: parser.ParserPtr, flags: u32, allowAmbiguity: bool) -> ast.NodeListPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // FormalParameters [Yield,Await]: (modified)
     //      [empty]
     //      FormalParameterList[?Yield,Await]
@@ -4251,7 +4287,7 @@ pub fn ParserPtr.parseParametersWorker(p: parser.ParserPtr, flags: u32, allowAmb
     let saveContextFlags = p.contextFlags()
     p.setContextFlags(ast.NodeFlagsYieldContext, (flags & parser.ParseFlagsYield) != 0)
     p.setContextFlags(ast.NodeFlagsAwaitContext, (flags & parser.ParseFlagsAwait) != 0)
-    let parameters = p.parseDelimitedList(parser.PCParameters, rt.Func { id: 18, env: { let new_env_ = rt.alloc(8); rt.store<bool>(rt.addr(new_env_), inAwaitContext); rt.store<bool>(rt.addr(new_env_) + 1, allowAmbiguity); rt.store<u32>(rt.addr(new_env_) + 4, flags); new_env_ } })
+    let parameters = p.parseDelimitedList(parser.PCParameters, rt.Func { id: 18, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), inAwaitContext); rt.store<bool>(rt.addr(new_env_) + 1, allowAmbiguity); rt.store<u32>(rt.addr(new_env_) + 4, flags); new_env_ } })
     p.set_contextFlags(saveContextFlags)
     return parameters
 }
@@ -4608,6 +4644,8 @@ pub fn ParserPtr.parseSimpleUnaryExpression(p: parser.ParserPtr) -> ast.NodePtr 
 // Go: parser.go:4878
 @overflow(wrap)
 pub fn ParserPtr.reportInvalidExponentiationLeftOperand(p: parser.ParserPtr, expression: ast.NodePtr, unaryOperator: i16) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let t1_ = expression.Pos()
     let pos = scanner.SkipTrivia(p.sourceText(), t1_)
     let end = expression.End()
@@ -4616,7 +4654,7 @@ pub fn ParserPtr.reportInvalidExponentiationLeftOperand(p: parser.ParserPtr, exp
     } else {
         debug.Assert(parser.isKeywordOrPunctuation(unaryOperator), rt.Slice<rt.Iface> {})
         let t2_ = scanner.TokenToString(unaryOperator)
-        let _ = p.parseErrorAt(pos, end, diagnostics.An_unary_expression_with_the_0_operator_is_not_allowed_in_the_left_hand_side_of_an_exponentiation_expression_Co_960e1688.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }]))
+        let _ = p.parseErrorAt(pos, end, diagnostics.An_unary_expression_with_the_0_operator_is_not_allowed_in_the_left_hand_side_of_an_exponentiation_expression_Co_960e1688.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
     }
 }
 
@@ -4660,6 +4698,8 @@ pub fn ParserPtr.parseVoidExpression(p: parser.ParserPtr) -> ast.NodePtr needs {
 // Go: parser.go:4918
 @overflow(wrap)
 pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserPtr, inExpressionContext: bool, topInvalidNodePosition: i64, openingTag: ast.NodePtr, mustBeUnary: bool) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let opening = p.parseJsxOpeningOrSelfClosingElementOrOpeningFragment(inExpressionContext)
     let result: ast.NodePtr = ast.NodePtr {}
@@ -4704,14 +4744,14 @@ pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserP
                         let t5_ = opening.TagName()
                         let t6_ = opening.TagName()
                         let t7_ = scanner.GetTextOfNodeFromSourceText(p.sourceText(), t6_, false)
-                        let _ = p.parseErrorAtRange(t5_.Loc(), diagnostics.JSX_element_0_has_no_corresponding_closing_tag.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t7_.v }]))
+                        let _ = p.parseErrorAtRange(t5_.Loc(), diagnostics.JSX_element_0_has_no_corresponding_closing_tag.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t7_.v }]))
                         // includeTrivia
                     } else {
                         // other opening/closing mismatches -- put error on closing
                         let t8_ = closingElement.TagName()
                         let t9_ = opening.TagName()
                         let t10_ = scanner.GetTextOfNodeFromSourceText(p.sourceText(), t9_, false)
-                        let _ = p.parseErrorAtRange(t8_.Loc(), diagnostics.Expected_corresponding_JSX_closing_tag_for_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t10_.v }]))
+                        let _ = p.parseErrorAtRange(t8_.Loc(), diagnostics.Expected_corresponding_JSX_closing_tag_for_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t10_.v }]))
                         // includeTrivia
                     }
                 }
@@ -4762,7 +4802,9 @@ pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserP
 // Go: parser.go:5327
 @overflow(wrap)
 pub fn ParserPtr.parseTypeAssertion(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    debug.Assert(p.languageVariant() != core.LanguageVariantJSX, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Type_assertions_should_never_be_parsed_i.v }]))
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    debug.Assert(p.languageVariant() != core.LanguageVariantJSX, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Type_assertions_should_never_be_parsed_i.v }]))
     let pos = p.nodePos()
     let _ = p.parseExpected(ast.KindLessThanToken)
     let typeNode = p.parseType()
@@ -4970,6 +5012,8 @@ pub fn ParserPtr.parseJsxIdentifierName(p: parser.ParserPtr) -> ast.NodePtr need
 // Go: parser.go:5021
 @overflow(wrap)
 pub fn ParserPtr.parseJsxChild(p: parser.ParserPtr, openingTag: ast.NodePtr, token: i16) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     match token {
         ast.KindEndOfFile => {
             // If we hit EOF, issue the error at the tag that lacks the closing element
@@ -4985,7 +5029,7 @@ pub fn ParserPtr.parseJsxChild(p: parser.ParserPtr, openingTag: ast.NodePtr, tok
                 let t2_ = tag.End()
                 let t3_ = openingTag.TagName()
                 let t4_ = scanner.GetTextOfNodeFromSourceText(p.sourceText(), t3_, false)
-                let _ = p.parseErrorAt(start, t2_, diagnostics.JSX_element_0_has_no_corresponding_closing_tag.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t4_.v }]))
+                let _ = p.parseErrorAt(start, t2_, diagnostics.JSX_element_0_has_no_corresponding_closing_tag.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t4_.v }]))
                 // includeTrivia
             }
             return ast.NodePtr {}
@@ -5874,6 +5918,8 @@ pub fn ParserPtr.parseClassExpression(p: parser.ParserPtr) -> ast.NodePtr needs 
 // Go: parser.go:5960
 @overflow(wrap)
 pub fn ParserPtr.parseNewExpressionOrNewDotTarget(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let _ = p.parseExpected(ast.KindNewKeyword)
     if p.parseOptional(ast.KindDotToken) {
@@ -5891,7 +5937,7 @@ pub fn ParserPtr.parseNewExpressionOrNewDotTarget(p: parser.ParserPtr) -> ast.No
     }
     if p.token() == ast.KindQuestionDotToken {
         let t1_ = scanner.GetTextOfNodeFromSourceText(p.sourceText(), expression, false)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.Invalid_optional_chain_from_new_expression_Did_you_mean_to_call_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.Invalid_optional_chain_from_new_expression_Did_you_mean_to_call_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         // includeTrivia
     }
     let argumentList: ast.NodeListPtr = ast.NodeListPtr {}
@@ -5993,10 +6039,12 @@ pub fn ParserPtr.parseNameOfClassDeclarationOrExpression(p: parser.ParserPtr) ->
 // Go: parser.go:1883
 @overflow(wrap)
 pub fn ParserPtr.parseHeritageClauses(p: parser.ParserPtr, isInterface: bool) -> ast.NodeListPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // ClassTail[Yield,Await] : (Modified) See 14.5
     //      ClassHeritage[?Yield,?Await]opt { ClassBody[?Yield,?Await]opt }
     if p.isHeritageClause() {
-        return p.parseList(parser.PCHeritageClauses, rt.Func { id: 25, env: { let new_env_ = rt.alloc(1); rt.store<bool>(rt.addr(new_env_), isInterface); new_env_ } })
+        return p.parseList(parser.PCHeritageClauses, rt.Func { id: 25, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), isInterface); new_env_ } })
     }
     return ast.NodeListPtr {}
 }
@@ -6146,6 +6194,8 @@ pub fn ParserPtr.parsePropertyDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: 
 // Go: parser.go:2088
 @overflow(wrap)
 pub fn ParserPtr.parseSemicolonAfterPropertyName(p: parser.ParserPtr, name: ast.NodePtr, typeNode: ast.NodePtr, initializer: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if p.token() == ast.KindAtToken && (!p.hasPrecedingLineBreak()) {
         let _ = p.parseErrorAtCurrentToken(diagnostics.Decorators_must_precede_the_name_and_all_keywords_of_property_declarations.get(), rt.Slice<rt.Iface> {})
         return
@@ -6158,7 +6208,7 @@ pub fn ParserPtr.parseSemicolonAfterPropertyName(p: parser.ParserPtr, name: ast.
     if !typeNode.is_nil() && (!p.canParseSemicolon()) {
         if !initializer.is_nil() {
             let t1_ = scanner.TokenToString(ast.KindSemicolonToken)
-            let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         } else {
             let _ = p.parseErrorAtCurrentToken(diagnostics.Expected_for_property_initializer.get(), rt.Slice<rt.Iface> {})
         }
@@ -6169,7 +6219,7 @@ pub fn ParserPtr.parseSemicolonAfterPropertyName(p: parser.ParserPtr, name: ast.
     }
     if !initializer.is_nil() {
         let t2_ = scanner.TokenToString(ast.KindSemicolonToken)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
         return
     }
     p.parseErrorForMissingSemicolonAfter(name)
@@ -6846,11 +6896,13 @@ pub fn ParserPtr.nextTokenIsBindingIdentifierOrStartOfDestructuring(p: parser.Pa
 // Go: parser.go:672
 @overflow(wrap)
 pub fn ParserPtr.parseListIndex(p: parser.ParserPtr, kind: i64, parseElement: rt.Func) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let saveParsingContexts = p.parsingContexts()
     p.set_parsingContexts(p.parsingContexts() | rt.shl<i64>(1i64, rt.shift_count(kind)))
     let outerReparseList = p.reparseList()
     p.set_reparseList(rt.Slice<ast.NodePtr> {})
-    let list = rt.Slice.make<ast.NodePtr>(0, 16)
+    let list = rt.Slice.make_at<ast.NodePtr>(frame_.at, 0, 16)
     {
         let i = 0i64
         while !p.isListTerminator(kind) {
@@ -7091,10 +7143,12 @@ pub fn ParserPtr.abortParsingListOrMoveToNextToken(p: parser.ParserPtr, kind: i6
 // Go: parser.go:814
 @overflow(wrap)
 pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     match context {
         parser.PCSourceElements => {
             if p.token() == ast.KindDefaultKeyword {
-                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
+                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
             } else {
                 let _ = p.parseErrorAtCurrentToken(diagnostics.Declaration_or_statement_expected.get(), rt.Slice<rt.Iface> {})
             }
@@ -7123,7 +7177,7 @@ pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs {
         parser.PCVariableDeclarations => {
             if ast.IsKeyword(p.token()) {
                 let t1_ = scanner.TokenToString(p.token())
-                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_is_not_allowed_as_a_variable_declaration_name.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_is_not_allowed_as_a_variable_declaration_name.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
             } else {
                 let _ = p.parseErrorAtCurrentToken(diagnostics.Variable_declaration_expected.get(), rt.Slice<rt.Iface> {})
             }
@@ -7149,7 +7203,7 @@ pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs {
         parser.PCParameters => {
             if ast.IsKeyword(p.token()) {
                 let t2_ = scanner.TokenToString(p.token())
-                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_is_not_allowed_as_a_parameter_name.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }]))
+                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_is_not_allowed_as_a_parameter_name.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: t2_.v }]))
             } else {
                 let _ = p.parseErrorAtCurrentToken(diagnostics.Parameter_declaration_expected.get(), rt.Slice<rt.Iface> {})
             }
@@ -7168,7 +7222,7 @@ pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs {
         }
         parser.PCImportOrExportSpecifiers => {
             if p.token() == ast.KindFromKeyword {
-                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x7d.v }]))
+                let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: lit.s_x7d.v }]))
             } else {
                 let _ = p.parseErrorAtCurrentToken(diagnostics.Identifier_expected.get(), rt.Slice<rt.Iface> {})
             }
@@ -7189,9 +7243,11 @@ pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs {
 // True if positioned at element or terminator of the current list or any enclosing list
 @overflow(wrap)
 pub fn ParserPtr.isInSomeParsingContext(p: parser.ParserPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // We should be in at least one parsing context, be it SourceElements while parsing
     // a SourceFile, or JSDocComment when lazily parsing JSDoc.
-    debug.Assert(p.parsingContexts() != 0, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Missing_parsing_context.v }]))
+    debug.Assert(p.parsingContexts() != 0, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Missing_parsing_context.v }]))
     {
         let kind: i64 = 0
         while kind < parser.PCCount {
@@ -7763,6 +7819,8 @@ pub fn ParserPtr.parseJSDocType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.G
 // Go: parser.go:1021
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedJSDoc(p: parser.ParserPtr, kind: i16) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if p.token() == kind {
         let _ = p.nextTokenJSDoc()
         return true
@@ -7771,20 +7829,22 @@ pub fn ParserPtr.parseExpectedJSDoc(p: parser.ParserPtr, kind: i16) -> bool need
         rt.panic(lit.s_Invalid_JSDoc_kind__expected_keyword_or_)
     }
     let t1_ = scanner.TokenToString(kind)
-    let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+    let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
     return false
 }
 
 // Go: parser.go:1103
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedTokenJSDoc(p: parser.ParserPtr, kind: i16) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let optional = p.parseOptionalTokenJSDoc(kind)
     if optional.is_nil() {
         if !parser.isKeywordOrPunctuation(kind) {
             rt.panic(lit.s_expected_keyword_or_punctuation)
         }
         let t1_ = scanner.TokenToString(kind)
-        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         optional = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewToken(kind), p.nodePos())
     }
     return optional
@@ -8129,9 +8189,11 @@ pub fn ParserPtr_reparseTopLevelAwait_f3(env: u32, diagnostic: ast.DiagnosticPtr
 // Go: parser.go:526
 @overflow(wrap)
 pub fn findCommonJSModuleIndicator(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let found = rt.Ptr.new<ast.NodePtr>(ast.NodePtr {})
-    let visit = rt.Ptr.new<rt.Func>(rt.Func {})
-    visit.set(rt.Func { id: 190, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), found); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
+    let found = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
+    let visit = rt.Ptr.at<rt.Func>(frame_.at + 1, rt.Func {})
+    visit.set(rt.Func { id: 190, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), found); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
     let _ = gen.call_NodePtr__bool(visit.get(), node)
     return found.get()
 }

@@ -126,3 +126,115 @@ pub fn EventEntryPtr.kindSince(e: fswatch.EventEntryPtr, startSeq: u64) -> (i64,
 pub fn EventListPtr.snapshotLocked(el: fswatch.EventListPtr) -> rt.Slice<fswatch.Event> needs { rt.Go } {
     return el.snapshotSinceLocked(0)
 }
+
+// Go: event.go:108
+// remove records a delete event for path.
+@overflow(wrap)
+pub fn EventListPtr.remove(el: fswatch.EventListPtr, path: rt.Str) needs { rt.Go } {
+    (go.sync.MutexPtr { h: el.h + 0 }).Lock()
+    defer { (go.sync.MutexPtr { h: el.h + 0 }).Unlock() }
+    let seq = el.nextSeqLocked()
+    el.removeLocked(path, seq)
+}
+
+// Go: event.go:204
+// setError stores the first error encountered (later errors are ignored).
+@overflow(wrap)
+pub fn EventListPtr.setError(el: fswatch.EventListPtr, err: rt.Iface) needs { rt.Go } {
+    (go.sync.MutexPtr { h: el.h + 0 }).Lock()
+    defer { (go.sync.MutexPtr { h: el.h + 0 }).Unlock() }
+    if el.err().is_nil() {
+        el.set_err(err)
+    }
+}
+
+// Go: event.go:244
+@overflow(wrap)
+pub fn EventListPtr.nextSeqLocked(el: fswatch.EventListPtr) -> u64 needs { rt.Go } {
+    el.set_seq(el.seq() + 1)
+    return el.seq()
+}
+
+// Go: event.go:138
+@overflow(wrap)
+pub fn EventListPtr.removeLocked(el: fswatch.EventListPtr, path: rt.Str, seq: u64) needs { rt.Go } {
+    let entry = el.getOrCreate(path)
+    entry.set_deletedSeq(seq)
+}
+
+// Go: event.go:226
+@overflow(wrap)
+pub fn EventListPtr.getOrCreate(el: fswatch.EventListPtr, path: rt.Str) -> fswatch.EventEntryPtr needs { rt.Go } {
+    if el.entries().is_nil() {
+        el.set_entries(rt.Map.make<rt.Str, fswatch.EventEntryPtr>(0))
+    }
+    {
+        let (e, ok) = el.entries().get2(path)
+        if ok {
+            return e
+        }
+    }
+    let e = fswatch.EventEntryPtr.new_(fswatch.EventEntry {})
+    el.entries().set(path, e)
+    return e
+}
+
+// Go: event.go:52
+// create records a new-file event for path. Both create and update
+// produce EventUpdate externally; sequence state tracks coalescing
+// (create+delete within a batch cancels out).
+@overflow(wrap)
+pub fn EventListPtr.create(el: fswatch.EventListPtr, path: rt.Str) needs { rt.Go } {
+    (go.sync.MutexPtr { h: el.h + 0 }).Lock()
+    defer { (go.sync.MutexPtr { h: el.h + 0 }).Unlock() }
+    let seq = el.nextSeqLocked()
+    el.createLocked(path, seq)
+}
+
+// Go: event.go:81
+// update records an update event for path.
+@overflow(wrap)
+pub fn EventListPtr.update(el: fswatch.EventListPtr, path: rt.Str) needs { rt.Go } {
+    (go.sync.MutexPtr { h: el.h + 0 }).Lock()
+    defer { (go.sync.MutexPtr { h: el.h + 0 }).Unlock() }
+    let seq = el.nextSeqLocked()
+    el.updateLocked(path, seq)
+}
+
+// Go: event.go:115
+@overflow(wrap)
+pub fn EventListPtr.removeAndGetSequence(el: fswatch.EventListPtr, path: rt.Str) -> u64 needs { rt.Go } {
+    (go.sync.MutexPtr { h: el.h + 0 }).Lock()
+    defer { (go.sync.MutexPtr { h: el.h + 0 }).Unlock() }
+    let seq = el.nextSeqLocked()
+    el.removeLocked(path, seq)
+    return seq
+}
+
+// Go: event.go:103
+@overflow(wrap)
+pub fn EventListPtr.updateLocked(el: fswatch.EventListPtr, path: rt.Str, seq: u64) needs { rt.Go } {
+    el.getOrCreate(path).set_updatedSeq(seq)
+}
+
+// Go: event.go:66
+@overflow(wrap)
+pub fn EventListPtr.createLocked(el: fswatch.EventListPtr, path: rt.Str, seq: u64) needs { rt.Go } {
+    let entry = el.getOrCreate(path)
+    if entry.isDeleted() {
+        // Rapid delete+recreate: clear both flags so the entry
+        // emits EventUpdate (the default for non-deleted entries).
+        // https://github.com/parcel-bundler/watcher/issues/72
+        entry.set_deletedSeq(0)
+        entry.set_createdSeq(0)
+        entry.set_updatedSeq(seq)
+    } else {
+        entry.set_createdSeq(seq)
+    }
+}
+
+// Go: event.go:255
+@overflow(wrap)
+pub fn EventEntryPtr.isDeleted(e: fswatch.EventEntryPtr) -> bool needs { rt.Go } {
+    return e.deletedSeq() > e.createdSeq() && e.deletedSeq() > e.updatedSeq()
+}

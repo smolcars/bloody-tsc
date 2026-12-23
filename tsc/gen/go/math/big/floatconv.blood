@@ -49,6 +49,8 @@ namespace go.math.big
 // defined if an error is reported.
 @overflow(wrap)
 pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math.big.FloatPtr, i64, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let f: go.math.big.FloatPtr = go.math.big.FloatPtr {}
     let b: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
@@ -75,7 +77,7 @@ pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math
     {
         let (ch, err2) = r.ReadByte()
         if err2.is_nil() {
-            err = go.fmt.Errorf(lit.s_expected_end_of_string__found__q, rt.slice_of<rt.Iface>([rt.Iface { t: 33, d: ch.to_u64() }]))
+            err = go.fmt.Errorf(lit.s_expected_end_of_string__found__q, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 33, d: ch.to_u64() }]))
         } else if !gen.iface_eq(err2, go.io.EOF.get()) {
             err = err2
         }
@@ -90,6 +92,8 @@ pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math
 // EOF at the end.
 @overflow(wrap)
 pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.math.big.FloatPtr, i64, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let f: go.math.big.FloatPtr = go.math.big.FloatPtr {}
     let b: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
@@ -211,7 +215,7 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
     }
     // exp5 != 0
     // apply 5**exp5
-    let p = go.math.big.FloatPtr.new_(go.math.big.Float {}).SetPrec(z.Prec() + 64)
+    let p = ({ let t11_ = go.math.big.FloatPtr { h: frame_.at }; t11_.set_(go.math.big.Float {}); t11_ }).SetPrec(z.Prec() + 64)
     // use more bits for p -- TODO(gri) what is the right number?
     if exp5 < 0 {
         let _ = z.Quo(z, p.pow5((-exp5).to_u64()))
@@ -226,6 +230,8 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
 // n must not be negative.
 @overflow(wrap)
 pub fn FloatPtr.pow5(z: go.math.big.FloatPtr, n: u64) -> go.math.big.FloatPtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let n = n
     if n <= 27 {
         return z.SetUint64(rt.load<u64>(rt.addr(go.math.big.pow5tab.h) + rt.index(n.to_i64(), 28) * 8))
@@ -235,7 +241,7 @@ pub fn FloatPtr.pow5(z: go.math.big.FloatPtr, n: u64) -> go.math.big.FloatPtr ne
     n -= 27
     // use more bits for f than for z
     // TODO(gri) what is the right number?
-    let f = go.math.big.FloatPtr.new_(go.math.big.Float {}).SetPrec(z.Prec() + 64).SetUint64(5)
+    let f = ({ let t1_ = go.math.big.FloatPtr { h: frame_.at }; t1_.set_(go.math.big.Float {}); t1_ }).SetPrec(z.Prec() + 64).SetUint64(5)
     while n > 0 {
         if (n & 1) != 0 {
             let _ = z.Mul(z, f)

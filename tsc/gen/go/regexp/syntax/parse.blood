@@ -35,7 +35,9 @@ pub fn parse(s: rt.Str, flags: u16) -> (go.regexp.syntax.RegexpPtr, rt.Iface) ne
 
 @overflow(wrap)
 pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.RegexpPtr>, err_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
-    rt.catch_defer(rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<rt.Str>(rt.addr(new_env_), s); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, err_res); new_env_ } })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    rt.catch_defer(rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), s); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, err_res); new_env_ } })
     if (flags & go.regexp.syntax.Literal) != 0 {
         // Trivial parser for literal string.
         {
@@ -71,14 +73,13 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                         // Flag changes and non-capturing groups.
                         {
                             let (t7_, t8_) = p.parsePerlFlags(t)
-                            let t9_ = err_res
                             t = t7_
-                            t9_.set(t8_)
+                            err_res.set(t8_)
                             if !err_res.get().is_nil() {
-                                let t10_ = go.regexp.syntax.RegexpPtr {}
-                                let t11_ = err_res.get()
-                                t1__res.set(t10_)
-                                err_res.set(t11_)
+                                let t9_ = go.regexp.syntax.RegexpPtr {}
+                                let t10_ = err_res.get()
+                                t1__res.set(t9_)
+                                err_res.set(t10_)
                                 return
                             }
                         }
@@ -96,10 +97,10 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                     {
                         err_res.set(p.parseRightParen())
                         if !err_res.get().is_nil() {
-                            let t12_ = go.regexp.syntax.RegexpPtr {}
-                            let t13_ = err_res.get()
-                            t1__res.set(t12_)
-                            err_res.set(t13_)
+                            let t11_ = go.regexp.syntax.RegexpPtr {}
+                            let t12_ = err_res.get()
+                            t1__res.set(t11_)
+                            err_res.set(t12_)
                             return
                         }
                     }
@@ -115,8 +116,8 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                 }
                 36 => {
                     if (p.flags() & go.regexp.syntax.OneLine) != 0 {
-                        let t14_ = p.op(go.regexp.syntax.OpEndText)
-                        t14_.set_Flags(t14_.Flags() | go.regexp.syntax.WasDollar)
+                        let t13_ = p.op(go.regexp.syntax.OpEndText)
+                        t13_.set_Flags(t13_.Flags() | go.regexp.syntax.WasDollar)
                     } else {
                         let _ = p.op(go.regexp.syntax.OpEndLine)
                     }
@@ -132,15 +133,14 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                 }
                 91 => {
                     {
-                        let (t15_, t16_) = p.parseClass(t)
-                        let t17_ = err_res
-                        t = t15_
-                        t17_.set(t16_)
+                        let (t14_, t15_) = p.parseClass(t)
+                        t = t14_
+                        err_res.set(t15_)
                         if !err_res.get().is_nil() {
-                            let t18_ = go.regexp.syntax.RegexpPtr {}
-                            let t19_ = err_res.get()
-                            t1__res.set(t18_)
-                            err_res.set(t19_)
+                            let t16_ = go.regexp.syntax.RegexpPtr {}
+                            let t17_ = err_res.get()
+                            t1__res.set(t16_)
+                            err_res.set(t17_)
                             return
                         }
                     }
@@ -161,15 +161,14 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                     }
                     let after = t.from(1)
                     {
-                        let (t20_, t21_) = p.repeat(op, 0, 0, before, after, lastRepeat)
-                        let t22_ = err_res
-                        after = t20_
-                        t22_.set(t21_)
+                        let (t18_, t19_) = p.repeat(op, 0, 0, before, after, lastRepeat)
+                        after = t18_
+                        err_res.set(t19_)
                         if !err_res.get().is_nil() {
-                            let t23_ = go.regexp.syntax.RegexpPtr {}
-                            let t24_ = err_res.get()
-                            t1__res.set(t23_)
-                            err_res.set(t24_)
+                            let t20_ = go.regexp.syntax.RegexpPtr {}
+                            let t21_ = err_res.get()
+                            t1__res.set(t20_)
+                            err_res.set(t21_)
                             return
                         }
                     }
@@ -188,22 +187,21 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                     }
                     if min < 0 || min > 1000 || max > 1000 || (max >= 0 && min > max) {
                         // Numbers were too big, or max is present and min > max.
-                        let t25_ = go.regexp.syntax.RegexpPtr {}
-                        let t26_ = rt.Iface { t: 12, d: go.regexp.syntax.ErrorPtr.new_(go.regexp.syntax.Error { Code: lit.s_invalid_repeat_count, Expr: before.sub(0, before.len() - after.len()) }).h.to_u64() }
-                        t1__res.set(t25_)
-                        err_res.set(t26_)
+                        let t22_ = go.regexp.syntax.RegexpPtr {}
+                        let t23_ = rt.Iface { t: 12, d: go.regexp.syntax.ErrorPtr.new_(go.regexp.syntax.Error { Code: lit.s_invalid_repeat_count, Expr: before.sub(0, before.len() - after.len()) }).h.to_u64() }
+                        t1__res.set(t22_)
+                        err_res.set(t23_)
                         return
                     }
                     {
-                        let (t27_, t28_) = p.repeat(op, min, max, before, after, lastRepeat)
-                        let t29_ = err_res
-                        after = t27_
-                        t29_.set(t28_)
+                        let (t24_, t25_) = p.repeat(op, min, max, before, after, lastRepeat)
+                        after = t24_
+                        err_res.set(t25_)
                         if !err_res.get().is_nil() {
-                            let t30_ = go.regexp.syntax.RegexpPtr {}
-                            let t31_ = err_res.get()
-                            t1__res.set(t30_)
-                            err_res.set(t31_)
+                            let t26_ = go.regexp.syntax.RegexpPtr {}
+                            let t27_ = err_res.get()
+                            t1__res.set(t26_)
+                            err_res.set(t27_)
                             return
                         }
                     }
@@ -230,25 +228,25 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                             }
                             67 => {
                                 // any byte; not supported
-                                let t32_ = go.regexp.syntax.RegexpPtr {}
-                                let t33_ = rt.Iface { t: 12, d: go.regexp.syntax.ErrorPtr.new_(go.regexp.syntax.Error { Code: lit.s_invalid_escape_sequence, Expr: t.sub(0, 2) }).h.to_u64() }
-                                t1__res.set(t32_)
-                                err_res.set(t33_)
+                                let t28_ = go.regexp.syntax.RegexpPtr {}
+                                let t29_ = rt.Iface { t: 12, d: go.regexp.syntax.ErrorPtr.new_(go.regexp.syntax.Error { Code: lit.s_invalid_escape_sequence, Expr: t.sub(0, 2) }).h.to_u64() }
+                                t1__res.set(t28_)
+                                err_res.set(t29_)
                                 return
                             }
                             81 => {
                                 // \Q ... \E: the ... is always literals
                                 let lit_: rt.Str = rt.Str {}
-                                let (t34_, t35_, _) = go.strings.Cut(t.from(2), lit.s__E)
-                                lit_ = t34_
-                                t = t35_
+                                let (t30_, t31_, _) = go.strings.Cut(t.from(2), lit.s__E)
+                                lit_ = t30_
+                                t = t31_
                                 while !rt.Str.eq(lit_, rt.Str { v: 0 }) {
                                     let (c, rest, err) = go.regexp.syntax.nextRune(lit_)
                                     if !err.is_nil() {
-                                        let t36_ = go.regexp.syntax.RegexpPtr {}
-                                        let t37_ = err
-                                        t1__res.set(t36_)
-                                        err_res.set(t37_)
+                                        let t32_ = go.regexp.syntax.RegexpPtr {}
+                                        let t33_ = err
+                                        t1__res.set(t32_)
+                                        err_res.set(t33_)
                                         return
                                     }
                                     p.literal(c)
@@ -270,10 +268,10 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                     if t.len() >= 2 && (t.at(1) == 112 || t.at(1) == 80) {
                         let (r, rest, err) = p.parseUnicodeClass(t, rt.Slice<i32> { off: rt.addr(re.h) + 48, len: 2, cap: 2 }.sub(0, 0))
                         if !err.is_nil() {
-                            let t38_ = go.regexp.syntax.RegexpPtr {}
-                            let t39_ = err
-                            t1__res.set(t38_)
-                            err_res.set(t39_)
+                            let t34_ = go.regexp.syntax.RegexpPtr {}
+                            let t35_ = err
+                            t1__res.set(t34_)
+                            err_res.set(t35_)
                             return
                         }
                         if !r.is_nil() {
@@ -296,16 +294,15 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                     p.reuse(re)
                     // Ordinary single-character escape.
                     {
-                        let (t40_, t41_, t42_) = p.parseEscape(t)
-                        let t43_ = err_res
-                        c = t40_
-                        t = t41_
-                        t43_.set(t42_)
+                        let (t36_, t37_, t38_) = p.parseEscape(t)
+                        c = t36_
+                        t = t37_
+                        err_res.set(t38_)
                         if !err_res.get().is_nil() {
-                            let t44_ = go.regexp.syntax.RegexpPtr {}
-                            let t45_ = err_res.get()
-                            t1__res.set(t44_)
-                            err_res.set(t45_)
+                            let t39_ = go.regexp.syntax.RegexpPtr {}
+                            let t40_ = err_res.get()
+                            t1__res.set(t39_)
+                            err_res.set(t40_)
                             return
                         }
                     }
@@ -313,16 +310,15 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
                 }
                 _ => {
                     {
-                        let (t46_, t47_, t48_) = go.regexp.syntax.nextRune(t)
-                        let t49_ = err_res
-                        c = t46_
-                        t = t47_
-                        t49_.set(t48_)
+                        let (t41_, t42_, t43_) = go.regexp.syntax.nextRune(t)
+                        c = t41_
+                        t = t42_
+                        err_res.set(t43_)
                         if !err_res.get().is_nil() {
-                            let t50_ = go.regexp.syntax.RegexpPtr {}
-                            let t51_ = err_res.get()
-                            t1__res.set(t50_)
-                            err_res.set(t51_)
+                            let t44_ = go.regexp.syntax.RegexpPtr {}
+                            let t45_ = err_res.get()
+                            t1__res.set(t44_)
+                            err_res.set(t45_)
                             return
                         }
                     }
@@ -341,16 +337,16 @@ pub fn parse_body(s: rt.Str, flags: u16, t1__res: rt.Ptr<go.regexp.syntax.Regexp
     let _ = p.alternate()
     let n = p.stack().len()
     if n != 1 {
-        let t52_ = go.regexp.syntax.RegexpPtr {}
-        let t53_ = rt.Iface { t: 12, d: go.regexp.syntax.ErrorPtr.new_(go.regexp.syntax.Error { Code: lit.s_missing_closing__, Expr: s }).h.to_u64() }
-        t1__res.set(t52_)
-        err_res.set(t53_)
+        let t46_ = go.regexp.syntax.RegexpPtr {}
+        let t47_ = rt.Iface { t: 12, d: go.regexp.syntax.ErrorPtr.new_(go.regexp.syntax.Error { Code: lit.s_missing_closing__, Expr: s }).h.to_u64() }
+        t1__res.set(t46_)
+        err_res.set(t47_)
         return
     }
-    let t54_ = p.stack().at(0)
-    let t55_ = rt.Iface {}
-    t1__res.set(t54_)
-    err_res.set(t55_)
+    let t48_ = p.stack().at(0)
+    let t49_ = rt.Iface {}
+    t1__res.set(t48_)
+    err_res.set(t49_)
     return
 }
 
@@ -2730,7 +2726,9 @@ pub fn ErrorCode_String(e: rt.Str) -> rt.Str needs { rt.Go } {
 // It assumes the class has been cleaned by cleanClass.
 @overflow(wrap)
 pub fn inCharClass(r: i32, class: rt.Slice<i32>) -> bool needs { rt.Go } {
-    let (_, ok) = go.sort.Find(class.len() / 2, rt.Func { id: 2, env: { let new_env_ = rt.alloc(20); rt.store<rt.Slice<i32>>(rt.addr(new_env_), class); rt.store<i32>(rt.addr(new_env_) + 16, r); new_env_ } })
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
+    let (_, ok) = go.sort.Find(class.len() / 2, rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Slice<i32>>(rt.addr(new_env_), class); rt.store<i32>(rt.addr(new_env_) + 16, r); new_env_ } })
     return ok
 }
 

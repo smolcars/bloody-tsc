@@ -83,10 +83,12 @@ pub fn IsPinnedComment(text: rt.Str, comment: ast.CommentRange) -> bool needs { 
 // /// <amd-module />
 @overflow(wrap)
 pub fn IsRecognizedTripleSlashComment(text: rt.Str, commentRange: ast.CommentRange) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let text = text
     if commentRange.Kind == ast.KindSingleLineCommentTrivia && core.TextRange.Len(commentRange.TextRange) > 2 && text.at(core.TextRange.Pos(commentRange.TextRange) + 1) == 47 && text.at(core.TextRange.Pos(commentRange.TextRange) + 2) == 47 {
         text = text.sub(core.TextRange.Pos(commentRange.TextRange) + 3, core.TextRange.End(commentRange.TextRange))
-        let pos = rt.Ptr.new<i64>(0i64)
+        let pos = rt.Ptr.at<i64>(frame_.at, 0i64)
         printer.skipWhiteSpaceSingleLine(text, pos)
         if !printer.matchRune(text, pos, 60) {
             return false
@@ -158,7 +160,9 @@ pub fn matchRune(text: rt.Str, pos: rt.Ptr<i64>, expected: i32) -> bool needs { 
 // Go: utilities.go:777
 @overflow(wrap)
 pub fn matchString(text: rt.Str, pos: rt.Ptr<i64>, expected: rt.Str) -> bool needs { rt.Go } {
-    let textPos = rt.Ptr.new<i64>(pos.get())
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let textPos = rt.Ptr.at<i64>(frame_.at, pos.get())
     let expectedPos = 0i64
     while expectedPos < expected.len() {
         if textPos.get() >= text.len() {
@@ -185,7 +189,9 @@ pub fn matchWhiteSpaceSingleLine(text: rt.Str, pos: rt.Ptr<i64>) -> bool needs {
 // Go: utilities.go:797
 @overflow(wrap)
 pub fn matchQuotedString(text: rt.Str, pos: rt.Ptr<i64>) -> bool needs { rt.Go } {
-    let textPos = rt.Ptr.new<i64>(pos.get())
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let textPos = rt.Ptr.at<i64>(frame_.at, pos.get())
     let quoteChar: i32 = 0i32
     if printer.matchRune(text, textPos, 39) {
         quoteChar = 39
@@ -214,34 +220,30 @@ pub fn RangeIsOnSingleLine(r: core.TextRange, sourceFile: ast.SourceFilePtr) -> 
 // Go: utilities.go:605
 @overflow(wrap)
 pub fn greatestEnd(end: i64, nodes: rt.Slice<rt.Iface>) -> i64 needs { rt.Go } {
-    let end = rt.Ptr.new<i64>(end)
+    let end = end
     {
-        let t1_ = go.slices.Backward_Slice_Iface_Iface(nodes)
-        let t2_ = rt.Ptr.new<i64>(0)
-        let t3_ = rt.Ptr.new<i64>(0i64)
-        gen.call_Func_7(t1_, rt.Func { id: 1, env: end.h })
-    }
-    return end.get()
-}
-
-// Go: line 606
-@overflow(wrap)
-pub fn greatestEnd_f1(env: u32, p0_: i64, p1_: rt.Iface) -> bool needs { rt.Go } {
-    let end = rt.Ptr<i64> { h: env }
-    let node = p1_
-    {
-        let (nodeEnd, ok) = printer.tryGetEnd(node)
-        if ok && end.get() < nodeEnd {
-            end.set(nodeEnd)
+        let t1_ = nodes
+        let t2_: i64 = t1_.len()
+        while t2_ > 0 {
+            t2_ -= 1
+            let node = t1_.at(t2_)
+            {
+                let (nodeEnd, ok) = printer.tryGetEnd(node)
+                if ok && end < nodeEnd {
+                    end = nodeEnd
+                }
+            }
         }
     }
-    true
+    return end
 }
 
 // Go: utilities.go:408
 @overflow(wrap)
 pub fn getLinesBetweenPositionAndNextNonWhitespaceCharacter(pos: i64, stopPos: i64, sourceFile: ast.SourceFilePtr, includeComments: bool) -> i64 needs { rt.Go } {
-    let nextPos = scanner.SkipTriviaEx(sourceFile.Text(), pos, scanner.SkipTriviaOptionsPtr.new_(scanner.SkipTriviaOptions { StopAtComments: includeComments }))
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let nextPos = scanner.SkipTriviaEx(sourceFile.Text(), pos, { let t1_ = scanner.SkipTriviaOptionsPtr { h: frame_.at }; t1_.set_(scanner.SkipTriviaOptions { StopAtComments: includeComments }); t1_ })
     return printer.GetLinesBetweenPositions(sourceFile, pos, core.IfElse_int(stopPos < nextPos, stopPos, nextPos))
 }
 
@@ -331,10 +333,12 @@ pub fn rangeEndIsOnSameLineAsRangeStart(range1: core.TextRange, range2: core.Tex
 // Go: utilities.go:369
 @overflow(wrap)
 pub fn getStartPositionOfRange(r: core.TextRange, sourceFile: ast.SourceFilePtr, includeComments: bool) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if ast.PositionIsSynthesized(r.Pos()) {
         return -1i64
     }
-    return scanner.SkipTriviaEx(sourceFile.Text(), r.Pos(), scanner.SkipTriviaOptionsPtr.new_(scanner.SkipTriviaOptions { StopAtComments: includeComments }))
+    return scanner.SkipTriviaEx(sourceFile.Text(), r.Pos(), { let t1_ = scanner.SkipTriviaOptionsPtr { h: frame_.at }; t1_.set_(scanner.SkipTriviaOptions { StopAtComments: includeComments }); t1_ })
 }
 
 // Go: utilities.go:443
@@ -526,7 +530,9 @@ pub fn tryGetEnd(node: rt.Iface) -> (i64, bool) needs { rt.Go } {
 // Go: utilities.go:402
 @overflow(wrap)
 pub fn getLinesBetweenPositionAndPrecedingNonWhitespaceCharacter(pos: i64, stopPos: i64, sourceFile: ast.SourceFilePtr, includeComments: bool) -> i64 needs { rt.Go } {
-    let startPos = scanner.SkipTriviaEx(sourceFile.Text(), pos, scanner.SkipTriviaOptionsPtr.new_(scanner.SkipTriviaOptions { StopAtComments: includeComments }))
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let startPos = scanner.SkipTriviaEx(sourceFile.Text(), pos, { let t1_ = scanner.SkipTriviaOptionsPtr { h: frame_.at }; t1_.set_(scanner.SkipTriviaOptions { StopAtComments: includeComments }); t1_ })
     let prevPos = printer.getPreviousNonWhitespacePosition(startPos, stopPos, sourceFile)
     return printer.GetLinesBetweenPositions(sourceFile, core.IfElse_int(prevPos >= 0, prevPos, stopPos), startPos)
 }
@@ -562,7 +568,9 @@ pub fn rangeStartIsOnSameLineAsRangeEnd(range1: core.TextRange, range2: core.Tex
 // Go: utilities.go:192
 @overflow(wrap)
 pub fn escapeJsxAttributeString(s: rt.Str, quoteChar: i32) -> rt.Str needs { rt.Go } {
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     b.Grow(s.len() + 2)
     printer.escapeStringWorker(s, quoteChar, 3, b)
     return b.String()
@@ -571,7 +579,9 @@ pub fn escapeJsxAttributeString(s: rt.Str, quoteChar: i32) -> rt.Str needs { rt.
 // Go: utilities.go:178
 @overflow(wrap)
 pub fn EscapeString(s: rt.Str, quoteChar: i32) -> rt.Str needs { rt.Go } {
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     b.Grow(s.len() + 2)
     printer.escapeStringWorker(s, quoteChar, printer.getLiteralTextFlagsNeverAsciiEscape, b)
     return b.String()
@@ -580,7 +590,9 @@ pub fn EscapeString(s: rt.Str, quoteChar: i32) -> rt.Str needs { rt.Go } {
 // Go: utilities.go:185
 @overflow(wrap)
 pub fn escapeNonAsciiString(s: rt.Str, quoteChar: i32) -> rt.Str needs { rt.Go } {
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     b.Grow(s.len() + 2)
     printer.escapeStringWorker(s, quoteChar, printer.getLiteralTextFlagsNone, b)
     return b.String()
@@ -589,6 +601,8 @@ pub fn escapeNonAsciiString(s: rt.Str, quoteChar: i32) -> rt.Str needs { rt.Go }
 // Go: utilities.go:227
 @overflow(wrap)
 pub fn getLiteralText(node: ast.NodePtr, sourceFile: ast.SourceFilePtr, flags: i64) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     // If we don't need to downlevel and we can reach the original source text using
     // the node's parent reference, then simply get the text as it was originally written.
     if !sourceFile.is_nil() && printer.canUseOriginalText(node, flags) {
@@ -599,7 +613,7 @@ pub fn getLiteralText(node: ast.NodePtr, sourceFile: ast.SourceFilePtr, flags: i
     // or a (possibly escaped) quoted form of the original text if it's string-like.
     match node.Kind() {
         ast.KindStringLiteral => {
-            let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+            let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
             let quoteChar: i32 = 0i32
             if (node.AsStringLiteral().TokenFlags() & ast.TokenFlagsSingleQuote) != 0 {
                 quoteChar = printer.QuoteCharSingleQuote
@@ -619,7 +633,7 @@ pub fn getLiteralText(node: ast.NodePtr, sourceFile: ast.SourceFilePtr, flags: i
         ast.KindNoSubstitutionTemplateLiteral | ast.KindTemplateHead | ast.KindTemplateMiddle | ast.KindTemplateTail => {
             // If a NoSubstitutionTemplateLiteral appears to have a substitution in it, the original text
             // had to include a backslash: `not \${a} substitution`.
-            let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+            let b = { let t2_ = go.strings.BuilderPtr { h: frame_.at + 2 }; t2_.set_(go.strings.Builder {}); t2_ }
             let text = node.Text()
             let rawText = node.TemplateLiteralLikeData().RawText()
             let raw = rawText.len() > 0 || text.len() == 0
@@ -679,7 +693,7 @@ pub fn getLiteralText(node: ast.NodePtr, sourceFile: ast.SourceFilePtr, flags: i
         }
         ast.KindRegularExpressionLiteral => {
             if (flags & printer.getLiteralTextFlagsTerminateUnterminatedLiterals) != 0 && ast.IsUnterminatedLiteral(node) {
-                let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+                let b = { let t3_ = go.strings.BuilderPtr { h: frame_.at + 4 }; t3_.set_(go.strings.Builder {}); t3_ }
                 let text = node.Text()
                 if text.len() > 0 && text.at(text.len() - 1) == 92 {
                     b.Grow(2i64 + text.len())
@@ -900,9 +914,11 @@ pub fn hasLeadingHash(text: rt.Str) -> bool needs { rt.Go } {
 // Go: utilities.go:712
 @overflow(wrap)
 pub fn makeIdentifierFromModuleName(moduleName: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let moduleName = moduleName
     moduleName = tspath.GetBaseFileName(moduleName)
-    let builder = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let builder = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let start = 0i64
     let pos = 0i64
     while pos < moduleName.len() {

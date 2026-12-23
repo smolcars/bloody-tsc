@@ -106,14 +106,14 @@ pub fn EmitResolverPtr.markLinkedAliases(r: checker.EmitResolverPtr, node: ast.N
     } else if node.Parent().Kind() == ast.KindExportSpecifier {
         exportSymbol = r.checker().getTargetOfExportSpecifier(node.Parent(), 2998271, false)
     }
-    let visited = rt.Map.make<u64, anon.S152>(2)
+    let visited = rt.Map.make<u64, anon.S158>(2)
     // guard against circular imports
     while !exportSymbol.is_nil() {
         let (_, seen) = visited.get2(ast.GetSymbolId(exportSymbol))
         if seen {
             break
         }
-        visited.set(ast.GetSymbolId(exportSymbol), anon.S152 {})
+        visited.set(ast.GetSymbolId(exportSymbol), anon.S158 {})
         let nextSymbol: ast.SymbolPtr = ast.SymbolPtr {}
         {
             let t2_ = exportSymbol.Declarations()
@@ -414,6 +414,8 @@ pub fn EmitResolverPtr.CreateTypeParametersOfSignatureDeclaration(r: checker.Emi
 // Go: emitresolver.go:745
 @overflow(wrap)
 pub fn EmitResolverPtr.CreateLateBoundIndexSignatures(r: checker.EmitResolverPtr, container: ast.NodePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     let container = container
     container = r.emitContext().ParseNode(container)
     r.checkerMu().Lock()
@@ -431,7 +433,7 @@ pub fn EmitResolverPtr.CreateLateBoundIndexSignatures(r: checker.EmitResolverPtr
     let requestNodeBuilder = r.nodeBuilder()
     let result: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
     {
-        let t3_ = rt.slice_of<rt.Slice<checker.IndexInfoPtr>>([staticInfos, instanceInfos])
+        let t3_ = rt.slice_at<rt.Slice<checker.IndexInfoPtr>>(frame_.at, [staticInfos, instanceInfos])
         let i: i64 = 0
         while i < t3_.len() {
             let infoList = t3_.at(i)
@@ -459,7 +461,7 @@ pub fn EmitResolverPtr.CreateLateBoundIndexSignatures(r: checker.EmitResolverPtr
                     }
                     if info.components().len() != 0 {
                         // !!! TODO: Complete late-bound index info support - getObjectLiteralIndexInfo does not yet add late bound components to index signatures
-                        let allComponentComputedNamesSerializable = !enclosingDeclaration.is_nil() && core.Every_NodePtr(info.components(), rt.Func { id: 252, env: { let new_env_ = rt.alloc(8); rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, enclosingDeclaration); new_env_ } })
+                        let allComponentComputedNamesSerializable = !enclosingDeclaration.is_nil() && core.Every_NodePtr(info.components(), rt.Func { id: 252, env: { let new_env_ = frame_.at + 4; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, enclosingDeclaration); new_env_ } })
                         if allComponentComputedNamesSerializable {
                             {
                                 let t8_ = info.components()
@@ -754,7 +756,7 @@ pub fn EmitResolverPtr.IsImportRequiredByAugmentation(r: checker.EmitResolverPtr
         let t2_ = exports.Values()
         let t3_ = rt.Ptr.new<i64>(0)
         let t4_ = rt.Ptr.new<bool>(false)
-        gen.call_Func_10(t2_, rt.Func { id: 30, env: { let new_env_ = rt.alloc(16); rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, importTarget); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, t4_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t3_); new_env_ } })
+        gen.call_Func_8(t2_, rt.Func { id: 30, env: { let new_env_ = rt.alloc(16); rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, importTarget); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, t4_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t3_); new_env_ } })
         if t3_.get() == 1 {
             return t4_.get()
         }
@@ -979,6 +981,8 @@ pub fn EmitResolverPtr.SetReferencedImportDeclaration(r: checker.EmitResolverPtr
 // Go: emitresolver.go:497
 @overflow(wrap)
 pub fn EmitResolverPtr.MarkLinkedReferencesRecursively(r: checker.EmitResolverPtr, file: ast.SourceFilePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !ast.IsParseTreeNode((ast.NodePtr { h: file.h + 0 }).AsNode()) {
         return
     }
@@ -986,8 +990,8 @@ pub fn EmitResolverPtr.MarkLinkedReferencesRecursively(r: checker.EmitResolverPt
     let t1_ = r.checkerMu()
     defer { t1_.Unlock() }
     if !file.is_nil() {
-        let visit = rt.Ptr.new<rt.Func>(rt.Func {})
-        visit.set(rt.Func { id: 254, env: { let new_env_ = rt.alloc(8); rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
+        let visit = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
+        visit.set(rt.Func { id: 254, env: { let new_env_ = frame_.at + 1; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
         let _ = file.ForEachChild(visit.get())
     }
 }

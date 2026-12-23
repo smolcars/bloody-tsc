@@ -622,6 +622,8 @@ pub fn newGlobMatcher_PathPattern(includeSpecs: rt.Slice<rt.Str>, excludeSpecs: 
 // getBasePaths computes the unique non-wildcard base paths amongst the provided include patterns.
 @overflow(wrap)
 pub fn getBasePaths_PathPattern(path: rt.Str, includes: rt.Slice<rt.Str>, caseSensitivity: u8) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     // Storage for our results in the form of literal paths (e.g. the paths as written by the user).
     let basePaths = rt.slice_of<rt.Str>([path])
     if includes.len() > 0 {
@@ -638,7 +640,7 @@ pub fn getBasePaths_PathPattern(path: rt.Str, includes: rt.Slice<rt.Str>, caseSe
                 if tspath.IsRootedDiskPath(include) {
                     absolute = tspath.NormalizePath(include)
                 } else {
-                    absolute = tspath.NormalizePath(tspath.CombinePaths(tspath.RootedDirectoryPath_AsString(path), rt.slice_of<rt.Str>([include])))
+                    absolute = tspath.NormalizePath(tspath.CombinePaths(tspath.RootedDirectoryPath_AsString(path), rt.slice_at<rt.Str>(frame_.at, [include])))
                 }
                 // Append the literal and canonical candidate base paths.
                 includeBasePaths = includeBasePaths.push(tspath.ToRootedDirectoryPath(vfs.vfsmatch.getIncludeBasePath(absolute), path))
@@ -646,7 +648,7 @@ pub fn getBasePaths_PathPattern(path: rt.Str, includes: rt.Slice<rt.Str>, caseSe
             }
         }
         // Sort the offsets array using either the literal or canonical path representations.
-        go.slices.SortStableFunc_Slice_RootedDirectoryPath_RootedDirectoryPath(includeBasePaths, rt.Func { id: 1, env: { let new_env_ = rt.alloc(1); rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } })
+        go.slices.SortStableFunc_Slice_RootedDirectoryPath_RootedDirectoryPath(includeBasePaths, rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } })
         // Iterate over each include base path and include unique base paths that are not a
         // subpath of an existing base path
         {
@@ -654,7 +656,7 @@ pub fn getBasePaths_PathPattern(path: rt.Str, includes: rt.Slice<rt.Str>, caseSe
             let t4_: i64 = 0
             while t4_ < t3_.len() {
                 let includeBasePath = t3_.at(t4_)
-                if core.Every_RootedDirectoryPath(basePaths, rt.Func { id: 3, env: { let new_env_ = rt.alloc(16); rt.store<u8>(rt.addr(new_env_), caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, includeBasePath); new_env_ } }) {
+                if core.Every_RootedDirectoryPath(basePaths, rt.Func { id: 3, env: { let new_env_ = frame_.at + 2; rt.store<u8>(rt.addr(new_env_), caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, includeBasePath); new_env_ } }) {
                     basePaths = basePaths.push(includeBasePath)
                 }
                 t4_ += 1

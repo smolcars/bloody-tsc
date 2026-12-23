@@ -306,7 +306,7 @@ pub fn Value.Len(v: go.reflect.Value) -> i64 needs { rt.Go } {
     return 0i64
 }
 
-// Go: value.go:460
+// Go: value.go:475
 @overflow(wrap)
 pub fn Value.Index(v: go.reflect.Value, i: i64) -> go.reflect.Value needs { rt.Go } {
     match v.Kind() {
@@ -338,13 +338,14 @@ pub fn Value.Index(v: go.reflect.Value, i: i64) -> go.reflect.Value needs { rt.G
     return go.reflect.Value {}
 }
 
-// Go: value.go:504
+// Go: value.go:520
+// UnsafePointer panics for an address that no pointer can hold.
 @overflow(wrap)
 pub fn Value.UnsafePointer(v: go.reflect.Value) -> rt.Ptr<u8> needs { rt.Go } {
-    return rt.native.ptr_at(v.Pointer())
+    return rt.native.pointer(v.Pointer())
 }
 
-// Go: value.go:486
+// Go: value.go:501
 // Pointer gives the address that a value refers to.
 @overflow(wrap)
 pub fn Value.Pointer(v: go.reflect.Value) -> u64 needs { rt.Go } {
@@ -391,7 +392,7 @@ pub fn Value.Cap(v: go.reflect.Value) -> i64 needs { rt.Go } {
     return 0i64
 }
 
-// Go: value.go:419
+// Go: value.go:434
 @overflow(wrap)
 pub fn Value.Field(v: go.reflect.Value, i: i64) -> go.reflect.Value needs { rt.Go } {
     v.must(go.reflect.Struct, lit.s_Field)
@@ -464,7 +465,7 @@ pub fn RtypePtr.box(t: go.reflect.RtypePtr) -> u32 needs { rt.Go } {
     return go.reflect.boxBits
 }
 
-// Go: value.go:993
+// Go: value.go:1011
 // Swapper gives a function that swaps two elements of a slice.
 @overflow(wrap)
 pub fn Swapper(slice: rt.Iface) -> rt.Func needs { rt.Go } {
@@ -479,7 +480,7 @@ pub fn Swapper(slice: rt.Iface) -> rt.Func needs { rt.Go } {
     return rt.Func { id: 1, env: { let new_env_ = rt.alloc(32); rt.store<u64>(rt.addr(new_env_), n); rt.store<u64>(rt.addr(new_env_) + 8, at); rt.store<u64>(rt.addr(new_env_) + 16, size); rt.store<u64>(rt.addr(new_env_) + 24, spare); new_env_ } }
 }
 
-// Go: line 999
+// Go: line 1017
 @overflow(wrap)
 pub fn Swapper_f1(env: u32, i: i64, j: i64) needs { rt.Go } {
     let n = rt.load<u64>(rt.addr(env))
@@ -496,7 +497,7 @@ pub fn Swapper_f1(env: u32, i: i64, j: i64) needs { rt.Go } {
     rt.copy_mem(b, spare, size)
 }
 
-// Go: value.go:661
+// Go: value.go:677
 // New gives a pointer to a new zero value.
 @overflow(wrap)
 pub fn New(t: rt.Iface) -> go.reflect.Value needs { rt.Go } {
@@ -507,7 +508,7 @@ pub fn New(t: rt.Iface) -> go.reflect.Value needs { rt.Go } {
     return go.reflect.Value { typ: go.reflect.pointerTo(r), flag: go.reflect.flagWord, at: rt.native.alloc_at(r.size()) / 8 }
 }
 
-// Go: value.go:538
+// Go: value.go:554
 @overflow(wrap)
 pub fn Value.Set(v: go.reflect.Value, x: go.reflect.Value) needs { rt.Go } {
     v.mustSet(lit.s_Set)
@@ -601,7 +602,7 @@ pub fn TypeAssert_MarshalerTo(v: go.reflect.Value) -> (rt.Iface, bool) needs { r
     return (x, ok)
 }
 
-// Go: value.go:543
+// Go: value.go:559
 @overflow(wrap)
 pub fn Value.SetZero(v: go.reflect.Value) needs { rt.Go } {
     v.mustSet(lit.s_SetZero)
@@ -643,7 +644,7 @@ pub fn Value.mustSet(v: go.reflect.Value, method: rt.Str) needs { rt.Go } {
     }
 }
 
-// Go: value.go:597
+// Go: value.go:613
 @overflow(wrap)
 pub fn Value.SetBytes(v: go.reflect.Value, x: rt.Slice<u8>) needs { rt.Go } {
     v.mustSet(lit.s_SetBytes)
@@ -654,7 +655,7 @@ pub fn Value.SetBytes(v: go.reflect.Value, x: rt.Slice<u8>) needs { rt.Go } {
     rt.copy_mem(v.at, go.reflect.ValueOf(rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(x).h.to_u64() }).at, 16)
 }
 
-// Go: value.go:700
+// Go: value.go:716
 @overflow(wrap)
 pub fn MakeSlice(t: rt.Iface, n: i64, c: i64) -> go.reflect.Value needs { rt.Go } {
     if gen.m_Kind(t) != go.reflect.Slice {
@@ -667,7 +668,7 @@ pub fn MakeSlice(t: rt.Iface, n: i64, c: i64) -> go.reflect.Value needs { rt.Go 
     return go.reflect.sliceValue(r, rt.native.alloc_at(c.to_u64() * r.elem().size()), n, c)
 }
 
-// Go: value.go:612
+// Go: value.go:628
 @overflow(wrap)
 pub fn Value.SetLen(v: go.reflect.Value, n: i64) needs { rt.Go } {
     v.mustSet(lit.s_SetLen)
@@ -678,7 +679,7 @@ pub fn Value.SetLen(v: go.reflect.Value, n: i64) needs { rt.Go } {
     rt.store<u32>(v.at + 8, n.to_u32())
 }
 
-// Go: value.go:747
+// Go: value.go:763
 // Grow makes room for n more elements.
 @overflow(wrap)
 pub fn Value.Grow(v: go.reflect.Value, n: i64) needs { rt.Go } {
@@ -690,7 +691,7 @@ pub fn Value.Grow(v: go.reflect.Value, n: i64) needs { rt.Go } {
     v.grow(n)
 }
 
-// Go: value.go:756
+// Go: value.go:772
 @overflow(wrap)
 pub fn Value.grow(v: go.reflect.Value, n: i64) needs { rt.Go } {
     let have = v.Cap()
@@ -710,7 +711,7 @@ pub fn Value.grow(v: go.reflect.Value, n: i64) needs { rt.Go } {
     rt.store<u32>(v.at + 12, next.to_u32())
 }
 
-// Go: value.go:692
+// Go: value.go:708
 @overflow(wrap)
 pub fn sliceValue(t: go.reflect.RtypePtr, at: u64, n: i64, c: i64) -> go.reflect.Value needs { rt.Go } {
     let head = rt.native.alloc_at(16)
@@ -760,7 +761,7 @@ pub fn Value.IsZero(v: go.reflect.Value) -> bool needs { rt.Go } {
         go.reflect.String => {
             return v.Len() == 0
         }
-        go.reflect.Func | go.reflect.Interface | go.reflect.Slice => {
+        go.reflect.Func | go.reflect.Interface | go.reflect.Pointer | go.reflect.Slice => {
             return v.IsNil()
         }
         _ => {}
@@ -790,7 +791,7 @@ pub fn Value.inMemory(v: go.reflect.Value) -> u64 needs { rt.Go } {
     return at
 }
 
-// Go: value.go:507
+// Go: value.go:523
 // assignTo gives v as a value of type t, which it must be assignable to.
 @overflow(wrap)
 pub fn Value.assignTo(v: go.reflect.Value, t: go.reflect.RtypePtr, what: rt.Str) -> go.reflect.Value needs { rt.Go } {
@@ -849,7 +850,7 @@ pub fn setWord(at: u64, t: go.reflect.RtypePtr, x: u64) needs { rt.Go } {
     }
 }
 
-// Go: value.go:528
+// Go: value.go:544
 // interfaceValue puts an interface into memory as a value of the interface type t.
 @overflow(wrap)
 pub fn interfaceValue(t: go.reflect.RtypePtr, i: rt.Iface) -> go.reflect.Value needs { rt.Go } {
@@ -862,7 +863,7 @@ pub fn interfaceValue(t: go.reflect.RtypePtr, i: rt.Iface) -> go.reflect.Value n
     return go.reflect.Value { typ: t, at: at }
 }
 
-// Go: value.go:582
+// Go: value.go:598
 @overflow(wrap)
 pub fn Value.SetComplex(v: go.reflect.Value, x: rt.native.Complex) needs { rt.Go } {
     v.mustSet(lit.s_SetComplex)
@@ -889,7 +890,7 @@ pub fn TypeAssert_Value(v: go.reflect.Value) -> (rt.Slice<u8>, bool) needs { rt.
     return (x, ok)
 }
 
-// Go: value.go:591
+// Go: value.go:607
 @overflow(wrap)
 pub fn Value.SetString(v: go.reflect.Value, x: rt.Str) needs { rt.Go } {
     v.mustSet(lit.s_SetString)
@@ -897,7 +898,7 @@ pub fn Value.SetString(v: go.reflect.Value, x: rt.Str) needs { rt.Go } {
     rt.store<u64>(v.at, rt.native.str_bits(x))
 }
 
-// Go: value.go:681
+// Go: value.go:697
 // Zero gives the zero value of a type. The heap is zero at address 0, for more bytes than any type has.
 @overflow(wrap)
 pub fn Zero(t: rt.Iface) -> go.reflect.Value needs { rt.Go } {
@@ -911,7 +912,7 @@ pub fn Zero(t: rt.Iface) -> go.reflect.Value needs { rt.Go } {
     return go.reflect.Value { typ: r }
 }
 
-// Go: value.go:574
+// Go: value.go:590
 @overflow(wrap)
 pub fn Value.SetFloat(v: go.reflect.Value, x: f64) needs { rt.Go } {
     v.mustSet(lit.s_SetFloat)
@@ -921,7 +922,7 @@ pub fn Value.SetFloat(v: go.reflect.Value, x: f64) needs { rt.Go } {
     go.reflect.setWord(v.at, v.typ, go.math.Float64bits(x))
 }
 
-// Go: value.go:566
+// Go: value.go:582
 @overflow(wrap)
 pub fn Value.SetUint(v: go.reflect.Value, x: u64) needs { rt.Go } {
     v.mustSet(lit.s_SetUint)
@@ -931,7 +932,7 @@ pub fn Value.SetUint(v: go.reflect.Value, x: u64) needs { rt.Go } {
     go.reflect.setWord(v.at, v.typ, x)
 }
 
-// Go: value.go:558
+// Go: value.go:574
 @overflow(wrap)
 pub fn Value.SetInt(v: go.reflect.Value, x: i64) needs { rt.Go } {
     v.mustSet(lit.s_SetInt)
@@ -941,7 +942,7 @@ pub fn Value.SetInt(v: go.reflect.Value, x: i64) needs { rt.Go } {
     go.reflect.setWord(v.at, v.typ, x.to_u64())
 }
 
-// Go: value.go:548
+// Go: value.go:564
 @overflow(wrap)
 pub fn Value.SetBool(v: go.reflect.Value, x: bool) needs { rt.Go } {
     v.mustSet(lit.s_SetBool)

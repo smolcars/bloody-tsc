@@ -29,6 +29,8 @@ pub fn CheckerPtr.getFlowTypeOfReference(c: checker.CheckerPtr, reference: ast.N
 // Go: flow.go:2478
 @overflow(wrap)
 pub fn CheckerPtr.getFlowTypeInConstructor(c: checker.CheckerPtr, symbol: ast.SymbolPtr, constructor: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let accessName: ast.NodePtr = ast.NodePtr {}
     if go.strings.HasPrefix(symbol.Name(), lit.s_xfe23) {
         let t1_ = symbol.Name()
@@ -49,7 +51,7 @@ pub fn CheckerPtr.getFlowTypeInConstructor(c: checker.CheckerPtr, symbol: ast.Sy
         let t6_ = symbol.ValueDeclaration()
         let t7_ = c.symbolToString(symbol)
         let t8_ = c.TypeToString(flowType)
-        let _ = c.error(t6_, diagnostics.Member_0_implicitly_has_an_1_type.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t7_.v }, rt.Iface { t: 9, k: 1, d: t8_.v }]))
+        let _ = c.error(t6_, diagnostics.Member_0_implicitly_has_an_1_type.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t7_.v }, rt.Iface { t: 9, k: 1, d: t8_.v }]))
     }
     // We don't infer a type if assignments are only null or undefined.
     if checker.everyType(flowType, rt.Func { id: 76, env: c.h }) {
@@ -61,6 +63,8 @@ pub fn CheckerPtr.getFlowTypeInConstructor(c: checker.CheckerPtr, symbol: ast.Sy
 // Go: flow.go:2500
 @overflow(wrap)
 pub fn CheckerPtr.getFlowTypeInStaticBlocks(c: checker.CheckerPtr, symbol: ast.SymbolPtr, staticBlocks: rt.Slice<ast.NodePtr>) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let accessName: ast.NodePtr = ast.NodePtr {}
     if go.strings.HasPrefix(symbol.Name(), lit.s_xfe23) {
         let t1_ = symbol.Name()
@@ -86,7 +90,7 @@ pub fn CheckerPtr.getFlowTypeInStaticBlocks(c: checker.CheckerPtr, symbol: ast.S
                 let t8_ = symbol.ValueDeclaration()
                 let t9_ = c.symbolToString(symbol)
                 let t10_ = c.TypeToString(flowType)
-                let _ = c.error(t8_, diagnostics.Member_0_implicitly_has_an_1_type.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t9_.v }, rt.Iface { t: 9, k: 1, d: t10_.v }]))
+                let _ = c.error(t8_, diagnostics.Member_0_implicitly_has_an_1_type.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t9_.v }, rt.Iface { t: 9, k: 1, d: t10_.v }]))
             }
             // We don't infer a type if assignments are only null or undefined.
             if checker.everyType(flowType, rt.Func { id: 76, env: c.h }) {
@@ -162,6 +166,8 @@ pub fn CheckerPtr.getFlowState(c: checker.CheckerPtr) -> checker.FlowStatePtr ne
 // Go: flow.go:117
 @overflow(wrap)
 pub fn CheckerPtr.getTypeAtFlowNode(c: checker.CheckerPtr, f: checker.FlowStatePtr, flow: ast.FlowNodePtr) -> checker.FlowType needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let flow = flow
     if f.depth() == 2000 {
         // We have made 2000 recursive invocations. To avoid overflowing the call stack we report an error
@@ -198,7 +204,7 @@ t1_ })
             }
             sharedFlow = flow
         }
-        let t = checker.FlowTypePtr.new_(checker.FlowType {})
+        let t = { let t2_ = checker.FlowTypePtr { h: frame_.at }; t2_.set_(checker.FlowType {}); t2_ }
         if (flags & ast.FlowFlagsAssignment) != 0 {
             t.set_(c.getTypeAtFlowAssignment(f, flow))
             if t.isNil() {
@@ -235,8 +241,8 @@ t1_ })
                 continue
             }
         } else if (flags & ast.FlowFlagsReduceLabel) != 0 {
-            let t2_ = flow.Node().AsFlowReduceLabelData()
-            f.set_reduceLabels(f.reduceLabels().push(t2_))
+            let t3_ = flow.Node().AsFlowReduceLabelData()
+            f.set_reduceLabels(f.reduceLabels().push(t3_))
             t.set_(c.getTypeAtFlowNode(f, flow.Antecedent()))
             f.set_reduceLabels(f.reduceLabels().sub(0, f.reduceLabels().len() - 1))
         } else if (flags & ast.FlowFlagsStart) != 0 {
@@ -574,6 +580,8 @@ pub fn CheckerPtr.getTypeAtFlowBranchLabel(c: checker.CheckerPtr, f: checker.Flo
 // Go: flow.go:1325
 @overflow(wrap)
 pub fn CheckerPtr.getTypeAtFlowLoopLabel(c: checker.CheckerPtr, f: checker.FlowStatePtr, flow: ast.FlowNodePtr) -> checker.FlowType needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if f.refKey().IsZero() {
         f.set_refKey(c.getFlowReferenceKey(f))
     }
@@ -614,7 +622,7 @@ pub fn CheckerPtr.getTypeAtFlowLoopLabel(c: checker.CheckerPtr, f: checker.FlowS
     // each antecedent code path.
     let antecedentTypes = rt.Slice.make<checker.TypePtr>(0, 4)
     let subtypeReduction = false
-    let firstAntecedentType = checker.FlowTypePtr.new_(checker.FlowType {})
+    let firstAntecedentType = { let t3_ = checker.FlowTypePtr { h: frame_.at }; t3_.set_(checker.FlowType {}); t3_ }
     {
         let list = flow.Antecedents()
         while !list.is_nil() {
@@ -830,12 +838,14 @@ pub fn CheckerPtr.getReferenceCandidate(c: checker.CheckerPtr, node: ast.NodePtr
 // array type.
 @overflow(wrap)
 pub fn CheckerPtr.addEvolvingArrayElementType(c: checker.CheckerPtr, evolvingArrayType: checker.TypePtr, node: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let newElementType = c.getRegularTypeOfObjectLiteral(c.getBaseTypeOfLiteralType(c.getContextFreeTypeOfExpression(node)))
     let elementType = evolvingArrayType.AsEvolvingArrayType().elementType()
     if c.isTypeSubsetOf(newElementType, elementType) {
         return evolvingArrayType
     }
-    return c.getEvolvingArrayType(c.getUnionType(rt.slice_of<checker.TypePtr>([elementType, newElementType])))
+    return c.getEvolvingArrayType(c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [elementType, newElementType])))
 }
 
 // Go: flow.go:28
@@ -1016,7 +1026,9 @@ pub fn tryGetNameFromType(t: checker.TypePtr) -> (rt.Str, bool) needs { rt.Go } 
 // The result is nonDottedNameCacheKey if the reference isn't a dotted name.
 @overflow(wrap)
 pub fn CheckerPtr.getFlowReferenceKey(c: checker.CheckerPtr, f: checker.FlowStatePtr) -> checker.CacheHashKey needs { rt.Go } {
-    let b = checker.KeyBuilderPtr.new_(checker.KeyBuilder {})
+    let frame_ = rt.frame(27)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = checker.KeyBuilderPtr { h: frame_.at }; t1_.set_(checker.KeyBuilder {}); t1_ }
     if c.writeFlowCacheKey(b, f.reference(), f.declaredType(), f.initialType(), f.flowContainer()) {
         return checker.KeyBuilderPtr.hash(b)
     }
@@ -1174,6 +1186,8 @@ pub fn CheckerPtr.isExhaustiveSwitchStatement(c: checker.CheckerPtr, node: ast.N
 // Go: flow.go:1961
 @overflow(wrap)
 pub fn CheckerPtr.computeExhaustiveSwitchStatement(c: checker.CheckerPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if ast.IsTypeOfExpression(node.Expression()) {
         let witnesses = c.getSwitchClauseTypeOfWitnesses(node)
         if witnesses.is_nil() {
@@ -1187,7 +1201,7 @@ pub fn CheckerPtr.computeExhaustiveSwitchStatement(c: checker.CheckerPtr, node: 
             return (checker.TypeFactsAllTypeofNE & notEqualFacts) == checker.TypeFactsAllTypeofNE
         }
         // A missing not-equal flag indicates that the type wasn't handled by some case.
-        return !checker.someType(operandConstraint, rt.Func { id: 79, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<u32>(rt.addr(new_env_) + 4, notEqualFacts); new_env_ } })
+        return !checker.someType(operandConstraint, rt.Func { id: 79, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<u32>(rt.addr(new_env_) + 4, notEqualFacts); new_env_ } })
     }
     let t = c.getBaseConstraintOrType(c.checkExpressionCached(node.Expression()))
     if !checker.isLiteralType(t) {
@@ -1291,8 +1305,10 @@ pub fn CheckerPtr.getSwitchClauseTypes(c: checker.CheckerPtr, node: ast.NodePtr)
 // Go: flow.go:1990
 @overflow(wrap)
 pub fn CheckerPtr.eachTypeContainedIn(c: checker.CheckerPtr, source: checker.TypePtr, types: rt.Slice<checker.TypePtr>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (source.flags() & checker.TypeFlagsUnion) != 0 {
-        return !core.Some_TypePtr(source.AsUnionType().types(), rt.Func { id: 81, env: { let new_env_ = rt.alloc(16); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), types); new_env_ } })
+        return !core.Some_TypePtr(source.AsUnionType().types(), rt.Func { id: 81, env: { let new_env_ = frame_.at; rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), types); new_env_ } })
     }
     return go.slices.Contains_Slice_TypePtr_TypePtr(types, source)
 }
@@ -1316,6 +1332,8 @@ pub fn CheckerPtr.getTypeOfSwitchClause(c: checker.CheckerPtr, clause: ast.NodeP
 // Go: flow.go:1091
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeBySwitchOnDiscriminant(c: checker.CheckerPtr, t: checker.TypePtr, data: ast.FlowSwitchClauseDataPtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     // We only narrow if all case expressions specify
     // values with unit types, except for the case where
     // `type` is unknown. In this instance we map object
@@ -1363,18 +1381,18 @@ pub fn CheckerPtr.narrowTypeBySwitchOnDiscriminant(c: checker.CheckerPtr, t: che
             }
         }
         if caseType.is_nil() {
-            let filtered = c.filterType(t, rt.Func { id: 82, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, discriminantType); new_env_ } })
+            let filtered = c.filterType(t, rt.Func { id: 82, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, discriminantType); new_env_ } })
             caseType = c.replacePrimitivesWithLiterals(filtered, discriminantType)
         }
     }
     if !hasDefaultClause {
         return caseType
     }
-    let defaultType = c.filterType(t, rt.Func { id: 84, env: { let new_env_ = rt.alloc(24); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_) + 8, switchTypes); new_env_ } })
+    let defaultType = c.filterType(t, rt.Func { id: 84, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_) + 8, switchTypes); new_env_ } })
     if (caseType.flags() & checker.TypeFlagsNever) != 0 {
         return defaultType
     }
-    return c.getUnionType(rt.slice_of<checker.TypePtr>([caseType, defaultType]))
+    return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at + 4, [caseType, defaultType]))
 }
 
 // Go: line 1132
@@ -1396,21 +1414,25 @@ pub fn CheckerPtr_narrowTypeBySwitchOnDiscriminant_f3(env: u32, st: checker.Type
 // Go: line 1139
 @overflow(wrap)
 pub fn CheckerPtr_narrowTypeBySwitchOnDiscriminant_f2(env: u32, t: checker.TypePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let c = rt.load<checker.CheckerPtr>(rt.addr(env))
     let switchTypes = rt.load<rt.Slice<checker.TypePtr>>(rt.addr(env) + 8)
     if !c.isUnitLikeType(t) {
         return true
     }
-    let u = rt.Ptr.new<checker.TypePtr>(c.undefinedType())
+    let u = rt.Ptr.at<checker.TypePtr>(frame_.at, c.undefinedType())
     if (t.flags() & checker.TypeFlagsUndefined) == 0 {
         u.set(c.getRegularTypeOfLiteralType(c.extractUnitType(t)))
     }
-    return !go.slices.ContainsFunc_Slice_TypePtr_TypePtr(switchTypes, rt.Func { id: 83, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, u); new_env_ } })
+    return !go.slices.ContainsFunc_Slice_TypePtr_TypePtr(switchTypes, rt.Func { id: 83, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, u); new_env_ } })
 }
 
 // Go: flow.go:1157
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeBySwitchOnTypeOf(c: checker.CheckerPtr, t: checker.TypePtr, data: ast.FlowSwitchClauseDataPtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let witnesses = c.getSwitchClauseTypeOfWitnesses(data.SwitchStatement())
     if witnesses.is_nil() {
         return t
@@ -1424,11 +1446,11 @@ pub fn CheckerPtr.narrowTypeBySwitchOnTypeOf(c: checker.CheckerPtr, t: checker.T
     if hasDefaultClause {
         // In the default clause we filter constituents down to those that are not-equal to all handled cases.
         let notEqualFacts = c.getNotEqualFactsFromTypeofSwitch(clauseStart, clauseEnd, witnesses)
-        return c.filterType(t, rt.Func { id: 85, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<u32>(rt.addr(new_env_) + 4, notEqualFacts); new_env_ } })
+        return c.filterType(t, rt.Func { id: 85, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<u32>(rt.addr(new_env_) + 4, notEqualFacts); new_env_ } })
     }
     // In the non-default cause we create a union of the type narrowed by each of the listed cases.
     let clauseWitnesses = witnesses.sub(clauseStart, clauseEnd)
-    return c.getUnionType(core.Map_Str_TypePtr(clauseWitnesses, rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, t); new_env_ } }))
+    return c.getUnionType(core.Map_Str_TypePtr(clauseWitnesses, rt.Func { id: 2, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, t); new_env_ } }))
 }
 
 // Go: line 1164
@@ -1459,7 +1481,9 @@ pub fn CheckerPtr_narrowTypeBySwitchOnTypeOf_f3(env: u32, text: rt.Str) -> check
 // Go: flow.go:1187
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeBySwitchOnTrue(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, data: ast.FlowSwitchClauseDataPtr) -> checker.TypePtr needs { rt.Go } {
-    let t = rt.Ptr.new<checker.TypePtr>(t)
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
+    let t = rt.Ptr.at<checker.TypePtr>(frame_.at, t)
     let clauses = data.SwitchStatement().AsSwitchStatement().CaseBlock().AsCaseBlock().Clauses().Nodes()
     let defaultIndex = core.FindIndex_NodePtr(clauses, rt.Func { id: 92, env: 0 })
     let clauseStart = data.ClauseStart().to_i64()
@@ -1498,7 +1522,7 @@ pub fn CheckerPtr.narrowTypeBySwitchOnTrue(c: checker.CheckerPtr, f: checker.Flo
         return t.get()
     }
     // Now, narrow based on the cases in this set.
-    return c.getUnionType(core.Map_NodePtr_TypePtr(clauses.sub(clauseStart, clauseEnd), rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.FlowStatePtr>(rt.addr(new_env_) + 4, f); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 8, t); new_env_ } }))
+    return c.getUnionType(core.Map_NodePtr_TypePtr(clauses.sub(clauseStart, clauseEnd), rt.Func { id: 2, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.FlowStatePtr>(rt.addr(new_env_) + 4, f); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 8, t); new_env_ } }))
 }
 
 // Go: line 1189
@@ -1573,17 +1597,19 @@ pub fn CheckerPtr.getDiscriminantPropertyAccess(c: checker.CheckerPtr, f: checke
 // Go: flow.go:1231
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeBySwitchOnDiscriminantProperty(c: checker.CheckerPtr, t: checker.TypePtr, access: ast.NodePtr, data: ast.FlowSwitchClauseDataPtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if data.ClauseStart() < data.ClauseEnd() && (t.flags() & checker.TypeFlagsUnion) != 0 {
         let (accessedName, _) = c.getAccessedPropertyName(access)
         if !rt.Str.eq(accessedName, rt.Str { v: 0 }) && rt.Str.eq(c.getKeyPropertyName(t), accessedName) {
             let clauseTypes = c.getSwitchClauseTypes(data.SwitchStatement()).sub(data.ClauseStart().to_i64(), data.ClauseEnd().to_i64())
-            let candidate = c.getUnionType(core.Map_TypePtr_TypePtr(clauseTypes, rt.Func { id: 37, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, t); new_env_ } }))
+            let candidate = c.getUnionType(core.Map_TypePtr_TypePtr(clauseTypes, rt.Func { id: 37, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, t); new_env_ } }))
             if candidate != c.unknownType() {
                 return candidate
             }
         }
     }
-    return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 38, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.FlowSwitchClauseDataPtr>(rt.addr(new_env_) + 4, data); new_env_ } })
+    return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 38, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.FlowSwitchClauseDataPtr>(rt.addr(new_env_) + 4, data); new_env_ } })
 }
 
 // Go: line 1236
@@ -1609,6 +1635,8 @@ pub fn CheckerPtr_narrowTypeBySwitchOnDiscriminantProperty_f2(env: u32, t: check
 // Go: flow.go:725
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByDiscriminant(c: checker.CheckerPtr, t: checker.TypePtr, access: ast.NodePtr, narrowType: rt.Func) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let (propName, ok) = c.getAccessedPropertyName(access)
     if !ok {
         return t
@@ -1627,7 +1655,7 @@ pub fn CheckerPtr.narrowTypeByDiscriminant(c: checker.CheckerPtr, t: checker.Typ
         propType = c.getOptionalType(propType, false)
     }
     let narrowedPropType = gen.call_TypePtr__TypePtr(narrowType, propType)
-    return c.filterType(t, rt.Func { id: 86, env: { let new_env_ = rt.alloc(20); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, propName); rt.store<checker.TypePtr>(rt.addr(new_env_) + 16, narrowedPropType); new_env_ } })
+    return c.filterType(t, rt.Func { id: 86, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, propName); rt.store<checker.TypePtr>(rt.addr(new_env_) + 16, narrowedPropType); new_env_ } })
 }
 
 // Go: line 744
@@ -1747,12 +1775,14 @@ pub fn CheckerPtr.narrowType(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: 
 // Go: flow.go:415
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByOptionality(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, expr: ast.NodePtr, assumePresent: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if c.isMatchingReference(f.reference(), expr) {
         return c.getAdjustedTypeWithFacts(t, core.IfElse_TypeFacts(assumePresent, checker.TypeFactsNEUndefinedOrNull, checker.TypeFactsEQUndefinedOrNull))
     }
     let access = c.getDiscriminantPropertyAccess(f, expr, t)
     if !access.is_nil() {
-        return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 39, env: { let new_env_ = rt.alloc(5); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<bool>(rt.addr(new_env_) + 4, assumePresent); new_env_ } })
+        return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 39, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<bool>(rt.addr(new_env_) + 4, assumePresent); new_env_ } })
     }
     return t
 }
@@ -1802,6 +1832,8 @@ pub fn CheckerPtr.isConstantReference(c: checker.CheckerPtr, node: ast.NodePtr) 
 // Go: flow.go:428
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByTruthiness(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, expr: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let t = t
     if c.isMatchingReference(f.reference(), expr) {
         return c.getAdjustedTypeWithFacts(t, core.IfElse_TypeFacts(assumeTrue, checker.TypeFactsTruthy, checker.TypeFactsFalsy))
@@ -1811,7 +1843,7 @@ pub fn CheckerPtr.narrowTypeByTruthiness(c: checker.CheckerPtr, f: checker.FlowS
     }
     let access = c.getDiscriminantPropertyAccess(f, expr, t)
     if !access.is_nil() {
-        return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 40, env: { let new_env_ = rt.alloc(5); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<bool>(rt.addr(new_env_) + 4, assumeTrue); new_env_ } })
+        return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 40, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<bool>(rt.addr(new_env_) + 4, assumeTrue); new_env_ } })
     }
     return t
 }
@@ -1857,6 +1889,8 @@ pub fn CheckerPtr.narrowTypeByCallExpression(c: checker.CheckerPtr, f: checker.F
 // Go: flow.go:469
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByBinaryExpression(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, expr: ast.BinaryExpressionPtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let t = t
     match expr.OperatorToken().Kind() {
         ast.KindEqualsToken | ast.KindBarBarEqualsToken | ast.KindAmpersandAmpersandEqualsToken | ast.KindQuestionQuestionEqualsToken => {
@@ -1944,13 +1978,13 @@ pub fn CheckerPtr.narrowTypeByBinaryExpression(c: checker.CheckerPtr, f: checker
                 // assumeTrue
                 // assumeTrue
             }
-            return c.getUnionType(rt.slice_of<checker.TypePtr>([c.narrowType(f, t, expr.Left(), false), c.narrowType(f, t, expr.Right(), false)]))
+            return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [c.narrowType(f, t, expr.Left(), false), c.narrowType(f, t, expr.Right(), false)]))
             // assumeTrue
             // assumeTrue
         }
         ast.KindBarBarToken => {
             if assumeTrue {
-                return c.getUnionType(rt.slice_of<checker.TypePtr>([c.narrowType(f, t, expr.Left(), true), c.narrowType(f, t, expr.Right(), true)]))
+                return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at + 1, [c.narrowType(f, t, expr.Left(), true), c.narrowType(f, t, expr.Right(), true)]))
                 // assumeTrue
                 // assumeTrue
             }
@@ -1966,8 +2000,10 @@ pub fn CheckerPtr.narrowTypeByBinaryExpression(c: checker.CheckerPtr, f: checker
 // Go: flow.go:614
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByTypeof(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, typeOfExpr: ast.TypeOfExpressionPtr, operator: i16, literal: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let t = t
-    let assumeTrue = rt.Ptr.new<bool>(assumeTrue)
+    let assumeTrue = rt.Ptr.at<bool>(frame_.at, assumeTrue)
     // We have '==', '!=', '===', or !==' operator with 'typeof xxx' and string literal operands
     if operator == ast.KindExclamationEqualsToken || operator == ast.KindExclamationEqualsEqualsToken {
         assumeTrue.set(!assumeTrue.get())
@@ -1979,7 +2015,7 @@ pub fn CheckerPtr.narrowTypeByTypeof(c: checker.CheckerPtr, f: checker.FlowState
         }
         let propertyAccess = c.getDiscriminantPropertyAccess(f, target, t)
         if !propertyAccess.is_nil() {
-            return c.narrowTypeByDiscriminant(t, propertyAccess, rt.Func { id: 41, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, literal); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, assumeTrue); new_env_ } })
+            return c.narrowTypeByDiscriminant(t, propertyAccess, rt.Func { id: 41, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, literal); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, assumeTrue); new_env_ } })
         }
         return t
     }
@@ -1998,6 +2034,8 @@ pub fn CheckerPtr_narrowTypeByTypeof_f1(env: u32, t: checker.TypePtr) -> checker
 // Go: flow.go:556
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByEquality(c: checker.CheckerPtr, t: checker.TypePtr, operator: i16, value: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let assumeTrue = assumeTrue
     if (t.flags() & checker.TypeFlagsAny) != 0 {
         return t
@@ -2037,7 +2075,7 @@ pub fn CheckerPtr.narrowTypeByEquality(c: checker.CheckerPtr, t: checker.TypePtr
                 return regularType
             }
         }
-        let filteredType = c.filterType(t, rt.Func { id: 87, env: { let new_env_ = rt.alloc(9); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, valueType); rt.store<bool>(rt.addr(new_env_) + 8, doubleEquals); new_env_ } })
+        let filteredType = c.filterType(t, rt.Func { id: 87, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, valueType); rt.store<bool>(rt.addr(new_env_) + 8, doubleEquals); new_env_ } })
         return c.replacePrimitivesWithLiterals(filteredType, valueType)
     }
     if checker.isUnitType(valueType) {
@@ -2047,7 +2085,7 @@ pub fn CheckerPtr.narrowTypeByEquality(c: checker.CheckerPtr, t: checker.TypePtr
                 return filteredType
             }
         }
-        return c.filterType(t, rt.Func { id: 88, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, valueType); new_env_ } })
+        return c.filterType(t, rt.Func { id: 88, env: { let new_env_ = frame_.at + 2; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, valueType); new_env_ } })
     }
     return t
 }
@@ -2072,6 +2110,8 @@ pub fn CheckerPtr_narrowTypeByEquality_f2(env: u32, t: checker.TypePtr) -> bool 
 // Go: flow.go:1032
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByOptionalChainContainment(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, operator: i16, value: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // We are in a branch of obj?.foo === value (or any one of the other equality operators). We narrow obj as follows:
     // When operator is === and type of value excludes undefined, null and undefined is removed from type of obj in true branch.
     // When operator is !== and type of value excludes undefined, null and undefined is removed from type of obj in false branch.
@@ -2082,7 +2122,7 @@ pub fn CheckerPtr.narrowTypeByOptionalChainContainment(c: checker.CheckerPtr, f:
     // When operator is == and type of value is null or undefined, null and undefined is removed from type of obj in false branch.
     // When operator is != and type of value is null or undefined, null and undefined is removed from type of obj in true branch.
     let equalsOperator = operator == ast.KindEqualsEqualsToken || operator == ast.KindEqualsEqualsEqualsToken
-    let nullableFlags = rt.Ptr.new<u32>(0u32)
+    let nullableFlags = rt.Ptr.at<u32>(frame_.at, 0u32)
     if operator == ast.KindEqualsEqualsToken || operator == ast.KindExclamationEqualsToken {
         nullableFlags.set(checker.TypeFlagsNullable)
     } else {
@@ -2114,6 +2154,8 @@ pub fn CheckerPtr_narrowTypeByOptionalChainContainment_f2(env: u32, t: checker.T
 // Go: flow.go:702
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByDiscriminantProperty(c: checker.CheckerPtr, t: checker.TypePtr, access: ast.NodePtr, operator: i16, value: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (operator == ast.KindEqualsEqualsEqualsToken || operator == ast.KindExclamationEqualsEqualsToken) && (t.flags() & checker.TypeFlagsUnion) != 0 {
         let keyPropertyName = c.getKeyPropertyName(t)
         if !rt.Str.eq(keyPropertyName, rt.Str { v: 0 }) {
@@ -2137,7 +2179,7 @@ pub fn CheckerPtr.narrowTypeByDiscriminantProperty(c: checker.CheckerPtr, t: che
             }
         }
     }
-    return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 42, env: { let new_env_ = rt.alloc(13); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<i16>(rt.addr(new_env_) + 4, operator); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, value); rt.store<bool>(rt.addr(new_env_) + 12, assumeTrue); new_env_ } })
+    return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 42, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<i16>(rt.addr(new_env_) + 4, operator); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, value); rt.store<bool>(rt.addr(new_env_) + 12, assumeTrue); new_env_ } })
 }
 
 // Go: line 720
@@ -2165,6 +2207,8 @@ pub fn CheckerPtr.isMatchingConstructorReference(c: checker.CheckerPtr, f: check
 // Go: flow.go:760
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByConstructor(c: checker.CheckerPtr, t: checker.TypePtr, operator: i16, identifier: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // Do not narrow when checking inequality.
     if (assumeTrue && operator != ast.KindEqualsEqualsToken && operator != ast.KindEqualsEqualsEqualsToken) || ((!assumeTrue) && operator != ast.KindExclamationEqualsToken && operator != ast.KindExclamationEqualsEqualsToken) {
         return t
@@ -2181,7 +2225,7 @@ pub fn CheckerPtr.narrowTypeByConstructor(c: checker.CheckerPtr, t: checker.Type
     }
     // Get the type of the prototype, if it is undefined, or the global `Object` or `Function` types then do not narrow.
     let prototypeType = c.getTypeOfSymbol(prototypeProperty)
-    let candidate = rt.Ptr.new<checker.TypePtr>(checker.TypePtr {})
+    let candidate = rt.Ptr.at<checker.TypePtr>(frame_.at, checker.TypePtr {})
     if !checker.IsTypeAny(prototypeType) {
         candidate.set(prototypeType)
     }
@@ -2193,7 +2237,7 @@ pub fn CheckerPtr.narrowTypeByConstructor(c: checker.CheckerPtr, t: checker.Type
         return candidate.get()
     }
     // Filter out types that are not considered to be "constructed by" the `candidate` type.
-    return c.filterType(t, rt.Func { id: 91, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, candidate); new_env_ } })
+    return c.filterType(t, rt.Func { id: 91, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, candidate); new_env_ } })
 }
 
 // Go: line 789
@@ -2279,19 +2323,21 @@ pub fn CheckerPtr.narrowTypeByPrivateIdentifierInInExpression(c: checker.Checker
 // Go: flow.go:1001
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByInKeyword(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, nameType: checker.TypePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let name = checker.getPropertyNameFromType(nameType)
-    let isKnownProperty = checker.someType(t, rt.Func { id: 92, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); new_env_ } })
+    let isKnownProperty = checker.someType(t, rt.Func { id: 92, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); new_env_ } })
     if isKnownProperty {
         // If the check is for a known property (i.e. a property declared in some constituent of
         // the target type), we filter the target type by presence of absence of the property.
-        return c.filterType(t, rt.Func { id: 93, env: { let new_env_ = rt.alloc(17); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); rt.store<bool>(rt.addr(new_env_) + 16, assumeTrue); new_env_ } })
+        return c.filterType(t, rt.Func { id: 93, env: { let new_env_ = frame_.at + 2; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); rt.store<bool>(rt.addr(new_env_) + 16, assumeTrue); new_env_ } })
     }
     if assumeTrue {
         // If the check is for an unknown property, we intersect the target type with `Record<X, unknown>`,
         // where X is the name of the property.
         let recordSymbol = gen.call__SymbolPtr(c.getGlobalRecordSymbol())
         if !recordSymbol.is_nil() {
-            return c.getIntersectionType(rt.slice_of<checker.TypePtr>([t, c.getTypeAliasInstantiation(recordSymbol, rt.slice_of<checker.TypePtr>([nameType, c.unknownType()]), checker.TypeAliasPtr {})]))
+            return c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at + 5, [t, c.getTypeAliasInstantiation(recordSymbol, rt.slice_of<checker.TypePtr>([nameType, c.unknownType()]), checker.TypeAliasPtr {})]))
         }
     }
     return t
@@ -2346,13 +2392,15 @@ pub fn CheckerPtr.getNarrowedType(c: checker.CheckerPtr, t: checker.TypePtr, can
 // Go: flow.go:859
 @overflow(wrap)
 pub fn CheckerPtr.getNarrowedTypeWorker(c: checker.CheckerPtr, t: checker.TypePtr, candidate: checker.TypePtr, assumeTrue: bool, checkDerived: bool) -> checker.TypePtr needs { rt.Go } {
-    let t = rt.Ptr.new<checker.TypePtr>(t)
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
+    let t = rt.Ptr.at<checker.TypePtr>(frame_.at, t)
     if !assumeTrue {
         if t.get() == candidate {
             return c.neverType()
         }
         if checkDerived {
-            return c.filterType(t.get(), rt.Func { id: 94, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, candidate); new_env_ } })
+            return c.filterType(t.get(), rt.Func { id: 94, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, candidate); new_env_ } })
         }
         if (t.get().flags() & checker.TypeFlagsUnknown) != 0 {
             t.set(c.unknownUnionType())
@@ -2360,7 +2408,7 @@ pub fn CheckerPtr.getNarrowedTypeWorker(c: checker.CheckerPtr, t: checker.TypePt
         let trueType = c.getNarrowedType(t.get(), candidate, true, false)
         // assumeTrue
         // checkDerived
-        return c.recombineUnknownType(c.filterType(t.get(), rt.Func { id: 95, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, trueType); new_env_ } }))
+        return c.recombineUnknownType(c.filterType(t.get(), rt.Func { id: 95, env: { let new_env_ = frame_.at + 2; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, trueType); new_env_ } }))
     }
     if (t.get().flags() & checker.TypeFlagsAnyOrUnknown) != 0 {
         return candidate
@@ -2370,11 +2418,11 @@ pub fn CheckerPtr.getNarrowedTypeWorker(c: checker.CheckerPtr, t: checker.TypePt
     }
     // We first attempt to filter the current type, narrowing constituents as appropriate and removing
     // constituents that are unrelated to the candidate.
-    let keyPropertyName = rt.Ptr.new<rt.Str>(rt.Str {})
+    let keyPropertyName = rt.Ptr.at<rt.Str>(frame_.at + 3, rt.Str {})
     if (t.get().flags() & checker.TypeFlagsUnion) != 0 {
         keyPropertyName.set(c.getKeyPropertyName(t.get()))
     }
-    let narrowedType = c.mapType(candidate, rt.Func { id: 47, env: { let new_env_ = rt.alloc(13); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_), t); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 4, keyPropertyName); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<bool>(rt.addr(new_env_) + 12, checkDerived); new_env_ } })
+    let narrowedType = c.mapType(candidate, rt.Func { id: 47, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_), t); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 4, keyPropertyName); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<bool>(rt.addr(new_env_) + 12, checkDerived); new_env_ } })
     // If filtering produced a non-empty type, return that. Otherwise, pick the most specific of the two
     // based on assignability, or as a last resort produce an intersection.
     if (narrowedType.flags() & checker.TypeFlagsNever) == 0 {
@@ -2386,7 +2434,7 @@ pub fn CheckerPtr.getNarrowedTypeWorker(c: checker.CheckerPtr, t: checker.TypePt
     } else if c.isTypeAssignableTo(candidate, t.get()) {
         return candidate
     }
-    return c.getIntersectionType(rt.slice_of<checker.TypePtr>([t.get(), candidate]))
+    return c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at + 6, [t.get(), candidate]))
 }
 
 // Go: line 865
@@ -2438,13 +2486,15 @@ pub fn CheckerPtr_getNarrowedTypeWorker_f5(env: u32, t: checker.TypePtr) -> chec
 // Go: line 941
 @overflow(wrap)
 pub fn CheckerPtr_getNarrowedTypeWorker_f6(env: u32, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let c = rt.load<checker.CheckerPtr>(rt.addr(env))
     let isRelated = rt.load<rt.Ptr<rt.Func>>(rt.addr(env) + 4)
     let n = rt.load<checker.TypePtr>(rt.addr(env) + 8)
     if c.maybeTypeOfKind(t, checker.TypeFlagsInstantiable) {
         let constraint = core.OrElse_TypePtr(c.getBaseConstraintOfType(t), c.unknownType())
         if gen.call_TypePtr_TypePtr__bool(isRelated.get(), n, constraint) {
-            return c.getIntersectionType(rt.slice_of<checker.TypePtr>([t, n]))
+            return c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at, [t, n]))
         }
     }
     return c.neverType()
@@ -2453,6 +2503,8 @@ pub fn CheckerPtr_getNarrowedTypeWorker_f6(env: u32, t: checker.TypePtr) -> chec
 // Go: line 889
 @overflow(wrap)
 pub fn CheckerPtr_getNarrowedTypeWorker_f3(env: u32, n: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     let t = rt.load<rt.Ptr<checker.TypePtr>>(rt.addr(env))
     let keyPropertyName = rt.load<rt.Ptr<rt.Str>>(rt.addr(env) + 4)
     let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 8)
@@ -2478,9 +2530,9 @@ pub fn CheckerPtr_getNarrowedTypeWorker_f3(env: u32, n: checker.TypePtr) -> chec
     // prototype object types.
     let mapType: rt.Func = rt.Func {}
     if checkDerived {
-        mapType = rt.Func { id: 44, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, n); new_env_ } }
+        mapType = rt.Func { id: 44, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, n); new_env_ } }
     } else {
-        mapType = rt.Func { id: 45, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, n); new_env_ } }
+        mapType = rt.Func { id: 45, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, n); new_env_ } }
     }
     let directlyRelated = c.mapType(matching, mapType)
     if (directlyRelated.flags() & checker.TypeFlagsNever) == 0 {
@@ -2488,13 +2540,13 @@ pub fn CheckerPtr_getNarrowedTypeWorker_f3(env: u32, n: checker.TypePtr) -> chec
     }
     // If no constituents are directly related, create intersections for any generic constituents that
     // are related by constraint.
-    let isRelated = rt.Ptr.new<rt.Func>(rt.Func {})
+    let isRelated = rt.Ptr.at<rt.Func>(frame_.at + 2, rt.Func {})
     if checkDerived {
         isRelated.set(rt.Func { id: 1, env: c.h })
     } else {
         isRelated.set(rt.Func { id: 2, env: c.h })
     }
-    return c.mapType(t.get(), rt.Func { id: 46, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, isRelated); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, n); new_env_ } })
+    return c.mapType(t.get(), rt.Func { id: 46, env: { let new_env_ = frame_.at + 3; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, isRelated); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, n); new_env_ } })
 }
 
 // Go: flow.go:2059
@@ -2620,6 +2672,8 @@ pub fn CheckerPtr.hasTypePredicateOrNeverReturnType(c: checker.CheckerPtr, sig: 
 // Go: flow.go:2167
 @overflow(wrap)
 pub fn CheckerPtr.getExplicitTypeOfSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr, diagnostic: ast.DiagnosticPtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let symbol = symbol
     symbol = c.resolveSymbol(symbol)
     if !(collections.Set_SymbolPtrPtr { h: c.h + 39 }).AddIfAbsent(symbol) {
@@ -2659,7 +2713,7 @@ pub fn CheckerPtr.getExplicitTypeOfSymbol(c: checker.CheckerPtr, symbol: ast.Sym
             }
             if !diagnostic.is_nil() {
                 let t2_ = c.symbolToString(symbol)
-                let _ = diagnostic.AddRelatedInfo(checker.createDiagnosticForNode(declaration, diagnostics.X_0_needs_an_explicit_type_annotation.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }])))
+                let _ = diagnostic.AddRelatedInfo(checker.createDiagnosticForNode(declaration, diagnostics.X_0_needs_an_explicit_type_annotation.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t2_.v }])))
             }
         }
     }
@@ -2768,11 +2822,13 @@ pub fn CheckerPtr.isDeclarationWithExplicitTypeAnnotation(c: checker.CheckerPtr,
 // Go: flow.go:2351
 @overflow(wrap)
 pub fn CheckerPtr.includeUndefinedInIndexSignature(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if t.is_nil() {
         return checker.TypePtr {}
     }
     if c.compilerOptions().NoUncheckedIndexedAccess() == core.TSTrue {
-        return c.getUnionType(rt.slice_of<checker.TypePtr>([t, c.missingType()]))
+        return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [t, c.missingType()]))
     }
     return t
 }
@@ -2832,8 +2888,10 @@ pub fn isCoercibleUnderDoubleEquals(source: checker.TypePtr, target: checker.Typ
 // types we don't actually care about.
 @overflow(wrap)
 pub fn CheckerPtr.replacePrimitivesWithLiterals(c: checker.CheckerPtr, typeWithPrimitives: checker.TypePtr, typeWithLiterals: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if c.maybeTypeOfKind(typeWithPrimitives, 4194528) && c.maybeTypeOfKind(typeWithLiterals, 12590080) {
-        return c.mapType(typeWithPrimitives, rt.Func { id: 53, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, typeWithLiterals); new_env_ } })
+        return c.mapType(typeWithPrimitives, rt.Func { id: 53, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, typeWithLiterals); new_env_ } })
     }
     return typeWithPrimitives
 }
@@ -2874,6 +2932,8 @@ pub fn CheckerPtr.narrowTypeByLiteralExpression(c: checker.CheckerPtr, t: checke
 // Go: flow.go:657
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByTypeName(c: checker.CheckerPtr, t: checker.TypePtr, typeName: rt.Str) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let t1_ = typeName
     if rt.Str.eq(t1_, lit.s_string) {
         return c.narrowTypeByTypeFacts(t, c.stringType(), checker.TypeFactsTypeofEQString)
@@ -2889,7 +2949,7 @@ pub fn CheckerPtr.narrowTypeByTypeName(c: checker.CheckerPtr, t: checker.TypePtr
         if (t.flags() & checker.TypeFlagsAny) != 0 {
             return t
         }
-        return c.getUnionType(rt.slice_of<checker.TypePtr>([c.narrowTypeByTypeFacts(t, c.nonPrimitiveType(), checker.TypeFactsTypeofEQObject), c.narrowTypeByTypeFacts(t, c.nullType(), checker.TypeFactsEQNull)]))
+        return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [c.narrowTypeByTypeFacts(t, c.nonPrimitiveType(), checker.TypeFactsTypeofEQObject), c.narrowTypeByTypeFacts(t, c.nullType(), checker.TypeFactsEQNull)]))
     } else if rt.Str.eq(t1_, lit.s_function) {
         if (t.flags() & checker.TypeFlagsAny) != 0 {
             return t
@@ -2904,12 +2964,16 @@ pub fn CheckerPtr.narrowTypeByTypeName(c: checker.CheckerPtr, t: checker.TypePtr
 // Go: flow.go:685
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByTypeFacts(c: checker.CheckerPtr, t: checker.TypePtr, impliedType: checker.TypePtr, facts: u32) -> checker.TypePtr needs { rt.Go } {
-    return c.mapType(t, rt.Func { id: 54, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, impliedType); rt.store<u32>(rt.addr(new_env_) + 8, facts); new_env_ } })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return c.mapType(t, rt.Func { id: 54, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, impliedType); rt.store<u32>(rt.addr(new_env_) + 8, facts); new_env_ } })
 }
 
 // Go: line 686
 @overflow(wrap)
 pub fn CheckerPtr_narrowTypeByTypeFacts_f1(env: u32, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let c = rt.load<checker.CheckerPtr>(rt.addr(env))
     let impliedType = rt.load<checker.TypePtr>(rt.addr(env) + 4)
     let facts = rt.load<u32>(rt.addr(env) + 8)
@@ -2921,7 +2985,7 @@ pub fn CheckerPtr_narrowTypeByTypeFacts_f1(env: u32, t: checker.TypePtr) -> chec
     } else if c.isTypeSubtypeOf(impliedType, t) {
         return impliedType
     } else if c.hasTypeFacts(t, facts) {
-        return c.getIntersectionType(rt.slice_of<checker.TypePtr>([t, impliedType]))
+        return c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at, [t, impliedType]))
     }
     return c.neverType()
 }
@@ -2949,6 +3013,8 @@ pub fn CheckerPtr.hasMatchingArgument(c: checker.CheckerPtr, expression: ast.Nod
 // Go: flow.go:316
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByTypePredicate(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, predicate: checker.TypePredicatePtr, callExpression: ast.NodePtr, assumeTrue: bool) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let t = t
     // Don't narrow from 'any' if the predicate type is exactly 'Object' or 'Function'
     if !predicate.t().is_nil() && (!(checker.IsTypeAny(t) && (predicate.t() == c.globalObjectType() || predicate.t() == c.globalFunctionType()))) {
@@ -2963,7 +3029,7 @@ pub fn CheckerPtr.narrowTypeByTypePredicate(c: checker.CheckerPtr, f: checker.Fl
             }
             let access = c.getDiscriminantPropertyAccess(f, predicateArgument, t)
             if !access.is_nil() {
-                return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 55, env: { let new_env_ = rt.alloc(9); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePredicatePtr>(rt.addr(new_env_) + 4, predicate); rt.store<bool>(rt.addr(new_env_) + 8, assumeTrue); new_env_ } })
+                return c.narrowTypeByDiscriminant(t, access, rt.Func { id: 55, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePredicatePtr>(rt.addr(new_env_) + 4, predicate); rt.store<bool>(rt.addr(new_env_) + 8, assumeTrue); new_env_ } })
             }
         }
     }
@@ -3019,6 +3085,8 @@ pub fn CheckerPtr.containsMatchingReference(c: checker.CheckerPtr, source: ast.N
 // Go: flow.go:338
 @overflow(wrap)
 pub fn CheckerPtr.narrowTypeByAssertion(c: checker.CheckerPtr, f: checker.FlowStatePtr, t: checker.TypePtr, expr: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let node = ast.SkipParentheses(expr)
     if node.Kind() == ast.KindFalseKeyword {
         return c.unreachableNeverType()
@@ -3028,7 +3096,7 @@ pub fn CheckerPtr.narrowTypeByAssertion(c: checker.CheckerPtr, f: checker.FlowSt
             return c.narrowTypeByAssertion(f, c.narrowTypeByAssertion(f, t, node.AsBinaryExpression().Left()), node.AsBinaryExpression().Right())
         }
         if node.AsBinaryExpression().OperatorToken().Kind() == ast.KindBarBarToken {
-            return c.getUnionType(rt.slice_of<checker.TypePtr>([c.narrowTypeByAssertion(f, t, node.AsBinaryExpression().Left()), c.narrowTypeByAssertion(f, t, node.AsBinaryExpression().Right())]))
+            return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [c.narrowTypeByAssertion(f, t, node.AsBinaryExpression().Left()), c.narrowTypeByAssertion(f, t, node.AsBinaryExpression().Right())]))
         }
     }
     return c.narrowType(f, t, node, true)
@@ -3086,7 +3154,9 @@ pub fn CheckerPtr.getAssignmentReducedType(c: checker.CheckerPtr, declaredType: 
 // Go: flow.go:2427
 @overflow(wrap)
 pub fn CheckerPtr.getAssignmentReducedTypeWorker(c: checker.CheckerPtr, declaredType: checker.TypePtr, assignedType: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
-    let filteredType = c.filterType(declaredType, rt.Func { id: 101, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, assignedType); new_env_ } })
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let filteredType = c.filterType(declaredType, rt.Func { id: 101, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, assignedType); new_env_ } })
     // Ensure that we narrow to fresh types if the assignment is a fresh boolean literal type.
     let reducedType = filteredType
     if (assignedType.flags() & checker.TypeFlagsBooleanLiteral) != 0 && checker.isFreshLiteralType(assignedType) {
@@ -3225,8 +3295,10 @@ pub fn CheckerPtr.getAssignedTypeOfShorthandPropertyAssignment(c: checker.Checke
 // Go: flow.go:2401
 @overflow(wrap)
 pub fn CheckerPtr.getTypeWithDefault(c: checker.CheckerPtr, t: checker.TypePtr, defaultExpression: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if !defaultExpression.is_nil() {
-        return c.getUnionType(rt.slice_of<checker.TypePtr>([c.getNonUndefinedType(t), c.getTypeOfExpression(defaultExpression)]))
+        return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [c.getNonUndefinedType(t), c.getTypeOfExpression(defaultExpression)]))
     }
     return t
 }

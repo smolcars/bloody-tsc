@@ -5,14 +5,14 @@
 The TypeScript 7 compiler, ported to [Blood](https://github.com/anomalyco/blood). An experiment in how fast a type
 checker can get.
 
-**Status:** `tsc` works, `--watch` doesn't yet. See the [plan](docs/PLAN.md).
+**Status:** `tsc` works, with `--build` and `--watch`. See the [plan](docs/PLAN.md).
 
 - **Tests:** all 139,974 of TypeScript's compiler tests pass on Linux, macOS and Windows. The same 1,729 are skipped as in
   Go.
 - **Popular projects:** the same messages and the same output files as `tsc` 7.1.2 for VS Code, Sentry, Playwright,
   TypeORM, Excalidraw, tRPC, T3 Code, TanStack Query and Effect. `tools/projects.py` compares them.
 - **Speed:** about the same as the Go compiler so far. Nothing is tuned yet.
-- **Next:** `--watch`, then speed, memory and binary size. The language server comes last.
+- **Next:** speed, memory and binary size. The language server comes last.
 
 ## Try it
 

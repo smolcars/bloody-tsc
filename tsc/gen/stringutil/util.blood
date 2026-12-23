@@ -228,10 +228,12 @@ pub fn CodePointToSurrogatePair(ch: i32) -> (i32, i32) needs { rt.Go } {
 // common case) are returned unchanged.
 @overflow(wrap)
 pub fn CombineSurrogatePairs(s: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if go.strings.IndexByte(s, 237) < 0 {
         return s
     }
-    let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     b.Grow(s.len())
     {
         let i = 0i64
@@ -241,8 +243,8 @@ pub fn CombineSurrogatePairs(s: rt.Str) -> rt.Str needs { rt.Go } {
                 {
                     let (low, lowSize) = stringutil.DecodeJSStringRune(s.from(i + size))
                     if stringutil.IsLowSurrogate(low) {
-                        let t1_ = stringutil.SurrogatePairToCodePoint(r, low)
-                        let _ = b.WriteRune(t1_)
+                        let t2_ = stringutil.SurrogatePairToCodePoint(r, low)
+                        let _ = b.WriteRune(t2_)
                         i += size + lowSize
                         continue
                     }
@@ -328,11 +330,13 @@ pub fn getByteOrderMarkLength(text: rt.Str) -> i64 needs { rt.Go } {
 // https://tc39.es/ecma262/multipage/global-object.html#sec-encodeuri-uri
 @overflow(wrap)
 pub fn EncodeURI(s: rt.Str) -> rt.Str needs { rt.Go } {
-    let builder = go.strings.BuilderPtr.new_(go.strings.Builder {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let builder = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
-        let t1_ = s.len()
+        let t2_ = s.len()
         let i: i64 = 0
-        while i < t1_ {
+        while i < t2_ {
             let b = s.at(i)
             if !stringutil.shouldEscapeForEncodeURI(b) {
                 let _ = builder.WriteByte(b)
@@ -340,14 +344,14 @@ pub fn EncodeURI(s: rt.Str) -> rt.Str needs { rt.Go } {
                 continue
             }
             {
-                let t2_ = s.sub(i, i + 1).bytes()
-                let t3_: i64 = 0
-                while t3_ < t2_.len() {
-                    let escaped = t2_.at(t3_)
+                let t3_ = s.sub(i, i + 1).bytes()
+                let t4_: i64 = 0
+                while t4_ < t3_.len() {
+                    let escaped = t3_.at(t4_)
                     let _ = builder.WriteByte(37)
                     let _ = builder.WriteByte(lit.s_0123456789ABCDEF.at((escaped >> 4).to_i64()))
                     let _ = builder.WriteByte(lit.s_0123456789ABCDEF.at((escaped & 15).to_i64()))
-                    t3_ += 1
+                    t4_ += 1
                 }
             }
             i += 1

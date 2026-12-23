@@ -46,11 +46,13 @@ pub fn ProgramPtr.panicIfNoProgram(p: execute.incremental.ProgramPtr, method: rt
 // Go: program.go:120
 @overflow(wrap)
 pub fn ProgramPtr.ForEachEmittedDeclarationFile(p: execute.incremental.ProgramPtr, action: rt.Func) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     p.panicIfNoProgram(lit.s_ForEachEmittedDeclarationFile)
     if core.Tristate_IsTrue(p.Options().NoEmit()) {
         return
     }
-    (collections.SyncMap_PathKey_EmitSignaturePtrPtr { h: p.snapshot().h + 17 }).Range(rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Func>(rt.addr(new_env_) + 4, action); new_env_ } })
+    (collections.SyncMap_PathKey_EmitSignaturePtrPtr { h: p.snapshot().h + 17 }).Range(rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Func>(rt.addr(new_env_) + 4, action); new_env_ } })
 }
 
 // Go: line 125
@@ -84,12 +86,14 @@ pub fn ProgramPtr.HasChangedDtsFile(p: execute.incremental.ProgramPtr) -> bool n
 // Go: program.go:501
 @overflow(wrap)
 pub fn ProgramPtr.PackageJsonLookupPaths(p: execute.incremental.ProgramPtr) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let config = tspath.RootedFilePath_Directory(p.program().CommandLine().ConfigName())
     if rt.Str.eq(config, rt.Str { v: 0 }) {
         return rt.Slice<rt.Str> {}
     }
-    let packageJsons = rt.Ptr.new<rt.Slice<rt.Str>>(rt.Slice<rt.Str> {})
-    p.program().PackageJsonCacheEntries(rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 4, packageJsons); new_env_ } })
+    let packageJsons = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, rt.Slice<rt.Str> {})
+    p.program().PackageJsonCacheEntries(rt.Func { id: 2, env: { let new_env_ = frame_.at + 2; rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 4, packageJsons); new_env_ } })
     go.slices.Sort_Slice_RootedFilePath_RootedFilePath(packageJsons.get())
     return core.Deduplicate_RootedFilePath(packageJsons.get())
 }
@@ -152,12 +156,14 @@ pub fn ProgramPtr.GetSemanticDiagnostics(p: execute.incremental.ProgramPtr, ctx:
 // GetModeForUsageLocation implements compiler.AnyProgram interface.
 @overflow(wrap)
 pub fn ProgramPtr.Emit(p: execute.incremental.ProgramPtr, ctx: rt.Iface, options: compiler.EmitOptions) -> compiler.EmitResultPtr needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
     p.panicIfNoProgram(lit.s_Emit)
     let result: compiler.EmitResultPtr = compiler.EmitResultPtr {}
     if (!options.ForceEmit) && options.EmitOnly != compiler.EmitOnlyBuilderSignature {
         let emitBuildInfo: rt.Func = rt.Func {}
         if core.Tristate_IsTrue(p.Options().NoEmit()) {
-            emitBuildInfo = rt.Func { id: 1, env: { let new_env_ = rt.alloc(56); rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<compiler.EmitOptions>(rt.addr(new_env_) + 24, options); new_env_ } }
+            emitBuildInfo = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<compiler.EmitOptions>(rt.addr(new_env_) + 24, options); new_env_ } }
         }
         result = compiler.HandleNoEmitOptions(ctx, rt.Iface { t: 69, d: p.h.to_u64() }, options.TargetSourceFiles, emitBuildInfo)
         if !gen.m_Err(ctx).is_nil() {
@@ -241,6 +247,8 @@ pub fn ProgramPtr.GetDeclarationDiagnostics(p: execute.incremental.ProgramPtr, c
 // Go: program.go:338
 @overflow(wrap)
 pub fn ProgramPtr.emitBuildInfo(p: execute.incremental.ProgramPtr, ctx: rt.Iface, options: compiler.EmitOptions) -> compiler.EmitResultPtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let t2_ = false
     let t1_: rt.Func = rt.Func {}
     defer { if t2_ { gen.call(t1_) } }
@@ -278,20 +286,20 @@ pub fn ProgramPtr.emitBuildInfo(p: execute.incremental.ProgramPtr, ctx: rt.Iface
     if !err.is_nil() {
         return compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: true, Diagnostics: rt.slice_of<ast.DiagnosticPtr>([compiler.ContentMapperProjectDiagnostic(err)]) })
     }
-    let (t4_, t5_) = json.Marshal(rt.Iface { t: 302, d: buildInfo.h.to_u64() }, rt.Slice<rt.Iface> {})
+    let (t4_, t5_) = json.Marshal(rt.Iface { t: 305, d: buildInfo.h.to_u64() }, rt.Slice<rt.Iface> {})
     let text = t4_
     err = t5_
     if !err.is_nil() {
         rt.panic(go.fmt.Sprintf(lit.s_Failed_to_marshal_build_info___v, rt.slice_of<rt.Iface>([err])))
     }
     if !options.WriteFile.is_nil() {
-        err = gen.call_RootedFilePath_Str_WriteFileDataPtr__error(options.WriteFile, buildInfoFileName, rt.Str.from_bytes(text), compiler.WriteFileDataPtr.new_(compiler.WriteFileData { BuildInfo: rt.Iface { t: 302, d: buildInfo.h.to_u64() } }))
+        err = gen.call_RootedFilePath_Str_WriteFileDataPtr__error(options.WriteFile, buildInfoFileName, rt.Str.from_bytes(text), compiler.WriteFileDataPtr.new_(compiler.WriteFileData { BuildInfo: rt.Iface { t: 305, d: buildInfo.h.to_u64() } }))
     } else {
         err = gen.m_WriteFile(gen.m_FS_3(p.program().Host()), buildInfoFileName, rt.Str.from_bytes(text))
     }
     if !err.is_nil() {
         let t6_ = gen.m_Error(err)
-        return compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: true, Diagnostics: rt.slice_of<ast.DiagnosticPtr>([ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: buildInfoFileName.v }, rt.Iface { t: 9, k: 1, d: t6_.v }]))]) })
+        return compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: true, Diagnostics: rt.slice_of<ast.DiagnosticPtr>([ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: buildInfoFileName.v }, rt.Iface { t: 9, k: 1, d: t6_.v }]))]) })
     }
     (go.sync.atomic.BoolPtr { h: p.snapshot().h + 26 }).Store(false)
     return compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: false, EmittedFiles: rt.slice_of<rt.Str>([buildInfoFileName]) })
@@ -300,10 +308,12 @@ pub fn ProgramPtr.emitBuildInfo(p: execute.incremental.ProgramPtr, ctx: rt.Iface
 // Go: program.go:403
 @overflow(wrap)
 pub fn ProgramPtr.ensureHasErrorsForState(p: execute.incremental.ProgramPtr, ctx: rt.Iface, program: compiler.ProgramPtr) needs { rt.Go } {
-    let hasIncludeProcessingDiagnostics = rt.Ptr.new<rt.Func>(rt.Func {})
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
+    let hasIncludeProcessingDiagnostics = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
     let hasEmitDiagnostics: bool = false
     if p.snapshot().canUseIncrementalState() {
-        if go.slices.ContainsFunc_Slice_SourceFilePtr_SourceFilePtr(program.GetSourceFiles(), rt.Func { id: 7, env: { let new_env_ = rt.alloc(8); rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, hasIncludeProcessingDiagnostics); new_env_ } }) {
+        if go.slices.ContainsFunc_Slice_SourceFilePtr_SourceFilePtr(program.GetSourceFiles(), rt.Func { id: 7, env: { let new_env_ = frame_.at + 1; rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, hasIncludeProcessingDiagnostics); new_env_ } }) {
             hasEmitDiagnostics = true
         }
         if hasIncludeProcessingDiagnostics.get().is_nil() {
@@ -311,7 +321,7 @@ pub fn ProgramPtr.ensureHasErrorsForState(p: execute.incremental.ProgramPtr, ctx
         }
     } else {
         hasEmitDiagnostics = p.snapshot().hasEmitDiagnostics()
-        hasIncludeProcessingDiagnostics.set(rt.Func { id: 6, env: { let new_env_ = rt.alloc(8); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_) + 4, p); new_env_ } })
+        hasIncludeProcessingDiagnostics.set(rt.Func { id: 6, env: { let new_env_ = frame_.at + 2; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.incremental.ProgramPtr>(rt.addr(new_env_) + 4, p); new_env_ } })
     }
     if hasEmitDiagnostics {
         // Record this for only non incremental build info
@@ -557,10 +567,12 @@ pub fn ProgramPtr.collectSemanticDiagnosticsOfAffectedFiles(p: execute.increment
 // Go: program.go:229
 @overflow(wrap)
 pub fn ProgramPtr.getSemanticDiagnosticsOfFile(p: execute.incremental.ProgramPtr, file: ast.SourceFilePtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let t1_ = file.PathKey()
     let (cachedDiagnostics, ok) = (collections.SyncMap_PathKey_DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtrPtr { h: p.snapshot().h + 8 }).Load(t1_)
     if !ok {
         rt.panic(lit.s_After_handling_all_the_affected_files__t)
     }
-    return go.slices.Concat_Slice_DiagnosticPtr_DiagnosticPtr(rt.slice_of<rt.Slice<ast.DiagnosticPtr>>([compiler.FilterNoEmitSemanticDiagnostics(cachedDiagnostics.getDiagnostics(p.program(), file), p.snapshot().options()), p.program().GetIncludeProcessorDiagnostics(file)]))
+    return go.slices.Concat_Slice_DiagnosticPtr_DiagnosticPtr(rt.slice_at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, [compiler.FilterNoEmitSemanticDiagnostics(cachedDiagnostics.getDiagnostics(p.program(), file), p.snapshot().options()), p.program().GetIncludeProcessorDiagnostics(file)]))
 }

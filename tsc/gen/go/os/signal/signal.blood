@@ -24,9 +24,11 @@ pub fn Ignored(sig: rt.Iface) -> bool needs { rt.Go } {
 // (action=disableSignal) or ignore the signals (action=ignoreSignal).
 @overflow(wrap)
 pub fn cancel(sigs: rt.Slice<rt.Iface>, action: rt.Func) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Lock()
     defer { (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Unlock() }
-    let remove = rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), action); new_env_ } }
+    let remove = rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), action); new_env_ } }
     if sigs.len() == 0 {
         {
             let n = 0i64
@@ -112,7 +114,8 @@ pub fn process(sig: rt.Iface) needs { rt.Go } {
                     let t5_: i64 = -1
                     loop {
                         let seen_ = rt.chan_ticket()
-                        if t3_.try_send(t4_) { t5_ = 0; break }
+                        if t3_.try_send(t4_) { t5_ = 0 }
+                        if t5_ >= 0 { break }
                         break
                     }
                     match t5_ {
@@ -128,21 +131,22 @@ pub fn process(sig: rt.Iface) needs { rt.Go } {
     }
     // Avoid the race mentioned in Stop.
     {
-        let t6_ = go.os.signal.handlers.stopping()
-        let t7_: i64 = 0
-        while t7_ < t6_.len() {
-            let d = t6_.at(t7_)
+        let t7_ = go.os.signal.handlers.stopping()
+        let t8_: i64 = 0
+        while t8_ < t7_.len() {
+            let d = t7_.at(t8_)
             if d.h.want(n) {
                 {
-                    let t8_ = d.c
-                    let t9_ = sig
-                    let t10_: i64 = -1
+                    let t9_ = d.c
+                    let t10_ = sig
+                    let t11_: i64 = -1
                     loop {
                         let seen_ = rt.chan_ticket()
-                        if t8_.try_send(t9_) { t10_ = 0; break }
+                        if t9_.try_send(t10_) { t11_ = 0 }
+                        if t11_ >= 0 { break }
                         break
                     }
-                    match t10_ {
+                    match t11_ {
                         0 => {
                         }
                         _ => {
@@ -150,7 +154,7 @@ pub fn process(sig: rt.Iface) needs { rt.Go } {
                     }
                 }
             }
-            t7_ += 1
+            t8_ += 1
         }
     }
 }
@@ -174,6 +178,8 @@ pub fn process(sig: rt.Iface) needs { rt.Go } {
 // signals independently.
 @overflow(wrap)
 pub fn Notify(c: rt.Chan<rt.Iface>, sig: rt.Slice<rt.Iface>) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if c.is_nil() {
         rt.panic(lit.s_os_signal__Notify_using_nil_channel)
     }
@@ -182,7 +188,7 @@ pub fn Notify(c: rt.Chan<rt.Iface>, sig: rt.Slice<rt.Iface>) needs { rt.Go } {
     // Lazily create the handler. If all of the signals are bogus there is
     // no need to install a handler at all.
     let getHandler = rt.Func { id: 1, env: c.h }
-    let add = rt.Func { id: 3, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), getHandler); new_env_ } }
+    let add = rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), getHandler); new_env_ } }
     if sig.len() == 0 {
         {
             let n = 0i64

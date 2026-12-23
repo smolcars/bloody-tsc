@@ -85,10 +85,12 @@ pub fn FixCase(form: rt.Str, b: rt.Slice<u8>) -> bool needs { rt.Go } {
 // considered for the search and the first match in Index will be returned.
 @overflow(wrap)
 pub fn Index_Index(s: rt.Str, key: rt.Slice<u8>) -> i64 needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let n = key.len()
     // search the index of the first entry with an equal or higher value than
     // key in s.
-    let index = go.sort.Search(s.len() / 4, rt.Func { id: 5, env: { let new_env_ = rt.alloc(32); rt.store<rt.Str>(rt.addr(new_env_), s); rt.store<i64>(rt.addr(new_env_) + 8, n); rt.store<rt.Slice<u8>>(rt.addr(new_env_) + 16, key); new_env_ } })
+    let index = go.sort.Search(s.len() / 4, rt.Func { id: 5, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), s); rt.store<i64>(rt.addr(new_env_) + 8, n); rt.store<rt.Slice<u8>>(rt.addr(new_env_) + 16, key); new_env_ } })
     let i = index * 4
     if go.golang_org.x.text.internal.tag.cmp(s.sub(i, i + key.len()), key) != 0 {
         return -1i64

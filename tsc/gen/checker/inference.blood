@@ -139,6 +139,8 @@ pub fn CheckerPtr.getInferredTypes(c: checker.CheckerPtr, n: checker.InferenceCo
 // Go: inference.go:1334
 @overflow(wrap)
 pub fn CheckerPtr.getInferredType(c: checker.CheckerPtr, n: checker.InferenceContextPtr, index: i64) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let inference = n.inferences().at(index)
     if inference.inferredType().is_nil() {
         if inference.typeParameter() == c.errorType() {
@@ -147,7 +149,7 @@ pub fn CheckerPtr.getInferredType(c: checker.CheckerPtr, n: checker.InferenceCon
         let inferredType: checker.TypePtr = checker.TypePtr {}
         let fallbackType: checker.TypePtr = checker.TypePtr {}
         if !n.signature().is_nil() {
-            let inferredCovariantType = rt.Ptr.new<checker.TypePtr>(checker.TypePtr {})
+            let inferredCovariantType = rt.Ptr.at<checker.TypePtr>(frame_.at, checker.TypePtr {})
             if inference.candidates().len() != 0 {
                 inferredCovariantType.set(c.getCovariantInference(inference, n.signature()))
             }
@@ -162,7 +164,7 @@ pub fn CheckerPtr.getInferredType(c: checker.CheckerPtr, n: checker.InferenceCon
                 // and has inferences that would conflict. Otherwise, we prefer the contra-variant inference.
                 // Similarly ignore co-variant `any` inference when both are available as almost everything is assignable to it
                 // and it would spoil the overall inference.
-                let preferCovariantType = !inferredCovariantType.get().is_nil() && (inferredContravariantType.is_nil() || ((inferredCovariantType.get().flags() & 262145) == 0 && core.Some_TypePtr(inference.contraCandidates(), rt.Func { id: 8, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, inferredCovariantType); new_env_ } }) && core.Every_InferenceInfoPtr(n.inferences(), rt.Func { id: 2, env: { let new_env_ = rt.alloc(12); rt.store<checker.InferenceInfoPtr>(rt.addr(new_env_), inference); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 8, inferredCovariantType); new_env_ } })))
+                let preferCovariantType = !inferredCovariantType.get().is_nil() && (inferredContravariantType.is_nil() || ((inferredCovariantType.get().flags() & 262145) == 0 && core.Some_TypePtr(inference.contraCandidates(), rt.Func { id: 8, env: { let new_env_ = frame_.at + 3; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, inferredCovariantType); new_env_ } }) && core.Every_InferenceInfoPtr(n.inferences(), rt.Func { id: 2, env: { let new_env_ = frame_.at + 1; rt.store<checker.InferenceInfoPtr>(rt.addr(new_env_), inference); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 8, inferredCovariantType); new_env_ } })))
                 if preferCovariantType {
                     inferredType = inferredCovariantType.get()
                     fallbackType = inferredContravariantType
@@ -204,7 +206,7 @@ pub fn CheckerPtr.getInferredType(c: checker.CheckerPtr, n: checker.InferenceCon
                     if inference.priority() == checker.InferencePriorityReturnType {
                         // If we have a pure return type inference, we may succeed by removing constituents of the inferred type
                         // that aren't assignable to the constraint type (pure return type inferences are speculation anyway).
-                        filteredByConstraint = c.mapType(inferredType, rt.Func { id: 9, env: { let new_env_ = rt.alloc(12); rt.store<checker.InferenceContextPtr>(rt.addr(new_env_), n); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, constraintWithThis); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); new_env_ } })
+                        filteredByConstraint = c.mapType(inferredType, rt.Func { id: 9, env: { let new_env_ = frame_.at + 4; rt.store<checker.InferenceContextPtr>(rt.addr(new_env_), n); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, constraintWithThis); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); new_env_ } })
                     }
                     inferredType = core.IfElse_TypePtr(!filteredByConstraint.is_nil() && (filteredByConstraint.flags() & checker.TypeFlagsNever) == 0, filteredByConstraint, checker.TypePtr {})
                 }
@@ -231,10 +233,12 @@ pub fn CheckerPtr_getInferredType_f2(env: u32, t: checker.TypePtr) -> bool needs
 // Go: line 1361
 @overflow(wrap)
 pub fn CheckerPtr_getInferredType_f1(env: u32, other: checker.InferenceInfoPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let inference = rt.load<checker.InferenceInfoPtr>(rt.addr(env))
     let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 4)
     let inferredCovariantType = rt.load<rt.Ptr<checker.TypePtr>>(rt.addr(env) + 8)
-    return (other != inference && c.getConstraintOfTypeParameter(other.typeParameter()) != inference.typeParameter()) || core.Every_TypePtr(other.candidates(), rt.Func { id: 7, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, inferredCovariantType); new_env_ } })
+    return (other != inference && c.getConstraintOfTypeParameter(other.typeParameter()) != inference.typeParameter()) || core.Every_TypePtr(other.candidates(), rt.Func { id: 7, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, inferredCovariantType); new_env_ } })
 }
 
 // Go: line 1360
@@ -378,6 +382,8 @@ pub fn CheckerPtr.inferTypeForHomomorphicMappedType(c: checker.CheckerPtr, sourc
 // Go: inference.go:1026
 @overflow(wrap)
 pub fn CheckerPtr.createReverseMappedType(c: checker.CheckerPtr, source: checker.TypePtr, target: checker.TypePtr, constraint: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // We consider a source type reverse mappable if it has a string index signature or if
     // it has one or more properties and is of a partially inferable type.
     if !(!c.getIndexInfoOfType(source, c.stringType()).is_nil() || (c.getPropertiesOfType(source).len() != 0 && c.isPartiallyInferableType(source))) {
@@ -393,7 +399,7 @@ pub fn CheckerPtr.createReverseMappedType(c: checker.CheckerPtr, source: checker
         return c.createArrayTypeEx(elementType, c.isReadonlyArrayType(source))
     }
     if checker.isTupleType(source) {
-        let elementTypes = core.Map_TypePtr_TypePtr(c.getElementTypes(source), rt.Func { id: 23, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, constraint); new_env_ } })
+        let elementTypes = core.Map_TypePtr_TypePtr(c.getElementTypes(source), rt.Func { id: 23, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, target); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, constraint); new_env_ } })
         if !core.Every_TypePtr(elementTypes, rt.Func { id: 46, env: 0 }) {
             return checker.TypePtr {}
         }
@@ -838,11 +844,13 @@ pub fn CheckerPtr.literalTypesWithSameBaseType(c: checker.CheckerPtr, types: rt.
 // Go: inference.go:1576
 @overflow(wrap)
 pub fn CheckerPtr.getSingleCommonSupertype(c: checker.CheckerPtr, types: rt.Slice<checker.TypePtr>) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // First, find the leftmost type for which no type to the right is a strict supertype, and if that
     // type is a strict supertype of all other candidates, return it. Otherwise, return the leftmost type
     // for which no type to the right is a (regular) supertype.
     let candidate = c.findLeftmostType(types, rt.Func { id: 1 })
-    if core.Every_TypePtr(types, rt.Func { id: 148, env: { let new_env_ = rt.alloc(8); rt.store<checker.TypePtr>(rt.addr(new_env_), candidate); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); new_env_ } }) {
+    if core.Every_TypePtr(types, rt.Func { id: 148, env: { let new_env_ = frame_.at; rt.store<checker.TypePtr>(rt.addr(new_env_), candidate); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); new_env_ } }) {
         return candidate
     }
     return c.findLeftmostType(types, rt.Func { id: 2 })
@@ -897,7 +905,9 @@ pub fn CheckerPtr.findLeftmostType(c: checker.CheckerPtr, types: rt.Slice<checke
 // Go: inference.go:1511
 @overflow(wrap)
 pub fn CheckerPtr.isTypeParameterAtTopLevel(c: checker.CheckerPtr, t: checker.TypePtr, tp: checker.TypePtr, depth: i64) -> bool needs { rt.Go } {
-    return t == tp || ((t.flags() & checker.TypeFlagsUnionOrIntersection) != 0 && core.Some_TypePtr(t.Types(), rt.Func { id: 149, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, tp); rt.store<i64>(rt.addr(new_env_) + 8, depth); new_env_ } })) || (depth < 3 && (t.flags() & checker.TypeFlagsConditional) != 0 && (c.isTypeParameterAtTopLevel(c.getTrueTypeFromConditionalType(t), tp, depth + 1) || c.isTypeParameterAtTopLevel(c.getFalseTypeFromConditionalType(t), tp, depth + 1)))
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return t == tp || ((t.flags() & checker.TypeFlagsUnionOrIntersection) != 0 && core.Some_TypePtr(t.Types(), rt.Func { id: 149, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, tp); rt.store<i64>(rt.addr(new_env_) + 8, depth); new_env_ } })) || (depth < 3 && (t.flags() & checker.TypeFlagsConditional) != 0 && (c.isTypeParameterAtTopLevel(c.getTrueTypeFromConditionalType(t), tp, depth + 1) || c.isTypeParameterAtTopLevel(c.getFalseTypeFromConditionalType(t), tp, depth + 1)))
 }
 
 // Go: line 1513
@@ -1238,10 +1248,12 @@ pub fn CheckerPtr.inferFromAliasTypeArguments(c: checker.CheckerPtr, n: checker.
 // Go: inference.go:381
 @overflow(wrap)
 pub fn CheckerPtr.inferFromMatchingTypes(c: checker.CheckerPtr, n: checker.InferenceStatePtr, sources: rt.Slice<checker.TypePtr>, targets: rt.Slice<checker.TypePtr>, matches: rt.Func, sort: bool) -> (rt.Slice<checker.TypePtr>, rt.Slice<checker.TypePtr>) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let sources = sources
     let targets = targets
-    let matchedSources = rt.Ptr.new<rt.Slice<checker.TypePtr>>(rt.Slice<checker.TypePtr> {})
-    let matchedTargets = rt.Ptr.new<rt.Slice<checker.TypePtr>>(rt.Slice<checker.TypePtr> {})
+    let matchedSources = rt.Ptr.at<rt.Slice<checker.TypePtr>>(frame_.at, rt.Slice<checker.TypePtr> {})
+    let matchedTargets = rt.Ptr.at<rt.Slice<checker.TypePtr>>(frame_.at + 2, rt.Slice<checker.TypePtr> {})
     {
         let t1_ = targets
         let t2_: i64 = 0
@@ -1426,6 +1438,8 @@ pub fn CheckerPtr.inferFromContravariantTypesWithPriority(c: checker.CheckerPtr,
 // Go: inference.go:565
 @overflow(wrap)
 pub fn CheckerPtr.inferToConditionalType(c: checker.CheckerPtr, n: checker.InferenceStatePtr, source: checker.TypePtr, target: checker.TypePtr) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if (source.flags() & checker.TypeFlagsConditional) != 0 {
         let source = c.getNonDistributedConditionalType(source)
         let t1_ = source.AsConditionalType()
@@ -1437,7 +1451,7 @@ pub fn CheckerPtr.inferToConditionalType(c: checker.CheckerPtr, n: checker.Infer
         c.inferFromTypes(n, c.getTrueTypeFromConditionalType(source), c.getTrueTypeFromConditionalType(target))
         c.inferFromTypes(n, c.getFalseTypeFromConditionalType(source), c.getFalseTypeFromConditionalType(target))
     } else {
-        let targetTypes = rt.slice_of<checker.TypePtr>([c.getTrueTypeFromConditionalType(target), c.getFalseTypeFromConditionalType(target)])
+        let targetTypes = rt.slice_at<checker.TypePtr>(frame_.at, [c.getTrueTypeFromConditionalType(target), c.getFalseTypeFromConditionalType(target)])
         let t5_ = core.IfElse_InferencePriority(n.contravariant(), checker.InferencePriorityContravariantConditional, 0)
         c.inferToMultipleTypesWithPriority(n, source, targetTypes, target.flags(), t5_)
     }
@@ -1446,6 +1460,8 @@ pub fn CheckerPtr.inferToConditionalType(c: checker.CheckerPtr, n: checker.Infer
 // Go: inference.go:459
 @overflow(wrap)
 pub fn CheckerPtr.inferToMultipleTypes(c: checker.CheckerPtr, n: checker.InferenceStatePtr, source: checker.TypePtr, targets: rt.Slice<checker.TypePtr>, targetFlags: u32) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let typeVariableCount = 0i64
     if (targetFlags & checker.TypeFlagsUnion) != 0 {
         let nakedTypeVariable: checker.TypePtr = checker.TypePtr {}
@@ -1453,7 +1469,7 @@ pub fn CheckerPtr.inferToMultipleTypes(c: checker.CheckerPtr, n: checker.Inferen
         if (source.flags() & checker.TypeFlagsUnion) != 0 {
             sources = source.Types()
         } else {
-            sources = rt.slice_of<checker.TypePtr>([source])
+            sources = rt.slice_at<checker.TypePtr>(frame_.at, [source])
         }
         let matched = { let t1_ = sources.len(); rt.Slice.make<bool>(t1_, t1_) }
         let inferenceCircularity = false
@@ -1561,6 +1577,8 @@ pub fn CheckerPtr.inferToMultipleTypes(c: checker.CheckerPtr, n: checker.Inferen
 // Go: inference.go:578
 @overflow(wrap)
 pub fn CheckerPtr.inferToTemplateLiteralType(c: checker.CheckerPtr, n: checker.InferenceStatePtr, source: checker.TypePtr, target: checker.TemplateLiteralTypePtr) needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     let matches = c.inferTypesFromTemplateLiteralType(source, target, c.compareTypesAssignable())
     let types = target.types()
     // When the target template literal contains only placeholders (meaning that inference is intended to extract
@@ -1575,7 +1593,7 @@ pub fn CheckerPtr.inferToTemplateLiteralType(c: checker.CheckerPtr, n: checker.I
             let i: i64 = 0
             while i < t1_.len() {
                 let target = t1_.at(i)
-                let source = rt.Ptr.new<checker.TypePtr>(checker.TypePtr {})
+                let source = rt.Ptr.at<checker.TypePtr>(frame_.at, checker.TypePtr {})
                 if matches.len() != 0 {
                     source.set(matches.at(i))
                 } else {
@@ -1590,7 +1608,7 @@ pub fn CheckerPtr.inferToTemplateLiteralType(c: checker.CheckerPtr, n: checker.I
                             {
                                 let constraint = c.getBaseConstraintOfType(inferenceContext.typeParameter())
                                 if !constraint.is_nil() && (!checker.IsTypeAny(constraint)) {
-                                    let allTypeFlags = rt.Ptr.new<u32>(checker.TypeFlagsNone)
+                                    let allTypeFlags = rt.Ptr.at<u32>(frame_.at + 1, checker.TypeFlagsNone)
                                     {
                                         let t2_ = constraint.Distributed()
                                         let t3_: i64 = 0
@@ -1613,7 +1631,7 @@ pub fn CheckerPtr.inferToTemplateLiteralType(c: checker.CheckerPtr, n: checker.I
                                             // roundTripOnly
                                             allTypeFlags.set(allTypeFlags.get() & ~checker.TypeFlagsBigIntLike)
                                         }
-                                        let choose = rt.Func { id: 1, env: { let new_env_ = rt.alloc(24); rt.store<rt.Ptr<u32>>(rt.addr(new_env_), allTypeFlags); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, source); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<rt.Str>(rt.addr(new_env_) + 16, str); new_env_ } }
+                                        let choose = rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<u32>>(rt.addr(new_env_), allTypeFlags); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_) + 4, source); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<rt.Str>(rt.addr(new_env_) + 16, str); new_env_ } }
                                         let matchingType = c.neverType()
                                         {
                                             let t5_ = constraint.Distributed()
@@ -2107,6 +2125,8 @@ pub fn CheckerPtr.inferFromSignatures(c: checker.CheckerPtr, n: checker.Inferenc
 // Go: inference.go:865
 @overflow(wrap)
 pub fn CheckerPtr.inferFromSignature(c: checker.CheckerPtr, n: checker.InferenceStatePtr, source: checker.SignaturePtr, target: checker.SignaturePtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if (source.flags() & checker.SignatureFlagsIsNonInferrable) == 0 {
         let saveBivariant = n.bivariant()
         let kind = ast.KindUnknown
@@ -2115,10 +2135,10 @@ pub fn CheckerPtr.inferFromSignature(c: checker.CheckerPtr, n: checker.Inference
         }
         // Once we descend into a bivariant signature we remain bivariant for all nested inferences
         n.set_bivariant(n.bivariant() || kind == ast.KindMethodDeclaration || kind == ast.KindMethodSignature || kind == ast.KindConstructor)
-        c.applyToParameterTypes(source, target, rt.Func { id: 6, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.InferenceStatePtr>(rt.addr(new_env_) + 4, n); new_env_ } })
+        c.applyToParameterTypes(source, target, rt.Func { id: 6, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.InferenceStatePtr>(rt.addr(new_env_) + 4, n); new_env_ } })
         n.set_bivariant(saveBivariant)
     }
-    c.applyToReturnTypes(source, target, rt.Func { id: 7, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.InferenceStatePtr>(rt.addr(new_env_) + 4, n); new_env_ } })
+    c.applyToReturnTypes(source, target, rt.Func { id: 7, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.InferenceStatePtr>(rt.addr(new_env_) + 4, n); new_env_ } })
 }
 
 // Go: line 874

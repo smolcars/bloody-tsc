@@ -14,6 +14,8 @@ pub fn DisableMemProfiling() needs { rt.Go } {
 // BeginProfiling starts CPU and memory profiling, writing the profiles to the specified directory.
 @overflow(wrap)
 pub fn BeginProfiling(profileDir: rt.Str, logWriter: rt.Iface) -> pprof.ProfileSessionPtr needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     {
         let err = pprof.makeProfileDir(profileDir)
         if !err.is_nil() {
@@ -22,8 +24,8 @@ pub fn BeginProfiling(profileDir: rt.Str, logWriter: rt.Iface) -> pprof.ProfileS
     }
     go.runtime.MemProfileRate.set(pprof.defaultMemProfileRate.get())
     let pid = go.os.Getpid()
-    let cpuProfilePath = go.path.filepath.Join(rt.slice_of<rt.Str>([profileDir, go.fmt.Sprintf(lit.s__d_cpuprofile_pb_gz, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: pid.to_u64() }]))]))
-    let memProfilePath = go.path.filepath.Join(rt.slice_of<rt.Str>([profileDir, go.fmt.Sprintf(lit.s__d_memprofile_pb_gz, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: pid.to_u64() }]))]))
+    let cpuProfilePath = go.path.filepath.Join(rt.slice_at<rt.Str>(frame_.at + 2, [profileDir, go.fmt.Sprintf(lit.s__d_cpuprofile_pb_gz, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: pid.to_u64() }]))]))
+    let memProfilePath = go.path.filepath.Join(rt.slice_at<rt.Str>(frame_.at + 6, [profileDir, go.fmt.Sprintf(lit.s__d_memprofile_pb_gz, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 27, d: pid.to_u64() }]))]))
     let (cpuFile, err) = go.os.Create(cpuProfilePath)
     if !err.is_nil() {
         gen.panic_value(err)
@@ -46,6 +48,8 @@ pub fn ProfileSessionPtr.Stop(p: pprof.ProfileSessionPtr) needs { rt.Go } {
 // Go: line 76
 @overflow(wrap)
 pub fn ProfileSessionPtr_Stop_f1(env: u32) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let p = pprof.ProfileSessionPtr { h: env }
     go.runtime.pprof.StopCPUProfile()
     let _ = p.cpuFile().Close()
@@ -64,9 +68,9 @@ pub fn ProfileSessionPtr_Stop_f1(env: u32) needs { rt.Go } {
             }
         }
         let _ = memFile.Close()
-        let _ = go.fmt.Fprintf(p.logWriter(), lit.s_Memory_profile___v_, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: p.memFilePath().v }]))
+        let _ = go.fmt.Fprintf(p.logWriter(), lit.s_Memory_profile___v_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: p.memFilePath().v }]))
     }
-    let _ = go.fmt.Fprintf(p.logWriter(), lit.s_CPU_profile___v_, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: p.cpuFilePath().v }]))
+    let _ = go.fmt.Fprintf(p.logWriter(), lit.s_CPU_profile___v_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: p.cpuFilePath().v }]))
 }
 
 // Go: pprof.go:19
@@ -74,13 +78,15 @@ pub fn ProfileSessionPtr_Stop_f1(env: u32) needs { rt.Go } {
 // profiling requests cannot trigger connections to remote hosts.
 @overflow(wrap)
 pub fn makeProfileDir(profileDir: rt.Str) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if nativepath.IsNetworkPath(profileDir) {
         return go.errors.New(lit.s_network_paths_are_not_supported__.concat(profileDir))
     }
     {
         let err = go.os.MkdirAll(profileDir, 493)
         if !err.is_nil() {
-            return go.fmt.Errorf(lit.s_failed_to_create_profile_directory___w, rt.slice_of<rt.Iface>([err]))
+            return go.fmt.Errorf(lit.s_failed_to_create_profile_directory___w, rt.slice_at<rt.Iface>(frame_.at, [err]))
         }
     }
     return rt.Iface {}

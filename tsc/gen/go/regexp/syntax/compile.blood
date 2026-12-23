@@ -6,11 +6,13 @@ namespace go.regexp.syntax
 // The regexp should have been simplified already (returned from re.Simplify).
 @overflow(wrap)
 pub fn Compile(re: go.regexp.syntax.RegexpPtr) -> (go.regexp.syntax.ProgPtr, rt.Iface) needs { rt.Go } {
-    let c = go.regexp.syntax.CompilerPtr.new_(go.regexp.syntax.Compiler {})
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    let c = { let t1_ = go.regexp.syntax.CompilerPtr { h: frame_.at }; t1_.set_(go.regexp.syntax.Compiler {}); t1_ }
     c.init()
     let f = c.compile(re)
-    let t1_ = c.inst(go.regexp.syntax.InstMatch)
-    f.out.patch(c.p(), t1_.i)
+    let t2_ = c.inst(go.regexp.syntax.InstMatch)
+    f.out.patch(c.p(), t2_.i)
     c.p().set_Start(f.i.to_i64())
     return (c.p(), rt.Iface {})
 }

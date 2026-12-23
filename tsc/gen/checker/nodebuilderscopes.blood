@@ -39,6 +39,8 @@ pub fn NodeBuilderImplPtr_addSymbolTypeToContext_f1(env: u32) needs { rt.Go } {
 // Go: nodebuilderscopes.go:59
 @overflow(wrap)
 pub fn NodeBuilderImplPtr.enterNewScope(b: checker.NodeBuilderImplPtr, declaration: ast.NodePtr, expandedParams: rt.Slice<ast.SymbolPtr>, typeParameters: rt.Slice<checker.TypePtr>, originalParameters: rt.Slice<ast.SymbolPtr>, mapper: checker.TypeMapperPtr) -> rt.Func needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let cleanupContext = checker.cloneNodeBuilderContext(b.ctx())
     // For regular function/method declarations, the enclosing declaration will already be signature.declaration,
     // so this is a no-op, but for arrow functions and function expressions, the enclosing declaration will be
@@ -80,10 +82,10 @@ pub fn NodeBuilderImplPtr.enterNewScope(b: checker.NodeBuilderImplPtr, declarati
         if expandedParams.is_nil() || (!core.Some_SymbolPtr(expandedParams, rt.Func { id: 17, env: 0 })) {
             cleanupParams.set(rt.Func {})
         } else {
-            cleanupParams.set(gen.call_Str_Func__Func(pushFakeScope, lit.s_params, rt.Func { id: 1, env: { let new_env_ = rt.alloc(36); rt.store<rt.Slice<ast.SymbolPtr>>(rt.addr(new_env_), expandedParams); rt.store<rt.Slice<ast.SymbolPtr>>(rt.addr(new_env_) + 16, originalParameters); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 32, b); new_env_ } }))
+            cleanupParams.set(gen.call_Str_Func__Func(pushFakeScope, lit.s_params, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Slice<ast.SymbolPtr>>(rt.addr(new_env_), expandedParams); rt.store<rt.Slice<ast.SymbolPtr>>(rt.addr(new_env_) + 16, originalParameters); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 32, b); new_env_ } }))
         }
         if (b.ctx().flags() & nodebuilder.FlagsGenerateNamesForShadowedTypeParams) != 0 && !typeParameters.is_nil() && core.Some_TypePtr(typeParameters, rt.Func { id: 74, env: 0 }) {
-            cleanupTypeParams.set(gen.call_Str_Func__Func(pushFakeScope, lit.s_typeParams, rt.Func { id: 2, env: { let new_env_ = rt.alloc(20); rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), typeParameters); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 16, b); new_env_ } }))
+            cleanupTypeParams.set(gen.call_Str_Func__Func(pushFakeScope, lit.s_typeParams, rt.Func { id: 2, env: { let new_env_ = frame_.at + 5; rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), typeParameters); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 16, b); new_env_ } }))
         }
     }
     return rt.Func { id: 41, env: { let new_env_ = rt.alloc(28); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), cleanupParams); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, cleanupTypeParams); rt.store<rt.Func>(rt.addr(new_env_) + 8, cleanupContext); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 16, b); rt.store<ast.NodePtr>(rt.addr(new_env_) + 20, oldEnclosingDecl); rt.store<checker.TypeMapperPtr>(rt.addr(new_env_) + 24, oldMapper); new_env_ } }
@@ -166,7 +168,7 @@ pub fn NodeBuilderImplPtr_enterNewScope_f1(env: u32, kind: rt.Str, addAll: rt.Fu
     }
     let newLocals = rt.Ptr.new<rt.Slice<rt.Str>>(rt.Slice.make<rt.Str>(0, 0))
     let oldLocals = rt.Ptr.new<rt.Slice<checker.LocalsRecord>>(rt.Slice.make<checker.LocalsRecord>(0, 0))
-    gen.call_Func_13(addAll, rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), existingFakeScope); rt.store<rt.Ptr<ast.SymbolMapPtr>>(rt.addr(new_env_) + 4, locals); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 8, newLocals); rt.store<rt.Ptr<rt.Slice<checker.LocalsRecord>>>(rt.addr(new_env_) + 12, oldLocals); new_env_ } })
+    gen.call_Func_10(addAll, rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), existingFakeScope); rt.store<rt.Ptr<ast.SymbolMapPtr>>(rt.addr(new_env_) + 4, locals); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 8, newLocals); rt.store<rt.Ptr<rt.Slice<checker.LocalsRecord>>>(rt.addr(new_env_) + 12, oldLocals); new_env_ } })
     if existingFakeScope.get().is_nil() {
         // Use a Block for this; the type of the node doesn't matter so long as it
         // has locals, and this is cheaper/easier than using a function-ish Node.
@@ -244,12 +246,14 @@ pub fn NodeBuilderImplPtr_enterNewScope_f8(env: u32, e: ast.BindingElementPtr) n
 // Go: line 180
 @overflow(wrap)
 pub fn NodeBuilderImplPtr_enterNewScope_f6(env: u32, d: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let b = rt.load<checker.NodeBuilderImplPtr>(rt.addr(env))
     let add = rt.load<rt.Func>(rt.addr(env) + 4)
-    let bindElement = rt.Ptr.new<rt.Func>(rt.Func {})
-    let bindPattern = rt.Ptr.new<rt.Func>(rt.Func {})
+    let bindElement = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
+    let bindPattern = rt.Ptr.at<rt.Func>(frame_.at + 1, rt.Func {})
     let bindPatternWorker = rt.Func { id: 1, env: bindElement.h }
-    let bindElementWorker = rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), bindPattern); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 4, b); rt.store<rt.Func>(rt.addr(new_env_) + 8, add); new_env_ } }
+    let bindElementWorker = rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), bindPattern); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 4, b); rt.store<rt.Func>(rt.addr(new_env_) + 8, add); new_env_ } }
     bindElement.set(bindElementWorker)
     bindPattern.set(bindPatternWorker)
     if ast.IsParameterDeclaration(d) && !d.Name().is_nil() && ast.IsBindingPattern(d.Name()) {
@@ -264,6 +268,8 @@ pub fn NodeBuilderImplPtr_enterNewScope_f6(env: u32, d: ast.NodePtr) -> bool nee
 // Go: line 166
 @overflow(wrap)
 pub fn NodeBuilderImplPtr_enterNewScope_f5(env: u32, add: rt.Func) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let expandedParams = rt.load<rt.Slice<ast.SymbolPtr>>(rt.addr(env))
     let originalParameters = rt.load<rt.Slice<ast.SymbolPtr>>(rt.addr(env) + 16)
     let b = rt.load<checker.NodeBuilderImplPtr>(rt.addr(env) + 32)
@@ -284,7 +290,7 @@ pub fn NodeBuilderImplPtr_enterNewScope_f5(env: u32, add: rt.Func) needs { rt.Go
                 if !originalParam.is_nil() {
                     gen.call_Str_SymbolPtr(add, originalParam.Name(), originalParam)
                 }
-            } else if !core.Some_NodePtr(param.Declarations(), rt.Func { id: 69, env: { let new_env_ = rt.alloc(12); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<rt.Func>(rt.addr(new_env_) + 4, add); new_env_ } }) {
+            } else if !core.Some_NodePtr(param.Declarations(), rt.Func { id: 69, env: { let new_env_ = frame_.at; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<rt.Func>(rt.addr(new_env_) + 4, add); new_env_ } }) {
                 gen.call_Str_SymbolPtr(add, param.Name(), param)
             }
             pIndex += 1

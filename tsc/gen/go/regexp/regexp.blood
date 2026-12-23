@@ -162,7 +162,9 @@ pub fn minInputLen(re: go.regexp.syntax.RegexpPtr) -> i64 needs { rt.Go } {
 // The return value is nil for no match.
 @overflow(wrap)
 pub fn RegexpPtr.FindStringSubmatch(re: go.regexp.RegexpPtr, s: rt.Str) -> rt.Slice<rt.Str> needs { rt.Go } {
-    let dstCap = rt.Ptr.new<[i64; 4]>([0i64, 0i64, 0i64, 0i64])
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
+    let dstCap = rt.Ptr.at<[i64; 4]>(frame_.at, [0i64, 0i64, 0i64, 0i64])
     let a = re.find(rt.Iface {}, rt.Slice<u8> {}, s, 0, re.prog().NumCap(), rt.Slice<i64> { off: rt.addr(dstCap.h), len: 4, cap: 4 }.sub(0, 0))
     if a.is_nil() {
         return rt.Slice<rt.Str> {}
@@ -244,7 +246,9 @@ pub fn RegexpPtr.put(re: go.regexp.RegexpPtr, m: go.regexp.MachinePtr) needs { r
 // directly, without using [Regexp.Expand].
 @overflow(wrap)
 pub fn RegexpPtr.ReplaceAllStringFunc(re: go.regexp.RegexpPtr, src: rt.Str, repl: rt.Func) -> rt.Str needs { rt.Go } {
-    let b = re.replaceAll(rt.Slice<u8> {}, src, 2, rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<rt.Func>(rt.addr(new_env_), repl); rt.store<rt.Str>(rt.addr(new_env_) + 8, src); new_env_ } })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = re.replaceAll(rt.Slice<u8> {}, src, 2, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), repl); rt.store<rt.Str>(rt.addr(new_env_) + 8, src); new_env_ } })
     return rt.Str.from_bytes(b)
 }
 
@@ -410,7 +414,7 @@ pub fn RegexpPtr_allStringIndex_f1(env: u32, yield: rt.Func) needs { rt.Go } {
     {
         let t1_ = re.matches(s, rt.Slice<u8> {}, n, 2)
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_19(t1_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), yield); new_env_ } })
+        gen.call_Func_15(t1_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), yield); new_env_ } })
     }
 }
 
@@ -426,6 +430,8 @@ pub fn RegexpPtr.matches(re: go.regexp.RegexpPtr, s: rt.Str, b: rt.Slice<u8>, ma
 // Go: line 748
 @overflow(wrap)
 pub fn RegexpPtr_matches_f1(env: u32, yield: rt.Func) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let max = rt.load<rt.Ptr<i64>>(rt.addr(env))
     let b = rt.load<rt.Slice<u8>>(rt.addr(env) + 8)
     let s = rt.load<rt.Str>(rt.addr(env) + 24)
@@ -459,13 +465,13 @@ pub fn RegexpPtr_matches_f1(env: u32, yield: rt.Func) needs { rt.Go } {
                 }
                 let width: i64 = 0i64
                 if b.is_nil() {
-                    let r#is = go.regexp.InputStringPtr.new_(go.regexp.InputString { str: s })
-                    let (_, t1_) = r#is.step(pos)
-                    width = t1_
-                } else {
-                    let ib = go.regexp.InputBytesPtr.new_(go.regexp.InputBytes { str: b })
-                    let (_, t2_) = ib.step(pos)
+                    let r#is = { let t1_ = go.regexp.InputStringPtr { h: frame_.at }; t1_.set_(go.regexp.InputString { str: s }); t1_ }
+                    let (_, t2_) = r#is.step(pos)
                     width = t2_
+                } else {
+                    let ib = { let t3_ = go.regexp.InputBytesPtr { h: frame_.at + 1 }; t3_.set_(go.regexp.InputBytes { str: b }); t3_ }
+                    let (_, t4_) = ib.step(pos)
+                    width = t4_
                 }
                 if width > 0 {
                     pos += width

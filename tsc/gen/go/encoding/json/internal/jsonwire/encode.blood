@@ -143,7 +143,9 @@ pub fn appendEscapedUnicode(dst: rt.Slice<u8>, r: i32) -> rt.Slice<u8> needs { r
 // Go: encode.go:142
 @overflow(wrap)
 pub fn appendEscapedUTF16(dst: rt.Slice<u8>, x: u16) -> rt.Slice<u8> needs { rt.Go } {
-    return dst.push_all(rt.slice_of<u8>([92, 117, lit.s_0123456789abcdef.at(((x >> 12) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 8) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 4) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 0) & 15).to_i64())]))
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    return dst.push_all(rt.slice_at<u8>(frame_.at, [92, 117, lit.s_0123456789abcdef.at(((x >> 12) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 8) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 4) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 0) & 15).to_i64())]))
 }
 
 // Go: encode.go:150
@@ -152,9 +154,11 @@ pub fn appendEscapedUTF16(dst: rt.Slice<u8>, x: u16) -> rt.Slice<u8> needs { rt.
 // It returns the appended output and the number of consumed input bytes.
 @overflow(wrap)
 pub fn ReformatString(dst: rt.Slice<u8>, src: rt.Slice<u8>, flags: go.encoding.json.internal.jsonflags.FlagsPtr) -> (rt.Slice<u8>, i64, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let dst = dst
     // TODO: Should this update ValueFlags as input?
-    let valFlags = rt.Ptr.new<u64>(0u64)
+    let valFlags = rt.Ptr.at<u64>(frame_.at, 0u64)
     let (n, err) = go.encoding.json.internal.jsonwire.ConsumeString(valFlags, src, !flags.get_().Get(go.encoding.json.internal.jsonflags.AllowInvalidUTF8))
     if !err.is_nil() {
         return (dst, n, err)

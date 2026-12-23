@@ -208,12 +208,14 @@ pub fn ProgramPtr.PathKeyForFileName(p: compiler.ProgramPtr, fileName: rt.Str) -
 // Go: program.go:2285
 @overflow(wrap)
 pub fn GetDiagnosticsOfAnyProgram(ctx: rt.Iface, program: rt.Iface, files: rt.Slice<ast.SourceFilePtr>, skipNoEmitCheckForDtsDiagnostics: bool, getBindDiagnostics: rt.Func, getSemanticDiagnostics: rt.Func) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if !gen.m_Err(ctx).is_nil() {
         return rt.Slice<ast.DiagnosticPtr> {}
     }
     let allDiagnostics = go.slices.Clip_Slice_DiagnosticPtr_DiagnosticPtr(gen.m_GetConfigFileParsingDiagnostics(program))
     let configFileParsingDiagnosticsLength = allDiagnostics.len()
-    let appendDiagnosticsForAllFiles = rt.Func { id: 1, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); new_env_ } }
+    let appendDiagnosticsForAllFiles = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); new_env_ } }
     let syntacticDiagnostics = gen.call_Slice_DiagnosticPtr_Func__Slice_DiagnosticPtr(appendDiagnosticsForAllFiles, rt.Slice<ast.DiagnosticPtr> {}, rt.Func { id: 3, env: rt.Ptr.new<rt.Iface>(program).h })
     if syntacticDiagnostics.len() > 0 {
         // Per-file content mapper failures are syntactic diagnostics, but the locationless diagnostic
@@ -287,12 +289,14 @@ pub fn SortAndDeduplicateDiagnostics(diagnostics_: rt.Slice<ast.DiagnosticPtr>) 
 // Go: program.go:2415
 @overflow(wrap)
 pub fn ProgramPtr.ExplainFiles(p: compiler.ProgramPtr, ctx: rt.Iface, w: rt.Iface, locale_: locale.Locale, currentDirectory: rt.Str) needs { rt.Go } {
+    let frame_ = rt.frame(20)
+    defer { rt.unframe(frame_) }
     if !gen.m_Err(ctx).is_nil() {
         return
     }
-    let toRelativeFileName = rt.Func { id: 3, env: { let new_env_ = rt.alloc(16); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Str>(rt.addr(new_env_) + 8, currentDirectory); new_env_ } }
-    let filesExplained = rt.Ptr.new<i64>(0i64)
-    let explainFile = rt.Func { id: 1, env: { let new_env_ = rt.alloc(84); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Iface>(rt.addr(new_env_) + 16, w); rt.store<rt.Func>(rt.addr(new_env_) + 32, toRelativeFileName); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 40, p); rt.store<rt.Str>(rt.addr(new_env_) + 48, currentDirectory); rt.store<locale.Locale>(rt.addr(new_env_) + 56, locale_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 80, filesExplained); new_env_ } }
+    let toRelativeFileName = rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Str>(rt.addr(new_env_) + 8, currentDirectory); new_env_ } }
+    let filesExplained = rt.Ptr.at<i64>(frame_.at + 2, 0i64)
+    let explainFile = rt.Func { id: 1, env: { let new_env_ = frame_.at + 3; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Iface>(rt.addr(new_env_) + 16, w); rt.store<rt.Func>(rt.addr(new_env_) + 32, toRelativeFileName); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 40, p); rt.store<rt.Str>(rt.addr(new_env_) + 48, currentDirectory); rt.store<locale.Locale>(rt.addr(new_env_) + 56, locale_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 80, filesExplained); new_env_ } }
     let redirectFiles = rt.Slice.make<compiler.RedirectsFilePtr>(0, p.redirectFilesByPath().len())
     {
         let t7_ = p.redirectFilesByPath()
@@ -308,8 +312,8 @@ pub fn ProgramPtr.ExplainFiles(p: compiler.ProgramPtr, ctx: rt.Iface, w: rt.Ifac
     }
     go.slices.SortFunc_Slice_RedirectsFilePtr_RedirectsFilePtr(redirectFiles, rt.Func { id: 1, env: 0 })
     let files = p.GetSourceFiles()
-    let sourceFileIndex = rt.Ptr.new<i64>(0i64)
-    let explainSourceFiles = rt.Func { id: 6, env: { let new_env_ = rt.alloc(36); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), filesExplained); rt.store<rt.Func>(rt.addr(new_env_) + 4, explainFile); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 32, sourceFileIndex); new_env_ } }
+    let sourceFileIndex = rt.Ptr.at<i64>(frame_.at + 14, 0i64)
+    let explainSourceFiles = rt.Func { id: 6, env: { let new_env_ = frame_.at + 15; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), filesExplained); rt.store<rt.Func>(rt.addr(new_env_) + 4, explainFile); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 32, sourceFileIndex); new_env_ } }
     {
         let t9_ = redirectFiles
         let t10_: i64 = 0
@@ -343,6 +347,8 @@ pub fn ProgramPtr_ExplainFiles_f1(env: u32, fileName: rt.Str) -> rt.Str needs { 
 // Go: line 2426
 @overflow(wrap)
 pub fn ProgramPtr_ExplainFiles_f2(env: u32, file: rt.Iface) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let ctx = rt.load<rt.Iface>(rt.addr(env))
     let w = rt.load<rt.Iface>(rt.addr(env) + 16)
     let toRelativeFileName = rt.load<rt.Func>(rt.addr(env) + 32)
@@ -353,7 +359,7 @@ pub fn ProgramPtr_ExplainFiles_f2(env: u32, file: rt.Iface) -> bool needs { rt.G
     if !gen.m_Err(ctx).is_nil() {
         return false
     }
-    let _ = go.fmt.Fprintln(w, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: gen.call_RootedFilePath__Str(toRelativeFileName, gen.m_FileName_3(file)).v }]))
+    let _ = go.fmt.Fprintln(w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: gen.call_RootedFilePath__Str(toRelativeFileName, gen.m_FileName_3(file)).v }]))
     {
         let t1_ = gen.m_PathKey(file)
         let t2_ = p.fileIncludeReasons().get(t1_)
@@ -363,7 +369,7 @@ pub fn ProgramPtr_ExplainFiles_f2(env: u32, file: rt.Iface) -> bool needs { rt.G
             if !gen.m_Err(ctx).is_nil() {
                 return false
             }
-            let _ = go.fmt.Fprintln(w, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x2020.v }, rt.Iface { t: 9, k: 1, d: reason.toDiagnostic(p, true, currentDirectory).Localize(locale_).v }]))
+            let _ = go.fmt.Fprintln(w, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_x2020.v }, rt.Iface { t: 9, k: 1, d: reason.toDiagnostic(p, true, currentDirectory).Localize(locale_).v }]))
             t3_ += 1
         }
     }
@@ -379,7 +385,7 @@ pub fn ProgramPtr_ExplainFiles_f2(env: u32, file: rt.Iface) -> bool needs { rt.G
             if !gen.m_Err(ctx).is_nil() {
                 return false
             }
-            let _ = go.fmt.Fprintln(w, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x2020.v }, rt.Iface { t: 9, k: 1, d: diag.Localize(locale_).v }]))
+            let _ = go.fmt.Fprintln(w, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: lit.s_x2020.v }, rt.Iface { t: 9, k: 1, d: diag.Localize(locale_).v }]))
             t6_ += 1
         }
     }
@@ -602,6 +608,8 @@ pub fn ProgramPtr.initCheckerPool(p: compiler.ProgramPtr, create: rt.Func, assig
 // Go: program.go:1080
 @overflow(wrap)
 pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } {
+    let frame_ = rt.frame(45)
+    defer { rt.unframe(frame_) }
     let options = p.Options()
     let sourceFile = core.Memoize_SourceFilePtr(rt.Func { id: 1, env: p.h })
     let configFilePath = core.Memoize_RootedFilePath(rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), sourceFile); new_env_ } })
@@ -609,10 +617,10 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
     let getCompilerOptionsObjectLiteralSyntax = core.Memoize_ObjectLiteralExpressionPtr(rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), getCompilerOptionsPropertySyntax); new_env_ } })
     let createOptionDiagnosticInObjectLiteralSyntax = rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), sourceFile); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 8, p); new_env_ } }
     let createCompilerOptionsDiagnostic = rt.Func { id: 1, env: { let new_env_ = rt.alloc(20); rt.store<rt.Func>(rt.addr(new_env_), getCompilerOptionsPropertySyntax); rt.store<rt.Func>(rt.addr(new_env_) + 8, sourceFile); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 16, p); new_env_ } }
-    let createDiagnosticForOption = rt.Func { id: 1, env: { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), createOptionDiagnosticInObjectLiteralSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 8, getCompilerOptionsObjectLiteralSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 16, createCompilerOptionsDiagnostic); new_env_ } }
-    let createDiagnosticForOptionName = rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOption); new_env_ } }
-    let createOptionValueDiagnostic = rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOption); new_env_ } }
-    let createRemovedOptionDiagnostic = rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOption); new_env_ } }
+    let createDiagnosticForOption = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), createOptionDiagnosticInObjectLiteralSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 8, getCompilerOptionsObjectLiteralSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 16, createCompilerOptionsDiagnostic); new_env_ } }
+    let createDiagnosticForOptionName = rt.Func { id: 1, env: { let new_env_ = frame_.at + 3; rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOption); new_env_ } }
+    let createOptionValueDiagnostic = rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOption); new_env_ } }
+    let createRemovedOptionDiagnostic = rt.Func { id: 1, env: { let new_env_ = frame_.at + 5; rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOption); new_env_ } }
     // Removed in TS7
     if !rt.Str.eq(options.BaseUrl(), rt.Str { v: 0 }) {
         // BaseUrl will have been turned absolute by this point.
@@ -622,8 +630,8 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
             if !(go.strings.HasPrefix(relative, lit.s_x2e2f) || go.strings.HasPrefix(relative, lit.s_x2e2e2f)) {
                 relative = lit.s_x2e2f.concat(relative)
             }
-            let suggestion = tspath.CombinePaths(relative, rt.slice_of<rt.Str>([lit.s_x2a]))
-            useInstead = go.fmt.Sprintf(lit.s__paths___________s__, rt.slice_of<rt.Iface>([rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>({ let (t1_, t2_) = json.Marshal(rt.Iface { t: 9, k: 1, d: suggestion.v }, rt.Slice<rt.Iface> {}); core.Must_Slice_byte(t1_, t2_) }).h.to_u64() }]))
+            let suggestion = tspath.CombinePaths(relative, rt.slice_at<rt.Str>(frame_.at + 6, [lit.s_x2a]))
+            useInstead = go.fmt.Sprintf(lit.s__paths___________s__, rt.slice_at<rt.Iface>(frame_.at + 7, [rt.Iface { t: 38, k: 3, d: rt.Ptr.new<rt.Slice<u8>>({ let (t1_, t2_) = json.Marshal(rt.Iface { t: 9, k: 1, d: suggestion.v }, rt.Slice<rt.Iface> {}); core.Must_Slice_byte(t1_, t2_) }).h.to_u64() }]))
         }
         gen.call_Str_Str_Str(createRemovedOptionDiagnostic, lit.s_baseUrl, rt.Str { v: 0 }, useInstead)
     }
@@ -671,7 +679,7 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
             gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_with_option_1.get(), lit.s_allowJs, lit.s_isolatedDeclarations, rt.Slice<rt.Iface> {})
         }
         if !options.GetEmitDeclarations() {
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_isolatedDeclarations, lit.s_declaration, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_isolatedDeclarations, lit.s_declaration, rt.slice_at<rt.Iface>(frame_.at + 9, [rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
         }
     }
     if core.Tristate_IsTrue(options.InlineSourceMap()) {
@@ -695,22 +703,22 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
     }
     p.verifyProjectReferences()
     if core.Tristate_IsTrue(options.Composite()) {
-        let rootPaths = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
+        let rootPaths = { let t3_ = collections.Set_PathKeyPtr { h: frame_.at + 11 }; t3_.set_(collections.Set_PathKey {}); t3_ }
         {
-            let t3_ = p.opts_Config().FileNames()
-            let t4_: i64 = 0
-            while t4_ < t3_.len() {
-                let fileName = t3_.at(t4_)
-                let t5_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), fileName)
-                rootPaths.Add(t5_)
-                t4_ += 1
+            let t4_ = p.opts_Config().FileNames()
+            let t5_: i64 = 0
+            while t5_ < t4_.len() {
+                let fileName = t4_.at(t5_)
+                let t6_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), fileName)
+                rootPaths.Add(t6_)
+                t5_ += 1
             }
         }
         {
-            let t6_ = p.files()
-            let t7_: i64 = 0
-            while t7_ < t6_.len() {
-                let file = t6_.at(t7_)
+            let t7_ = p.files()
+            let t8_: i64 = 0
+            while t8_ < t7_.len() {
+                let file = t7_.at(t8_)
                 let rootPath = file.PathKey()
                 {
                     let canonical = file.CanonicalSourceFile()
@@ -719,14 +727,14 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
                     }
                 }
                 if compiler.sourceFileMayBeEmitted(file, rt.Iface { t: 70, d: p.h.to_u64() }, false, false) && (!rootPaths.Has(rootPath)) {
-                    let t8_ = file.PathKey()
-                    let t9_ = file.FileName()
-                    let t10_ = tspath.RootedFilePath_AsString(t9_)
-                    let t11_ = gen.call__RootedFilePath(configFilePath)
-                    let t12_ = tspath.RootedFilePath_AsString(t11_)
-                    (compiler.FileIncludeDataPtr { h: p.h + 38 }).addProcessingDiagnostic(rt.slice_of<compiler.ProcessingDiagnosticPtr>([compiler.ProcessingDiagnosticPtr.new_(compiler.ProcessingDiagnostic { kind: compiler.processingDiagnosticKindExplainingFileInclude, explanation: compiler.IncludeExplainingDiagnosticPtr.new_(compiler.IncludeExplainingDiagnostic { file: t8_, message: diagnostics.File_0_is_not_listed_within_the_file_list_of_project_1_Projects_must_list_all_files_or_use_an_include_pattern.get(), args: rt.slice_of<rt.Str>([t10_, t12_]) }) })]))
+                    let t9_ = file.PathKey()
+                    let t10_ = file.FileName()
+                    let t11_ = tspath.RootedFilePath_AsString(t10_)
+                    let t12_ = gen.call__RootedFilePath(configFilePath)
+                    let t13_ = tspath.RootedFilePath_AsString(t12_)
+                    (compiler.FileIncludeDataPtr { h: p.h + 38 }).addProcessingDiagnostic(rt.slice_at<compiler.ProcessingDiagnosticPtr>(frame_.at + 12, [compiler.ProcessingDiagnosticPtr.new_(compiler.ProcessingDiagnostic { kind: compiler.processingDiagnosticKindExplainingFileInclude, explanation: compiler.IncludeExplainingDiagnosticPtr.new_(compiler.IncludeExplainingDiagnostic { file: t9_, message: diagnostics.File_0_is_not_listed_within_the_file_list_of_project_1_Projects_must_list_all_files_or_use_an_include_pattern.get(), args: rt.slice_of<rt.Str>([t11_, t13_]) }) })]))
                 }
-                t7_ += 1
+                t8_ += 1
             }
         }
     }
@@ -734,9 +742,9 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
     let createDiagnosticForOptionPaths = rt.Func { id: 1, env: { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), forEachOptionPathsSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 8, createOptionDiagnosticInObjectLiteralSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 16, createCompilerOptionsDiagnostic); new_env_ } }
     let createDiagnosticForOptionPathKeyValue = rt.Func { id: 1, env: { let new_env_ = rt.alloc(28); rt.store<rt.Func>(rt.addr(new_env_), forEachOptionPathsSyntax); rt.store<rt.Func>(rt.addr(new_env_) + 8, sourceFile); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 16, p); rt.store<rt.Func>(rt.addr(new_env_) + 20, createCompilerOptionsDiagnostic); new_env_ } }
     {
-        let t13_ = options.Paths().Entries()
-        let t14_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_18(t13_, rt.Func { id: 2, env: { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOptionPaths); rt.store<rt.Func>(rt.addr(new_env_) + 8, createDiagnosticForOptionPathKeyValue); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 16, options); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 20, p); new_env_ } })
+        let t14_ = options.Paths().Entries()
+        let t15_ = rt.Ptr.new<i64>(0)
+        gen.call_Func_14(t14_, rt.Func { id: 2, env: { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForOptionPaths); rt.store<rt.Func>(rt.addr(new_env_) + 8, createDiagnosticForOptionPathKeyValue); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 16, options); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 20, p); new_env_ } })
     }
     if core.Tristate_IsFalseOrUnknown(options.SourceMap()) && core.Tristate_IsFalseOrUnknown(options.InlineSourceMap()) {
         if core.Tristate_IsTrue(options.InlineSources()) {
@@ -748,24 +756,24 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
     }
     if !rt.Str.eq(options.MapRoot(), rt.Str { v: 0 }) && (!(core.Tristate_IsTrue(options.SourceMap()) || core.Tristate_IsTrue(options.DeclarationMap()))) {
         // Error to specify --mapRoot without --sourcemap
-        gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_mapRoot, lit.s_sourceMap, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declarationMap.v }]))
+        gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_mapRoot, lit.s_sourceMap, rt.slice_at<rt.Iface>(frame_.at + 13, [rt.Iface { t: 9, k: 1, d: lit.s_declarationMap.v }]))
     }
     if !rt.Str.eq(options.DeclarationDir(), rt.Str { v: 0 }) {
         if !options.GetEmitDeclarations() {
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_declarationDir, lit.s_declaration, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_declarationDir, lit.s_declaration, rt.slice_at<rt.Iface>(frame_.at + 15, [rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
         }
     }
     if core.Tristate_IsTrue(options.DeclarationMap()) && (!options.GetEmitDeclarations()) {
-        gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_declarationMap, lit.s_declaration, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
+        gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_declarationMap, lit.s_declaration, rt.slice_at<rt.Iface>(frame_.at + 17, [rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
     }
     if !options.Lib().is_nil() && core.Tristate_IsTrue(options.NoLib()) {
         gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_with_option_1.get(), lit.s_lib, lit.s_noLib, rt.Slice<rt.Iface> {})
     }
     if core.Tristate_IsTrue(options.IsolatedModules()) || core.Tristate_IsTrue(options.VerbatimModuleSyntax()) {
         if core.Tristate_IsFalse(options.PreserveConstEnums()) {
-            let t16_ = core.Tristate_IsTrue(options.VerbatimModuleSyntax())
-            let t17_ = core.IfElse_Str(t16_, lit.s_verbatimModuleSyntax, lit.s_isolatedModules)
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_preserveConstEnums_cannot_be_disabled_when_0_is_enabled.get(), t17_, lit.s_preserveConstEnums, rt.Slice<rt.Iface> {})
+            let t17_ = core.Tristate_IsTrue(options.VerbatimModuleSyntax())
+            let t18_ = core.IfElse_Str(t17_, lit.s_verbatimModuleSyntax, lit.s_isolatedModules)
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_preserveConstEnums_cannot_be_disabled_when_0_is_enabled.get(), t18_, lit.s_preserveConstEnums, rt.Slice<rt.Iface> {})
         }
     }
     if !rt.Str.eq(options.OutDir(), rt.Str { v: 0 }) || !rt.Str.eq(options.RootDir(), rt.Str { v: 0 }) || !rt.Str.eq(options.SourceRoot(), rt.Str { v: 0 }) || !rt.Str.eq(options.MapRoot(), rt.Str { v: 0 }) || (options.GetEmitDeclarations() && !rt.Str.eq(options.DeclarationDir(), rt.Str { v: 0 })) {
@@ -780,18 +788,18 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
         let dir = p.CommonSourceDirectory()
         let emittedFiles: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
         {
-            let t18_ = p.files()
-            let t19_: i64 = 0
-            while t19_ < t18_.len() {
-                let file = t18_.at(t19_)
+            let t19_ = p.files()
+            let t20_: i64 = 0
+            while t20_ < t19_.len() {
+                let file = t19_.at(t20_)
                 if (!file.IsDeclarationFile()) && compiler.sourceFileMayBeEmitted(file, rt.Iface { t: 70, d: p.h.to_u64() }, false, false) {
                     emittedFiles = emittedFiles.push(file.FileName())
                 }
-                t19_ += 1
+                t20_ += 1
             }
         }
         let dir59 = outputpaths.GetComputedCommonSourceDirectory(emittedFiles, p.BaseDirectory(), p.CaseSensitivity())
-        if (!rt.Str.eq(dir59, rt.Str { v: 0 }) && { let t20_ = tspath.RootedDirectoryPath_AsPath(dir); let t21_ = tspath.RootedDirectoryPath_AsPath(dir59); tspath.CaseSensitivity_ComparePaths(p.caseSensitivity(), t20_, t21_) != 0 }) {
+        if (!rt.Str.eq(dir59, rt.Str { v: 0 }) && { let t21_ = tspath.RootedDirectoryPath_AsPath(dir); let t22_ = tspath.RootedDirectoryPath_AsPath(dir59); tspath.CaseSensitivity_ComparePaths(p.caseSensitivity(), t21_, t22_) != 0 }) {
             // change in layout
             let option1: rt.Str = rt.Str {}
             if !rt.Str.eq(options.OutFile(), rt.Str { v: 0 }) {
@@ -807,14 +815,14 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
             }
             let commonSourceDirectory = tspath.RootedDirectoryPath_AsString(dir59)
             {
-                let t22_ = tspath.RootedDirectoryPath_AsPath(dir59)
-                let (relativePath, ok) = tspath.CaseSensitivity_RelativePathFromFileToPath(p.caseSensitivity(), options.ConfigFilePath(), t22_)
+                let t23_ = tspath.RootedDirectoryPath_AsPath(dir59)
+                let (relativePath, ok) = tspath.CaseSensitivity_RelativePathFromFileToPath(p.caseSensitivity(), options.ConfigFilePath(), t23_)
                 if ok {
                     commonSourceDirectory = tspath.ModuleSpecifier_AsString(tspath.RelativePath_AsModuleSpecifier(relativePath))
                 }
             }
-            let t23_ = tspath.RootedFilePath_BaseName(options.ConfigFilePath())
-            let diag = gen.call_bool_Str_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOption, true, option1, option2, diagnostics.The_common_source_directory_of_0_is_1_The_rootDir_setting_must_be_explicitly_set_to_this_or_another_path_to_adj_59c5d20f.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t23_.v }, rt.Iface { t: 9, k: 1, d: commonSourceDirectory.v }]))
+            let t24_ = tspath.RootedFilePath_BaseName(options.ConfigFilePath())
+            let diag = gen.call_bool_Str_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOption, true, option1, option2, diagnostics.The_common_source_directory_of_0_is_1_The_rootDir_setting_must_be_explicitly_set_to_this_or_another_path_to_adj_59c5d20f.get(), rt.slice_at<rt.Iface>(frame_.at + 19, [rt.Iface { t: 9, k: 1, d: t24_.v }, rt.Iface { t: 9, k: 1, d: commonSourceDirectory.v }]))
             // onKey
             let _ = diag.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.Visit_https_Colon_Slash_Slashaka_ms_Slashts6_for_migration_information.get(), rt.Slice<rt.Iface> {}))
         }
@@ -824,7 +832,7 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
     }
     if core.Tristate_IsTrue(options.EmitDeclarationOnly()) {
         if !options.GetEmitDeclarations() {
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_emitDeclarationOnly, lit.s_declaration, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1_or_option_2.get(), lit.s_emitDeclarationOnly, lit.s_declaration, rt.slice_at<rt.Iface>(frame_.at + 23, [rt.Iface { t: 9, k: 1, d: lit.s_composite.v }]))
         }
     }
     if core.Tristate_IsTrue(options.EmitDecoratorMetadata()) && core.Tristate_IsFalseOrUnknown(options.ExperimentalDecorators()) {
@@ -835,37 +843,37 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
             gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_with_option_1.get(), lit.s_reactNamespace, lit.s_jsxFactory, rt.Slice<rt.Iface> {})
         }
         if options.Jsx() == core.JsxEmitReactJSX || options.Jsx() == core.JsxEmitReactJSXDev {
-            let t24_ = core.JsxEmit_String(options.Jsx())
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_jsxFactory, t24_, rt.Slice<rt.Iface> {})
+            let t25_ = core.JsxEmit_String(options.Jsx())
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_jsxFactory, t25_, rt.Slice<rt.Iface> {})
         }
         if parser.ParseIsolatedEntityName(options.JsxFactory()).is_nil() {
-            gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_jsxFactory, diagnostics.Invalid_value_for_jsxFactory_0_is_not_a_valid_identifier_or_qualified_name.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: options.JsxFactory().v }]))
+            gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_jsxFactory, diagnostics.Invalid_value_for_jsxFactory_0_is_not_a_valid_identifier_or_qualified_name.get(), rt.slice_at<rt.Iface>(frame_.at + 25, [rt.Iface { t: 9, k: 1, d: options.JsxFactory().v }]))
         }
     } else if !rt.Str.eq(options.ReactNamespace(), rt.Str { v: 0 }) && (!scanner.IsIdentifierText(options.ReactNamespace(), core.LanguageVariantStandard)) {
-        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_reactNamespace, diagnostics.Invalid_value_for_reactNamespace_0_is_not_a_valid_identifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: options.ReactNamespace().v }]))
+        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_reactNamespace, diagnostics.Invalid_value_for_reactNamespace_0_is_not_a_valid_identifier.get(), rt.slice_at<rt.Iface>(frame_.at + 27, [rt.Iface { t: 9, k: 1, d: options.ReactNamespace().v }]))
     }
     if !rt.Str.eq(options.JsxFragmentFactory(), rt.Str { v: 0 }) {
         if rt.Str.eq(options.JsxFactory(), rt.Str { v: 0 }) {
             gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_without_specifying_option_1.get(), lit.s_jsxFragmentFactory, lit.s_jsxFactory, rt.Slice<rt.Iface> {})
         }
         if options.Jsx() == core.JsxEmitReactJSX || options.Jsx() == core.JsxEmitReactJSXDev {
-            let t25_ = core.JsxEmit_String(options.Jsx())
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_jsxFragmentFactory, t25_, rt.Slice<rt.Iface> {})
+            let t26_ = core.JsxEmit_String(options.Jsx())
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_jsxFragmentFactory, t26_, rt.Slice<rt.Iface> {})
         }
         if parser.ParseIsolatedEntityName(options.JsxFragmentFactory()).is_nil() {
-            gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_jsxFragmentFactory, diagnostics.Invalid_value_for_jsxFragmentFactory_0_is_not_a_valid_identifier_or_qualified_name.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: options.JsxFragmentFactory().v }]))
+            gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_jsxFragmentFactory, diagnostics.Invalid_value_for_jsxFragmentFactory_0_is_not_a_valid_identifier_or_qualified_name.get(), rt.slice_at<rt.Iface>(frame_.at + 29, [rt.Iface { t: 9, k: 1, d: options.JsxFragmentFactory().v }]))
         }
     }
     if !rt.Str.eq(options.ReactNamespace(), rt.Str { v: 0 }) {
         if options.Jsx() == core.JsxEmitReactJSX || options.Jsx() == core.JsxEmitReactJSXDev {
-            let t26_ = core.JsxEmit_String(options.Jsx())
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_reactNamespace, t26_, rt.Slice<rt.Iface> {})
+            let t27_ = core.JsxEmit_String(options.Jsx())
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_reactNamespace, t27_, rt.Slice<rt.Iface> {})
         }
     }
     if !rt.Str.eq(options.JsxImportSource(), rt.Str { v: 0 }) {
         if options.Jsx() == core.JsxEmitReact {
-            let t27_ = core.JsxEmit_String(options.Jsx())
-            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_jsxImportSource, t27_, rt.Slice<rt.Iface> {})
+            let t28_ = core.JsxEmit_String(options.Jsx())
+            gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_cannot_be_specified_when_option_jsx_is_1.get(), lit.s_jsxImportSource, t28_, rt.Slice<rt.Iface> {})
         }
     }
     let moduleKind = options.GetEmitModuleKind()
@@ -883,7 +891,7 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
         gen.call_MessagePtr_Str_Str_Slice_Iface(createDiagnosticForOptionName, diagnostics.Option_0_can_only_be_used_when_moduleResolution_is_set_to_node16_nodenext_or_bundler.get(), lit.s_customConditions, rt.Str { v: 0 }, rt.Slice<rt.Iface> {})
     }
     if moduleResolution == core.ModuleResolutionKindBundler && (!compiler.emitModuleKindIsNonNodeESM(moduleKind)) && moduleKind != core.ModuleKindPreserve && moduleKind != core.ModuleKindCommonJS {
-        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_moduleResolution, diagnostics.Option_0_can_only_be_used_when_module_is_set_to_preserve_commonjs_or_es2015_or_later.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_bundler.v }]))
+        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_moduleResolution, diagnostics.Option_0_can_only_be_used_when_module_is_set_to_preserve_commonjs_or_es2015_or_later.get(), rt.slice_at<rt.Iface>(frame_.at + 31, [rt.Iface { t: 9, k: 1, d: lit.s_bundler.v }]))
     }
     if core.ModuleKindNode16 <= moduleKind && moduleKind <= core.ModuleKindNodeNext && (!(core.ModuleResolutionKindNode16 <= moduleResolution && moduleResolution <= core.ModuleResolutionKindNodeNext)) {
         let moduleKindName = core.ModuleKind_String(moduleKind)
@@ -896,19 +904,19 @@ pub fn ProgramPtr.verifyCompilerOptions(p: compiler.ProgramPtr) needs { rt.Go } 
                 moduleResolutionName = lit.s_Node16
             }
         }
-        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_moduleResolution, diagnostics.Option_moduleResolution_must_be_set_to_0_or_left_unspecified_when_option_module_is_set_to_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: moduleResolutionName.v }, rt.Iface { t: 9, k: 1, d: moduleKindName.v }]))
+        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_moduleResolution, diagnostics.Option_moduleResolution_must_be_set_to_0_or_left_unspecified_when_option_module_is_set_to_1.get(), rt.slice_at<rt.Iface>(frame_.at + 33, [rt.Iface { t: 9, k: 1, d: moduleResolutionName.v }, rt.Iface { t: 9, k: 1, d: moduleKindName.v }]))
     } else if core.ModuleResolutionKindNode16 <= moduleResolution && moduleResolution <= core.ModuleResolutionKindNodeNext && (!(core.ModuleKindNode16 <= moduleKind && moduleKind <= core.ModuleKindNodeNext)) {
         let moduleResolutionName = core.ModuleResolutionKind_String(moduleResolution)
-        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_module, diagnostics.Option_module_must_be_set_to_0_when_option_moduleResolution_is_set_to_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: moduleResolutionName.v }, rt.Iface { t: 9, k: 1, d: moduleResolutionName.v }]))
+        gen.call_Str_MessagePtr_Slice_Iface(createOptionValueDiagnostic, lit.s_module, diagnostics.Option_module_must_be_set_to_0_when_option_moduleResolution_is_set_to_1.get(), rt.slice_at<rt.Iface>(frame_.at + 37, [rt.Iface { t: 9, k: 1, d: moduleResolutionName.v }, rt.Iface { t: 9, k: 1, d: moduleResolutionName.v }]))
     }
     // !!! The below needs filesByName, which is not equivalent to p.filesByPath.
     // If the emit is enabled make sure that every output file is unique and not overwriting any of the input files
     if (!core.Tristate_IsTrue(options.NoEmit())) && (!core.Tristate_IsTrue(options.SuppressOutputPathCheck())) {
-        let emitFilesSeen = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
+        let emitFilesSeen = { let t29_ = collections.Set_PathKeyPtr { h: frame_.at + 41 }; t29_.set_(collections.Set_PathKey {}); t29_ }
         // Verify that all the emit files are unique and don't overwrite input files
-        let verifyEmitFilePath = rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Func>(rt.addr(new_env_) + 4, configFilePath); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 12, emitFilesSeen); new_env_ } }
+        let verifyEmitFilePath = rt.Func { id: 1, env: { let new_env_ = frame_.at + 42; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<rt.Func>(rt.addr(new_env_) + 4, configFilePath); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 12, emitFilesSeen); new_env_ } }
         let externalOutputSourceFiles = core.Filter_SourceFilePtr(p.SourceFiles(), rt.Func { id: 2, env: p.h })
-        let _ = outputpaths.ForEachEmittedFile(rt.Iface { t: 70, d: p.h.to_u64() }, options, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), verifyEmitFilePath); new_env_ } }, p.getSourceFilesToEmit(rt.Slice<ast.SourceFilePtr> {}, false, false), externalOutputSourceFiles, false)
+        let _ = outputpaths.ForEachEmittedFile(rt.Iface { t: 70, d: p.h.to_u64() }, options, rt.Func { id: 1, env: { let new_env_ = frame_.at + 44; rt.store<rt.Func>(rt.addr(new_env_), verifyEmitFilePath); new_env_ } }, p.getSourceFilesToEmit(rt.Slice<ast.SourceFilePtr> {}, false, false), externalOutputSourceFiles, false)
         gen.call_RootedFilePath(verifyEmitFilePath, p.opts_Config().GetBuildInfoFileName())
     }
 }
@@ -966,9 +974,11 @@ pub fn ProgramPtr_verifyCompilerOptions_f6(env: u32, property: ast.PropertyAssig
 // Go: line 1113
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f5(env: u32, objectLiteral: ast.ObjectLiteralExpressionPtr, onKey: bool, key1: rt.Str, key2: rt.Str, message: diagnostics.MessagePtr, args: rt.Slice<rt.Iface>) -> ast.DiagnosticPtr needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     let sourceFile = rt.load<rt.Func>(rt.addr(env))
     let p = rt.load<compiler.ProgramPtr>(rt.addr(env) + 8)
-    let diag = tsoptions.ForEachPropertyAssignment_Diagnostic(objectLiteral, key1, rt.Func { id: 1, env: { let new_env_ = rt.alloc(32); rt.store<rt.Func>(rt.addr(new_env_), sourceFile); rt.store<bool>(rt.addr(new_env_) + 8, onKey); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 12, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 16, args); new_env_ } }, rt.slice_of<rt.Str>([key2]))
+    let diag = tsoptions.ForEachPropertyAssignment_Diagnostic(objectLiteral, key1, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), sourceFile); rt.store<bool>(rt.addr(new_env_) + 8, onKey); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 12, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 16, args); new_env_ } }, rt.slice_at<rt.Str>(frame_.at + 4, [key2]))
     if !diag.is_nil() {
         p.set_programDiagnostics(p.programDiagnostics().push(diag))
     }
@@ -1027,19 +1037,21 @@ pub fn ProgramPtr_verifyCompilerOptions_f10(env: u32, option1: rt.Str, message: 
 // Go: line 1154
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f11(env: u32, name: rt.Str, value: rt.Str, useInstead: rt.Str) needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let createDiagnosticForOption = rt.load<rt.Func>(rt.addr(env))
     let message: diagnostics.MessagePtr = diagnostics.MessagePtr {}
     let args: rt.Slice<rt.Iface> = rt.Slice<rt.Iface> {}
     if rt.Str.eq(value, rt.Str { v: 0 }) {
         message = diagnostics.Option_0_has_been_removed_Please_remove_it_from_your_configuration.get()
-        args = rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: name.v }])
+        args = rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: name.v }])
     } else {
         message = diagnostics.Option_0_1_has_been_removed_Please_remove_it_from_your_configuration.get()
-        args = rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: name.v }, rt.Iface { t: 9, k: 1, d: value.v }])
+        args = rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: name.v }, rt.Iface { t: 9, k: 1, d: value.v }])
     }
     let diag = gen.call_bool_Str_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOption, rt.Str.eq(value, rt.Str { v: 0 }), name, rt.Str { v: 0 }, message, args)
     if !rt.Str.eq(useInstead, rt.Str { v: 0 }) {
-        let _ = diag.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.Use_0_instead.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: useInstead.v }])))
+        let _ = diag.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.Use_0_instead.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: useInstead.v }])))
     }
 }
 
@@ -1067,10 +1079,12 @@ pub fn ProgramPtr_verifyCompilerOptions_f14(env: u32, pathProp: ast.PropertyAssi
 // Go: line 1297
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f13(env: u32, onKey: bool, key: rt.Str, message: diagnostics.MessagePtr, args: rt.Slice<rt.Iface>) -> ast.DiagnosticPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let forEachOptionPathsSyntax = rt.load<rt.Func>(rt.addr(env))
     let createOptionDiagnosticInObjectLiteralSyntax = rt.load<rt.Func>(rt.addr(env) + 8)
     let createCompilerOptionsDiagnostic = rt.load<rt.Func>(rt.addr(env) + 16)
-    let diag = gen.call_Func__DiagnosticPtr(forEachOptionPathsSyntax, rt.Func { id: 2, env: { let new_env_ = rt.alloc(48); rt.store<rt.Func>(rt.addr(new_env_), createOptionDiagnosticInObjectLiteralSyntax); rt.store<bool>(rt.addr(new_env_) + 8, onKey); rt.store<rt.Str>(rt.addr(new_env_) + 16, key); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 24, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 32, args); new_env_ } })
+    let diag = gen.call_Func__DiagnosticPtr(forEachOptionPathsSyntax, rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), createOptionDiagnosticInObjectLiteralSyntax); rt.store<bool>(rt.addr(new_env_) + 8, onKey); rt.store<rt.Str>(rt.addr(new_env_) + 16, key); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 24, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 32, args); new_env_ } })
     if diag.is_nil() {
         diag = gen.call_MessagePtr_Slice_Iface__DiagnosticPtr(createCompilerOptionsDiagnostic, message, args)
     }
@@ -1100,6 +1114,8 @@ pub fn ProgramPtr_verifyCompilerOptions_f17(env: u32, keyProps: ast.PropertyAssi
 // Go: line 1311
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f16(env: u32, pathProp: ast.PropertyAssignmentPtr) -> ast.DiagnosticPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let key = rt.load<rt.Str>(rt.addr(env))
     let valueIndex = rt.load<i64>(rt.addr(env) + 8)
     let sourceFile = rt.load<rt.Func>(rt.addr(env) + 16)
@@ -1107,7 +1123,7 @@ pub fn ProgramPtr_verifyCompilerOptions_f16(env: u32, pathProp: ast.PropertyAssi
     let args = rt.load<rt.Slice<rt.Iface>>(rt.addr(env) + 32)
     let p = rt.load<compiler.ProgramPtr>(rt.addr(env) + 48)
     if ast.IsObjectLiteralExpression(pathProp.Initializer()) {
-        return tsoptions.ForEachPropertyAssignment_Diagnostic(pathProp.Initializer().AsObjectLiteralExpression(), key, rt.Func { id: 3, env: { let new_env_ = rt.alloc(44); rt.store<i64>(rt.addr(new_env_), valueIndex); rt.store<rt.Func>(rt.addr(new_env_) + 8, sourceFile); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 16, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 24, args); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 40, p); new_env_ } }, rt.Slice<rt.Str> {})
+        return tsoptions.ForEachPropertyAssignment_Diagnostic(pathProp.Initializer().AsObjectLiteralExpression(), key, rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<i64>(rt.addr(new_env_), valueIndex); rt.store<rt.Func>(rt.addr(new_env_) + 8, sourceFile); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 16, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 24, args); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 40, p); new_env_ } }, rt.Slice<rt.Str> {})
     }
     return ast.DiagnosticPtr {}
 }
@@ -1115,11 +1131,13 @@ pub fn ProgramPtr_verifyCompilerOptions_f16(env: u32, pathProp: ast.PropertyAssi
 // Go: line 1310
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f15(env: u32, key: rt.Str, valueIndex: i64, message: diagnostics.MessagePtr, args: rt.Slice<rt.Iface>) -> ast.DiagnosticPtr needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    defer { rt.unframe(frame_) }
     let forEachOptionPathsSyntax = rt.load<rt.Func>(rt.addr(env))
     let sourceFile = rt.load<rt.Func>(rt.addr(env) + 8)
     let p = rt.load<compiler.ProgramPtr>(rt.addr(env) + 16)
     let createCompilerOptionsDiagnostic = rt.load<rt.Func>(rt.addr(env) + 20)
-    let diag = gen.call_Func__DiagnosticPtr(forEachOptionPathsSyntax, rt.Func { id: 4, env: { let new_env_ = rt.alloc(52); rt.store<rt.Str>(rt.addr(new_env_), key); rt.store<i64>(rt.addr(new_env_) + 8, valueIndex); rt.store<rt.Func>(rt.addr(new_env_) + 16, sourceFile); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 24, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 32, args); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 48, p); new_env_ } })
+    let diag = gen.call_Func__DiagnosticPtr(forEachOptionPathsSyntax, rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), key); rt.store<i64>(rt.addr(new_env_) + 8, valueIndex); rt.store<rt.Func>(rt.addr(new_env_) + 16, sourceFile); rt.store<diagnostics.MessagePtr>(rt.addr(new_env_) + 24, message); rt.store<rt.Slice<rt.Iface>>(rt.addr(new_env_) + 32, args); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 48, p); new_env_ } })
     if diag.is_nil() {
         diag = gen.call_MessagePtr_Slice_Iface__DiagnosticPtr(createCompilerOptionsDiagnostic, message, args)
     }
@@ -1129,6 +1147,8 @@ pub fn ProgramPtr_verifyCompilerOptions_f15(env: u32, key: rt.Str, valueIndex: i
 // Go: line 1334
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f18(env: u32, p0_: rt.Str, p1_: rt.Slice<rt.Str>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(12)
+    defer { rt.unframe(frame_) }
     let createDiagnosticForOptionPaths = rt.load<rt.Func>(rt.addr(env))
     let createDiagnosticForOptionPathKeyValue = rt.load<rt.Func>(rt.addr(env) + 8)
     let options = rt.load<core.CompilerOptionsPtr>(rt.addr(env) + 16)
@@ -1138,28 +1158,28 @@ pub fn ProgramPtr_verifyCompilerOptions_f18(env: u32, p0_: rt.Str, p1_: rt.Slice
     // !!! This code does not handle cases where where the path mappings have the wrong types,
     // as that information is mostly lost during the parsing process.
     if !compiler.hasZeroOrOneAsteriskCharacter(key) {
-        let _ = gen.call_bool_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPaths, true, key, diagnostics.Pattern_0_can_have_at_most_one_Asterisk_character.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: key.v }]))
+        let _ = gen.call_bool_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPaths, true, key, diagnostics.Pattern_0_can_have_at_most_one_Asterisk_character.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: key.v }]))
         // onKey
     }
     if value.is_nil() {
-        let _ = gen.call_bool_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPaths, false, key, diagnostics.Substitutions_for_pattern_0_should_be_an_array.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: key.v }]))
+        let _ = gen.call_bool_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPaths, false, key, diagnostics.Substitutions_for_pattern_0_should_be_an_array.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: key.v }]))
         // onKey
     } else if value.len() == 0 {
-        let _ = gen.call_bool_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPaths, false, key, diagnostics.Substitutions_for_pattern_0_shouldn_t_be_an_empty_array.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: key.v }]))
+        let _ = gen.call_bool_Str_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPaths, false, key, diagnostics.Substitutions_for_pattern_0_shouldn_t_be_an_empty_array.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: key.v }]))
         // onKey
     }
     {
-        let t15_ = value
+        let t16_ = value
         let i: i64 = 0
-        while i < t15_.len() {
-            let subst = t15_.at(i)
+        while i < t16_.len() {
+            let subst = t16_.at(i)
             if !compiler.hasZeroOrOneAsteriskCharacter(subst) {
-                let _ = gen.call_Str_int_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPathKeyValue, key, i, diagnostics.Substitution_0_in_pattern_1_can_have_at_most_one_Asterisk_character.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: subst.v }, rt.Iface { t: 9, k: 1, d: key.v }]))
+                let _ = gen.call_Str_int_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPathKeyValue, key, i, diagnostics.Substitution_0_in_pattern_1_can_have_at_most_one_Asterisk_character.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: subst.v }, rt.Iface { t: 9, k: 1, d: key.v }]))
             }
             if (!tspath.PathIsRelative(subst)) && (!tspath.PathIsAbsolute(subst)) {
                 let _ = gen.call_Str_int_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPathKeyValue, key, i, diagnostics.Non_relative_paths_are_not_allowed_Did_you_forget_a_leading_Slash.get(), rt.Slice<rt.Iface> {})
             } else if nativepath.IsNetworkPath(tspath.GetNormalizedAbsolutePath(subst, options.GetPathsBasePath(p.GetCurrentDirectory()))) {
-                let _ = gen.call_Str_int_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPathKeyValue, key, i, diagnostics.Network_path_0_is_not_supported.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: subst.v }]))
+                let _ = gen.call_Str_int_MessagePtr_Slice_Iface__DiagnosticPtr(createDiagnosticForOptionPathKeyValue, key, i, diagnostics.Network_path_0_is_not_supported.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: subst.v }]))
             }
             i += 1
         }
@@ -1176,6 +1196,8 @@ pub fn ProgramPtr_verifyCompilerOptions_f19(env: u32, f: ast.SourceFilePtr) -> b
 // Go: line 1548
 @overflow(wrap)
 pub fn ProgramPtr_verifyCompilerOptions_f20(env: u32, emitFileName: rt.Str) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let p = rt.load<compiler.ProgramPtr>(rt.addr(env))
     let configFilePath = rt.load<rt.Func>(rt.addr(env) + 4)
     let emitFilesSeen = rt.load<collections.Set_PathKeyPtr>(rt.addr(env) + 12)
@@ -1185,7 +1207,7 @@ pub fn ProgramPtr_verifyCompilerOptions_f20(env: u32, emitFileName: rt.Str) need
         {
             let (_, ok) = p.filesByPath().get2(emitFilePath)
             if ok {
-                let diag = ast.NewCompilerDiagnostic(diagnostics.Cannot_write_file_0_because_it_would_overwrite_input_file.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: emitFileName.v }]))
+                let diag = ast.NewCompilerDiagnostic(diagnostics.Cannot_write_file_0_because_it_would_overwrite_input_file.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: emitFileName.v }]))
                 if rt.Str.eq(gen.call__RootedFilePath(configFilePath), rt.Str { v: 0 }) {
                     // The program is from either an inferred project or an external project
                     let _ = diag.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.Adding_a_tsconfig_json_file_will_help_organize_projects_that_contain_both_TypeScript_and_JavaScript_files_Learn_d5e4662d.get(), rt.Slice<rt.Iface> {}))
@@ -1196,7 +1218,7 @@ pub fn ProgramPtr_verifyCompilerOptions_f20(env: u32, emitFileName: rt.Str) need
         // Report error if multiple files write into same file
         if emitFilesSeen.Has(emitFilePath) {
             // Already seen the same emit file - report error
-            p.blockEmittingOfFile(emitFileName, ast.NewCompilerDiagnostic(diagnostics.Cannot_write_file_0_because_it_would_be_overwritten_by_multiple_input_files.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: emitFileName.v }])))
+            p.blockEmittingOfFile(emitFileName, ast.NewCompilerDiagnostic(diagnostics.Cannot_write_file_0_because_it_would_be_overwritten_by_multiple_input_files.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 42, k: 1, d: emitFileName.v }])))
         } else {
             emitFilesSeen.Add(emitFilePath)
         }
@@ -1248,11 +1270,13 @@ pub fn ProgramPtr_collectContentMapperOptionDiagnostics_f2(env: u32, p0_: rt.Str
 // Go: line 1018
 @overflow(wrap)
 pub fn ProgramPtr_collectContentMapperOptionDiagnostics_f1(env: u32, diagnostic: contentmapper.OptionDiagnostic) -> ast.DiagnosticPtr needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let p = compiler.ProgramPtr { h: env }
-    let config = rt.Ptr.new<tsoptions.ParsedCommandLinePtr>(p.opts_Config())
+    let config = rt.Ptr.at<tsoptions.ParsedCommandLinePtr>(frame_.at, p.opts_Config())
     if p.projectReferenceFileMapper().useSourceOfProjectReference() {
         // Referenced mappers cannot report diagnostics unless their sources were parsed, which does not happen when redirected to declaration outputs.
-        let _ = p.RangeResolvedProjectReference(rt.Func { id: 1, env: { let new_env_ = rt.alloc(52); rt.store<contentmapper.OptionDiagnostic>(rt.addr(new_env_), diagnostic); rt.store<rt.Ptr<tsoptions.ParsedCommandLinePtr>>(rt.addr(new_env_) + 48, config); new_env_ } })
+        let _ = p.RangeResolvedProjectReference(rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<contentmapper.OptionDiagnostic>(rt.addr(new_env_), diagnostic); rt.store<rt.Ptr<tsoptions.ParsedCommandLinePtr>>(rt.addr(new_env_) + 48, config); new_env_ } })
     }
     let (file, loc) = tsoptions.GetContentMapperOptionDiagnosticLocation(config.get(), diagnostic.Mapper, diagnostic.Path)
     return ast.NewExternalDiagnostic(file, loc, diagnostic.Source, diagnostics.CategoryError, diagnostic.Code, diagnostic.MessageText)
@@ -1273,9 +1297,11 @@ pub fn ProgramPtr.RangeResolvedProjectReference(p: compiler.ProgramPtr, f: rt.Fu
 // Go: program.go:1597
 @overflow(wrap)
 pub fn ProgramPtr.verifyProjectReferences(p: compiler.ProgramPtr) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let buildInfoFileName = core.IfElse_RootedFilePath(!core.Tristate_IsTrue(p.Options().SuppressOutputPathCheck()), p.opts_Config().GetBuildInfoFileName(), rt.Str { v: 0 })
     let createDiagnosticForReference = rt.Func { id: 1, env: p.h }
-    let _ = p.RangeResolvedProjectReference(rt.Func { id: 2, env: { let new_env_ = rt.alloc(20); rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForReference); rt.store<rt.Str>(rt.addr(new_env_) + 8, buildInfoFileName); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 16, p); new_env_ } })
+    let _ = p.RangeResolvedProjectReference(rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), createDiagnosticForReference); rt.store<rt.Str>(rt.addr(new_env_) + 8, buildInfoFileName); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 16, p); new_env_ } })
 }
 
 // Go: line 1599
@@ -1292,6 +1318,8 @@ pub fn ProgramPtr_verifyProjectReferences_f1(env: u32, config: tsoptions.ParsedC
 // Go: line 1607
 @overflow(wrap)
 pub fn ProgramPtr_verifyProjectReferences_f2(env: u32, path: rt.Str, config: tsoptions.ParsedCommandLinePtr, parent: tsoptions.ParsedCommandLinePtr, index: i64) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let createDiagnosticForReference = rt.load<rt.Func>(rt.addr(env))
     let buildInfoFileName = rt.load<rt.Str>(rt.addr(env) + 8)
     let p = rt.load<compiler.ProgramPtr>(rt.addr(env) + 16)
@@ -1299,22 +1327,22 @@ pub fn ProgramPtr_verifyProjectReferences_f2(env: u32, path: rt.Str, config: tso
     // !!! Deprecated in 5.0 and removed since 5.5
     // verifyRemovedProjectReference(ref, parent, index);
     if config.is_nil() {
-        gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.File_0_not_found.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
+        gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.File_0_not_found.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
         return true
     }
     let refOptions = config.CompilerOptions()
     if (!core.Tristate_IsTrue(refOptions.Composite())) || core.Tristate_IsTrue(refOptions.NoEmit()) {
         if parent.FileNames().len() > 0 {
             if !core.Tristate_IsTrue(refOptions.Composite()) {
-                gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.Referenced_project_0_must_have_setting_composite_Colon_true.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
+                gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.Referenced_project_0_must_have_setting_composite_Colon_true.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
             }
             if core.Tristate_IsTrue(refOptions.NoEmit()) {
-                gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.Referenced_project_0_may_not_disable_emit.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
+                gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.Referenced_project_0_may_not_disable_emit.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
             }
         }
     }
     if !rt.Str.eq(buildInfoFileName, rt.Str { v: 0 }) && rt.Str.eq(buildInfoFileName, config.GetBuildInfoFileName()) {
-        gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.Cannot_write_file_0_because_it_will_overwrite_tsbuildinfo_file_generated_by_referenced_project_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 42, k: 1, d: buildInfoFileName.v }, rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
+        gen.call_ParsedCommandLinePtr_int_MessagePtr_Slice_Iface(createDiagnosticForReference, parent, index, diagnostics.Cannot_write_file_0_because_it_will_overwrite_tsbuildinfo_file_generated_by_referenced_project_1.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 42, k: 1, d: buildInfoFileName.v }, rt.Iface { t: 43, k: 1, d: ref.Path().v }]))
         let t1_ = p.PathKeyForFileName(buildInfoFileName)
         (collections.Set_PathKeyPtr { h: p.h + 57 }).Add(t1_)
     }
@@ -1449,6 +1477,8 @@ pub fn ProgramPtr_getSourceFilesToEmit_f1(env: u32) needs { rt.Go } {
 // Go: program.go:2024
 @overflow(wrap)
 pub fn ProgramPtr.checkSourceFilesBelongToPath(p: compiler.ProgramPtr, sourceFiles: rt.Slice<rt.Str>, rootDirectory: rt.Str) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let allFilesBelongToPath = true
     {
         let t1_ = sourceFiles
@@ -1459,7 +1489,7 @@ pub fn ProgramPtr.checkSourceFilesBelongToPath(p: compiler.ProgramPtr, sourceFil
                 let t3_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), file)
                 let t4_ = tspath.RootedFilePath_AsString(file)
                 let t5_ = tspath.RootedDirectoryPath_AsString(rootDirectory)
-                (compiler.FileIncludeDataPtr { h: p.h + 38 }).addProcessingDiagnostic(rt.slice_of<compiler.ProcessingDiagnosticPtr>([compiler.ProcessingDiagnosticPtr.new_(compiler.ProcessingDiagnostic { kind: compiler.processingDiagnosticKindExplainingFileInclude, explanation: compiler.IncludeExplainingDiagnosticPtr.new_(compiler.IncludeExplainingDiagnostic { file: t3_, message: diagnostics.File_0_is_not_under_rootDir_1_rootDir_is_expected_to_contain_all_source_files.get(), args: rt.slice_of<rt.Str>([t4_, t5_]) }) })]))
+                (compiler.FileIncludeDataPtr { h: p.h + 38 }).addProcessingDiagnostic(rt.slice_at<compiler.ProcessingDiagnosticPtr>(frame_.at, [compiler.ProcessingDiagnosticPtr.new_(compiler.ProcessingDiagnostic { kind: compiler.processingDiagnosticKindExplainingFileInclude, explanation: compiler.IncludeExplainingDiagnosticPtr.new_(compiler.IncludeExplainingDiagnostic { file: t3_, message: diagnostics.File_0_is_not_under_rootDir_1_rootDir_is_expected_to_contain_all_source_files.get(), args: rt.slice_of<rt.Str>([t4_, t5_]) }) })]))
                 allFilesBelongToPath = false
             }
             t2_ += 1
@@ -1562,8 +1592,10 @@ pub fn ProgramPtr.Host(p: compiler.ProgramPtr) -> rt.Iface needs { rt.Go } {
 // different host) do not pay for a discarded program build.
 @overflow(wrap)
 pub fn ProgramPtr.ReuseProgram(p: compiler.ProgramPtr, changedFilePath: rt.Str, newHost: rt.Iface, createCheckerPool: rt.Func, createModuleResolver: rt.Func) -> (compiler.ProgramPtr, ast.SourceFilePtr, bool) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let oldFile = p.filesByPath().get(changedFilePath)
-    let newFile = rt.Ptr.new<ast.SourceFilePtr>(ast.SourceFilePtr {})
+    let newFile = rt.Ptr.at<ast.SourceFilePtr>(frame_.at, ast.SourceFilePtr {})
     let oldSupplementalFiles: rt.Slice<ast.SourceFilePtr> = rt.Slice<ast.SourceFilePtr> {}
     let newSupplementalFiles: rt.Slice<ast.SourceFilePtr> = rt.Slice<ast.SourceFilePtr> {}
     if !rt.Str.eq(oldFile.ContentMapper(), rt.Str { v: 0 }) {
@@ -1573,11 +1605,10 @@ pub fn ProgramPtr.ReuseProgram(p: compiler.ProgramPtr, changedFilePath: rt.Str, 
         let mapper = p.GetContentMapper(oldFile)
         let err: rt.Iface = rt.Iface {}
         let (files, transformErr) = gen.m_GetContentMappedSourceFiles(newHost, oldFile.ParseOptions(), mapper)
-        let t1_ = newFile
-        let t2_ = files.Canonical
-        let t3_ = transformErr
-        t1_.set(t2_)
-        err = t3_
+        let t1_ = files.Canonical
+        let t2_ = transformErr
+        newFile.set(t1_)
+        err = t2_
         if !err.is_nil() {
             return (compiler.ProgramPtr {}, ast.SourceFilePtr {}, false)
         }
@@ -1604,10 +1635,10 @@ pub fn ProgramPtr.ReuseProgram(p: compiler.ProgramPtr, changedFilePath: rt.Str, 
         return (compiler.ProgramPtr {}, newFile.get(), false)
     }
     {
-        let t4_ = oldSupplementalFiles
+        let t3_ = oldSupplementalFiles
         let i: i64 = 0
-        while i < t4_.len() {
-            let oldSupplemental = t4_.at(i)
+        while i < t3_.len() {
+            let oldSupplemental = t3_.at(i)
             let newSupplemental = newSupplementalFiles.at(i)
             if !rt.Str.eq(oldSupplemental.PathKey(), newSupplemental.PathKey()) || (!p.canReplaceFileInProgram(oldSupplemental, newSupplemental)) {
                 return (compiler.ProgramPtr {}, newFile.get(), false)
@@ -1619,9 +1650,9 @@ pub fn ProgramPtr.ReuseProgram(p: compiler.ProgramPtr, changedFilePath: rt.Str, 
         }
     }
     // TODO: reverify compiler options when config has changed?
-    let t5_ = p.resolutionData().Clone()
-    let t6_ = go.slices.Clone_Slice_DiagnosticPtr_DiagnosticPtr(p.contentMapperOptionDiagnostics())
-    let result = compiler.ProgramPtr.new_(compiler.Program { opts: p.opts(), hosts: compiler.ProgramHosts { Host: newHost }, resolutionData: t5_, caseSensitivity: p.caseSensitivity(), processedFiles: p.processedFiles(), usesUriStyleNodeCoreModules: p.usesUriStyleNodeCoreModules(), programDiagnostics: p.programDiagnostics(), hasEmitBlockingDiagnostics: p.hasEmitBlockingDiagnostics(), contentMapperOptionDiagnostics: t6_ })
+    let t4_ = p.resolutionData().Clone()
+    let t5_ = go.slices.Clone_Slice_DiagnosticPtr_DiagnosticPtr(p.contentMapperOptionDiagnostics())
+    let result = compiler.ProgramPtr.new_(compiler.Program { opts: p.opts(), hosts: compiler.ProgramHosts { Host: newHost }, resolutionData: t4_, caseSensitivity: p.caseSensitivity(), processedFiles: p.processedFiles(), usesUriStyleNodeCoreModules: p.usesUriStyleNodeCoreModules(), programDiagnostics: p.programDiagnostics(), hasEmitBlockingDiagnostics: p.hasEmitBlockingDiagnostics(), contentMapperOptionDiagnostics: t5_ })
     (compiler.LazyValue_Set_StrPtr { h: result.h + 64 }).tryReuse(compiler.LazyValue_Set_StrPtr { h: p.h + 64 })
     (compiler.LazyValue_KnownSymlinksPtr { h: result.h + 68 }).tryReuse(compiler.LazyValue_KnownSymlinksPtr { h: p.h + 68 })
     (compiler.LazyValue_PackageNamesInfoPtr { h: result.h + 72 }).tryReuse(compiler.LazyValue_PackageNamesInfoPtr { h: p.h + 72 })
@@ -1629,19 +1660,19 @@ pub fn ProgramPtr.ReuseProgram(p: compiler.ProgramPtr, changedFilePath: rt.Str, 
     result.set_files(go.slices.Clone_Slice_SourceFilePtr_SourceFilePtr(result.files()))
     result.files().set(index, newFile.get())
     result.set_filesByPath(rt.native.map_clone<rt.Map<rt.Str, ast.SourceFilePtr>, rt.Str, ast.SourceFilePtr>(result.filesByPath()))
-    let t7_ = newFile.get().PathKey()
-    result.filesByPath().set(t7_, newFile.get())
+    let t6_ = newFile.get().PathKey()
+    result.filesByPath().set(t6_, newFile.get())
     if oldSupplementalFiles.len() != 0 {
         {
-            let t8_ = oldSupplementalFiles
+            let t7_ = oldSupplementalFiles
             let i: i64 = 0
-            while i < t8_.len() {
-                let oldSupplemental = t8_.at(i)
+            while i < t7_.len() {
+                let oldSupplemental = t7_.at(i)
                 let newSupplemental = newSupplementalFiles.at(i)
                 let supplementalIndex = core.FindIndex_SourceFilePtr(result.files(), rt.Func { id: 6, env: oldSupplemental.h })
                 result.files().set(supplementalIndex, newSupplemental)
-                let t9_ = newSupplemental.PathKey()
-                result.filesByPath().set(t9_, newSupplemental)
+                let t8_ = newSupplemental.PathKey()
+                result.filesByPath().set(t8_, newSupplemental)
                 i += 1
             }
         }
@@ -1684,7 +1715,9 @@ pub fn ProgramPtr.GetContentMapper(p: compiler.ProgramPtr, file: ast.SourceFileP
 // Go: program.go:491
 @overflow(wrap)
 pub fn ProgramPtr.canReplaceFileInProgram(p: compiler.ProgramPtr, file1: ast.SourceFilePtr, file2: ast.SourceFilePtr) -> bool needs { rt.Go } {
-    return !file2.is_nil() && ast.SourceFileParseOptions.same(file1.ParseOptions(), file2.ParseOptions()) && rt.Str.eq(file1.VirtualFileName(), file2.VirtualFileName()) && file1.ScriptKind() == file2.ScriptKind() && ast.IsExternalOrCommonJSModule(file1) == ast.IsExternalOrCommonJSModule(file2) && file1.UsesUriStyleNodeCoreModules() == file2.UsesUriStyleNodeCoreModules() && go.slices.EqualFunc_Slice_NodePtr_Slice_NodePtr_NodePtr_NodePtr(file1.Imports(), file2.Imports(), rt.Func { id: 3, env: { let new_env_ = rt.alloc(12); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file1); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, file2); new_env_ } }) && go.slices.EqualFunc_Slice_NodePtr_Slice_NodePtr_NodePtr_NodePtr(file1.ModuleAugmentations(), file2.ModuleAugmentations(), rt.Func { id: 2 }) && go.slices.Equal_Slice_Str_Str(file1.AmbientModuleNames(), file2.AmbientModuleNames()) && go.slices.EqualFunc_Slice_FileReferencePtr_Slice_FileReferencePtr_FileRef_56e15fab(file1.ReferencedFiles(), file2.ReferencedFiles(), rt.Func { id: 1 }) && go.slices.EqualFunc_Slice_FileReferencePtr_Slice_FileReferencePtr_FileRef_56e15fab(file1.TypeReferenceDirectives(), file2.TypeReferenceDirectives(), rt.Func { id: 1 }) && go.slices.EqualFunc_Slice_FileReferencePtr_Slice_FileReferencePtr_FileRef_56e15fab(file1.LibReferenceDirectives(), file2.LibReferenceDirectives(), rt.Func { id: 1 }) && compiler.equalCheckJSDirectives(file1.CheckJsDirective(), file2.CheckJsDirective())
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    return !file2.is_nil() && ast.SourceFileParseOptions.same(file1.ParseOptions(), file2.ParseOptions()) && rt.Str.eq(file1.VirtualFileName(), file2.VirtualFileName()) && file1.ScriptKind() == file2.ScriptKind() && ast.IsExternalOrCommonJSModule(file1) == ast.IsExternalOrCommonJSModule(file2) && file1.UsesUriStyleNodeCoreModules() == file2.UsesUriStyleNodeCoreModules() && go.slices.EqualFunc_Slice_NodePtr_Slice_NodePtr_NodePtr_NodePtr(file1.Imports(), file2.Imports(), rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file1); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, file2); new_env_ } }) && go.slices.EqualFunc_Slice_NodePtr_Slice_NodePtr_NodePtr_NodePtr(file1.ModuleAugmentations(), file2.ModuleAugmentations(), rt.Func { id: 2 }) && go.slices.Equal_Slice_Str_Str(file1.AmbientModuleNames(), file2.AmbientModuleNames()) && go.slices.EqualFunc_Slice_FileReferencePtr_Slice_FileReferencePtr_FileRef_56e15fab(file1.ReferencedFiles(), file2.ReferencedFiles(), rt.Func { id: 1 }) && go.slices.EqualFunc_Slice_FileReferencePtr_Slice_FileReferencePtr_FileRef_56e15fab(file1.TypeReferenceDirectives(), file2.TypeReferenceDirectives(), rt.Func { id: 1 }) && go.slices.EqualFunc_Slice_FileReferencePtr_Slice_FileReferencePtr_FileRef_56e15fab(file1.LibReferenceDirectives(), file2.LibReferenceDirectives(), rt.Func { id: 1 }) && compiler.equalCheckJSDirectives(file1.CheckJsDirective(), file2.CheckJsDirective())
 }
 
 // Go: line 498
@@ -1750,22 +1783,24 @@ pub fn LazyValue_PackageNamesInfoPtr.tryReuse(l: compiler.LazyValue_PackageNames
 // parented to the old versions of those files.
 @overflow(wrap)
 pub fn ProgramPtr.replaceSyntheticImports(p: compiler.ProgramPtr, newFile: ast.SourceFilePtr, newSupplementalFiles: rt.Slice<ast.SourceFilePtr>) needs { rt.Go } {
-    let factory = ast.NodeFactoryPtr.new_(ast.NodeFactory {})
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
+    let factory = { let t1_ = ast.NodeFactoryPtr { h: frame_.at }; t1_.set_(ast.NodeFactory {}); t1_ }
     let clonedImportHelpers = false
     let clonedJSXRuntime = false
     {
-        let t1_ = core.Concatenate_SourceFilePtr(rt.slice_of<ast.SourceFilePtr>([newFile]), newSupplementalFiles)
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let file = t1_.at(t2_)
+        let t2_ = core.Concatenate_SourceFilePtr(rt.slice_at<ast.SourceFilePtr>(frame_.at + 5, [newFile]), newSupplementalFiles)
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let file = t2_.at(t3_)
             let path = file.PathKey()
             if !p.importHelpersImportSpecifiers().get(path).is_nil() {
                 if !clonedImportHelpers {
                     p.set_importHelpersImportSpecifiers(rt.native.map_clone<rt.Map<rt.Str, ast.NodePtr>, rt.Str, ast.NodePtr>(p.importHelpersImportSpecifiers()))
                     clonedImportHelpers = true
                 }
-                let t3_ = compiler.newSyntheticImport(factory, lit.s_tslib, file)
-                p.importHelpersImportSpecifiers().set(path, t3_)
+                let t4_ = compiler.newSyntheticImport(factory, lit.s_tslib, file)
+                p.importHelpersImportSpecifiers().set(path, t4_)
             }
             {
                 let jsxImport = p.jsxRuntimeImportSpecifiers().get(path)
@@ -1774,11 +1809,11 @@ pub fn ProgramPtr.replaceSyntheticImports(p: compiler.ProgramPtr, newFile: ast.S
                         p.set_jsxRuntimeImportSpecifiers(rt.native.map_clone<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>, rt.Str, compiler.JsxRuntimeImportSpecifierPtr>(p.jsxRuntimeImportSpecifiers()))
                         clonedJSXRuntime = true
                     }
-                    let t4_ = compiler.newSyntheticImport(factory, jsxImport.moduleReference(), file)
-                    p.jsxRuntimeImportSpecifiers().set(path, compiler.JsxRuntimeImportSpecifierPtr.new_(compiler.JsxRuntimeImportSpecifier { moduleReference: jsxImport.moduleReference(), specifier: t4_ }))
+                    let t5_ = compiler.newSyntheticImport(factory, jsxImport.moduleReference(), file)
+                    p.jsxRuntimeImportSpecifiers().set(path, compiler.JsxRuntimeImportSpecifierPtr.new_(compiler.JsxRuntimeImportSpecifier { moduleReference: jsxImport.moduleReference(), specifier: t5_ }))
                 }
             }
-            t2_ += 1
+            t3_ += 1
         }
     }
 }
@@ -2013,6 +2048,8 @@ pub fn ProgramPtr.GetSymlinkCache(p: compiler.ProgramPtr) -> symlinks.KnownSymli
 // Go: line 2628
 @overflow(wrap)
 pub fn ProgramPtr_GetSymlinkCache_f1(env: u32) -> symlinks.KnownSymlinksPtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let p = compiler.ProgramPtr { h: env }
     let resolver = p.newResolver()
     let knownSymlinks = symlinks.NewKnownSymlinks(p.CaseSensitivity())
@@ -2021,46 +2058,46 @@ pub fn ProgramPtr_GetSymlinkCache_f1(env: u32) -> symlinks.KnownSymlinksPtr need
         knownSymlinks.SetSymlinksFromResolutions(rt.Func { id: 1, env: p.h }, rt.Func { id: 1, env: p.h })
     }
     // Check other dependencies for symlinks
-    let seenPackageJsons = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
+    let seenPackageJsons = { let t1_ = collections.Set_PathKeyPtr { h: frame_.at }; t1_.set_(collections.Set_PathKey {}); t1_ }
     {
-        let t1_ = p.sourceFileMetaDatas()
-        let t2_ = t1_.first()
-        while t2_ >= 0 {
-            let filePath = t1_.key_at(t2_)
-            let meta = t1_.value_at(t2_)
-            if (rt.Str.eq(meta.PackageJsonDirectory, rt.Str { v: 0 }) || (!p.SourceFileMayBeEmitted(p.GetSourceFileByPath(filePath), false)) || { let t3_ = tspath.RootedDirectoryPath_AsPath(meta.PackageJsonDirectory); let t4_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t3_); (!seenPackageJsons.AddIfAbsent(t4_)) }) {
-                t2_ = t1_.next(t2_)
+        let t2_ = p.sourceFileMetaDatas()
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let filePath = t2_.key_at(t3_)
+            let meta = t2_.value_at(t3_)
+            if (rt.Str.eq(meta.PackageJsonDirectory, rt.Str { v: 0 }) || (!p.SourceFileMayBeEmitted(p.GetSourceFileByPath(filePath), false)) || { let t4_ = tspath.RootedDirectoryPath_AsPath(meta.PackageJsonDirectory); let t5_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t4_); (!seenPackageJsons.AddIfAbsent(t5_)) }) {
+                t3_ = t2_.next(t3_)
                 continue
             }
             let packageJsonName = tspath.RootedDirectoryPath_ResolveFile(meta.PackageJsonDirectory, lit.s_package_json)
             let info = p.GetPackageJsonInfo(packageJsonName)
             if info.GetContents().is_nil() {
-                t2_ = t1_.next(t2_)
+                t3_ = t2_.next(t3_)
                 continue
             }
             {
-                let t5_ = (packagejson.DependencyFieldsPtr { h: info.GetContents().h + 32 }).GetRuntimeDependencyNames().Keys()
-                let t6_ = t5_.first()
-                while t6_ >= 0 {
-                    let dep = t5_.key_at(t6_)
+                let t6_ = (packagejson.DependencyFieldsPtr { h: info.GetContents().h + 32 }).GetRuntimeDependencyNames().Keys()
+                let t7_ = t6_.first()
+                while t7_ >= 0 {
+                    let dep = t6_.key_at(t7_)
                     // Skip work in common case: we already saved a symlink for this package directory
                     // in the node_modules adjacent to this package.json
-                    let t7_ = tspath.CombinePaths(lit.s_node_modules, rt.slice_of<rt.Str>([dep]))
-                    let t8_ = tspath.RootedDirectoryPath_ResolveDirectory(meta.PackageJsonDirectory, t7_)
-                    let t9_ = tspath.RootedDirectoryPath_AsPath(t8_)
-                    let possibleDirectoryPath = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t9_)
+                    let t8_ = tspath.CombinePaths(lit.s_node_modules, rt.slice_at<rt.Str>(frame_.at + 1, [dep]))
+                    let t9_ = tspath.RootedDirectoryPath_ResolveDirectory(meta.PackageJsonDirectory, t8_)
+                    let t10_ = tspath.RootedDirectoryPath_AsPath(t9_)
+                    let possibleDirectoryPath = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t10_)
                     if knownSymlinks.HasDirectory(possibleDirectoryPath) {
-                        t6_ = t5_.next(t6_)
+                        t7_ = t6_.next(t7_)
                         continue
                     }
                     if !go.strings.HasPrefix(dep, lit.s__types) {
-                        let t10_ = module.GetTypesPackageName(dep)
-                        let t11_ = tspath.CombinePaths(lit.s_node_modules, rt.slice_of<rt.Str>([t10_]))
-                        let t12_ = tspath.RootedDirectoryPath_ResolveDirectory(meta.PackageJsonDirectory, t11_)
-                        let t13_ = tspath.RootedDirectoryPath_AsPath(t12_)
-                        let possibleTypesDirectoryPath = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t13_)
+                        let t11_ = module.GetTypesPackageName(dep)
+                        let t12_ = tspath.CombinePaths(lit.s_node_modules, rt.slice_at<rt.Str>(frame_.at + 2, [t11_]))
+                        let t13_ = tspath.RootedDirectoryPath_ResolveDirectory(meta.PackageJsonDirectory, t12_)
+                        let t14_ = tspath.RootedDirectoryPath_AsPath(t13_)
+                        let possibleTypesDirectoryPath = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t14_)
                         if knownSymlinks.HasDirectory(possibleTypesDirectoryPath) {
-                            t6_ = t5_.next(t6_)
+                            t7_ = t6_.next(t7_)
                             continue
                         }
                     }
@@ -2070,10 +2107,10 @@ pub fn ProgramPtr_GetSymlinkCache_f1(env: u32) -> symlinks.KnownSymlinksPtr need
                             knownSymlinks.ProcessResolution(tspath.RootedDirectoryPath_ResolveFile(tspath.RootedDirectoryPathFromPath(packageResolution.OriginalPath()), lit.s_package_json), tspath.RootedDirectoryPath_ResolveFile(tspath.RootedDirectoryPathFromPath(packageResolution.ResolvedFileName()), lit.s_package_json))
                         }
                     }
-                    t6_ = t5_.next(t6_)
+                    t7_ = t6_.next(t7_)
                 }
             }
-            t2_ = t1_.next(t2_)
+            t3_ = t2_.next(t3_)
         }
     }
     return knownSymlinks
@@ -2238,8 +2275,8 @@ pub fn ProgramPtr_Emit_f3(env: u32, emitter: compiler.EmitterPtr) needs { rt.Go 
     if !gen.m_Err(ctx).is_nil() {
         return
     }
-    emitter.set_host(rt.Iface { t: 339, d: host.h.to_u64() })
-    emitter.set_paths(outputpaths.GetOutputPathsFor(sourceFile, host.Options(), rt.Iface { t: 339, d: host.h.to_u64() }, outputpaths.ForceEmitPaths { Dts: forceDtsEmit, Js: forceJsEmit, DeclarationMap: options.ForceEmit && options.EmitOnly == compiler.EmitOnlyDts }))
+    emitter.set_host(rt.Iface { t: 342, d: host.h.to_u64() })
+    emitter.set_paths(outputpaths.GetOutputPathsFor(sourceFile, host.Options(), rt.Iface { t: 342, d: host.h.to_u64() }, outputpaths.ForceEmitPaths { Dts: forceDtsEmit, Js: forceJsEmit, DeclarationMap: options.ForceEmit && options.EmitOnly == compiler.EmitOnlyDts }))
     emitter.transform()
 }
 
@@ -2264,34 +2301,10 @@ pub fn ProgramPtr_Emit_f4(env: u32, emitter: compiler.EmitterPtr) needs { rt.Go 
 
 // Go: line 2184
 @overflow(wrap)
-pub fn ProgramPtr_Emit_f7(env: u32) needs { rt.Go } {
+pub fn ProgramPtr_Emit_f6(env: u32) needs { rt.Go } {
     let printFile = rt.load<rt.Func>(rt.addr(env))
     let emitter = rt.load<compiler.EmitterPtr>(rt.addr(env) + 8)
     gen.call_EmitterPtr(printFile, emitter)
-}
-
-// Go: line 2175
-@overflow(wrap)
-pub fn ProgramPtr_Emit_f6(env: u32, p0_: i64, p1_: i64) -> bool needs { rt.Go } {
-    let ctx = rt.load<rt.Iface>(rt.addr(env))
-    let t10_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 16)
-    let emitters = rt.load<rt.Ptr<rt.Slice<compiler.EmitterPtr>>>(rt.addr(env) + 20)
-    let transformFile = rt.load<rt.Func>(rt.addr(env) + 24)
-    let wg = rt.load<rt.Iface>(rt.addr(env) + 32)
-    let printFile = rt.load<rt.Func>(rt.addr(env) + 48)
-    let i = p1_
-    if !gen.m_Err(ctx).is_nil() {
-        t10_.set(1)
-        return false
-    }
-    let emitter = emitters.get().at(i)
-    gen.call_EmitterPtr(transformFile, emitter)
-    if !gen.m_Err(ctx).is_nil() {
-        t10_.set(1)
-        return false
-    }
-    gen.m_Queue(wg, rt.Func { id: 127, env: { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), printFile); rt.store<compiler.EmitterPtr>(rt.addr(new_env_) + 8, emitter); new_env_ } })
-    true
 }
 
 // Go: line 2174
@@ -2304,18 +2317,27 @@ pub fn ProgramPtr_Emit_f5(env: u32) needs { rt.Go } {
     let wg = rt.load<rt.Iface>(rt.addr(env) + 48)
     let printFile = rt.load<rt.Func>(rt.addr(env) + 64)
     {
-        let t9_ = go.slices.Backward_Slice_int_int(group)
-        let t10_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_31(t9_, rt.Func { id: 2, env: { let new_env_ = rt.alloc(56); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 16, t10_); rt.store<rt.Ptr<rt.Slice<compiler.EmitterPtr>>>(rt.addr(new_env_) + 20, emitters); rt.store<rt.Func>(rt.addr(new_env_) + 24, transformFile); rt.store<rt.Iface>(rt.addr(new_env_) + 32, wg); rt.store<rt.Func>(rt.addr(new_env_) + 48, printFile); new_env_ } })
-        if t10_.get() == 1 {
-            return
+        let t9_ = group
+        let t10_: i64 = t9_.len()
+        while t10_ > 0 {
+            t10_ -= 1
+            let i = t9_.at(t10_)
+            if !gen.m_Err(ctx).is_nil() {
+                return
+            }
+            let emitter = emitters.get().at(i)
+            gen.call_EmitterPtr(transformFile, emitter)
+            if !gen.m_Err(ctx).is_nil() {
+                return
+            }
+            gen.m_Queue(wg, rt.Func { id: 127, env: { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), printFile); rt.store<compiler.EmitterPtr>(rt.addr(new_env_) + 8, emitter); new_env_ } })
         }
     }
 }
 
 // Go: line 2195
 @overflow(wrap)
-pub fn ProgramPtr_Emit_f8(env: u32) needs { rt.Go } {
+pub fn ProgramPtr_Emit_f7(env: u32) needs { rt.Go } {
     let transformFile = rt.load<rt.Func>(rt.addr(env))
     let emitter = rt.load<compiler.EmitterPtr>(rt.addr(env) + 8)
     let printFile = rt.load<rt.Func>(rt.addr(env) + 12)
@@ -2325,7 +2347,7 @@ pub fn ProgramPtr_Emit_f8(env: u32) needs { rt.Go } {
 
 // Go: line 2209
 @overflow(wrap)
-pub fn ProgramPtr_Emit_f9(env: u32, e: compiler.EmitterPtr) -> compiler.EmitResultPtr needs { rt.Go } {
+pub fn ProgramPtr_Emit_f8(env: u32, e: compiler.EmitterPtr) -> compiler.EmitResultPtr needs { rt.Go } {
     return compiler.EmitResultPtr { h: e.h + 14 }
 }
 
@@ -2371,9 +2393,11 @@ pub fn ProgramPtr.Program(p: compiler.ProgramPtr) -> compiler.ProgramPtr needs {
 // Go: program.go:982
 @overflow(wrap)
 pub fn ProgramPtr.GetProgramDiagnostics(p: compiler.ProgramPtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let t1_ = (compiler.IncludeProcessorPtr { h: p.h + 11 }).getDiagnostics(p)
     let t2_ = t1_.GetGlobalDiagnostics()
-    return compiler.SortAndDeduplicateDiagnostics(go.slices.Concat_Slice_DiagnosticPtr_DiagnosticPtr(rt.slice_of<rt.Slice<ast.DiagnosticPtr>>([p.programDiagnostics(), p.contentMapperDiagnostics(), p.contentMapperOptionDiagnostics(), t2_])))
+    return compiler.SortAndDeduplicateDiagnostics(go.slices.Concat_Slice_DiagnosticPtr_DiagnosticPtr(rt.slice_at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, [p.programDiagnostics(), p.contentMapperDiagnostics(), p.contentMapperOptionDiagnostics(), t2_])))
 }
 
 // Go: program.go:1674
@@ -2548,7 +2572,7 @@ pub fn ProgramPtr.getDeclarationDiagnosticsForFile(p: compiler.ProgramPtr, ctx: 
     let (host, done) = compiler.newEmitHost(ctx, p, sourceFile)
     let t1_ = done
     defer { gen.call(t1_) }
-    let diagnostics_ = compiler.getDeclarationDiagnostics(rt.Iface { t: 339, d: host.h.to_u64() }, sourceFile)
+    let diagnostics_ = compiler.getDeclarationDiagnostics(rt.Iface { t: 342, d: host.h.to_u64() }, sourceFile)
     let (t2_, _) = (collections.SyncMap_SourceFilePtr_Slice_DiagnosticPtrPtr { h: p.h + 53 }).LoadOrStore(sourceFile, diagnostics_)
     diagnostics_ = t2_
     return diagnostics_
@@ -2622,6 +2646,8 @@ pub fn filterAndSortDiagnostics_f1(env: u32, diag: ast.DiagnosticPtr) -> bool ne
 // Go: program.go:880
 @overflow(wrap)
 pub fn ProgramPtr.getContentMapperModuleFormatDiagnostic(p: compiler.ProgramPtr, file: ast.SourceFilePtr) -> ast.DiagnosticPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     if file.IsContentMapperFailureStub() || file.IsContentMapperSupplemental() || ast.IsJsonSourceFile(file) {
         return ast.DiagnosticPtr {}
     }
@@ -2648,7 +2674,7 @@ pub fn ProgramPtr.getContentMapperModuleFormatDiagnostic(p: compiler.ProgramPtr,
     let t2_ = mapper.DiagnosticName()
     let t3_ = tspath.RootedFilePath_Extension(virtualFileName)
     let t4_ = tspath.RootedFilePath_BaseName(declarationPath)
-    return ast.NewDiagnostic(file, t1_, diagnostics.The_content_mapper_0_returned_virtual_extension_1_whose_module_format_does_not_match_declaration_output_2.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: t3_.v }, rt.Iface { t: 9, k: 1, d: t4_.v }]))
+    return ast.NewDiagnostic(file, t1_, diagnostics.The_content_mapper_0_returned_virtual_extension_1_whose_module_format_does_not_match_declaration_output_2.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: t3_.v }, rt.Iface { t: 9, k: 1, d: t4_.v }]))
 }
 
 // Go: program.go:922
@@ -2660,14 +2686,16 @@ pub fn ProgramPtr.getContentMapperModuleFormatDiagnostic(p: compiler.ProgramPtr,
 // but doesn't run on unchecked JS files (no checkJs/ts-check).
 @overflow(wrap)
 pub fn getAdditionalJSSyntacticDiagnostics(file: ast.SourceFilePtr, options: core.CompilerOptionsPtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     if core.Tristate_IsTrue(options.ExperimentalDecorators()) {
         return rt.Slice<ast.DiagnosticPtr> {}
     }
-    let diags = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let diags = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     // Parameter decorators are only valid with experimentalDecorators. Without it,
     // the checker would report this, but the checker doesn't run on unchecked JS files.
-    let walk = rt.Ptr.new<rt.Func>(rt.Func {})
-    walk.set(rt.Func { id: 217, env: { let new_env_ = rt.alloc(12); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_), diags); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, walk); new_env_ } })
+    let walk = rt.Ptr.at<rt.Func>(frame_.at + 2, rt.Func {})
+    walk.set(rt.Func { id: 217, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_), diags); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, walk); new_env_ } })
     let _ = (ast.NodePtr { h: file.h + 0 }).AsNode().ForEachChild(walk.get())
     return diags.get()
 }
@@ -2923,13 +2951,15 @@ pub fn ProgramPtr_getBindAndCheckDiagnosticsWithChecker_f1(env: u32, d: ast.Diag
 // Go: program.go:1750
 @overflow(wrap)
 pub fn applyContentMapperDiagnosticDirectives(sourceFile: ast.SourceFilePtr, diags: rt.Slice<ast.DiagnosticPtr>) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let directives = sourceFile.DiagnosticDirectives()
     if directives.len() == 0 {
         return diags
     }
     let used = { let t1_ = directives.len(); rt.Slice.make<bool>(t1_, t1_) }
-    let markUsed = rt.Func { id: 9, env: { let new_env_ = rt.alloc(40); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), sourceFile); rt.store<rt.Slice<ast.MappedDiagnosticDirective>>(rt.addr(new_env_) + 8, directives); rt.store<rt.Slice<bool>>(rt.addr(new_env_) + 24, used); new_env_ } }
-    let filtered = core.Filter_DiagnosticPtr(diags, rt.Func { id: 10, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), markUsed); new_env_ } })
+    let markUsed = rt.Func { id: 9, env: { let new_env_ = frame_.at; rt.store<ast.SourceFilePtr>(rt.addr(new_env_), sourceFile); rt.store<rt.Slice<ast.MappedDiagnosticDirective>>(rt.addr(new_env_) + 8, directives); rt.store<rt.Slice<bool>>(rt.addr(new_env_) + 24, used); new_env_ } }
+    let filtered = core.Filter_DiagnosticPtr(diags, rt.Func { id: 10, env: { let new_env_ = frame_.at + 5; rt.store<rt.Func>(rt.addr(new_env_), markUsed); new_env_ } })
     {
         let t3_ = directives
         let i: i64 = 0
@@ -3015,7 +3045,9 @@ pub fn ProgramPtr.getSemanticDiagnosticsWithChecker(p: compiler.ProgramPtr, ctx:
 // Go: program.go:78
 @overflow(wrap)
 pub fn LazyValue_KnownSymlinksPtr.getValue(l: compiler.LazyValue_KnownSymlinksPtr, compute: rt.Func) -> symlinks.KnownSymlinksPtr needs { rt.Go } {
-    (go.sync.OncePtr { h: l.h + 1 }).Do(rt.Func { id: 158, env: { let new_env_ = rt.alloc(12); rt.store<compiler.LazyValue_KnownSymlinksPtr>(rt.addr(new_env_), l); rt.store<rt.Func>(rt.addr(new_env_) + 4, compute); new_env_ } })
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    (go.sync.OncePtr { h: l.h + 1 }).Do(rt.Func { id: 158, env: { let new_env_ = frame_.at; rt.store<compiler.LazyValue_KnownSymlinksPtr>(rt.addr(new_env_), l); rt.store<rt.Func>(rt.addr(new_env_) + 4, compute); new_env_ } })
     return l.value()
 }
 

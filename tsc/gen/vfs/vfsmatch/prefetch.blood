@@ -20,7 +20,7 @@ namespace vfs.vfsmatch
 // re-raised on the calling goroutine.
 @overflow(wrap)
 pub fn prefetchDirectories(host: rt.Iface, directoryMatcher: vfs.vfsmatch.GlobMatcherPtr, caseSensitivity: u8, basePaths: rt.Slice<rt.Str>, depth: i64, maxWorkers: i64) -> rt.Map<rt.Str, vfs.vfsmatch.PrefetchedDirectory> needs { rt.Go } {
-    let p = vfs.vfsmatch.DirectoryPrefetcherPtr.new_(vfs.vfsmatch.DirectoryPrefetcher { host: host, directoryMatcher: directoryMatcher, caseSensitivity: caseSensitivity, wg: core.NewWorkGroup(maxWorkers), scheduled: rt.Map.make<rt.Str, anon.S152>(basePaths.len()), results: rt.Map.make<rt.Str, vfs.vfsmatch.PrefetchedDirectory>(0) })
+    let p = vfs.vfsmatch.DirectoryPrefetcherPtr.new_(vfs.vfsmatch.DirectoryPrefetcher { host: host, directoryMatcher: directoryMatcher, caseSensitivity: caseSensitivity, wg: core.NewWorkGroup(maxWorkers), scheduled: rt.Map.make<rt.Str, anon.S158>(basePaths.len()), results: rt.Map.make<rt.Str, vfs.vfsmatch.PrefetchedDirectory>(0) })
     let items = rt.Slice.make<vfs.vfsmatch.PrefetchItem>(0, basePaths.len())
     {
         let t1_ = basePaths
@@ -30,7 +30,7 @@ pub fn prefetchDirectories(host: rt.Iface, directoryMatcher: vfs.vfsmatch.GlobMa
             {
                 let (_, ok) = p.scheduled().get2(basePath)
                 if !ok {
-                    p.scheduled().set(basePath, anon.S152 {})
+                    p.scheduled().set(basePath, anon.S158 {})
                     items = items.push(vfs.vfsmatch.PrefetchItem { path: basePath, depth: depth })
                 }
             }
@@ -96,7 +96,7 @@ pub fn DirectoryPrefetcherPtr.run(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item: 
             {
                 let (_, ok) = p.scheduled().get2(child.path)
                 if !ok {
-                    p.scheduled().set(child.path, anon.S152 {})
+                    p.scheduled().set(child.path, anon.S158 {})
                     unscheduled = unscheduled.push(child)
                 }
             }
@@ -144,11 +144,13 @@ pub fn DirectoryPrefetcherPtr.fetch(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item
 
 @overflow(wrap)
 pub fn DirectoryPrefetcherPtr_fetch_body(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item: vfs.vfsmatch.PrefetchItem, dir_res: vfs.vfsmatch.PrefetchedDirectoryPtr, children_res: rt.Ptr<rt.Slice<vfs.vfsmatch.PrefetchItem>>, panicked_res: rt.Ptr<bool>, panicValue_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
-    rt.catch_defer(rt.Func { id: 105, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<bool>>(rt.addr(new_env_), panicked_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, panicValue_res); new_env_ } })
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    rt.catch_defer(rt.Func { id: 105, env: { let new_env_ = frame_.at; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), panicked_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, panicValue_res); new_env_ } })
     let realPath = item.realPath
     if rt.Str.eq(realPath, rt.Str { v: 0 }) {
-        let t5_ = tspath.RootedDirectoryPath_AsPath(item.path)
-        realPath = tspath.RootedDirectoryPathFromPath(gen.m_Realpath(p.host(), t5_))
+        let t3_ = tspath.RootedDirectoryPath_AsPath(item.path)
+        realPath = tspath.RootedDirectoryPathFromPath(gen.m_Realpath(p.host(), t3_))
     }
     let entries = gen.m_GetAccessibleEntries(p.host(), item.path)
     dir_res.set_(vfs.vfsmatch.PrefetchedDirectory { realPath: realPath, entries: entries })
@@ -156,25 +158,25 @@ pub fn DirectoryPrefetcherPtr_fetch_body(p: vfs.vfsmatch.DirectoryPrefetcherPtr,
     if depth != 9223372036854775807 {
         depth -= 1
         if depth == 0 {
-            let t6_ = dir_res.get_()
-            let t7_ = rt.Slice<vfs.vfsmatch.PrefetchItem> {}
-            let t8_ = false
-            let t9_ = rt.Iface {}
-            dir_res.set_(t6_)
-            children_res.set(t7_)
-            panicked_res.set(t8_)
-            panicValue_res.set(t9_)
+            let t4_ = dir_res.get_()
+            let t5_ = rt.Slice<vfs.vfsmatch.PrefetchItem> {}
+            let t6_ = false
+            let t7_ = rt.Iface {}
+            dir_res.set_(t4_)
+            children_res.set(t5_)
+            panicked_res.set(t6_)
+            panicValue_res.set(t7_)
             return
         }
     }
     let absPrefix = tspath.EnsureTrailingDirectorySeparator(tspath.RootedDirectoryPath_AsString(item.path))
     {
-        let t10_ = entries.Directories
-        let t11_: i64 = 0
-        while t11_ < t10_.len() {
-            let name = t10_.at(t11_)
+        let t8_ = entries.Directories
+        let t9_: i64 = 0
+        while t9_ < t8_.len() {
+            let name = t8_.at(t9_)
             if !p.directoryMatcher().matchesDirectoryParts(absPrefix, name) {
-                t11_ += 1
+                t9_ += 1
                 continue
             }
             let childPath = tspath.RootedDirectoryPath_ResolveDirectory(item.path, name)
@@ -183,35 +185,35 @@ pub fn DirectoryPrefetcherPtr_fetch_body(p: vfs.vfsmatch.DirectoryPrefetcherPtr,
                 {
                     let (_, isSymlink) = entries.Symlinks.get2(name)
                     if isSymlink {
-                        t11_ += 1
+                        t9_ += 1
                         continue
                     }
                 }
             } else {
                 // The host does not report symlinks; resolve the child to find out.
-                let t12_ = tspath.RootedDirectoryPath_AsPath(childPath)
-                let resolved = tspath.RootedDirectoryPathFromPath(gen.m_Realpath(p.host(), t12_))
-                let t13_ = tspath.RootedDirectoryPath_AsPath(resolved)
-                let t14_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t13_)
-                let t15_ = tspath.RootedDirectoryPath_AsPath(childRealPath)
-                if !rt.Str.eq(t14_, tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t15_)) {
-                    t11_ += 1
+                let t10_ = tspath.RootedDirectoryPath_AsPath(childPath)
+                let resolved = tspath.RootedDirectoryPathFromPath(gen.m_Realpath(p.host(), t10_))
+                let t11_ = tspath.RootedDirectoryPath_AsPath(resolved)
+                let t12_ = tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t11_)
+                let t13_ = tspath.RootedDirectoryPath_AsPath(childRealPath)
+                if !rt.Str.eq(t12_, tspath.CaseSensitivity_PathKey(p.caseSensitivity(), t13_)) {
+                    t9_ += 1
                     continue
                 }
                 childRealPath = resolved
             }
             children_res.set(children_res.get().push(vfs.vfsmatch.PrefetchItem { path: childPath, realPath: childRealPath, depth: depth }))
-            t11_ += 1
+            t9_ += 1
         }
     }
-    let t16_ = dir_res.get_()
-    let t17_ = children_res.get()
-    let t18_ = false
-    let t19_ = rt.Iface {}
-    dir_res.set_(t16_)
-    children_res.set(t17_)
-    panicked_res.set(t18_)
-    panicValue_res.set(t19_)
+    let t14_ = dir_res.get_()
+    let t15_ = children_res.get()
+    let t16_ = false
+    let t17_ = rt.Iface {}
+    dir_res.set_(t14_)
+    children_res.set(t15_)
+    panicked_res.set(t16_)
+    panicValue_res.set(t17_)
     return
 }
 
@@ -223,12 +225,10 @@ pub fn DirectoryPrefetcherPtr_fetch_f1(env: u32) needs { rt.Go } {
     {
         let r = gen.recovered()
         if !r.is_nil() {
-            let t1_ = panicked_res
-            let t2_ = panicValue_res
-            let t3_ = true
-            let t4_ = r
-            t1_.set(t3_)
-            t2_.set(t4_)
+            let t1_ = true
+            let t2_ = r
+            panicked_res.set(t1_)
+            panicValue_res.set(t2_)
         }
     }
 }

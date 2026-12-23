@@ -9,6 +9,8 @@ namespace go.math.big
 // the result is (+Inf, [Above]) or (-Inf, [Below]), depending on the sign of x.
 @overflow(wrap)
 pub fn FloatPtr.Float64(x: go.math.big.FloatPtr) -> (f64, i8) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if false {
         x.validate()
     }
@@ -63,7 +65,7 @@ pub fn FloatPtr.Float64(x: go.math.big.FloatPtr) -> (f64, i8) needs { rt.Go } {
             }
             // p > 0
             // round
-            let r = go.math.big.FloatPtr.new_(go.math.big.Float {})
+            let r = { let t1_ = go.math.big.FloatPtr { h: frame_.at }; t1_.set_(go.math.big.Float {}); t1_ }
             r.set_prec(p.to_u32())
             let _ = r.Set(x)
             e = r.exp() - 1
@@ -340,6 +342,8 @@ pub fn FloatPtr.validate(x: go.math.big.FloatPtr) needs { rt.Go } {
 // Go: float.go:374
 @overflow(wrap)
 pub fn FloatPtr.validate0(x: go.math.big.FloatPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if x.form() != go.math.big.finite {
         return rt.Str { v: 0 }
     }
@@ -349,7 +353,7 @@ pub fn FloatPtr.validate0(x: go.math.big.FloatPtr) -> rt.Str needs { rt.Go } {
     }
     if (x.mant().at(m - 1) & 9223372036854775808) == 0 {
         let t1_ = x.Text(112, 0)
-        return go.fmt.Sprintf(lit.s_msb_not_set_in_last_word___x_of__s, rt.slice_of<rt.Iface>([rt.Iface { t: 107, d: x.mant().at(m - 1) }, rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        return go.fmt.Sprintf(lit.s_msb_not_set_in_last_word___x_of__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 107, d: x.mant().at(m - 1) }, rt.Iface { t: 9, k: 1, d: t1_.v }]))
     }
     if x.prec() == 0 {
         return lit.s_zero_precision_finite_number
@@ -516,7 +520,7 @@ pub fn FloatPtr.Quo(z: go.math.big.FloatPtr, x: go.math.big.FloatPtr, y: go.math
         // value of z is undefined but make sure it's valid
         z.set_form(go.math.big.zero)
         z.set_neg(false)
-        gen.panic_value(rt.Iface { t: 377, k: 3, d: rt.Ptr.new<go.math.big.ErrNaN>(go.math.big.ErrNaN { msg: lit.s_division_of_zero_by_zero_or_infinity_by_ }).h.to_u64() })
+        gen.panic_value(rt.Iface { t: 380, k: 3, d: rt.Ptr.new<go.math.big.ErrNaN>(go.math.big.ErrNaN { msg: lit.s_division_of_zero_by_zero_or_infinity_by_ }).h.to_u64() })
     }
     if x.form() == go.math.big.zero || y.form() == go.math.big.inf {
         // ±0 / y
@@ -557,7 +561,7 @@ pub fn FloatPtr.Mul(z: go.math.big.FloatPtr, x: go.math.big.FloatPtr, y: go.math
         // value of z is undefined but make sure it's valid
         z.set_form(go.math.big.zero)
         z.set_neg(false)
-        gen.panic_value(rt.Iface { t: 377, k: 3, d: rt.Ptr.new<go.math.big.ErrNaN>(go.math.big.ErrNaN { msg: lit.s_multiplication_of_zero_with_infinity }).h.to_u64() })
+        gen.panic_value(rt.Iface { t: 380, k: 3, d: rt.Ptr.new<go.math.big.ErrNaN>(go.math.big.ErrNaN { msg: lit.s_multiplication_of_zero_with_infinity }).h.to_u64() })
     }
     if x.form() == go.math.big.inf || y.form() == go.math.big.inf {
         // ±Inf * y

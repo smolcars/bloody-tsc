@@ -22,6 +22,8 @@ pub fn MessagePtr.Key(m: diagnostics.MessagePtr) -> rt.Str needs { rt.Go } {
 // Go: diagnostics.go:148
 @overflow(wrap)
 pub fn StringifyArgs(args: rt.Slice<rt.Iface>) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if args.len() == 0 {
         return rt.Slice<rt.Str> {}
     }
@@ -36,7 +38,7 @@ pub fn StringifyArgs(args: rt.Slice<rt.Iface>) -> rt.Slice<rt.Str> needs { rt.Go
                 if ok {
                     result.set(i, s)
                 } else {
-                    result.set(i, go.fmt.Sprintf(lit.s__v_2, rt.slice_of<rt.Iface>([arg])))
+                    result.set(i, go.fmt.Sprintf(lit.s__v_2, rt.slice_at<rt.Iface>(frame_.at, [arg])))
                 }
             }
             i += 1
@@ -129,7 +131,9 @@ pub fn getLocalizedMessages(loc: go.golang_org.x.text.language.Tag) -> rt.Map<rt
 // Go: diagnostics.go:129
 @overflow(wrap)
 pub fn Format(text: rt.Str, args: rt.Slice<rt.Str>) -> rt.Str needs { rt.Go } {
-    let args = rt.Ptr.new<rt.Slice<rt.Str>>(args)
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let args = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, args)
     if args.get().len() == 0 {
         return text
     }

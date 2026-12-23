@@ -552,6 +552,8 @@ pub fn CommonJSModuleTransformerPtr.visitExpressionIdentifier(tx: transformers.m
 // Gets the exported names of an identifier, if it is exported.
 @overflow(wrap)
 pub fn CommonJSModuleTransformerPtr.getExports(tx: transformers.moduletransforms.CommonJSModuleTransformerPtr, name: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     if !transformers.IsGeneratedIdentifier((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext(), name) {
         let t1_ = (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext()
         let t2_ = t1_.MostOriginal(name)
@@ -561,47 +563,47 @@ pub fn CommonJSModuleTransformerPtr.getExports(tx: transformers.moduletransforms
         }
         // An exported namespace or enum may merge with an ambient declaration, which won't show up in .js emit, so
         // we analyze all value exports of a symbol.
-        let bindingsSet = collections.Set_NodePtrPtr.new_(collections.Set_NodePtr {})
+        let bindingsSet = { let t3_ = collections.Set_NodePtrPtr { h: frame_.at }; t3_.set_(collections.Set_NodePtr {}); t3_ }
         let bindings: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-        let t3_ = (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext()
-        let t4_ = t3_.MostOriginal(name)
-        let declarations = gen.m_GetReferencedValueDeclarations(tx.resolver(), t4_)
+        let t4_ = (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext()
+        let t5_ = t4_.MostOriginal(name)
+        let declarations = gen.m_GetReferencedValueDeclarations(tx.resolver(), t5_)
         if !declarations.is_nil() {
             {
-                let t5_ = declarations
-                let t6_: i64 = 0
-                while t6_ < t5_.len() {
-                    let declaration = t5_.at(t6_)
+                let t6_ = declarations
+                let t7_: i64 = 0
+                while t7_ < t6_.len() {
+                    let declaration = t6_.at(t7_)
                     let exportedBindings = (collections.MultiMap_NodePtr_NodePtrPtr { h: tx.currentModuleInfo().h + 3 }).Get(declaration)
                     {
-                        let t7_ = exportedBindings
-                        let t8_: i64 = 0
-                        while t8_ < t7_.len() {
-                            let binding = t7_.at(t8_)
+                        let t8_ = exportedBindings
+                        let t9_: i64 = 0
+                        while t9_ < t8_.len() {
+                            let binding = t8_.at(t9_)
                             if !bindingsSet.Has(binding) {
                                 bindingsSet.Add(binding)
                                 bindings = bindings.push(binding)
                             }
-                            t8_ += 1
+                            t9_ += 1
                         }
                     }
-                    t6_ += 1
+                    t7_ += 1
                 }
             }
             return bindings
         }
     } else if transformers.moduletransforms.isFileLevelReservedGeneratedIdentifier((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext(), name) {
-        let t9_ = name.Text()
-        let exportSpecifiers = (collections.MultiMap_Str_ExportSpecifierPtrPtr { h: tx.currentModuleInfo().h + 2 }).Get(t9_)
+        let t10_ = name.Text()
+        let exportSpecifiers = (collections.MultiMap_Str_ExportSpecifierPtrPtr { h: tx.currentModuleInfo().h + 2 }).Get(t10_)
         if !exportSpecifiers.is_nil() {
             let exportedNames: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
             {
-                let t10_ = exportSpecifiers
-                let t11_: i64 = 0
-                while t11_ < t10_.len() {
-                    let exportSpecifier = t10_.at(t11_)
+                let t11_ = exportSpecifiers
+                let t12_: i64 = 0
+                while t12_ < t11_.len() {
+                    let exportSpecifier = t11_.at(t12_)
                     exportedNames = exportedNames.push(exportSpecifier.Name())
-                    t11_ += 1
+                    t12_ += 1
                 }
             }
             return exportedNames
@@ -1025,7 +1027,7 @@ pub fn CommonJSModuleTransformerPtr.transformCommonJSModule(tx: transformers.mod
         let t9_ = (collections.OrderedSet_NodePtrPtr { h: tx.currentModuleInfo().h + 6 }).Values()
         let t10_ = rt.Ptr.new<i64>(0)
         let t11_ = rt.Ptr.new<ast.NodePtr>(ast.NodePtr {})
-        gen.call_Func_14(t9_, rt.Func { id: 221, env: { let new_env_ = rt.alloc(8); rt.store<transformers.moduletransforms.CommonJSModuleTransformerPtr>(rt.addr(new_env_), tx); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 4, statements); new_env_ } })
+        gen.call_Func_11(t9_, rt.Func { id: 221, env: { let new_env_ = rt.alloc(8); rt.store<transformers.moduletransforms.CommonJSModuleTransformerPtr>(rt.addr(new_env_), tx); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 4, statements); new_env_ } })
     }
     {
         let t13_ = statements.get().from(exportedFunctionsStart)
@@ -1115,11 +1117,13 @@ pub fn CommonJSModuleTransformerPtr.createUnderscoreUnderscoreESModule(tx: trans
 //   - The `decl` parameter is the declaration whose exports are to be recorded.
 @overflow(wrap)
 pub fn CommonJSModuleTransformerPtr.appendExportsOfClassOrFunctionDeclaration(tx: transformers.moduletransforms.CommonJSModuleTransformerPtr, statements: rt.Slice<ast.NodePtr>, decl: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let statements = statements
     if !tx.currentModuleInfo().exportEquals().is_nil() {
         return statements
     }
-    let seen = collections.Set_StrPtr.new_(collections.Set_Str {})
+    let seen = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     if ast.HasSyntacticModifier(decl, ast.ModifierFlagsExport) {
         let exportName: ast.NodePtr = ast.NodePtr {}
         if ast.HasSyntacticModifier(decl, ast.ModifierFlagsDefault) {
@@ -1196,31 +1200,33 @@ pub fn CommonJSModuleTransformerPtr.appendExportStatement(tx: transformers.modul
 //   - The `decl` parameter is the declaration to export.
 @overflow(wrap)
 pub fn CommonJSModuleTransformerPtr.appendExportsOfDeclaration(tx: transformers.moduletransforms.CommonJSModuleTransformerPtr, statements: rt.Slice<ast.NodePtr>, decl: ast.NodePtr, seen: collections.Set_StrPtr, liveBinding: bool) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let statements = statements
     let seen = seen
     if !tx.currentModuleInfo().exportEquals().is_nil() {
         return statements
     }
     if seen.is_nil() {
-        seen = collections.Set_StrPtr.new_(collections.Set_Str {})
+        seen = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     }
     {
         let name = decl.Name()
         if (collections.MultiMap_Str_ExportSpecifierPtrPtr { h: tx.currentModuleInfo().h + 2 }).Len() > 0 && !name.is_nil() && ast.IsIdentifier(name) {
             name = (transformers.TransformerPtr { h: tx.h + 0 }).Factory().GetDeclarationName(decl)
-            let t1_ = name.Text()
-            let exportSpecifiers = (collections.MultiMap_Str_ExportSpecifierPtrPtr { h: tx.currentModuleInfo().h + 2 }).Get(t1_)
+            let t2_ = name.Text()
+            let exportSpecifiers = (collections.MultiMap_Str_ExportSpecifierPtrPtr { h: tx.currentModuleInfo().h + 2 }).Get(t2_)
             if exportSpecifiers.len() > 0 {
                 let exportValue = tx.visitExpressionIdentifier(name)
                 {
-                    let t2_ = exportSpecifiers
-                    let t3_: i64 = 0
-                    while t3_ < t2_.len() {
-                        let exportSpecifier = t2_.at(t3_)
+                    let t3_ = exportSpecifiers
+                    let t4_: i64 = 0
+                    while t4_ < t3_.len() {
+                        let exportSpecifier = t3_.at(t4_)
                         statements = tx.appendExportStatement(statements, seen, exportSpecifier.Name(), exportValue, core.TextRangePtr { h: exportSpecifier.Name().h + 1 }, false, liveBinding)
                         // location
                         // allowComments
-                        t3_ += 1
+                        t4_ += 1
                     }
                 }
             }
@@ -1489,16 +1495,18 @@ pub fn CommonJSModuleTransformerPtr.visitTopLevelNestedNoStack(tx: transformers.
 // Go: commonjsmodule.go:980
 @overflow(wrap)
 pub fn CommonJSModuleTransformerPtr.visitTopLevelVariableStatement(tx: transformers.moduletransforms.CommonJSModuleTransformerPtr, node: ast.VariableStatementPtr) -> ast.NodePtr needs { rt.Go } {
-    let statements = rt.Ptr.new<rt.Slice<ast.NodePtr>>(rt.Slice<ast.NodePtr> {})
+    let frame_ = rt.frame(16)
+    defer { rt.unframe(frame_) }
+    let statements = rt.Ptr.at<rt.Slice<ast.NodePtr>>(frame_.at, rt.Slice<ast.NodePtr> {})
     if ast.HasSyntacticModifier((ast.NodePtr { h: node.h + 0 }).AsNode(), ast.ModifierFlagsExport) {
         // export var a = b;
-        let variables = rt.Ptr.new<rt.Slice<ast.NodePtr>>(rt.Slice<ast.NodePtr> {})
-        let expressions = rt.Ptr.new<rt.Slice<ast.NodePtr>>(rt.Slice<ast.NodePtr> {})
-        let modifiers = rt.Ptr.new<ast.ModifierListPtr>(ast.ModifierListPtr {})
-        let commitPendingVariables = rt.Func { id: 153, env: { let new_env_ = rt.alloc(20); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), variables); rt.store<transformers.moduletransforms.CommonJSModuleTransformerPtr>(rt.addr(new_env_) + 4, tx); rt.store<ast.VariableStatementPtr>(rt.addr(new_env_) + 8, node); rt.store<rt.Ptr<ast.ModifierListPtr>>(rt.addr(new_env_) + 12, modifiers); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 16, statements); new_env_ } }
-        let commitPendingExpressions = rt.Func { id: 154, env: { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), expressions); rt.store<transformers.moduletransforms.CommonJSModuleTransformerPtr>(rt.addr(new_env_) + 4, tx); rt.store<ast.VariableStatementPtr>(rt.addr(new_env_) + 8, node); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 12, statements); new_env_ } }
-        let pushVariable = rt.Func { id: 5, env: { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), commitPendingExpressions); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, variables); new_env_ } }
-        let pushExpression = rt.Func { id: 6, env: { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), commitPendingVariables); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, expressions); new_env_ } }
+        let variables = rt.Ptr.at<rt.Slice<ast.NodePtr>>(frame_.at + 2, rt.Slice<ast.NodePtr> {})
+        let expressions = rt.Ptr.at<rt.Slice<ast.NodePtr>>(frame_.at + 4, rt.Slice<ast.NodePtr> {})
+        let modifiers = rt.Ptr.at<ast.ModifierListPtr>(frame_.at + 6, ast.ModifierListPtr {})
+        let commitPendingVariables = rt.Func { id: 153, env: { let new_env_ = frame_.at + 7; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), variables); rt.store<transformers.moduletransforms.CommonJSModuleTransformerPtr>(rt.addr(new_env_) + 4, tx); rt.store<ast.VariableStatementPtr>(rt.addr(new_env_) + 8, node); rt.store<rt.Ptr<ast.ModifierListPtr>>(rt.addr(new_env_) + 12, modifiers); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 16, statements); new_env_ } }
+        let commitPendingExpressions = rt.Func { id: 154, env: { let new_env_ = frame_.at + 10; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), expressions); rt.store<transformers.moduletransforms.CommonJSModuleTransformerPtr>(rt.addr(new_env_) + 4, tx); rt.store<ast.VariableStatementPtr>(rt.addr(new_env_) + 8, node); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 12, statements); new_env_ } }
+        let pushVariable = rt.Func { id: 5, env: { let new_env_ = frame_.at + 12; rt.store<rt.Func>(rt.addr(new_env_), commitPendingExpressions); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, variables); new_env_ } }
+        let pushExpression = rt.Func { id: 6, env: { let new_env_ = frame_.at + 14; rt.store<rt.Func>(rt.addr(new_env_), commitPendingVariables); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, expressions); new_env_ } }
         // If we're exporting these variables, then these just become assignments to 'exports.x'.
         {
             let t5_ = node.DeclarationList().AsVariableDeclarationList().Declarations().Nodes()
@@ -2180,6 +2188,8 @@ pub fn CommonJSModuleTransformerPtr.getHelperExpressionForImport(tx: transformer
 //   - The `decl` parameter is the declaration whose exports are to be recorded.
 @overflow(wrap)
 pub fn CommonJSModuleTransformerPtr.appendExportsOfImportDeclaration(tx: transformers.moduletransforms.CommonJSModuleTransformerPtr, statements: rt.Slice<ast.NodePtr>, decl: ast.ImportDeclarationPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let statements = statements
     if !tx.currentModuleInfo().exportEquals().is_nil() {
         return statements
@@ -2188,7 +2198,7 @@ pub fn CommonJSModuleTransformerPtr.appendExportsOfImportDeclaration(tx: transfo
     if importClause.is_nil() {
         return statements
     }
-    let seen = collections.Set_StrPtr.new_(collections.Set_Str {})
+    let seen = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     if !importClause.Name().is_nil() {
         statements = tx.appendExportsOfDeclaration(statements, importClause, seen, false)
         // liveBinding
@@ -2202,13 +2212,13 @@ pub fn CommonJSModuleTransformerPtr.appendExportsOfImportDeclaration(tx: transfo
             }
             ast.KindNamedImports => {
                 {
-                    let t1_ = namedBindings.Elements()
-                    let t2_: i64 = 0
-                    while t2_ < t1_.len() {
-                        let importBinding = t1_.at(t2_)
+                    let t2_ = namedBindings.Elements()
+                    let t3_: i64 = 0
+                    while t3_ < t2_.len() {
+                        let importBinding = t2_.at(t3_)
                         statements = tx.appendExportsOfDeclaration(statements, importBinding, seen, true)
                         // liveBinding
-                        t2_ += 1
+                        t3_ += 1
                     }
                 }
             }

@@ -19,6 +19,8 @@ pub fn AppendFloat(dst: rt.Slice<u8>, f: f64, fmt: u8, prec: i64, bitSize: i64) 
 // Go: ftoa.go:87
 @overflow(wrap)
 pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(110)
+    defer { rt.unframe(frame_) }
     let prec = prec
     let b: u64 = 0u64
     let expBits: i64 = 0i64
@@ -69,7 +71,7 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
     // Negative precision means "only as much as needed to be exact."
     if prec < 0 {
         // Use fast unrounded scaling.
-        let r#buf = rt.Ptr.new<[u8; 32]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
+        let r#buf = rt.Ptr.at<[u8; 32]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         let s = 64i64 - go.math.bits.Len64(mant)
         let m = rt.shl<u64>(mant, rt.shift_count(s))
         let e = exp - s
@@ -122,7 +124,7 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
         if digits <= 18 {
             // digits <= 0 happens for %f on very small numbers
             // and means that we're guaranteed to print all zeros.
-            let r#buf = rt.Ptr.new<[u8; 24]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
+            let r#buf = rt.Ptr.at<[u8; 24]>(frame_.at + 4, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
             let dp: i64 = 0i64
             let nd: i64 = 0i64
             if digits > 0 {
@@ -141,7 +143,7 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
         }
     }
     // Slow bignum case. Only for non-shortest results.
-    let d = go.int.strconv.DecimalPtr.new_(go.int.strconv.Decimal {})
+    let d = { let t6_ = go.int.strconv.DecimalPtr { h: frame_.at + 7 }; t6_.set_(go.int.strconv.Decimal {}); t6_ }
     d.Assign(mant)
     d.Shift(exp - mantBits)
     match fmt {
@@ -165,6 +167,8 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
 // Go: ftoa.go:217
 @overflow(wrap)
 pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(110)
+    defer { rt.unframe(frame_) }
     let prec = prec
     let b: u64 = 0u64
     let expBits: i64 = 0i64
@@ -215,7 +219,7 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
     // Negative precision means "only as much as needed to be exact."
     if prec < 0 {
         // Use fast unrounded scaling.
-        let r#buf = rt.Ptr.new<[u8; 32]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
+        let r#buf = rt.Ptr.at<[u8; 32]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         let s = 64i64 - go.math.bits.Len64(mant)
         let m = rt.shl<u64>(mant, rt.shift_count(s))
         let e = exp - s
@@ -268,7 +272,7 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
         if digits <= 18 {
             // digits <= 0 happens for %f on very small numbers
             // and means that we're guaranteed to print all zeros.
-            let r#buf = rt.Ptr.new<[u8; 24]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
+            let r#buf = rt.Ptr.at<[u8; 24]>(frame_.at + 4, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
             let dp: i64 = 0i64
             let nd: i64 = 0i64
             if digits > 0 {
@@ -287,7 +291,7 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
         }
     }
     // Slow bignum case. Only for non-shortest results.
-    let d = go.int.strconv.DecimalPtr.new_(go.int.strconv.Decimal {})
+    let d = { let t6_ = go.int.strconv.DecimalPtr { h: frame_.at + 7 }; t6_.set_(go.int.strconv.Decimal {}); t6_ }
     d.Assign(mant)
     d.Shift(exp - mantBits)
     match fmt {
@@ -329,6 +333,8 @@ pub fn fmtB(dst: rt.Slice<u8>, neg: bool, mant: u64, exp: i64) -> rt.Slice<u8> n
 // %x: -0x1.yyyyyyyyp±ddd or -0x0p+0. (y is hex digit, d is decimal digit)
 @overflow(wrap)
 pub fn fmtX(dst: rt.Slice<u8>, prec: i64, fmt: u8, neg: bool, mant: u64, exp: i64, mantBits: i64) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let dst = dst
     let mant = mant
     let exp = exp
@@ -405,7 +411,7 @@ pub fn fmtX(dst: rt.Slice<u8>, prec: i64, fmt: u8, neg: bool, mant: u64, exp: i6
     } else if exp < 1000 {
         dst = dst.push3((exp / 100).to_u8() + 48, ((exp / 10) % 10).to_u8() + 48, (exp % 10).to_u8() + 48)
     } else {
-        dst = dst.push_all(rt.slice_of<u8>([(exp / 1000).to_u8() + 48, ((exp / 100).to_u8() % 10) + 48, ((exp / 10) % 10).to_u8() + 48, (exp % 10).to_u8() + 48]))
+        dst = dst.push_all(rt.slice_at<u8>(frame_.at, [(exp / 1000).to_u8() + 48, ((exp / 100).to_u8() % 10) + 48, ((exp / 10) % 10).to_u8() + 48, (exp % 10).to_u8() + 48]))
     }
     return dst
 }

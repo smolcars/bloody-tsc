@@ -455,6 +455,8 @@ pub fn ForawaitTransformerPtr.transformAsyncGeneratorFunctionParameterList(tx: t
 // Go: forawait.go:761
 @overflow(wrap)
 pub fn ForawaitTransformerPtr.transformAsyncGeneratorFunctionBody(tx: transformers.estransforms.ForawaitTransformerPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let f = (transformers.TransformerPtr { h: tx.h + 0 }).Factory()
     let innerParameters: ast.NodeListPtr = ast.NodeListPtr {}
     if !transformers.estransforms.isSimpleParameterList(node.Parameters()) {
@@ -503,9 +505,9 @@ pub fn ForawaitTransformerPtr.transformAsyncGeneratorFunctionBody(tx: transforme
     let block = (ast.NodeFactoryPtr { h: f.h + 0 }).UpdateBlock(node.Body().AsBlock(), (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().EndAndMergeVariableEnvironmentList((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(outerStatements)), node.Body().AsBlock().MultiLine())
     if emitSuperHelpers && tx.hasSuperElementAccess() {
         if tx.hasSuperPropertyAssignment() {
-            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_of<printer.EmitHelperPtr>([printer.AdvancedAsyncSuperHelper.get()]))
+            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_at<printer.EmitHelperPtr>(frame_.at, [printer.AdvancedAsyncSuperHelper.get()]))
         } else {
-            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_of<printer.EmitHelperPtr>([printer.AsyncSuperHelper.get()]))
+            (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().AddEmitHelper(block, rt.slice_at<printer.EmitHelperPtr>(frame_.at + 1, [printer.AsyncSuperHelper.get()]))
         }
     }
     tx.set_capturedSuperProperties(savedCapturedSuperProperties)
@@ -529,6 +531,8 @@ pub fn ForawaitTransformerPtr.enterSubtree(tx: transformers.estransforms.Forawai
 // Go: forawait.go:386
 @overflow(wrap)
 pub fn ForawaitTransformerPtr.transformForAwaitOfStatement(tx: transformers.estransforms.ForawaitTransformerPtr, node: ast.ForInOrOfStatementPtr, outermostLabeledStatement: ast.LabeledStatementPtr, ancestorFacts: i64) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     let f = (transformers.TransformerPtr { h: tx.h + 0 }).Factory()
     let expression = (transformers.TransformerPtr { h: tx.h + 0 }).Visitor().VisitNode(node.Expression())
     let iterator: ast.NodePtr = ast.NodePtr {}
@@ -560,7 +564,7 @@ pub fn ForawaitTransformerPtr.transformForAwaitOfStatement(tx: transformers.estr
     // if we are enclosed in an outer loop ensure we reset 'errorRecord' per each iteration
     let initializer: ast.NodePtr = ast.NodePtr {}
     if (ancestorFacts & transformers.estransforms.forAwaitHierarchyFactsIterationContainer) != 0 {
-        initializer = f.InlineExpressions(rt.slice_of<ast.NodePtr>([f.NewAssignmentExpression(errorRecord, f.NewVoidZeroExpression()), callValues]))
+        initializer = f.InlineExpressions(rt.slice_at<ast.NodePtr>(frame_.at, [f.NewAssignmentExpression(errorRecord, f.NewVoidZeroExpression()), callValues]))
     } else {
         initializer = callValues
     }
@@ -569,7 +573,7 @@ pub fn ForawaitTransformerPtr.transformForAwaitOfStatement(tx: transformers.estr
     iteratorDecl.set_Loc(node.Expression().Loc())
     let varDeclList = (ast.NodeFactoryPtr { h: f.h + 0 }).NewVariableDeclarationList((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([(ast.NodeFactoryPtr { h: f.h + 0 }).NewVariableDeclaration(nonUserCode, ast.NodePtr {}, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewKeywordExpression(ast.KindTrueKeyword)), iteratorDecl, (ast.NodeFactoryPtr { h: f.h + 0 }).NewVariableDeclaration(result, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})])), ast.NodeFlagsNone)
     varDeclList.set_Loc(node.Expression().Loc())
-    let condition = f.InlineExpressions(rt.slice_of<ast.NodePtr>([f.NewAssignmentExpression(result, tx.createDownlevelAwait(callNext)), f.NewAssignmentExpression(done, getDone), (ast.NodeFactoryPtr { h: f.h + 0 }).NewPrefixUnaryExpression(ast.KindExclamationToken, done)]))
+    let condition = f.InlineExpressions(rt.slice_at<ast.NodePtr>(frame_.at + 1, [f.NewAssignmentExpression(result, tx.createDownlevelAwait(callNext)), f.NewAssignmentExpression(done, getDone), (ast.NodeFactoryPtr { h: f.h + 0 }).NewPrefixUnaryExpression(ast.KindExclamationToken, done)]))
     let incrementor = f.NewAssignmentExpression(nonUserCode, (ast.NodeFactoryPtr { h: f.h + 0 }).NewKeywordExpression(ast.KindTrueKeyword))
     let forStatement = (ast.NodeFactoryPtr { h: f.h + 0 }).NewForStatement(varDeclList, condition, incrementor, tx.convertForOfStatementHead(node, getValue, nonUserCode))
     forStatement.set_Loc(node.Loc())

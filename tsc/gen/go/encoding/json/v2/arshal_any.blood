@@ -61,6 +61,8 @@ pub fn marshalValueAny(enc: go.encoding.json.jsontext.EncoderPtr, val: rt.Iface,
 // Duplicate names must be rejected since this does not implement merging.
 @overflow(wrap)
 pub fn unmarshalValueAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.encoding.json.internal.jsonopts.StructPtr) -> (rt.Iface, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     {
         let k = dec.PeekKind()
         match k {
@@ -74,7 +76,7 @@ pub fn unmarshalValueAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.encod
             }
             _ => {
                 let xd = go.encoding.json.v2.export.get_().Decoder(dec)
-                let flags = rt.Ptr.new<u64>(0u64)
+                let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
                 let (val, err) = xd.ReadValue(flags)
                 if !err.is_nil() {
                     return (rt.Iface {}, err)
@@ -122,6 +124,8 @@ pub fn unmarshalValueAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.encod
 // It panics if not decoding a JSON object.
 @overflow(wrap)
 pub fn unmarshalObjectAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.encoding.json.internal.jsonopts.StructPtr) -> (rt.Map<rt.Str, rt.Iface>, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     {
         let (tok, err) = dec.ReadToken()
         if !err.is_nil() {
@@ -161,7 +165,7 @@ pub fn unmarshalObjectAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.enco
             if go.encoding.json.v2.isFatalError(err, uo.Flags()) {
                 return (obj, err)
             }
-            errUnmarshal = go.cmp.Or_error(rt.slice_of<rt.Iface>([err, errUnmarshal]))
+            errUnmarshal = go.cmp.Or_error(rt.slice_at<rt.Iface>(frame_.at, [err, errUnmarshal]))
         }
     }
     {
@@ -178,6 +182,8 @@ pub fn unmarshalObjectAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.enco
 // It panics if not decoding a JSON array.
 @overflow(wrap)
 pub fn unmarshalArrayAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.encoding.json.internal.jsonopts.StructPtr) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     {
         let (tok, err) = dec.ReadToken()
         if !err.is_nil() {
@@ -195,7 +201,7 @@ pub fn unmarshalArrayAny(dec: go.encoding.json.jsontext.DecoderPtr, uo: go.encod
             if go.encoding.json.v2.isFatalError(err, uo.Flags()) {
                 return (arr, err)
             }
-            errUnmarshal = go.cmp.Or_error(rt.slice_of<rt.Iface>([errUnmarshal, err]))
+            errUnmarshal = go.cmp.Or_error(rt.slice_at<rt.Iface>(frame_.at, [errUnmarshal, err]))
         }
     }
     {
@@ -215,18 +221,18 @@ pub fn marshalObjectAny(enc: go.encoding.json.jsontext.EncoderPtr, obj: rt.Map<r
     // Check for cycles.
     let xe = go.encoding.json.v2.export.get_().Encoder(enc)
     let t3_ = false
-    let t1_: rt.Ptr<rt.Map<rt.Iface, anon.S152>> = rt.Ptr<rt.Map<rt.Iface, anon.S152>> {}
+    let t1_: rt.Ptr<rt.Map<rt.Iface, anon.S158>> = rt.Ptr<rt.Map<rt.Iface, anon.S158>> {}
     let t2_: go.reflect.Value = go.reflect.Value {}
     defer { if t3_ { go.encoding.json.v2.leavePointer(t1_, t2_) } }
     if xe.Tokens().Depth() > 1000 {
         let v = go.reflect.ValueOf(rt.Iface { t: 148, d: obj.h.to_u64() })
         {
-            let err = go.encoding.json.v2.visitPointer(rt.Ptr<rt.Map<rt.Iface, anon.S152>> { h: xe.h + 30 }, v)
+            let err = go.encoding.json.v2.visitPointer(rt.Ptr<rt.Map<rt.Iface, anon.S158>> { h: xe.h + 30 }, v)
             if !err.is_nil() {
                 return go.encoding.json.v2.newMarshalErrorBefore(enc, go.encoding.json.v2.mapStringAnyType.get(), err)
             }
         }
-        t1_ = rt.Ptr<rt.Map<rt.Iface, anon.S152>> { h: xe.h + 30 }
+        t1_ = rt.Ptr<rt.Map<rt.Iface, anon.S158>> { h: xe.h + 30 }
         t2_ = v
         t3_ = true
     }
@@ -331,18 +337,18 @@ pub fn marshalArrayAny(enc: go.encoding.json.jsontext.EncoderPtr, arr: rt.Slice<
     // Check for cycles.
     let xe = go.encoding.json.v2.export.get_().Encoder(enc)
     let t3_ = false
-    let t1_: rt.Ptr<rt.Map<rt.Iface, anon.S152>> = rt.Ptr<rt.Map<rt.Iface, anon.S152>> {}
+    let t1_: rt.Ptr<rt.Map<rt.Iface, anon.S158>> = rt.Ptr<rt.Map<rt.Iface, anon.S158>> {}
     let t2_: go.reflect.Value = go.reflect.Value {}
     defer { if t3_ { go.encoding.json.v2.leavePointer(t1_, t2_) } }
     if xe.Tokens().Depth() > 1000 {
         let v = go.reflect.ValueOf(rt.Iface { t: 47, k: 3, d: rt.Ptr.new<rt.Slice<rt.Iface>>(arr).h.to_u64() })
         {
-            let err = go.encoding.json.v2.visitPointer(rt.Ptr<rt.Map<rt.Iface, anon.S152>> { h: xe.h + 30 }, v)
+            let err = go.encoding.json.v2.visitPointer(rt.Ptr<rt.Map<rt.Iface, anon.S158>> { h: xe.h + 30 }, v)
             if !err.is_nil() {
                 return go.encoding.json.v2.newMarshalErrorBefore(enc, go.encoding.json.v2.sliceAnyType.get(), err)
             }
         }
-        t1_ = rt.Ptr<rt.Map<rt.Iface, anon.S152>> { h: xe.h + 30 }
+        t1_ = rt.Ptr<rt.Map<rt.Iface, anon.S158>> { h: xe.h + 30 }
         t2_ = v
         t3_ = true
     }

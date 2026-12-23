@@ -8,6 +8,8 @@ namespace checker
 // May also return unknownSymbol if both of these lookups fail.
 @overflow(wrap)
 pub fn CheckerPtr.getIntrinsicTagSymbol(c: checker.CheckerPtr, node: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    defer { rt.unframe(frame_) }
     let links = (checker.NodeLinkStore_SymbolNodeLinksPtr { h: c.h + 88 }).Get(node)
     if !links.resolvedSymbol().is_nil() {
         return links.resolvedSymbol()
@@ -43,12 +45,12 @@ pub fn CheckerPtr.getIntrinsicTagSymbol(c: checker.CheckerPtr, node: ast.NodePtr
         }
         // Wasn't found
         let t4_ = tagName.Text()
-        let _ = c.error(node, diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t4_.v }, rt.Iface { t: 9, k: 1, d: lit.s_JSX_.concat(anon.S43Ptr.IntrinsicElements(checker.JsxNames)).v }]))
+        let _ = c.error(node, diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t4_.v }, rt.Iface { t: 9, k: 1, d: lit.s_JSX_.concat(anon.S43Ptr.IntrinsicElements(checker.JsxNames)).v }]))
         links.set_resolvedSymbol(c.unknownSymbol())
         return links.resolvedSymbol()
     }
     if c.noImplicitAny() {
-        let _ = c.error(node, diagnostics.JSX_element_implicitly_has_type_any_because_no_interface_JSX_0_exists.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: anon.S43Ptr.IntrinsicElements(checker.JsxNames).v }]))
+        let _ = c.error(node, diagnostics.JSX_element_implicitly_has_type_any_because_no_interface_JSX_0_exists.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: anon.S43Ptr.IntrinsicElements(checker.JsxNames).v }]))
     }
     links.set_resolvedSymbol(c.unknownSymbol())
     return links.resolvedSymbol()
@@ -158,6 +160,8 @@ pub fn CheckerPtr.getJsxPropsTypeFromCallSignature(c: checker.CheckerPtr, sig: c
 // Go: jsx.go:942
 @overflow(wrap)
 pub fn CheckerPtr.getJsxPropsTypeFromClassType(c: checker.CheckerPtr, sig: checker.SignaturePtr, context: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let ns = c.getJsxNamespaceAt(context)
     let forcedLookupLocation = c.getJsxElementPropertiesName(ns)
     let attributesType: checker.TypePtr = checker.TypePtr {}
@@ -170,7 +174,7 @@ pub fn CheckerPtr.getJsxPropsTypeFromClassType(c: checker.CheckerPtr, sig: check
         attributesType = c.getJsxPropsTypeForSignatureFromMember(sig, forcedLookupLocation)
         if attributesType.is_nil() && context.Attributes().Properties().len() != 0 {
             // There is no property named 'props' on this instance type
-            let _ = c.error(context, diagnostics.JSX_element_class_does_not_support_attributes_because_it_does_not_have_a_0_property.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: forcedLookupLocation.v }]))
+            let _ = c.error(context, diagnostics.JSX_element_class_does_not_support_attributes_because_it_does_not_have_a_0_property.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: forcedLookupLocation.v }]))
         }
     }
     if attributesType.is_nil() {
@@ -542,6 +546,8 @@ pub fn CheckerPtr.getJsxNamespace(c: checker.CheckerPtr, location: ast.NodePtr) 
 // Go: jsx.go:1449
 @overflow(wrap)
 pub fn CheckerPtr.getJsxNamespaceContainerForImplicitImport(c: checker.CheckerPtr, location: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let file = ast.GetSourceFileOfNode(location)
     let t1_ = (ast.NodePtr { h: file.h + 0 }).AsNode()
     let links = (core.LinkStore_NodePtr_JsxElementLinksPtr { h: c.h + 102 }).Get(t1_)
@@ -550,8 +556,8 @@ pub fn CheckerPtr.getJsxNamespaceContainerForImplicitImport(c: checker.CheckerPt
     }
     let canonicalErrorTag = links.firstJSXTagInFile()
     if canonicalErrorTag.is_nil() {
-        let visit = rt.Ptr.new<rt.Func>(rt.Func {})
-        visit.set(rt.Func { id: 34, env: { let new_env_ = rt.alloc(8); rt.store<checker.JsxElementLinksPtr>(rt.addr(new_env_), links); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
+        let visit = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
+        visit.set(rt.Func { id: 34, env: { let new_env_ = frame_.at + 1; rt.store<checker.JsxElementLinksPtr>(rt.addr(new_env_), links); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
         let _ = file.ForEachChild(visit.get())
         canonicalErrorTag = links.firstJSXTagInFile()
     }
@@ -664,6 +670,8 @@ pub fn markAsSynthetic(node: ast.NodePtr) -> bool needs { rt.Go } {
 //	if other string is given or the container doesn't exist, return undefined.
 @overflow(wrap)
 pub fn CheckerPtr.getNameFromJsxElementAttributesContainer(c: checker.CheckerPtr, nameOfAttribPropContainer: rt.Str, jsxNamespace: ast.SymbolPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // JSX.ElementAttributesProperty | JSX.ElementChildrenAttribute [symbol]
     if !jsxNamespace.is_nil() {
         let jsxElementAttribPropInterfaceSym = c.getSymbol(jsxNamespace.Exports(), nameOfAttribPropContainer, ast.SymbolFlagsType)
@@ -679,7 +687,7 @@ pub fn CheckerPtr.getNameFromJsxElementAttributesContainer(c: checker.CheckerPtr
             }
             if propertiesOfJsxElementAttribPropInterface.len() > 1 && jsxElementAttribPropInterfaceSym.Declarations().len() != 0 {
                 // More than one property on ElementAttributesProperty is an error
-                let _ = c.error(jsxElementAttribPropInterfaceSym.Declarations().at(0), diagnostics.The_global_type_JSX_0_may_not_have_more_than_one_property.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: nameOfAttribPropContainer.v }]))
+                let _ = c.error(jsxElementAttribPropInterfaceSym.Declarations().at(0), diagnostics.The_global_type_JSX_0_may_not_have_more_than_one_property.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: nameOfAttribPropContainer.v }]))
             }
         }
     }
@@ -689,6 +697,8 @@ pub fn CheckerPtr.getNameFromJsxElementAttributesContainer(c: checker.CheckerPtr
 // Go: jsx.go:545
 @overflow(wrap)
 pub fn CheckerPtr.resolveJsxOpeningLikeElement(c: checker.CheckerPtr, node: ast.NodePtr, candidatesOutArray: rt.Ptr<rt.Slice<checker.SignaturePtr>>, checkMode: u32) -> checker.SignaturePtr needs { rt.Go } {
+    let frame_ = rt.frame(8)
+    defer { rt.unframe(frame_) }
     let isJsxOpenFragment = ast.IsJsxOpeningFragment(node)
     let exprTypes: checker.TypePtr = checker.TypePtr {}
     if !isJsxOpenFragment {
@@ -703,7 +713,7 @@ pub fn CheckerPtr.resolveJsxOpeningLikeElement(c: checker.CheckerPtr, node: ast.
                 let sourceFile = ast.GetSourceFileOfNode(node)
                 let typeArgumentList = node.TypeArgumentList()
                 let loc = core.NewTextRange(scanner.SkipTrivia(sourceFile.Text(), typeArgumentList.Loc().Pos()), typeArgumentList.Loc().End())
-                let _ = c.addDiagnostic(ast.NewDiagnostic(sourceFile, loc, diagnostics.Expected_0_type_arguments_but_got_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: 0i64.to_u64() }, rt.Iface { t: 27, d: typeArguments.len().to_u64() }])))
+                let _ = c.addDiagnostic(ast.NewDiagnostic(sourceFile, loc, diagnostics.Expected_0_type_arguments_but_got_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: 0i64.to_u64() }, rt.Iface { t: 27, d: typeArguments.len().to_u64() }])))
             }
             return fakeSignature
         }
@@ -724,12 +734,12 @@ pub fn CheckerPtr.resolveJsxOpeningLikeElement(c: checker.CheckerPtr, node: ast.
         // We found no signatures at all, which is an error
         if isJsxOpenFragment {
             let t1_ = scanner.GetTextOfNode(node)
-            let _ = c.error(node, diagnostics.JSX_element_type_0_does_not_have_any_construct_or_call_signatures.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let _ = c.error(node, diagnostics.JSX_element_type_0_does_not_have_any_construct_or_call_signatures.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         } else {
             let t2_ = node.TagName()
             let t3_ = node.TagName()
             let t4_ = scanner.GetTextOfNode(t3_)
-            let _ = c.error(t2_, diagnostics.JSX_element_type_0_does_not_have_any_construct_or_call_signatures.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t4_.v }]))
+            let _ = c.error(t2_, diagnostics.JSX_element_type_0_does_not_have_any_construct_or_call_signatures.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: t4_.v }]))
         }
         return c.resolveErrorCall(node)
     }
@@ -772,6 +782,8 @@ pub fn CheckerPtr_getSuggestedSymbolForNonexistentJSXAttribute_f2(env: u32, x: a
 // @param relation a relationship to check parameter and argument type
 @overflow(wrap)
 pub fn CheckerPtr.checkApplicableSignatureForJsxCallLikeElement(c: checker.CheckerPtr, node: ast.NodePtr, signature: checker.SignaturePtr, relation: checker.RelationPtr, checkMode: u32, reportErrors: bool, diagnosticOutput: rt.Ptr<rt.Slice<ast.DiagnosticPtr>>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // Stateless function components can have maximum of three arguments: "props", "context", and "updater".
     // However "context" and "updater" are implicit and can't be specify by users. Only the first parameter, props,
     // can be specified by users through attributes property.
@@ -784,7 +796,7 @@ pub fn CheckerPtr.checkApplicableSignatureForJsxCallLikeElement(c: checker.Check
         // inferenceContext
     }
     let checkAttributesType: checker.TypePtr = checker.TypePtr {}
-    let checkTagNameDoesNotExpectTooManyArguments = rt.Func { id: 2, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<bool>(rt.addr(new_env_) + 8, reportErrors); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 12, diagnosticOutput); new_env_ } }
+    let checkTagNameDoesNotExpectTooManyArguments = rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<bool>(rt.addr(new_env_) + 8, reportErrors); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 12, diagnosticOutput); new_env_ } }
     if (checkMode & checker.CheckModeSkipContextSensitive) != 0 {
         checkAttributesType = c.getRegularTypeOfObjectLiteral(attributesType)
     } else {
@@ -811,6 +823,8 @@ pub fn CheckerPtr.checkApplicableSignatureForJsxCallLikeElement(c: checker.Check
 // Go: line 603
 @overflow(wrap)
 pub fn CheckerPtr_checkApplicableSignatureForJsxCallLikeElement_f1(env: u32) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let c = rt.load<checker.CheckerPtr>(rt.addr(env))
     let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
     let reportErrors = rt.load<bool>(rt.addr(env) + 8)
@@ -907,12 +921,12 @@ pub fn CheckerPtr_checkApplicableSignatureForJsxCallLikeElement_f1(env: u32) -> 
         // We will not report errors in this function for fragments, since we do not check them in this function
         let t7_ = checker.entityNameToString(tagName)
         let t8_ = checker.entityNameToString(factory)
-        let diag = checker.NewDiagnosticForNode(tagName, diagnostics.Tag_0_expects_at_least_1_arguments_but_the_JSX_factory_2_provides_at_most_3.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t7_.v }, rt.Iface { t: 27, d: absoluteMinArgCount.to_u64() }, rt.Iface { t: 9, k: 1, d: t8_.v }, rt.Iface { t: 27, d: maxParamCount.to_u64() }]))
+        let diag = checker.NewDiagnosticForNode(tagName, diagnostics.Tag_0_expects_at_least_1_arguments_but_the_JSX_factory_2_provides_at_most_3.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t7_.v }, rt.Iface { t: 27, d: absoluteMinArgCount.to_u64() }, rt.Iface { t: 9, k: 1, d: t8_.v }, rt.Iface { t: 27, d: maxParamCount.to_u64() }]))
         let tagNameSymbol = c.getSymbolAtLocation(tagName, false)
         if !tagNameSymbol.is_nil() && !tagNameSymbol.ValueDeclaration().is_nil() {
             let t9_ = tagNameSymbol.ValueDeclaration()
             let t10_ = checker.entityNameToString(tagName)
-            let _ = diag.AddRelatedInfo(checker.NewDiagnosticForNode(t9_, diagnostics.X_0_is_declared_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t10_.v }])))
+            let _ = diag.AddRelatedInfo(checker.NewDiagnosticForNode(t9_, diagnostics.X_0_is_declared_here.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: t10_.v }])))
         }
         c.reportDiagnostic(diag, diagnosticOutput)
     }
@@ -922,6 +936,8 @@ pub fn CheckerPtr_checkApplicableSignatureForJsxCallLikeElement_f1(env: u32) -> 
 // Go: jsx.go:296
 @overflow(wrap)
 pub fn CheckerPtr.elaborateJsxComponents(c: checker.CheckerPtr, node: ast.NodePtr, source: checker.TypePtr, target: checker.TypePtr, relation: checker.RelationPtr, diagnosticOutput: rt.Ptr<rt.Slice<ast.DiagnosticPtr>>) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let reportedError = false
     {
         let t1_ = node.Properties()
@@ -956,8 +972,8 @@ pub fn CheckerPtr.elaborateJsxComponents(c: checker.CheckerPtr, node: ast.NodePt
         let iterableType = gen.call__TypePtr(c.getGlobalIterableType())
         if iterableType != c.emptyGenericType() {
             let anyIterable = c.createIterableType(c.anyType())
-            arrayLikeTargetParts = c.filterType(childrenTargetType, rt.Func { id: 114, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, anyIterable); new_env_ } })
-            nonArrayLikeTargetParts = c.filterType(childrenTargetType, rt.Func { id: 115, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, anyIterable); new_env_ } })
+            arrayLikeTargetParts = c.filterType(childrenTargetType, rt.Func { id: 114, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, anyIterable); new_env_ } })
+            nonArrayLikeTargetParts = c.filterType(childrenTargetType, rt.Func { id: 115, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, anyIterable); new_env_ } })
         } else {
             arrayLikeTargetParts = c.filterType(childrenTargetType, rt.Func { id: 116, env: c.h })
             nonArrayLikeTargetParts = c.filterType(childrenTargetType, rt.Func { id: 117, env: c.h })
@@ -975,7 +991,7 @@ pub fn CheckerPtr.elaborateJsxComponents(c: checker.CheckerPtr, node: ast.NodePt
                 let t4_ = containingElement.AsJsxElement()
                 let t5_ = t4_.OpeningElement().TagName()
                 let t6_ = c.TypeToString(childrenTargetType)
-                let diag = c.error(t5_, diagnostics.This_JSX_tag_s_0_prop_expects_a_single_child_of_type_1_but_multiple_children_were_provided.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: childrenPropName.get().v }, rt.Iface { t: 9, k: 1, d: t6_.v }]))
+                let diag = c.error(t5_, diagnostics.This_JSX_tag_s_0_prop_expects_a_single_child_of_type_1_but_multiple_children_were_provided.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: childrenPropName.get().v }, rt.Iface { t: 9, k: 1, d: t6_.v }]))
                 c.reportDiagnostic(diag, diagnosticOutput)
                 reportedError = true
             }
@@ -991,7 +1007,7 @@ pub fn CheckerPtr.elaborateJsxComponents(c: checker.CheckerPtr, node: ast.NodePt
                 let t7_ = containingElement.AsJsxElement()
                 let t8_ = t7_.OpeningElement().TagName()
                 let t9_ = c.TypeToString(childrenTargetType)
-                let diag = c.error(t8_, diagnostics.This_JSX_tag_s_0_prop_expects_type_1_which_requires_multiple_children_but_only_a_single_child_was_provided.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: childrenPropName.get().v }, rt.Iface { t: 9, k: 1, d: t9_.v }]))
+                let diag = c.error(t8_, diagnostics.This_JSX_tag_s_0_prop_expects_type_1_which_requires_multiple_children_but_only_a_single_child_was_provided.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: childrenPropName.get().v }, rt.Iface { t: 9, k: 1, d: t9_.v }]))
                 c.reportDiagnostic(diag, diagnosticOutput)
                 reportedError = true
             }
@@ -1127,7 +1143,7 @@ pub fn CheckerPtr.elaborateIterableOrArrayLikeTargetElementwise(c: checker.Check
         let t1_ = iterator
         let t2_ = rt.Ptr.new<i64>(0)
         let t3_ = rt.Ptr.new<bool>(false)
-        gen.call_Func_16(t1_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(28); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_), iterationType); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, tupleOrArrayLikeTargetParts); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 12, source); rt.store<checker.RelationPtr>(rt.addr(new_env_) + 16, relation); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 20, diagnosticOutput); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 24, reportedError); new_env_ } })
+        gen.call_Func_12(t1_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(28); rt.store<rt.Ptr<checker.TypePtr>>(rt.addr(new_env_), iterationType); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, tupleOrArrayLikeTargetParts); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 12, source); rt.store<checker.RelationPtr>(rt.addr(new_env_) + 16, relation); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 20, diagnosticOutput); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 24, reportedError); new_env_ } })
     }
     return reportedError.get()
 }
@@ -1142,6 +1158,8 @@ pub fn CheckerPtr_elaborateIterableOrArrayLikeTargetElementwise_f1(env: u32, t: 
 // Go: line 429
 @overflow(wrap)
 pub fn CheckerPtr_elaborateIterableOrArrayLikeTargetElementwise_f2(env: u32, p0_: checker.JsxElaborationElement) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     let iterationType = rt.load<rt.Ptr<checker.TypePtr>>(rt.addr(env))
     let tupleOrArrayLikeTargetParts = rt.load<checker.TypePtr>(rt.addr(env) + 4)
     let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 8)
@@ -1160,7 +1178,7 @@ pub fn CheckerPtr_elaborateIterableOrArrayLikeTargetElementwise_f2(env: u32, p0_
     }
     if !targetIndexedPropType.is_nil() && (targetIndexedPropType.flags() & checker.TypeFlagsIndexedAccess) == 0 {
         if !iterationType.get().is_nil() {
-            targetPropType = c.getUnionType(rt.slice_of<checker.TypePtr>([iterationType.get(), targetIndexedPropType]))
+            targetPropType = c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [iterationType.get(), targetIndexedPropType]))
         } else {
             targetPropType = targetIndexedPropType
         }
@@ -1191,7 +1209,7 @@ pub fn CheckerPtr_elaborateIterableOrArrayLikeTargetElementwise_f2(env: u32, p0_
             } else if c.exactOptionalPropertyTypes() && c.isExactOptionalPropertyMismatch(specificSource, targetPropType) {
                 let t4_ = c.TypeToString(specificSource)
                 let t5_ = c.TypeToString(targetPropType)
-                let diag = checker.createDiagnosticForNode(r#prop, diagnostics.Type_0_is_not_assignable_to_type_1_with_exactOptionalPropertyTypes_Colon_true_Consider_adding_undefined_to_the__aca80ff0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t4_.v }, rt.Iface { t: 9, k: 1, d: t5_.v }]))
+                let diag = checker.createDiagnosticForNode(r#prop, diagnostics.Type_0_is_not_assignable_to_type_1_with_exactOptionalPropertyTypes_Colon_true_Consider_adding_undefined_to_the__aca80ff0.get(), rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 9, k: 1, d: t4_.v }, rt.Iface { t: 9, k: 1, d: t5_.v }]))
                 c.reportDiagnostic(diag, diagnosticOutput)
             } else {
                 let targetIsOptional = !rt.Str.eq(propName, lit.s__missing) && (core.OrElse_SymbolPtr(c.getPropertyOfType(tupleOrArrayLikeTargetParts, propName), c.unknownSymbol()).Flags() & ast.SymbolFlagsOptional) != 0
@@ -1253,19 +1271,21 @@ pub fn CheckerPtr_getElaborationElementForJsxChild_f1(env: u32, r#prop: ast.Node
 // which also calls getSpreadType.
 @overflow(wrap)
 pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.CheckerPtr, openingLikeElement: ast.NodePtr, checkMode: u32) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(9)
+    defer { rt.unframe(frame_) }
     let allAttributesTable: ast.SymbolMapPtr = ast.SymbolMapPtr {}
     if c.strictNullChecks() {
         allAttributesTable = ast.NewSymbolTable()
     }
-    let attributesTable = rt.Ptr.new<ast.SymbolMapPtr>(ast.NewSymbolTable())
-    let attributesSymbol = rt.Ptr.new<ast.SymbolPtr>(ast.SymbolPtr {})
+    let attributesTable = rt.Ptr.at<ast.SymbolMapPtr>(frame_.at, ast.NewSymbolTable())
+    let attributesSymbol = rt.Ptr.at<ast.SymbolPtr>(frame_.at + 1, ast.SymbolPtr {})
     let attributeParent = openingLikeElement
     let spread = c.emptyJsxObjectType()
     let hasSpreadAnyType: bool = false
     let typeToIntersect: checker.TypePtr = checker.TypePtr {}
     let explicitlySpecifyChildrenAttribute: bool = false
-    let objectFlags = rt.Ptr.new<u32>(checker.ObjectFlagsJsxAttributes)
-    let createJsxAttributesType = rt.Func { id: 3, env: { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<u32>>(rt.addr(new_env_), objectFlags); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Ptr<ast.SymbolPtr>>(rt.addr(new_env_) + 8, attributesSymbol); rt.store<rt.Ptr<ast.SymbolMapPtr>>(rt.addr(new_env_) + 12, attributesTable); new_env_ } }
+    let objectFlags = rt.Ptr.at<u32>(frame_.at + 2, checker.ObjectFlagsJsxAttributes)
+    let createJsxAttributesType = rt.Func { id: 3, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<u32>>(rt.addr(new_env_), objectFlags); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Ptr<ast.SymbolPtr>>(rt.addr(new_env_) + 8, attributesSymbol); rt.store<rt.Ptr<ast.SymbolMapPtr>>(rt.addr(new_env_) + 12, attributesTable); new_env_ } }
     let jsxChildrenPropertyName = c.getJsxElementChildrenPropertyName(c.getJsxNamespaceAt(openingLikeElement))
     let isJsxOpenFragment = ast.IsJsxOpeningFragment(openingLikeElement)
     if !isJsxOpenFragment {
@@ -1329,7 +1349,7 @@ pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.Check
                     } else {
                         let _ = c.error(attributeDecl.Expression(), diagnostics.Spread_types_may_only_be_created_from_object_types.get(), rt.Slice<rt.Iface> {})
                         if !typeToIntersect.is_nil() {
-                            typeToIntersect = c.getIntersectionType(rt.slice_of<checker.TypePtr>([typeToIntersect, exprType]))
+                            typeToIntersect = c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at + 5, [typeToIntersect, exprType]))
                         } else {
                             typeToIntersect = exprType
                         }
@@ -1353,7 +1373,7 @@ pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.Check
             // This is because children element will overwrite the value from attributes.
             // Note: we will not warn "children" attribute overwritten if "children" attribute is specified in object spread.
             if explicitlySpecifyChildrenAttribute {
-                let _ = c.error(attributeParent, diagnostics.X_0_are_specified_twice_The_attribute_named_0_will_be_overwritten.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: jsxChildrenPropertyName.v }]))
+                let _ = c.error(attributeParent, diagnostics.X_0_are_specified_twice_The_attribute_named_0_will_be_overwritten.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: jsxChildrenPropertyName.v }]))
             }
             let childrenContextualType: checker.TypePtr = checker.TypePtr {}
             if ast.IsJsxOpeningElement(openingLikeElement) {
@@ -1395,7 +1415,7 @@ pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.Check
     }
     if !typeToIntersect.is_nil() {
         if spread != c.emptyJsxObjectType() {
-            return c.getIntersectionType(rt.slice_of<checker.TypePtr>([typeToIntersect, spread]))
+            return c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at + 8, [typeToIntersect, spread]))
         }
         return typeToIntersect
     }
@@ -1478,6 +1498,8 @@ pub fn CheckerPtr.inferJsxTypeArguments(c: checker.CheckerPtr, node: ast.NodePtr
 // Go: jsx.go:896
 @overflow(wrap)
 pub fn CheckerPtr.getUninstantiatedJsxSignaturesOfType(c: checker.CheckerPtr, elementType: checker.TypePtr, caller: ast.NodePtr) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     if (elementType.flags() & checker.TypeFlagsString) != 0 {
         return rt.slice_of<checker.SignaturePtr>([c.anySignature()])
     }
@@ -1485,7 +1507,7 @@ pub fn CheckerPtr.getUninstantiatedJsxSignaturesOfType(c: checker.CheckerPtr, el
         let intrinsicType = c.getIntrinsicAttributesTypeFromStringLiteralType(elementType, caller)
         if intrinsicType.is_nil() {
             let t1_ = checker.getStringLiteralValue(elementType)
-            let _ = c.error(caller, diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }, rt.Iface { t: 9, k: 1, d: lit.s_JSX_.concat(anon.S43Ptr.IntrinsicElements(checker.JsxNames)).v }]))
+            let _ = c.error(caller, diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }, rt.Iface { t: 9, k: 1, d: lit.s_JSX_.concat(anon.S43Ptr.IntrinsicElements(checker.JsxNames)).v }]))
             return rt.Slice<checker.SignaturePtr> {}
         }
         let fakeSignature = c.createSignatureForJSXIntrinsic(caller, intrinsicType)
@@ -1500,7 +1522,7 @@ pub fn CheckerPtr.getUninstantiatedJsxSignaturesOfType(c: checker.CheckerPtr, el
     }
     if signatures.len() == 0 && (apparentElemType.flags() & checker.TypeFlagsUnion) != 0 {
         // If each member has some combination of new/call signatures; make a union signature list for those
-        signatures = c.getUnionSignatures(core.Map_TypePtr_Slice_SignaturePtr(apparentElemType.Types(), rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, caller); new_env_ } }))
+        signatures = c.getUnionSignatures(core.Map_TypePtr_Slice_SignaturePtr(apparentElemType.Types(), rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, caller); new_env_ } }))
     }
     return signatures
 }
@@ -1516,6 +1538,8 @@ pub fn CheckerPtr_getUninstantiatedJsxSignaturesOfType_f1(env: u32, t: checker.T
 // Go: jsx.go:242
 @overflow(wrap)
 pub fn CheckerPtr.getContextualTypeForChildJsxExpression(c: checker.CheckerPtr, node: ast.NodePtr, child: ast.NodePtr, contextFlags: u32) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let attributesType = c.getApparentTypeOfContextualType(node.AsJsxElement().OpeningElement().Attributes(), contextFlags)
     // JSX expression is in children of JSX Element, we will look for an "children" attribute (we get the name from JSX.ElementAttributesProperty)
     let jsxChildrenPropertyName = c.getJsxElementChildrenPropertyName(c.getJsxNamespaceAt(node))
@@ -1531,7 +1555,7 @@ pub fn CheckerPtr.getContextualTypeForChildJsxExpression(c: checker.CheckerPtr, 
     if realChildren.len() == 1 {
         return childFieldType
     }
-    return c.mapTypeEx(childFieldType, rt.Func { id: 75, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<i64>(rt.addr(new_env_) + 8, childIndex); new_env_ } }, true)
+    return c.mapTypeEx(childFieldType, rt.Func { id: 75, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<i64>(rt.addr(new_env_) + 8, childIndex); new_env_ } }, true)
     // noReductions
 }
 
@@ -1549,6 +1573,8 @@ pub fn CheckerPtr_getContextualTypeForChildJsxExpression_f1(env: u32, t: checker
 // Go: jsx.go:266
 @overflow(wrap)
 pub fn CheckerPtr.discriminateContextualTypeByJSXAttributes(c: checker.CheckerPtr, node: ast.NodePtr, contextualType: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let key = checker.DiscriminatedContextualTypeKey { nodeId: ast.GetNodeId(node), typeId: contextualType.id() }
     {
         let discriminated = c.discriminatedContextualTypes().get(key)
@@ -1557,8 +1583,8 @@ pub fn CheckerPtr.discriminateContextualTypeByJSXAttributes(c: checker.CheckerPt
         }
     }
     let jsxChildrenPropertyName = c.getJsxElementChildrenPropertyName(c.getJsxNamespaceAt(node))
-    let discriminantProperties = core.Filter_NodePtr(node.Properties(), rt.Func { id: 169, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ } })
-    let discriminantMembers = core.Filter_SymbolPtr(c.getPropertiesOfType(contextualType), rt.Func { id: 28, env: { let new_env_ = rt.alloc(24); rt.store<ast.NodePtr>(rt.addr(new_env_), node); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsxChildrenPropertyName); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 16, c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 20, contextualType); new_env_ } })
+    let discriminantProperties = core.Filter_NodePtr(node.Properties(), rt.Func { id: 169, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ } })
+    let discriminantMembers = core.Filter_SymbolPtr(c.getPropertiesOfType(contextualType), rt.Func { id: 28, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), node); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsxChildrenPropertyName); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 16, c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 20, contextualType); new_env_ } })
     let discriminator = checker.ObjectLiteralDiscriminatorPtr.new_(checker.ObjectLiteralDiscriminator { c: c, props: discriminantProperties, members: discriminantMembers })
     let discriminated = c.discriminateTypeByDiscriminableItems(contextualType, rt.Iface { t: 196, d: discriminator.h.to_u64() })
     c.discriminatedContextualTypes().set(key, discriminated)
@@ -1649,6 +1675,8 @@ pub fn CheckerPtr.checkJsxAttributes(c: checker.CheckerPtr, node: ast.NodePtr, c
 // Go: jsx.go:131
 @overflow(wrap)
 pub fn CheckerPtr.checkJsxOpeningLikeElementOrOpeningFragment(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     let isNodeOpeningLikeElement = ast.IsJsxOpeningLikeElement(node)
     if isNodeOpeningLikeElement {
         let _ = c.checkGrammarJsxElement(node)
@@ -1667,10 +1695,10 @@ pub fn CheckerPtr.checkJsxOpeningLikeElementOrOpeningFragment(c: checker.Checker
             } else {
                 tagType = c.checkExpression(tagName)
             }
-            let diags = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+            let diags = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
             if !c.checkTypeRelatedToEx(tagType, elementTypeConstraint, c.assignableRelation(), tagName, diagnostics.Its_type_0_is_not_a_valid_JSX_element_type.get(), diags) {
                 let t1_ = scanner.GetTextOfNode(tagName)
-                let _ = c.addDiagnostic(ast.NewDiagnosticChain(diags.get().at(0), diagnostics.X_0_cannot_be_used_as_a_JSX_component.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }])))
+                let _ = c.addDiagnostic(ast.NewDiagnosticChain(diags.get().at(0), diagnostics.X_0_cannot_be_used_as_a_JSX_component.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t1_.v }])))
             }
         } else {
             c.checkJsxReturnAssignableToAppropriateBound(c.getJsxReferenceKind(node), c.getReturnTypeOfSignature(sig), node)
@@ -1717,7 +1745,9 @@ pub fn CheckerPtr.getJsxElementTypeTypeAt(c: checker.CheckerPtr, location: ast.N
 // Go: jsx.go:170
 @overflow(wrap)
 pub fn CheckerPtr.checkJsxReturnAssignableToAppropriateBound(c: checker.CheckerPtr, refKind: i32, elemInstanceType: checker.TypePtr, openingLikeElement: ast.NodePtr) needs { rt.Go } {
-    let diags = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
+    let diags = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     match refKind {
         checker.JsxReferenceKindFunction => {
             let sfcReturnConstraint = c.getJsxStatelessElementTypeAt(openingLikeElement)
@@ -1740,7 +1770,7 @@ pub fn CheckerPtr.checkJsxReturnAssignableToAppropriateBound(c: checker.CheckerP
             if sfcReturnConstraint.is_nil() || classConstraint.is_nil() {
                 return
             }
-            let combined = c.getUnionType(rt.slice_of<checker.TypePtr>([sfcReturnConstraint, classConstraint]))
+            let combined = c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at + 2, [sfcReturnConstraint, classConstraint]))
             let t3_ = openingLikeElement.TagName()
             let _ = c.checkTypeRelatedToEx(elemInstanceType, combined, c.assignableRelation(), t3_, diagnostics.Its_element_type_0_is_not_a_valid_JSX_element.get(), diags)
         }
@@ -1748,18 +1778,20 @@ pub fn CheckerPtr.checkJsxReturnAssignableToAppropriateBound(c: checker.CheckerP
     if diags.get().len() != 0 {
         let t4_ = openingLikeElement.TagName()
         let t5_ = scanner.GetTextOfNode(t4_)
-        let _ = c.addDiagnostic(ast.NewDiagnosticChain(diags.get().at(0), diagnostics.X_0_cannot_be_used_as_a_JSX_component.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t5_.v }])))
+        let _ = c.addDiagnostic(ast.NewDiagnosticChain(diags.get().at(0), diagnostics.X_0_cannot_be_used_as_a_JSX_component.get(), rt.slice_at<rt.Iface>(frame_.at + 3, [rt.Iface { t: 9, k: 1, d: t5_.v }])))
     }
 }
 
 // Go: jsx.go:1257
 @overflow(wrap)
 pub fn CheckerPtr.getJsxStatelessElementTypeAt(c: checker.CheckerPtr, location: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let jsxElementType = c.getJsxElementTypeAt(location)
     if jsxElementType.is_nil() {
         return checker.TypePtr {}
     }
-    return c.getUnionType(rt.slice_of<checker.TypePtr>([jsxElementType, c.nullType()]))
+    return c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [jsxElementType, c.nullType()]))
 }
 
 // Go: jsx.go:1265

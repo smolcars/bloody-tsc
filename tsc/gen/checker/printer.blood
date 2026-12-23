@@ -79,6 +79,8 @@ pub fn CheckerPtr.valueToString(c: checker.CheckerPtr, value: rt.Iface) -> rt.St
 // Go: printer.go:59
 @overflow(wrap)
 pub fn CheckerPtr.typeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     // Serialization of types can lead to (lazy) resolution of members, which can cause diagnostics that again require
     // serialization of types. This can potentially result in infinite recursion and stack overflows. To prevent that,
     // after a certain number of recursive invocations the function simply returns "?".
@@ -100,7 +102,7 @@ pub fn CheckerPtr.typeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, encl
     defer { gen.call(t1_) }
     let oldVerbosity = nodeBuilder.verbosity()
     nodeBuilder.set_verbosity(vc)
-    let t2_ = { let new_env_ = rt.alloc(8); rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }
+    let t2_ = { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }
     defer { CheckerPtr_typeToStringEx_f1(t2_) }
     c.set_serializationLevel(c.serializationLevel() + 1)
     let typeNode = nodeBuilder.TypeToTypeNode(t, enclosingDeclaration, combinedFlags, nodebuilder.InternalFlagsNone, rt.Iface {})
@@ -235,6 +237,8 @@ pub fn CheckerPtr.signatureToString(c: checker.CheckerPtr, signature: checker.Si
 // Go: printer.go:187
 @overflow(wrap)
 pub fn CheckerPtr.signatureToStringEx(c: checker.CheckerPtr, signature: checker.SignaturePtr, enclosingDeclaration: ast.NodePtr, flags: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let isConstructor = (signature.flags() & checker.SignatureFlagsConstruct) != 0 && (flags & checker.TypeFormatFlagsWriteCallStyleSignature) == 0
     let sigOutput: i16 = 0i16
     if (flags & checker.TypeFormatFlagsWriteArrowStyleSignature) != 0 {
@@ -255,7 +259,7 @@ pub fn CheckerPtr.signatureToStringEx(c: checker.CheckerPtr, signature: checker.
     defer { gen.call(t1_) }
     let oldVerbosity = nodeBuilder.verbosity()
     nodeBuilder.set_verbosity(vc)
-    let t2_ = { let new_env_ = rt.alloc(8); rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }
+    let t2_ = { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }
     defer { CheckerPtr_signatureToStringEx_f1(t2_) }
     let combinedFlags = (checker.toNodeBuilderFlags(flags) | nodebuilder.FlagsIgnoreErrors) | nodebuilder.FlagsWriteTypeParametersInQualifiedName
     let sig = nodeBuilder.SignatureToSignatureDeclaration(signature, sigOutput, enclosingDeclaration, combinedFlags, nodebuilder.InternalFlagsNone, rt.Iface {})

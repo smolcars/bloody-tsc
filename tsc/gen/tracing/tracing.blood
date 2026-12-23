@@ -80,6 +80,8 @@ pub fn TracingPtr.writeEvent(tr: tracing.TracingPtr, event: tracing.TraceEvent) 
 // writes become no-ops; the error is surfaced from StopTracing.
 @overflow(wrap)
 pub fn TracingPtr.maybeFlushLocked(tr: tracing.TracingPtr) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !tr.flushErr().is_nil() {
         (go.strings.BuilderPtr { h: tr.h + 9 }).Reset()
         return
@@ -91,7 +93,7 @@ pub fn TracingPtr.maybeFlushLocked(tr: tracing.TracingPtr) needs { rt.Go } {
         let t1_ = (go.strings.BuilderPtr { h: tr.h + 9 }).String()
         let err = gen.m_AppendFile(tr.fs(), tr.tracePath(), t1_)
         if !err.is_nil() {
-            tr.set_flushErr(go.fmt.Errorf(lit.s_failed_to_flush_trace_file___w, rt.slice_of<rt.Iface>([err])))
+            tr.set_flushErr(go.fmt.Errorf(lit.s_failed_to_flush_trace_file___w, rt.slice_at<rt.Iface>(frame_.at, [err])))
         }
     }
     (go.strings.BuilderPtr { h: tr.h + 9 }).Reset()
@@ -100,8 +102,10 @@ pub fn TracingPtr.maybeFlushLocked(tr: tracing.TracingPtr) needs { rt.Go } {
 // Go: tracing.go:201
 @overflow(wrap)
 pub fn writeEventTo(r#buf: go.strings.BuilderPtr, event: tracing.TraceEvent) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     {
-        let err = json.MarshalWrite(rt.Iface { t: 194, d: r#buf.h.to_u64() }, rt.Iface { t: 195, k: 3, d: rt.Ptr.new<tracing.TraceEvent>(event).h.to_u64() }, rt.slice_of<rt.Iface>([json.Deterministic(true)]))
+        let err = json.MarshalWrite(rt.Iface { t: 194, d: r#buf.h.to_u64() }, rt.Iface { t: 195, k: 3, d: rt.Ptr.new<tracing.TraceEvent>(event).h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [json.Deterministic(true)]))
         if !err.is_nil() {
             rt.panic(go.fmt.Sprintf(lit.s_failed_to_marshal_trace_event___v, rt.slice_of<rt.Iface>([err])))
         }
@@ -300,9 +304,11 @@ pub fn TracingPtr_Push_f5(env: u32) needs { rt.Go } {
 // The checkerIndex is used to create unique filenames for each checker's output.
 @overflow(wrap)
 pub fn TracingPtr.NewTypeTracer(tr: tracing.TracingPtr, checkerIndex: i64) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
     defer { (go.sync.MutexPtr { h: tr.h + 19 }).Unlock() }
-    let t1_ = go.fmt.Sprintf(lit.s_types__d_json, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: checkerIndex.to_u64() }]))
+    let t1_ = go.fmt.Sprintf(lit.s_types__d_json, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: checkerIndex.to_u64() }]))
     let typesPath = tspath.RootedDirectoryPath_ResolveFile(tr.traceDir(), t1_)
     let tracer = tracing.TypeTracerPtr.new_(tracing.TypeTracer { fs: tr.fs(), checkerIndex: checkerIndex, typesPath: typesPath, types: rt.Slice.make<rt.Iface>(0, 0) })
     tr.set_tracers(tr.tracers().push(tracer))
@@ -316,6 +322,8 @@ pub fn TracingPtr.NewTypeTracer(tr: tracing.TracingPtr, checkerIndex: i64) -> rt
 // StopTracing finalizes the tracing session and writes all output files
 @overflow(wrap)
 pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     // Dump types from all tracers BEFORE acquiring the lock, because
     // DumpTypes → buildTypeDescriptor → Display() → TypeToString can
     // re-enter the checker which calls Push/Pop (which need tr.mu).
@@ -327,7 +335,7 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
             {
                 let err = tracer.DumpTypes()
                 if !err.is_nil() {
-                    return go.fmt.Errorf(lit.s_failed_to_dump_types_for_checker__d___w, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: tracer.checkerIndex().to_u64() }, err]))
+                    return go.fmt.Errorf(lit.s_failed_to_dump_types_for_checker__d___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: tracer.checkerIndex().to_u64() }, err]))
                 }
             }
             t2_ += 1
@@ -348,7 +356,7 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
             let t3_ = (go.strings.BuilderPtr { h: tr.h + 9 }).String()
             let err = gen.m_AppendFile(tr.fs(), tr.tracePath(), t3_.concat(lit.s_x0a5d0a))
             if !err.is_nil() {
-                return go.fmt.Errorf(lit.s_failed_to_write_trace_file___w, rt.slice_of<rt.Iface>([err]))
+                return go.fmt.Errorf(lit.s_failed_to_write_trace_file___w, rt.slice_at<rt.Iface>(frame_.at + 4, [err]))
             }
         }
         (go.strings.BuilderPtr { h: tr.h + 9 }).Reset()
@@ -360,12 +368,12 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
     let legendPath = tspath.RootedDirectoryPath_ResolveFile(tr.traceDir(), lit.s_legend_json)
     let (legendData, err) = json.MarshalIndent(rt.Iface { t: 216, k: 3, d: rt.Ptr.new<rt.Slice<tracing.TraceRecord>>(tr.legend()).h.to_u64() }, rt.Str { v: 0 }, lit.s_x2020)
     if !err.is_nil() {
-        return go.fmt.Errorf(lit.s_failed_to_marshal_legend_file___w, rt.slice_of<rt.Iface>([err]))
+        return go.fmt.Errorf(lit.s_failed_to_marshal_legend_file___w, rt.slice_at<rt.Iface>(frame_.at + 6, [err]))
     }
     {
         let err = gen.m_WriteFile(tr.fs(), legendPath, rt.Str.from_bytes(legendData))
         if !err.is_nil() {
-            return go.fmt.Errorf(lit.s_failed_to_write_legend_file___w, rt.slice_of<rt.Iface>([err]))
+            return go.fmt.Errorf(lit.s_failed_to_write_legend_file___w, rt.slice_at<rt.Iface>(frame_.at + 8, [err]))
         }
     }
     return rt.Iface {}
@@ -380,6 +388,8 @@ pub fn TracingPtr_StopTracing_f1(env: u32, a: tracing.TraceRecord, b: tracing.Tr
 // Go: tracing.go:504
 @overflow(wrap)
 pub fn TypeTracerPtr.DumpTypes(t: tracing.TypeTracerPtr) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     // Copy the types slice under lock, then release so Display() calls during
     // buildTypeDescriptor don't deadlock when they create new types
     (go.sync.MutexPtr { h: t.h + 6 }).Lock()
@@ -401,7 +411,7 @@ pub fn TypeTracerPtr.DumpTypes(t: tracing.TypeTracerPtr) -> rt.Iface needs { rt.
             {
                 let err = json.MarshalWrite(rt.Iface { t: 194, d: sb.h.to_u64() }, rt.Iface { t: 217, k: 3, d: rt.Ptr.new<tracing.TypeDescriptor>(descriptor).h.to_u64() }, rt.Slice<rt.Iface> {})
                 if !err.is_nil() {
-                    return go.fmt.Errorf(lit.s_failed_to_marshal_type__d___w, rt.slice_of<rt.Iface>([rt.Iface { t: 35, d: gen.m_Id(typ).to_u64() }, err]))
+                    return go.fmt.Errorf(lit.s_failed_to_marshal_type__d___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 35, d: gen.m_Id(typ).to_u64() }, err]))
                 }
             }
             if i < (types.len() - 1) {
@@ -660,6 +670,8 @@ pub fn getLocation(node: ast.NodePtr) -> tracing.LocationPtr needs { rt.Go } {
 // real wall-clock time, producing stable output for test baselines.
 @overflow(wrap)
 pub fn StartTracing(fs: rt.Iface, traceDir: rt.Str, configFilePath: rt.Str, deterministic: bool) -> (tracing.TracingPtr, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let tr = tracing.TracingPtr.new_(tracing.Tracing { fs: fs, traceDir: traceDir, tracePath: tspath.RootedDirectoryPath_ResolveFile(traceDir, lit.s_trace_json), configFilePath: configFilePath, legend: rt.Slice.make<tracing.TraceRecord>(0, 0), tracers: rt.Slice.make<tracing.TypeTracerPtr>(0, 0), threadIDs: rt.Map.make<tracing.TraceThreadKey, i64>(0), threadKeys: rt.Map.make<i64, tracing.TraceThreadKey>(0), deterministic: deterministic, startTime: go.time.Now() })
     (go.sync.atomic.BoolPtr { h: tr.h + 11 }).Store(true)
     // Write the trace file header with metadata events
@@ -682,7 +694,7 @@ t2_ } })
         let t3_ = (go.strings.BuilderPtr { h: tr.h + 9 }).String()
         let err = gen.m_WriteFile(tr.fs(), tr.tracePath(), t3_)
         if !err.is_nil() {
-            return (tracing.TracingPtr {}, go.fmt.Errorf(lit.s_failed_to_write_trace_file_header___w, rt.slice_of<rt.Iface>([err])))
+            return (tracing.TracingPtr {}, go.fmt.Errorf(lit.s_failed_to_write_trace_file_header___w, rt.slice_at<rt.Iface>(frame_.at, [err])))
         }
     }
     (go.strings.BuilderPtr { h: tr.h + 9 }).Reset()

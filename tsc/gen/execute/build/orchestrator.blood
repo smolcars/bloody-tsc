@@ -70,7 +70,7 @@ pub fn OrchestratorPtr.start(o: execute.build.OrchestratorPtr, ctx: rt.Iface, pr
     let result = o.buildOrCleanOrder(ctx, order)
     if core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Watch()) && gen.m_Err(ctx).is_nil() {
         o.Watch(ctx)
-        result.set_Result_Watcher(rt.Iface { t: 295, d: o.h.to_u64() })
+        result.set_Result_Watcher(rt.Iface { t: 298, d: o.h.to_u64() })
     }
     if !gen.m_Err(ctx).is_nil() {
         result.set_Result_Status(execute.tsc.ExitStatusCancelled)
@@ -91,8 +91,10 @@ pub fn OrchestratorPtr.GenerateGraphReusingOldTasks(o: execute.build.Orchestrato
 // Go: orchestrator.go:284
 @overflow(wrap)
 pub fn OrchestratorPtr.GenerateGraph(o: execute.build.OrchestratorPtr, ctx: rt.Iface, oldTasks: collections.SyncMap_PathKey_BuildTaskPtrPtr) needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    defer { rt.unframe(frame_) }
     o.set_graphGenerated(false)
-    let t1_ = { let new_env_ = rt.alloc(24); rt.store<collections.SyncMap_PathKey_BuildTaskPtrPtr>(rt.addr(new_env_), oldTasks); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 4, o); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); new_env_ }
+    let t1_ = { let new_env_ = frame_.at; rt.store<collections.SyncMap_PathKey_BuildTaskPtrPtr>(rt.addr(new_env_), oldTasks); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 4, o); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); new_env_ }
     defer { OrchestratorPtr_GenerateGraph_f1(t1_) }
     if !gen.m_Err(ctx).is_nil() {
         return
@@ -106,19 +108,19 @@ pub fn OrchestratorPtr.GenerateGraph(o: execute.build.OrchestratorPtr, ctx: rt.I
         return
     }
     // Generate the graph
-    let completed = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
-    let analyzing = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
+    let completed = { let t2_ = collections.Set_PathKeyPtr { h: frame_.at + 3 }; t2_.set_(collections.Set_PathKey {}); t2_ }
+    let analyzing = { let t3_ = collections.Set_PathKeyPtr { h: frame_.at + 4 }; t3_.set_(collections.Set_PathKey {}); t3_ }
     let circularityStack = rt.Slice.make<rt.Str>(0, 0)
     {
-        let t2_ = projects
-        let t3_: i64 = 0
-        while t3_ < t2_.len() {
-            let project = t2_.at(t3_)
+        let t4_ = projects
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let project = t4_.at(t5_)
             if !gen.m_Err(ctx).is_nil() {
                 return
             }
             let _ = o.setupBuildTask(ctx, project, execute.build.BuildTaskPtr {}, false, completed, analyzing, circularityStack)
-            t3_ += 1
+            t5_ += 1
         }
     }
     o.set_scheduleOrder(o.computeScheduleOrder(ctx, o.order()))
@@ -173,6 +175,8 @@ pub fn OrchestratorPtr_GenerateGraph_f1(env: u32) needs { rt.Go } {
 // Go: orchestrator.go:495
 @overflow(wrap)
 pub fn OrchestratorPtr.getBuildOrderFor(o: execute.build.OrchestratorPtr, project: rt.Str) -> (rt.Slice<execute.build.BuildTaskPtr>, bool) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     if rt.Str.eq(project, rt.Str { v: 0 }) {
         return (o.order(), true)
     }
@@ -183,20 +187,20 @@ pub fn OrchestratorPtr.getBuildOrderFor(o: execute.build.OrchestratorPtr, projec
     if !ok {
         return (rt.Slice<execute.build.BuildTaskPtr> {}, false)
     }
-    let projects = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
-    let addProjectAndReferences = rt.Ptr.new<rt.Func>(rt.Func {})
-    addProjectAndReferences.set(rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_), projects); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, addProjectAndReferences); new_env_ } })
+    let projects = { let t3_ = collections.Set_PathKeyPtr { h: frame_.at }; t3_.set_(collections.Set_PathKey {}); t3_ }
+    let addProjectAndReferences = rt.Ptr.at<rt.Func>(frame_.at + 1, rt.Func {})
+    addProjectAndReferences.set(rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_), projects); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, addProjectAndReferences); new_env_ } })
     gen.call_BuildTaskPtr(addProjectAndReferences.get(), target)
     let order = rt.Slice.make<execute.build.BuildTaskPtr>(0, projects.M().len())
     {
-        let t5_ = o.order()
-        let t6_: i64 = 0
-        while t6_ < t5_.len() {
-            let task = t5_.at(t6_)
+        let t6_ = o.order()
+        let t7_: i64 = 0
+        while t7_ < t6_.len() {
+            let task = t6_.at(t7_)
             if projects.Has(task.path()) {
                 order = order.push(task)
             }
-            t6_ += 1
+            t7_ += 1
         }
     }
     return (order, true)
@@ -212,12 +216,12 @@ pub fn OrchestratorPtr_getBuildOrderFor_f1(env: u32, task: execute.build.BuildTa
     }
     projects.Add(task.path())
     {
-        let t3_ = task.upStream()
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let upstream = t3_.at(t4_)
+        let t4_ = task.upStream()
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let upstream = t4_.at(t5_)
             gen.call_BuildTaskPtr(addProjectAndReferences.get(), upstream.task())
-            t4_ += 1
+            t5_ += 1
         }
     }
 }
@@ -225,6 +229,8 @@ pub fn OrchestratorPtr_getBuildOrderFor_f1(env: u32, task: execute.build.BuildTa
 // Go: orchestrator.go:960
 @overflow(wrap)
 pub fn OrchestratorPtr.buildOrCleanOrder(o: execute.build.OrchestratorPtr, ctx: rt.Iface, order: rt.Slice<execute.build.BuildTaskPtr>) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !gen.m_Err(ctx).is_nil() {
         return execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled } })
     }
@@ -232,7 +238,7 @@ pub fn OrchestratorPtr.buildOrCleanOrder(o: execute.build.OrchestratorPtr, ctx: 
         let t1_ = o.createBuilderStatusReporter(execute.build.BuildTaskPtr {})
         let t2_ = core.Map_BuildTaskPtr_Str(order, rt.Func { id: 1, env: o.h })
         let t3_ = go.strings.Join(t2_, rt.Str { v: 0 })
-        gen.call_DiagnosticPtr(t1_, ast.NewCompilerDiagnostic(diagnostics.Projects_in_this_build_Colon_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }])))
+        gen.call_DiagnosticPtr(t1_, ast.NewCompilerDiagnostic(diagnostics.Projects_in_this_build_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t3_.v }])))
     }
     let buildResult: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult {})
     if o.errors().len() == 0 {
@@ -252,8 +258,8 @@ pub fn OrchestratorPtr.buildOrCleanOrder(o: execute.build.OrchestratorPtr, ctx: 
             return buildResult
         }
         // Builders pick up selected projects in dependency-depth order; reporting preserves the selected build order.
-        let reported = rt.Chan.make<anon.S152>(0)
-        rt.go(rt.Func { id: 109, env: { let new_env_ = rt.alloc(48); rt.store<rt.Chan<anon.S152>>(rt.addr(new_env_), reported); rt.store<rt.Slice<execute.build.BuildTaskPtr>>(rt.addr(new_env_) + 8, order); rt.store<rt.Iface>(rt.addr(new_env_) + 24, ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 40, o); rt.store<execute.build.OrchestratorResultPtr>(rt.addr(new_env_) + 44, buildResult); new_env_ } })
+        let reported = rt.Chan.make<anon.S158>(0)
+        rt.go(rt.Func { id: 109, env: { let new_env_ = rt.alloc(48); rt.store<rt.Chan<anon.S158>>(rt.addr(new_env_), reported); rt.store<rt.Slice<execute.build.BuildTaskPtr>>(rt.addr(new_env_) + 8, order); rt.store<rt.Iface>(rt.addr(new_env_) + 24, ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 40, o); rt.store<execute.build.OrchestratorResultPtr>(rt.addr(new_env_) + 44, buildResult); new_env_ } })
         o.rangeTasks(scheduleOrder, rt.Func { id: 1, env: { let new_env_ = rt.alloc(24); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); new_env_ } })
         let _ = reported.receive()
     } else {
@@ -289,7 +295,7 @@ pub fn OrchestratorPtr_buildOrCleanOrder_f1(env: u32, task: execute.build.BuildT
 // Go: line 991
 @overflow(wrap)
 pub fn OrchestratorPtr_buildOrCleanOrder_f2(env: u32) needs { rt.Go } {
-    let reported = rt.load<rt.Chan<anon.S152>>(rt.addr(env))
+    let reported = rt.load<rt.Chan<anon.S158>>(rt.addr(env))
     let order = rt.load<rt.Slice<execute.build.BuildTaskPtr>>(rt.addr(env) + 8)
     let ctx = rt.load<rt.Iface>(rt.addr(env) + 24)
     let o = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 40)
@@ -323,6 +329,8 @@ pub fn OrchestratorPtr_buildOrCleanOrder_f3(env: u32, path: rt.Str, task: execut
 // Go: orchestrator.go:555
 @overflow(wrap)
 pub fn OrchestratorPtr.Watch(o: execute.build.OrchestratorPtr, ctx: rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     o.wm().Lock()
     if o.opts_Testing().is_nil() {
         {
@@ -339,7 +347,7 @@ pub fn OrchestratorPtr.Watch(o: execute.build.OrchestratorPtr, ctx: rt.Iface) ne
     {
         let err = o.wm().ReconcileWatches(desiredDirs)
         if !err.is_nil() {
-            let _ = go.fmt.Fprintf(gen.m_Writer(o.opts_Sys()), lit.s__v_, rt.slice_of<rt.Iface>([err]))
+            let _ = go.fmt.Fprintf(gen.m_Writer(o.opts_Sys()), lit.s__v_, rt.slice_at<rt.Iface>(frame_.at, [err]))
             o.wm().ForceOverflow()
         }
     }
@@ -477,13 +485,13 @@ pub fn OrchestratorPtr.computeDesiredWatches(o: execute.build.OrchestratorPtr) -
                     let t15_ = bi.buildInfo().GetPackageJsons(buildInfoDir)
                     let t16_ = rt.Ptr.new<i64>(0)
                     let t17_ = rt.Ptr.new<rt.Map<rt.Str, bool>>(rt.Map<rt.Str, bool> {})
-                    gen.call_Func_26(t15_, rt.Func { id: 8, env: { let new_env_ = rt.alloc(8); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<execute.watchmanager.DirWatchSetPtr>(rt.addr(new_env_) + 4, desiredDirs); new_env_ } })
+                    gen.call_Func_22(t15_, rt.Func { id: 8, env: { let new_env_ = rt.alloc(8); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<execute.watchmanager.DirWatchSetPtr>(rt.addr(new_env_) + 4, desiredDirs); new_env_ } })
                 }
                 {
                     let t18_ = bi.buildInfo().GetMissingPackageJsons(buildInfoDir)
                     let t19_ = rt.Ptr.new<i64>(0)
                     let t20_ = rt.Ptr.new<rt.Map<rt.Str, bool>>(rt.Map<rt.Str, bool> {})
-                    gen.call_Func_26(t18_, rt.Func { id: 9, env: { let new_env_ = rt.alloc(8); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<execute.watchmanager.DirWatchSetPtr>(rt.addr(new_env_) + 4, desiredDirs); new_env_ } })
+                    gen.call_Func_22(t18_, rt.Func { id: 9, env: { let new_env_ = rt.alloc(8); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<execute.watchmanager.DirWatchSetPtr>(rt.addr(new_env_) + 4, desiredDirs); new_env_ } })
                 }
             }
             {
@@ -544,6 +552,8 @@ pub fn OrchestratorPtr.resetCaches(o: execute.build.OrchestratorPtr) needs { rt.
 // Go: orchestrator.go:894
 @overflow(wrap)
 pub fn OrchestratorPtr.DoCycle(o: execute.build.OrchestratorPtr, ctx: rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
     o.wm().Lock()
     let t1_ = o.wm()
     defer { t1_.Unlock() }
@@ -558,7 +568,7 @@ pub fn OrchestratorPtr.DoCycle(o: execute.build.OrchestratorPtr, ctx: rt.Iface) 
         }
         return
     }
-    let needsConfigUpdate = go.sync.atomic.BoolPtr.new_(go.sync.atomic.Bool {})
+    let needsConfigUpdate = { let t2_ = go.sync.atomic.BoolPtr { h: frame_.at }; t2_.set_(go.sync.atomic.Bool {}); t2_ }
     let needsUpdate = go.sync.atomic.BoolPtr.new_(go.sync.atomic.Bool {})
     if overflow {
         // Overflow: reset all tasks to force a full rebuild.
@@ -573,8 +583,8 @@ pub fn OrchestratorPtr.DoCycle(o: execute.build.OrchestratorPtr, ctx: rt.Iface) 
         o.resetCaches()
         return
     }
-    let t2_ = ast.NewCompilerDiagnostic(diagnostics.File_change_detected_Starting_incremental_compilation.get(), rt.Slice<rt.Iface> {})
-    gen.call_DiagnosticPtr(o.watchStatusReporter(), t2_)
+    let t3_ = ast.NewCompilerDiagnostic(diagnostics.File_change_detected_Starting_incremental_compilation.get(), rt.Slice<rt.Iface> {})
+    gen.call_DiagnosticPtr(o.watchStatusReporter(), t3_)
     if needsConfigUpdate.Load() {
         // Generate new tasks
         o.GenerateGraphReusingOldTasks(ctx)
@@ -591,7 +601,7 @@ pub fn OrchestratorPtr.DoCycle(o: execute.build.OrchestratorPtr, ctx: rt.Iface) 
     {
         let err = o.wm().ReconcileWatches(desiredDirs)
         if !err.is_nil() {
-            let _ = go.fmt.Fprintf(gen.m_Writer(o.opts_Sys()), lit.s__v_, rt.slice_of<rt.Iface>([err]))
+            let _ = go.fmt.Fprintf(gen.m_Writer(o.opts_Sys()), lit.s__v_, rt.slice_at<rt.Iface>(frame_.at + 1, [err]))
             // Mark overflow so the next event triggers a full rebuild
             o.wm().ForceOverflow()
         }
@@ -604,8 +614,8 @@ pub fn OrchestratorPtr.DoCycle(o: execute.build.OrchestratorPtr, ctx: rt.Iface) 
 pub fn OrchestratorPtr_DoCycle_f1(env: u32, path: rt.Str, task: execute.build.BuildTaskPtr) needs { rt.Go } {
     let o = execute.build.OrchestratorPtr { h: env }
     task.resetConfig(o, path)
-    task.set_built(rt.Chan.make<anon.S152>(0))
-    task.set_done(rt.Chan.make<anon.S152>(0))
+    task.set_built(rt.Chan.make<anon.S158>(0))
+    task.set_done(rt.Chan.make<anon.S158>(0))
 }
 
 // Go: orchestrator.go:1023
@@ -782,12 +792,12 @@ pub fn OrchestratorPtr.checkTasksForEventChanges(o: execute.build.OrchestratorPt
                     {
                         let t17_ = bi.buildInfo().GetPackageJsons(buildInfoDir)
                         let t18_ = rt.Ptr.new<i64>(0)
-                        gen.call_Func_26(t17_, rt.Func { id: 10, env: { let new_env_ = rt.alloc(16); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<rt.Map<rt.Str, i64>>(rt.addr(new_env_) + 4, normalizedPaths); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_) + 8, task); rt.store<go.sync.atomic.BoolPtr>(rt.addr(new_env_) + 12, needsUpdate); new_env_ } })
+                        gen.call_Func_22(t17_, rt.Func { id: 10, env: { let new_env_ = rt.alloc(16); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<rt.Map<rt.Str, i64>>(rt.addr(new_env_) + 4, normalizedPaths); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_) + 8, task); rt.store<go.sync.atomic.BoolPtr>(rt.addr(new_env_) + 12, needsUpdate); new_env_ } })
                     }
                     {
                         let t19_ = bi.buildInfo().GetMissingPackageJsons(buildInfoDir)
                         let t20_ = rt.Ptr.new<i64>(0)
-                        gen.call_Func_26(t19_, rt.Func { id: 11, env: { let new_env_ = rt.alloc(16); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<rt.Map<rt.Str, i64>>(rt.addr(new_env_) + 4, normalizedPaths); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_) + 8, task); rt.store<go.sync.atomic.BoolPtr>(rt.addr(new_env_) + 12, needsUpdate); new_env_ } })
+                        gen.call_Func_22(t19_, rt.Func { id: 11, env: { let new_env_ = rt.alloc(16); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<rt.Map<rt.Str, i64>>(rt.addr(new_env_) + 4, normalizedPaths); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_) + 8, task); rt.store<go.sync.atomic.BoolPtr>(rt.addr(new_env_) + 12, needsUpdate); new_env_ } })
                     }
                 }
                 {
@@ -804,8 +814,8 @@ pub fn OrchestratorPtr.checkTasksForEventChanges(o: execute.build.OrchestratorPt
                     }
                 }
             }
-            task.set_built(rt.Chan.make<anon.S152>(0))
-            task.set_done(rt.Chan.make<anon.S152>(0))
+            task.set_built(rt.Chan.make<anon.S158>(0))
+            task.set_done(rt.Chan.make<anon.S158>(0))
             let t23_ = o.host().FS()
             let newConfig = task.resolved().ReloadFileNamesOfParsedCommandLine(t23_)
             if !go.slices.Equal_Slice_RootedFilePath_RootedFilePath(task.resolved().FileNames(), newConfig.FileNames()) {
@@ -872,8 +882,8 @@ pub fn OrchestratorPtr_checkTasksForEventChanges_f2(env: u32, p0_: rt.Str) -> bo
 @overflow(wrap)
 pub fn OrchestratorPtr_checkTasksForEventChanges_f3(env: u32, path: rt.Str, task: execute.build.BuildTaskPtr) needs { rt.Go } {
     task.resetStatus()
-    task.set_built(rt.Chan.make<anon.S152>(0))
-    task.set_done(rt.Chan.make<anon.S152>(0))
+    task.set_built(rt.Chan.make<anon.S158>(0))
+    task.set_done(rt.Chan.make<anon.S158>(0))
 }
 
 // Go: orchestrator.go:956
@@ -983,8 +993,10 @@ pub fn OrchestratorPtr.addProgramFileWatchDir(o: execute.build.OrchestratorPtr, 
 // Go: orchestrator.go:865
 @overflow(wrap)
 pub fn OrchestratorPtr.addPackageJsonWatchDirs(o: execute.build.OrchestratorPtr, desiredDirs: execute.watchmanager.DirWatchSetPtr, packageJson: rt.Str) needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let dir = tspath.RootedFilePath_Directory(packageJson)
-    let dirs = rt.slice_of<rt.Str>([dir])
+    let dirs = rt.slice_at<rt.Str>(frame_.at, [dir])
     let foundNodeModules = false
     {
         let current = dir
@@ -1145,9 +1157,11 @@ pub fn OrchestratorResultPtr.report(b: execute.build.OrchestratorResultPtr, o: e
 // Go: orchestrator.go:43
 @overflow(wrap)
 pub fn OrchestratorResultPtr.reportWithFilesToDelete(b: execute.build.OrchestratorResultPtr, o: execute.build.OrchestratorPtr, reportFilesToDelete: bool) needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Watch()) {
         let t1_ = core.IfElse_MessagePtr(b.Errors().len() == 1, diagnostics.Found_1_error_Watching_for_file_changes.get(), diagnostics.Found_0_errors_Watching_for_file_changes.get())
-        let t2_ = ast.NewCompilerDiagnostic(t1_, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: b.Errors().len().to_u64() }]))
+        let t2_ = ast.NewCompilerDiagnostic(t1_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: b.Errors().len().to_u64() }]))
         gen.call_DiagnosticPtr(o.watchStatusReporter(), t2_)
     } else {
         gen.call_Slice_DiagnosticPtr(o.errorSummaryReporter(), b.Errors())
@@ -1156,7 +1170,7 @@ pub fn OrchestratorResultPtr.reportWithFilesToDelete(b: execute.build.Orchestrat
         let t3_ = o.createBuilderStatusReporter(execute.build.BuildTaskPtr {})
         let t4_ = core.Map_RootedFilePath_Str(b.FilesToDelete(), rt.Func { id: 5, env: 0 })
         let t5_ = go.strings.Join(t4_, rt.Str { v: 0 })
-        gen.call_DiagnosticPtr(t3_, ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_delete_the_following_files_Colon_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t5_.v }])))
+        gen.call_DiagnosticPtr(t3_, ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_delete_the_following_files_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t5_.v }])))
     }
     if (!core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Diagnostics())) && (!core.Tristate_IsTrue(o.opts_Command().CompilerOptions().ExtendedDiagnostics())) {
         return
@@ -1262,6 +1276,8 @@ pub fn OrchestratorPtr_createBuildTasks_f1(env: u32) needs { rt.Go } {
 // Go: orchestrator.go:227
 @overflow(wrap)
 pub fn OrchestratorPtr.setupBuildTask(o: execute.build.OrchestratorPtr, ctx: rt.Iface, configName: rt.Str, downStream: execute.build.BuildTaskPtr, inCircularContext: bool, completed: collections.Set_PathKeyPtr, analyzing: collections.Set_PathKeyPtr, circularityStack: rt.Slice<rt.Str>) -> execute.build.BuildTaskPtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let circularityStack = circularityStack
     if !gen.m_Err(ctx).is_nil() {
         return execute.build.BuildTaskPtr {}
@@ -1272,7 +1288,7 @@ pub fn OrchestratorPtr.setupBuildTask(o: execute.build.OrchestratorPtr, ctx: rt.
         if analyzing.Has(path) {
             if !inCircularContext {
                 let t1_ = go.strings.Join(circularityStack, lit.s_x0a)
-                let t2_ = ast.NewCompilerDiagnostic(diagnostics.Project_references_may_not_form_a_circular_graph_Cycle_detected_Colon_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+                let t2_ = ast.NewCompilerDiagnostic(diagnostics.Project_references_may_not_form_a_circular_graph_Cycle_detected_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
                 o.set_errors(o.errors().push(t2_))
             }
             return execute.build.BuildTaskPtr {}
@@ -1298,8 +1314,8 @@ pub fn OrchestratorPtr.setupBuildTask(o: execute.build.OrchestratorPtr, ctx: rt.
         }
         circularityStack = circularityStack.sub(0, circularityStack.len() - 1)
         completed.Add(path)
-        task.set_built(rt.Chan.make<anon.S152>(0))
-        task.set_done(rt.Chan.make<anon.S152>(0))
+        task.set_built(rt.Chan.make<anon.S158>(0))
+        task.set_done(rt.Chan.make<anon.S158>(0))
         o.set_order(o.order().push(task))
     }
     if core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Watch()) && !downStream.is_nil() {

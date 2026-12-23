@@ -4,6 +4,8 @@ namespace pseudochecker
 // Go: lookup.go:11
 @overflow(wrap)
 pub fn PseudoCheckerPtr.GetReturnTypeOfSignature(ch: pseudochecker.PseudoCheckerPtr, signatureNode: ast.NodePtr) -> pseudochecker.PseudoTypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     match signatureNode.Kind() {
         ast.KindGetAccessor => {
             return ch.GetTypeOfAccessor(signatureNode)
@@ -12,7 +14,7 @@ pub fn PseudoCheckerPtr.GetReturnTypeOfSignature(ch: pseudochecker.PseudoChecker
             return ch.createReturnFromSignature(signatureNode)
         }
         _ => {
-            debug.FailBadSyntaxKind(rt.Iface { t: 92, d: signatureNode.h.to_u64() }, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Node_needs_to_be_an_inferrable_node.v }]))
+            debug.FailBadSyntaxKind(rt.Iface { t: 92, d: signatureNode.h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Node_needs_to_be_an_inferrable_node.v }]))
             return pseudochecker.PseudoTypePtr {}
         }
     }
@@ -58,6 +60,8 @@ pub fn PseudoCheckerPtr.GetTypeOfAccessor(ch: pseudochecker.PseudoCheckerPtr, ac
 // Go: lookup.go:34
 @overflow(wrap)
 pub fn PseudoCheckerPtr.GetTypeOfDeclaration(ch: pseudochecker.PseudoCheckerPtr, node: ast.NodePtr) -> pseudochecker.PseudoTypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     match node.Kind() {
         ast.KindParameter => {
             return ch.typeFromParameter(node.AsParameterDeclaration())
@@ -98,7 +102,7 @@ pub fn PseudoCheckerPtr.GetTypeOfDeclaration(ch: pseudochecker.PseudoCheckerPtr,
             return pseudochecker.NewPseudoTypeNoResult(node)
         }
         _ => {
-            debug.FailBadSyntaxKind(rt.Iface { t: 92, d: node.h.to_u64() }, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_node_needs_to_be_an_inferrable_node.v }]))
+            debug.FailBadSyntaxKind(rt.Iface { t: 92, d: node.h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_node_needs_to_be_an_inferrable_node.v }]))
             return pseudochecker.PseudoTypePtr {}
         }
     }
@@ -685,7 +689,9 @@ pub fn isValueSignatureDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: lookup.go:216
 @overflow(wrap)
 pub fn PseudoCheckerPtr.typeFromSingleReturnExpression(ch: pseudochecker.PseudoCheckerPtr, r#fn: ast.NodePtr) -> pseudochecker.PseudoTypePtr needs { rt.Go } {
-    let candidateExpr = rt.Ptr.new<ast.NodePtr>(ast.NodePtr {})
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let candidateExpr = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
     if !r#fn.is_nil() && (!ast.NodeIsMissing(r#fn.Body())) {
         let flags = ast.GetFunctionFlags(r#fn)
         if (flags & ast.FunctionFlagsAsyncGenerator) != 0 {
@@ -693,7 +699,7 @@ pub fn PseudoCheckerPtr.typeFromSingleReturnExpression(ch: pseudochecker.PseudoC
         }
         let body = r#fn.Body()
         if ast.IsBlock(body) {
-            let _ = ast.ForEachReturnStatement(body, rt.Func { id: 79, env: { let new_env_ = rt.alloc(8); rt.store<ast.NodePtr>(rt.addr(new_env_), body); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, candidateExpr); new_env_ } })
+            let _ = ast.ForEachReturnStatement(body, rt.Func { id: 79, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), body); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, candidateExpr); new_env_ } })
         } else {
             candidateExpr.set(body)
         }
@@ -766,30 +772,17 @@ pub fn isContextuallyTyped_f1(env: u32, n: ast.NodePtr) -> bool needs { rt.Go } 
 @overflow(wrap)
 pub fn lastRequiredParamIndex(params: rt.Slice<ast.NodePtr>) -> i64 needs { rt.Go } {
     {
-        let t1_ = go.slices.Backward_Slice_NodePtr_NodePtr(params)
-        let t2_ = rt.Ptr.new<i64>(0)
-        let t3_ = rt.Ptr.new<i64>(0i64)
-        gen.call_Func_15(t1_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), t3_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, t2_); new_env_ } })
-        if t2_.get() == 1 {
-            return t3_.get()
+        let t1_ = params
+        let i: i64 = t1_.len()
+        while i > 0 {
+            i -= 1
+            let param = t1_.at(i)
+            if !pseudochecker.isOptionalInitializedOrRestParameter(param) {
+                return i + 1
+            }
         }
     }
     return 0i64
-}
-
-// Go: line 609
-@overflow(wrap)
-pub fn lastRequiredParamIndex_f1(env: u32, p0_: i64, p1_: ast.NodePtr) -> bool needs { rt.Go } {
-    let t3_ = rt.load<rt.Ptr<i64>>(rt.addr(env))
-    let t2_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 4)
-    let i = p0_
-    let param = p1_
-    if !pseudochecker.isOptionalInitializedOrRestParameter(param) {
-        t3_.set(i + 1)
-        t2_.set(1)
-        return false
-    }
-    true
 }
 
 // Go: lookup.go:647

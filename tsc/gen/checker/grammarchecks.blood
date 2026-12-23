@@ -153,6 +153,8 @@ pub fn CheckerPtr.checkGrammarModuleElementContext(c: checker.CheckerPtr, node: 
 // Go: grammarchecks.go:221
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(204)
+    defer { rt.unframe(frame_) }
     // Union[HasModifiers, HasDecorators, HasIllegalModifiers, HasIllegalDecorators]
     if node.Modifiers().is_nil() {
         return false
@@ -228,45 +230,45 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                 if modifier.Kind() != ast.KindReadonlyKeyword {
                     if node.Kind() == ast.KindPropertySignature || node.Kind() == ast.KindMethodSignature {
                         let t3_ = scanner.TokenToString(modifier.Kind())
-                        return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_type_member.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }]))
+                        return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_type_member.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t3_.v }]))
                     }
                     if node.Kind() == ast.KindIndexSignature && (modifier.Kind() != ast.KindStaticKeyword || (!ast.IsClassLike(node.Parent()))) {
                         let t4_ = scanner.TokenToString(modifier.Kind())
-                        return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_index_signature.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t4_.v }]))
+                        return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_index_signature.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t4_.v }]))
                     }
                 }
                 if modifier.Kind() != ast.KindInKeyword && modifier.Kind() != ast.KindOutKeyword && modifier.Kind() != ast.KindConstKeyword {
                     if node.Kind() == ast.KindTypeParameter {
                         let t5_ = scanner.TokenToString(modifier.Kind())
-                        return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_type_parameter.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t5_.v }]))
+                        return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_type_parameter.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: t5_.v }]))
                     }
                 }
                 match modifier.Kind() {
                     ast.KindConstKeyword => {
                         if node.Kind() != ast.KindEnumDeclaration && node.Kind() != ast.KindTypeParameter {
                             let t6_ = scanner.TokenToString(ast.KindConstKeyword)
-                            return c.grammarErrorOnNode(node, diagnostics.A_class_member_cannot_have_the_0_keyword.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t6_.v }]))
+                            return c.grammarErrorOnNode(node, diagnostics.A_class_member_cannot_have_the_0_keyword.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: t6_.v }]))
                         }
                         let parent = node.Parent()
                         if node.Kind() == ast.KindTypeParameter {
                             if !(ast.IsFunctionLikeDeclaration(parent) || ast.IsClassLike(parent) || ast.IsFunctionTypeNode(parent) || ast.IsConstructorTypeNode(parent) || ast.IsCallSignatureDeclaration(parent) || ast.IsConstructSignatureDeclaration(parent) || ast.IsMethodSignatureDeclaration(parent)) {
                                 let t7_ = scanner.TokenToString(modifier.Kind())
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_can_only_appear_on_a_type_parameter_of_a_function_method_or_class.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t7_.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_can_only_appear_on_a_type_parameter_of_a_function_method_or_class.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: t7_.v }]))
                             }
                         }
                     }
                     ast.KindOverrideKeyword => {
                         // If node.kind === SyntaxKind.Parameter, checkParameter reports an error if it's not a parameter property.
                         if (flags & ast.ModifierFlagsOverride) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
                         } else if (flags & ast.ModifierFlagsAmbient) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if (flags & ast.ModifierFlagsReadonly) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
                         } else if (flags & ast.ModifierFlagsAccessor) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                         } else if (flags & ast.ModifierFlagsAsync) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 24, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         }
                         flags |= ast.ModifierFlagsOverride
                         lastOverride = modifier
@@ -276,22 +278,22 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                         if (flags & ast.ModifierFlagsAccessibilityModifier) != 0 {
                             return c.grammarErrorOnNode(modifier, diagnostics.Accessibility_modifier_already_seen.get(), rt.Slice<rt.Iface> {})
                         } else if (flags & ast.ModifierFlagsOverride) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 28, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
                         } else if (flags & ast.ModifierFlagsStatic) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 32, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
                         } else if (flags & ast.ModifierFlagsAccessor) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 36, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                         } else if (flags & ast.ModifierFlagsReadonly) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 40, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
                         } else if (flags & ast.ModifierFlagsAsync) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 44, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         } else if node.Parent().Kind() == ast.KindModuleBlock || node.Parent().Kind() == ast.KindSourceFile {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_module_or_namespace_element.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_module_or_namespace_element.get(), rt.slice_at<rt.Iface>(frame_.at + 48, [rt.Iface { t: 9, k: 1, d: text.v }]))
                         } else if (flags & ast.ModifierFlagsAbstract) != 0 {
                             if modifier.Kind() == ast.KindPrivateKeyword {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 50, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                             } else if (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 54, [rt.Iface { t: 9, k: 1, d: text.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                             }
                         } else if ast.IsPrivateIdentifierClassElementDeclaration(node) {
                             return c.grammarErrorOnNode(modifier, diagnostics.An_accessibility_modifier_cannot_be_used_with_a_private_identifier.get(), rt.Slice<rt.Iface> {})
@@ -300,32 +302,32 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                     }
                     ast.KindStaticKeyword => {
                         if (flags & ast.ModifierFlagsStatic) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 58, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
                         } else if (flags & ast.ModifierFlagsReadonly) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 60, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
                         } else if (flags & ast.ModifierFlagsAsync) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 64, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         } else if (flags & ast.ModifierFlagsAccessor) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 68, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                         } else if node.Parent().Kind() == ast.KindModuleBlock || node.Parent().Kind() == ast.KindSourceFile {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_module_or_namespace_element.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_module_or_namespace_element.get(), rt.slice_at<rt.Iface>(frame_.at + 72, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
                         } else if node.Kind() == ast.KindParameter {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_at<rt.Iface>(frame_.at + 74, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
                         } else if (flags & ast.ModifierFlagsAbstract) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 76, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                         } else if (flags & ast.ModifierFlagsOverride) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 80, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
                         }
                         flags |= ast.ModifierFlagsStatic
                         lastStatic = modifier
                     }
                     ast.KindAccessorKeyword => {
                         if (flags & ast.ModifierFlagsAccessor) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 84, [rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                         } else if (flags & ast.ModifierFlagsReadonly) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 86, [rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }, rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
                         } else if (flags & ast.ModifierFlagsAmbient) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }, rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 90, [rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }, rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if node.Kind() != ast.KindPropertyDeclaration {
                             return c.grammarErrorOnNode(modifier, diagnostics.X_accessor_modifier_can_only_appear_on_a_property_declaration.get(), rt.Slice<rt.Iface> {})
                         }
@@ -333,12 +335,12 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                     }
                     ast.KindReadonlyKeyword => {
                         if (flags & ast.ModifierFlagsReadonly) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 94, [rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }]))
                         } else if node.Kind() != ast.KindPropertyDeclaration && node.Kind() != ast.KindPropertySignature && node.Kind() != ast.KindIndexSignature && node.Kind() != ast.KindParameter {
                             // If node.kind === SyntaxKind.Parameter, checkParameter reports an error if it's not a parameter property.
                             return c.grammarErrorOnNode(modifier, diagnostics.X_readonly_modifier_can_only_appear_on_a_property_declaration_or_index_signature.get(), rt.Slice<rt.Iface> {})
                         } else if (flags & ast.ModifierFlagsAccessor) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 96, [rt.Iface { t: 9, k: 1, d: lit.s_readonly.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                         }
                         flags |= ast.ModifierFlagsReadonly
                     }
@@ -347,21 +349,21 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                             return c.grammarErrorOnNode(modifier, diagnostics.A_top_level_export_modifier_cannot_be_used_on_value_declarations_in_a_CommonJS_module_when_verbatimModuleSyntax_52a47e28.get(), rt.Slice<rt.Iface> {})
                         }
                         if (flags & ast.ModifierFlagsExport) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 100, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
                         } else if (flags & ast.ModifierFlagsAmbient) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 102, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if (flags & ast.ModifierFlagsAbstract) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 106, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                         } else if (flags & ast.ModifierFlagsAsync) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 110, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         } else if ast.IsClassLike(node.Parent()) && (!ast.IsJSTypeAliasDeclaration(node)) {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_class_elements_of_this_kind.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_class_elements_of_this_kind.get(), rt.slice_at<rt.Iface>(frame_.at + 114, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
                         } else if node.Kind() == ast.KindParameter {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_at<rt.Iface>(frame_.at + 116, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
                         } else if blockScopeKind == ast.NodeFlagsUsing {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_using_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_using_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 118, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
                         } else if blockScopeKind == ast.NodeFlagsAwaitUsing {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_await_using_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_await_using_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 120, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }]))
                         }
                         flags |= ast.ModifierFlagsExport
                     }
@@ -375,11 +377,11 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                         if container.Kind() == ast.KindModuleDeclaration && (!ast.IsAmbientModule(container)) {
                             return c.grammarErrorOnNode(modifier, diagnostics.A_default_export_can_only_be_used_in_an_ECMAScript_style_module.get(), rt.Slice<rt.Iface> {})
                         } else if blockScopeKind == ast.NodeFlagsUsing {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_using_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_default.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_using_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 122, [rt.Iface { t: 9, k: 1, d: lit.s_default.v }]))
                         } else if blockScopeKind == ast.NodeFlagsAwaitUsing {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_await_using_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_default.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_await_using_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 124, [rt.Iface { t: 9, k: 1, d: lit.s_default.v }]))
                         } else if (flags & ast.ModifierFlagsExport) == 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_default.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 126, [rt.Iface { t: 9, k: 1, d: lit.s_export.v }, rt.Iface { t: 9, k: 1, d: lit.s_default.v }]))
                         } else if sawExportBeforeDecorators {
                             return c.grammarErrorOnNode(firstDecorator, diagnostics.Decorators_are_not_valid_here.get(), rt.Slice<rt.Iface> {})
                         }
@@ -387,34 +389,34 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                     }
                     ast.KindDeclareKeyword => {
                         if (flags & ast.ModifierFlagsAmbient) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 130, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if (flags & ast.ModifierFlagsAbstract) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 132, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                         } else if (flags & ast.ModifierFlagsAsync) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_in_an_ambient_context.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_in_an_ambient_context.get(), rt.slice_at<rt.Iface>(frame_.at + 136, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         } else if (flags & ast.ModifierFlagsOverride) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_in_an_ambient_context.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_in_an_ambient_context.get(), rt.slice_at<rt.Iface>(frame_.at + 138, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
                         } else if ast.IsClassLike(node.Parent()) && (!ast.IsPropertyDeclaration(node)) {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_class_elements_of_this_kind.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_class_elements_of_this_kind.get(), rt.slice_at<rt.Iface>(frame_.at + 140, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if node.Kind() == ast.KindParameter {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_at<rt.Iface>(frame_.at + 142, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if blockScopeKind == ast.NodeFlagsUsing {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_using_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_using_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 144, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if blockScopeKind == ast.NodeFlagsAwaitUsing {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_await_using_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_an_await_using_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 146, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if (node.Parent().Flags() & ast.NodeFlagsAmbient) != 0 && node.Parent().Kind() == ast.KindModuleBlock {
                             return c.grammarErrorOnNode(modifier, diagnostics.A_declare_modifier_cannot_be_used_in_an_already_ambient_context.get(), rt.Slice<rt.Iface> {})
                         } else if ast.IsPrivateIdentifierClassElementDeclaration(node) {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_a_private_identifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_a_private_identifier.get(), rt.slice_at<rt.Iface>(frame_.at + 148, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
                         } else if (flags & ast.ModifierFlagsAccessor) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 150, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                         }
                         flags |= ast.ModifierFlagsAmbient
                         lastDeclare = modifier
                     }
                     ast.KindAbstractKeyword => {
                         if (flags & ast.ModifierFlagsAbstract) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 154, [rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                         }
                         if node.Kind() != ast.KindClassDeclaration && node.Kind() != ast.KindConstructorType {
                             if node.Kind() != ast.KindMethodDeclaration && node.Kind() != ast.KindPropertyDeclaration && node.Kind() != ast.KindGetAccessor && node.Kind() != ast.KindSetAccessor {
@@ -430,39 +432,39 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                                 return c.grammarErrorOnNode(modifier, message, rt.Slice<rt.Iface> {})
                             }
                             if (flags & ast.ModifierFlagsStatic) != 0 {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 156, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                             }
                             if (flags & ast.ModifierFlagsPrivate) != 0 {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_private.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 160, [rt.Iface { t: 9, k: 1, d: lit.s_private.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                             }
                             if (flags & ast.ModifierFlagsAsync) != 0 && !lastAsync.is_nil() {
-                                return c.grammarErrorOnNode(lastAsync, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                                return c.grammarErrorOnNode(lastAsync, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 164, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                             }
                             if (flags & ast.ModifierFlagsOverride) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }, rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 168, [rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }, rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
                             }
                             if (flags & ast.ModifierFlagsAccessor) != 0 && (modifier.Flags() & ast.NodeFlagsReparsed) == 0 {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 172, [rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }, rt.Iface { t: 9, k: 1, d: lit.s_accessor.v }]))
                             }
                         }
                         {
                             let name = node.Name()
                             if !name.is_nil() && name.Kind() == ast.KindPrivateIdentifier {
-                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_a_private_identifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                                return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_a_private_identifier.get(), rt.slice_at<rt.Iface>(frame_.at + 176, [rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                             }
                         }
                         flags |= ast.ModifierFlagsAbstract
                     }
                     ast.KindAsyncKeyword => {
                         if (flags & ast.ModifierFlagsAsync) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 178, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         } else if (flags & ast.ModifierFlagsAmbient) != 0 || (node.Parent().Flags() & ast.NodeFlagsAmbient) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_in_an_ambient_context.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_in_an_ambient_context.get(), rt.slice_at<rt.Iface>(frame_.at + 180, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         } else if node.Kind() == ast.KindParameter {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_appear_on_a_parameter.get(), rt.slice_at<rt.Iface>(frame_.at + 182, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
                         }
                         if (flags & ast.ModifierFlagsAbstract) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_cannot_be_used_with_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 184, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }, rt.Iface { t: 9, k: 1, d: lit.s_abstract.v }]))
                         }
                         flags |= ast.ModifierFlagsAsync
                         lastAsync = modifier
@@ -482,13 +484,13 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
                         }
                         let parent = node.Parent()
                         if node.Kind() != ast.KindTypeParameter || (!parent.is_nil() && (!(ast.IsInterfaceDeclaration(parent) || ast.IsClassLike(parent) || ast.IsTypeOrJSTypeAliasDeclaration(parent)))) {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_can_only_appear_on_a_type_parameter_of_a_class_interface_or_type_alias.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: inOutText.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_can_only_appear_on_a_type_parameter_of_a_class_interface_or_type_alias.get(), rt.slice_at<rt.Iface>(frame_.at + 188, [rt.Iface { t: 9, k: 1, d: inOutText.v }]))
                         }
                         if (flags & inOutFlag) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: inOutText.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_already_seen.get(), rt.slice_at<rt.Iface>(frame_.at + 190, [rt.Iface { t: 9, k: 1, d: inOutText.v }]))
                         }
                         if (inOutFlag & ast.ModifierFlagsIn) != 0 && (flags & ast.ModifierFlagsOut) != 0 {
-                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_in.v }, rt.Iface { t: 9, k: 1, d: lit.s_out.v }]))
+                            return c.grammarErrorOnNode(modifier, diagnostics.X_0_modifier_must_precede_1_modifier.get(), rt.slice_at<rt.Iface>(frame_.at + 192, [rt.Iface { t: 9, k: 1, d: lit.s_in.v }, rt.Iface { t: 9, k: 1, d: lit.s_out.v }]))
                         }
                         flags |= inOutFlag
                     }
@@ -500,17 +502,17 @@ pub fn CheckerPtr.checkGrammarModifiers(c: checker.CheckerPtr, node: ast.NodePtr
     }
     if node.Kind() == ast.KindConstructor {
         if (flags & ast.ModifierFlagsStatic) != 0 {
-            return c.grammarErrorOnNode(lastStatic, diagnostics.X_0_modifier_cannot_appear_on_a_constructor_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
+            return c.grammarErrorOnNode(lastStatic, diagnostics.X_0_modifier_cannot_appear_on_a_constructor_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 196, [rt.Iface { t: 9, k: 1, d: lit.s_static.v }]))
         }
         if (flags & ast.ModifierFlagsOverride) != 0 {
-            return c.grammarErrorOnNode(lastOverride, diagnostics.X_0_modifier_cannot_appear_on_a_constructor_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
+            return c.grammarErrorOnNode(lastOverride, diagnostics.X_0_modifier_cannot_appear_on_a_constructor_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 198, [rt.Iface { t: 9, k: 1, d: lit.s_override.v }]))
         }
         if (flags & ast.ModifierFlagsAsync) != 0 {
-            return c.grammarErrorOnNode(lastAsync, diagnostics.X_0_modifier_cannot_appear_on_a_constructor_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+            return c.grammarErrorOnNode(lastAsync, diagnostics.X_0_modifier_cannot_appear_on_a_constructor_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 200, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
         }
         return false
     } else if (node.Kind() == ast.KindImportDeclaration || node.Kind() == ast.KindJSImportDeclaration || node.Kind() == ast.KindImportEqualsDeclaration) && (flags & ast.ModifierFlagsAmbient) != 0 {
-        return c.grammarErrorOnNode(lastDeclare, diagnostics.A_0_modifier_cannot_be_used_with_an_import_declaration.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
+        return c.grammarErrorOnNode(lastDeclare, diagnostics.A_0_modifier_cannot_be_used_with_an_import_declaration.get(), rt.slice_at<rt.Iface>(frame_.at + 202, [rt.Iface { t: 9, k: 1, d: lit.s_declare.v }]))
     } else if node.Kind() == ast.KindParameter && (flags & ast.ModifierFlagsParameterPropertyModifier) != 0 && ast.IsBindingPattern(node.Name()) {
         return c.grammarErrorOnNode(node, diagnostics.A_parameter_property_may_not_be_declared_using_a_binding_pattern.get(), rt.Slice<rt.Iface> {})
     } else if node.Kind() == ast.KindParameter && (flags & ast.ModifierFlagsParameterPropertyModifier) != 0 && !node.AsParameterDeclaration().DotDotDotToken().is_nil() {
@@ -545,13 +547,15 @@ pub fn CheckerPtr.reportObviousModifierErrors(c: checker.CheckerPtr, node: ast.N
 // Go: grammarchecks.go:668
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarAsyncModifier(c: checker.CheckerPtr, node: ast.NodePtr, asyncModifier: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     match node.Kind() {
         ast.KindMethodDeclaration | ast.KindFunctionDeclaration | ast.KindFunctionExpression | ast.KindArrowFunction => {
             return false
         }
         _ => {}
     }
-    return c.grammarErrorOnNode(asyncModifier, diagnostics.X_0_modifier_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
+    return c.grammarErrorOnNode(asyncModifier, diagnostics.X_0_modifier_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_async.v }]))
 }
 
 // Go: grammarchecks.go:596
@@ -708,6 +712,8 @@ pub fn CheckerPtr.checkGrammarImportClause(c: checker.CheckerPtr, node: ast.Impo
 // Go: grammarchecks.go:2234
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarImportAttributesType(c: checker.CheckerPtr, attributes: ast.TypeLiteralNodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let members = attributes.Members()
     if members.is_nil() {
         return false
@@ -749,7 +755,7 @@ pub fn CheckerPtr.checkGrammarImportAttributesType(c: checker.CheckerPtr, attrib
             }
             if rt.Str.eq(name.Text(), lit.s_resolution_mode) {
                 let t5_ = name.Text()
-                return c.grammarErrorOnNode(name, diagnostics.X_0_is_not_a_valid_key_for_an_import_attributes_type.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t5_.v }]))
+                return c.grammarErrorOnNode(name, diagnostics.X_0_is_not_a_valid_key_for_an_import_attributes_type.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t5_.v }]))
             }
             let typeNode = propertySignature.Type()
             if (!ast.IsLiteralTypeNode(typeNode)) || (!ast.IsStringLiteral(typeNode.AsLiteralTypeNode().Literal())) {
@@ -813,6 +819,8 @@ pub fn CheckerPtr.checkGrammarInterfaceDeclaration(c: checker.CheckerPtr, node: 
 // Go: grammarchecks.go:872
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarHeritageClause(c: checker.CheckerPtr, node: ast.HeritageClausePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let types = node.Types()
     if c.checkGrammarForDisallowedTrailingComma(types, diagnostics.Trailing_comma_not_allowed.get()) {
         return true
@@ -820,7 +828,7 @@ pub fn CheckerPtr.checkGrammarHeritageClause(c: checker.CheckerPtr, node: ast.He
     if !types.is_nil() && types.Nodes().len() == 0 {
         let listType = scanner.TokenToString(node.Token())
         // TODO(danielr): why not error on the token?
-        return c.grammarErrorAtPos((ast.NodePtr { h: node.h + 0 }).AsNode(), types.Pos(), 0, diagnostics.X_0_list_cannot_be_empty.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: listType.v }]))
+        return c.grammarErrorAtPos((ast.NodePtr { h: node.h + 0 }).AsNode(), types.Pos(), 0, diagnostics.X_0_list_cannot_be_empty.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: listType.v }]))
     }
     {
         let t1_ = types.Nodes()
@@ -1002,15 +1010,17 @@ pub fn CheckerPtr.checkGrammarBindingElement(c: checker.CheckerPtr, node: ast.Bi
 // Go: grammarchecks.go:1544
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarVariableDeclaration(c: checker.CheckerPtr, node: ast.VariableDeclarationPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let nodeFlags = c.getCombinedNodeFlagsCached((ast.NodePtr { h: node.h + 0 }).AsNode())
     let blockScopeKind = nodeFlags & ast.NodeFlagsBlockScoped
     if ast.IsBindingPattern(node.Name()) {
         match blockScopeKind {
             ast.NodeFlagsAwaitUsing => {
-                return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_may_not_have_binding_patterns.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_await_using.v }]))
+                return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_may_not_have_binding_patterns.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_await_using.v }]))
             }
             ast.NodeFlagsUsing => {
-                return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_may_not_have_binding_patterns.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_using.v }]))
+                return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_may_not_have_binding_patterns.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_using.v }]))
             }
             _ => {}
         }
@@ -1024,13 +1034,13 @@ pub fn CheckerPtr.checkGrammarVariableDeclaration(c: checker.CheckerPtr, node: a
             }
             match blockScopeKind {
                 ast.NodeFlagsAwaitUsing => {
-                    return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_must_be_initialized.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_await_using.v }]))
+                    return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_must_be_initialized.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: lit.s_await_using.v }]))
                 }
                 ast.NodeFlagsUsing => {
-                    return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_must_be_initialized.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_using.v }]))
+                    return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_must_be_initialized.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: lit.s_using.v }]))
                 }
                 ast.NodeFlagsConst => {
-                    return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_must_be_initialized.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_const.v }]))
+                    return c.grammarErrorOnNode((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_must_be_initialized.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: lit.s_const.v }]))
                 }
                 _ => {}
             }
@@ -1255,6 +1265,8 @@ pub fn CheckerPtr.checkGrammarBreakOrContinueStatement(c: checker.CheckerPtr, no
 // Go: grammarchecks.go:1187
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarForInOrForOfStatement(c: checker.CheckerPtr, forInOrOfStatement: ast.ForInOrOfStatementPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let asNode = (ast.NodePtr { h: forInOrOfStatement.h + 0 }).AsNode()
     if c.checkGrammarStatementInAmbientContext(asNode) {
         return true
@@ -1300,7 +1312,7 @@ pub fn CheckerPtr.checkGrammarForInOrForOfStatement(c: checker.CheckerPtr, forIn
                     let diagnostic = checker.createDiagnosticForNode(forInOrOfStatement.AwaitModifier(), diagnostics.X_for_await_loops_are_only_allowed_within_async_functions_and_at_the_top_levels_of_modules.get(), rt.Slice<rt.Iface> {})
                     let containingFunc = ast.GetContainingFunction((ast.NodePtr { h: forInOrOfStatement.h + 0 }).AsNode())
                     if !containingFunc.is_nil() && containingFunc.Kind() != ast.KindConstructor {
-                        debug.Assert((ast.GetFunctionFlags(containingFunc) & ast.FunctionFlagsAsync) == 0, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Enclosing_function_should_never_be_an_as.v }]))
+                        debug.Assert((ast.GetFunctionFlags(containingFunc) & ast.FunctionFlagsAsync) == 0, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Enclosing_function_should_never_be_an_as.v }]))
                         let relatedInfo = checker.createDiagnosticForNode(containingFunc, diagnostics.Did_you_mean_to_mark_this_function_as_async.get(), rt.Slice<rt.Iface> {})
                         let _ = diagnostic.AddRelatedInfo(relatedInfo)
                     }
@@ -1517,6 +1529,8 @@ pub fn CheckerPtr.checkGrammarAwaitOrAwaitUsing(c: checker.CheckerPtr, node: ast
 // Go: grammarchecks.go:1777
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarForDisallowedBlockScopedVariableStatement(c: checker.CheckerPtr, node: ast.VariableStatementPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !c.containerAllowsBlockScopedVariable(node.Parent()) {
         let blockScopeKind = c.getCombinedNodeFlagsCached(node.DeclarationList()) & ast.NodeFlagsBlockScoped
         if blockScopeKind != 0 {
@@ -1532,7 +1546,7 @@ pub fn CheckerPtr.checkGrammarForDisallowedBlockScopedVariableStatement(c: check
             } else {
                 rt.panic(lit.s_Unknown_BlockScope_flag)
             }
-            let _ = c.error((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_can_only_be_declared_inside_a_block.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: keyword.v }]))
+            let _ = c.error((ast.NodePtr { h: node.h + 0 }).AsNode(), diagnostics.X_0_declarations_can_only_be_declared_inside_a_block.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: keyword.v }]))
         }
     }
     return false
@@ -1570,11 +1584,13 @@ pub fn CheckerPtr.checkGrammarMappedType(c: checker.CheckerPtr, node: ast.Mapped
 // Go: grammarchecks.go:1356
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarTypeOperatorNode(c: checker.CheckerPtr, node: ast.TypeOperatorNodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    defer { rt.unframe(frame_) }
     if node.Operator() == ast.KindUniqueKeyword {
         let innerType = node.Type()
         if innerType.Kind() != ast.KindSymbolKeyword {
             let t1_ = scanner.TokenToString(ast.KindSymbolKeyword)
-            return c.grammarErrorOnNode(innerType, diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            return c.grammarErrorOnNode(innerType, diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
         }
         let parent = ast.WalkUpParenthesizedTypes(node.Parent())
         match parent.Kind() {
@@ -1609,7 +1625,7 @@ pub fn CheckerPtr.checkGrammarTypeOperatorNode(c: checker.CheckerPtr, node: ast.
         if innerType.Kind() != ast.KindArrayType && innerType.Kind() != ast.KindTupleType {
             let t2_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
             let t3_ = scanner.TokenToString(ast.KindSymbolKeyword)
-            return c.grammarErrorOnFirstToken(t2_, diagnostics.X_readonly_type_modifier_is_only_permitted_on_array_and_tuple_literal_types.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t3_.v }]))
+            return c.grammarErrorOnFirstToken(t2_, diagnostics.X_readonly_type_modifier_is_only_permitted_on_array_and_tuple_literal_types.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t3_.v }]))
         }
     }
     return false
@@ -1627,10 +1643,12 @@ pub fn CheckerPtr.checkGrammarFunctionLikeDeclaration(c: checker.CheckerPtr, nod
 // Go: grammarchecks.go:1294
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarAccessor(c: checker.CheckerPtr, accessor: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let body = accessor.Body()
     if (accessor.Flags() & ast.NodeFlagsAmbient) == 0 && accessor.Parent().Kind() != ast.KindTypeLiteral && accessor.Parent().Kind() != ast.KindInterfaceDeclaration {
         if body.is_nil() && (!ast.HasSyntacticModifier(accessor, ast.ModifierFlagsAbstract)) {
-            return c.grammarErrorAtPos(accessor, accessor.End() - 1, 1, diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }]))
+            return c.grammarErrorAtPos(accessor, accessor.End() - 1, 1, diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }]))
         }
     }
     if !body.is_nil() {
@@ -1741,6 +1759,8 @@ pub fn CheckerPtr.checkGrammarParameterList(c: checker.CheckerPtr, parameters: a
 // Go: grammarchecks.go:781
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarArrowFunction(c: checker.CheckerPtr, node: ast.NodePtr, file: ast.SourceFilePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     if !ast.IsArrowFunction(node) {
         return false
     }
@@ -1750,7 +1770,7 @@ pub fn CheckerPtr.checkGrammarArrowFunction(c: checker.CheckerPtr, node: ast.Nod
         let typeParamNodes = typeParameters.Nodes()
         let hasConstraint = typeParamNodes.len() > 0 && !typeParamNodes.at(0).AsTypeParameterDeclaration().Constraint().is_nil()
         if !(typeParamNodes.len() > 1 || typeParameters.HasTrailingComma() || hasConstraint) {
-            if tspath.RootedFilePath_ExtensionIsOneOf(file.FileName(), rt.slice_of<rt.Str>([lit.s__mts, lit.s__cts])) {
+            if tspath.RootedFilePath_ExtensionIsOneOf(file.FileName(), rt.slice_at<rt.Str>(frame_.at, [lit.s__mts, lit.s__cts])) {
                 // TODO(danielr): should we return early here?
                 let _ = c.grammarErrorOnNode(typeParameters.Nodes().at(0), diagnostics.This_syntax_is_reserved_in_files_with_the_mts_or_cts_extension_Add_a_trailing_comma_or_explicit_constraint.get(), rt.Slice<rt.Iface> {})
             }
@@ -1842,6 +1862,8 @@ pub fn CheckerPtr.checkGrammarConstructorTypeAnnotation(c: checker.CheckerPtr, n
 // Go: grammarchecks.go:1419
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarMethod(c: checker.CheckerPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     // Union[MethodDeclaration, MethodSignature]
     if c.checkGrammarFunctionLikeDeclaration(node) {
         return true
@@ -1863,7 +1885,7 @@ pub fn CheckerPtr.checkGrammarMethod(c: checker.CheckerPtr, node: ast.NodePtr) -
                 return true
             }
             if node.Body().is_nil() {
-                return c.grammarErrorAtPos(node, node.End() - 1, 1, diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }]))
+                return c.grammarErrorAtPos(node, node.End() - 1, 1, diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_x7b.v }]))
             }
         }
         if c.checkGrammarForGenerator(node) {
@@ -2080,16 +2102,18 @@ pub fn CheckerPtr.checkGrammarBigIntLiteral(c: checker.CheckerPtr, node: ast.Big
 // Go: grammarchecks.go:1143
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarJsxElement(c: checker.CheckerPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let _ = c.checkGrammarJsxName(node.TagName())
     let _ = c.checkGrammarTypeArguments(node, node.TypeArgumentList())
-    let seen = collections.Set_StrPtr.new_(collections.Set_Str {})
+    let seen = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     {
-        let t1_ = node.Attributes().Properties()
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let attrNode = t1_.at(t2_)
+        let t2_ = node.Attributes().Properties()
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let attrNode = t2_.at(t3_)
             if attrNode.Kind() == ast.KindJsxSpreadAttribute {
-                t2_ += 1
+                t3_ += 1
                 continue
             }
             let attr = attrNode.AsJsxAttribute()
@@ -2104,7 +2128,7 @@ pub fn CheckerPtr.checkGrammarJsxElement(c: checker.CheckerPtr, node: ast.NodePt
             if !initializer.is_nil() && initializer.Kind() == ast.KindJsxExpression && initializer.Expression().is_nil() {
                 return c.grammarErrorOnNode(initializer, diagnostics.JSX_attributes_must_only_be_assigned_a_non_empty_expression.get(), rt.Slice<rt.Iface> {})
             }
-            t2_ += 1
+            t3_ += 1
         }
     }
     return false
@@ -2149,13 +2173,15 @@ pub fn CheckerPtr.checkGrammarYieldExpression(c: checker.CheckerPtr, node: ast.N
 // Go: grammarchecks.go:1818
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarMetaProperty(c: checker.CheckerPtr, node: ast.MetaPropertyPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(16)
+    defer { rt.unframe(frame_) }
     let nodeName = node.Name()
     let nameText = nodeName.Text()
     match node.KeywordToken() {
         ast.KindNewKeyword => {
             if !rt.Str.eq(nameText, lit.s_target) {
                 let t1_ = scanner.TokenToString(node.KeywordToken())
-                return c.grammarErrorOnNode(nodeName, diagnostics.X_0_is_not_a_valid_meta_property_for_keyword_1_Did_you_mean_2.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: nameText.v }, rt.Iface { t: 9, k: 1, d: t1_.v }, rt.Iface { t: 9, k: 1, d: lit.s_target.v }]))
+                return c.grammarErrorOnNode(nodeName, diagnostics.X_0_is_not_a_valid_meta_property_for_keyword_1_Did_you_mean_2.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: nameText.v }, rt.Iface { t: 9, k: 1, d: t1_.v }, rt.Iface { t: 9, k: 1, d: lit.s_target.v }]))
             }
         }
         ast.KindImportKeyword => {
@@ -2163,14 +2189,14 @@ pub fn CheckerPtr.checkGrammarMetaProperty(c: checker.CheckerPtr, node: ast.Meta
                 let isCallee = ast.IsCallExpression(node.Parent()) && node.Parent().Expression() == (ast.NodePtr { h: node.h + 0 }).AsNode()
                 if ast.IsImportPhaseMetaProperty((ast.NodePtr { h: node.h + 0 }).AsNode()) {
                     if !isCallee {
-                        return c.grammarErrorAtPos((ast.NodePtr { h: node.h + 0 }).AsNode(), (ast.NodePtr { h: node.h + 0 }).AsNode().End(), 0, diagnostics.X_0_expected.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_x28.v }]))
+                        return c.grammarErrorAtPos((ast.NodePtr { h: node.h + 0 }).AsNode(), (ast.NodePtr { h: node.h + 0 }).AsNode().End(), 0, diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: lit.s_x28.v }]))
                     }
                 } else {
                     if isCallee {
-                        return c.grammarErrorOnNode(nodeName, diagnostics.X_0_is_not_a_valid_meta_property_for_keyword_import_Did_you_mean_meta_defer_or_source.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: nameText.v }]))
+                        return c.grammarErrorOnNode(nodeName, diagnostics.X_0_is_not_a_valid_meta_property_for_keyword_import_Did_you_mean_meta_defer_or_source.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: nameText.v }]))
                     }
                     let t2_ = scanner.TokenToString(node.KeywordToken())
-                    return c.grammarErrorOnNode(nodeName, diagnostics.X_0_is_not_a_valid_meta_property_for_keyword_1_Did_you_mean_2.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: nameText.v }, rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: lit.s_meta.v }]))
+                    return c.grammarErrorOnNode(nodeName, diagnostics.X_0_is_not_a_valid_meta_property_for_keyword_1_Did_you_mean_2.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: nameText.v }, rt.Iface { t: 9, k: 1, d: t2_.v }, rt.Iface { t: 9, k: 1, d: lit.s_meta.v }]))
                 }
             }
         }
@@ -2242,6 +2268,8 @@ pub fn CheckerPtr.checkGrammarImportCallExpression(c: checker.CheckerPtr, node: 
 // Go: grammarchecks.go:1004
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarObjectLiteralExpression(c: checker.CheckerPtr, node: ast.ObjectLiteralExpressionPtr, inDestructuring: bool) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    defer { rt.unframe(frame_) }
     let seen = rt.Map.make<rt.Str, u32>(0)
     let properties: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
     if !node.Properties().is_nil() {
@@ -2276,8 +2304,8 @@ pub fn CheckerPtr.checkGrammarObjectLiteralExpression(c: checker.CheckerPtr, nod
                     // Outside of destructuring, it is a syntax error.
                     // Try to grab the last node prior to the initializer,
                     // then error on the first token following (which should be the `=` token).
-                    let lastNodeBeforeInitializer = rt.Ptr.new<ast.NodePtr>(ast.NodePtr {})
-                    let _ = shorthandProp.ForEachChild(rt.Func { id: 175, env: { let new_env_ = rt.alloc(8); rt.store<ast.ShorthandPropertyAssignmentPtr>(rt.addr(new_env_), shorthandProp); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, lastNodeBeforeInitializer); new_env_ } })
+                    let lastNodeBeforeInitializer = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
+                    let _ = shorthandProp.ForEachChild(rt.Func { id: 175, env: { let new_env_ = frame_.at + 1; rt.store<ast.ShorthandPropertyAssignmentPtr>(rt.addr(new_env_), shorthandProp); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, lastNodeBeforeInitializer); new_env_ } })
                     let _ = c.grammarErrorOnFirstToken(lastNodeBeforeInitializer.get(), diagnostics.Did_you_mean_to_use_a_Colon_An_can_only_follow_a_property_name_when_the_containing_object_literal_is_part_of_a__c35c9e42.get(), rt.Slice<rt.Iface> {})
                 }
             }
@@ -2296,7 +2324,7 @@ pub fn CheckerPtr.checkGrammarObjectLiteralExpression(c: checker.CheckerPtr, nod
                                 let mod = t3_.at(t4_)
                                 if ast.IsModifier(mod) && (mod.Kind() != ast.KindAsyncKeyword || r#prop.Kind() != ast.KindMethodDeclaration) {
                                     let t5_ = scanner.GetTextOfNode(mod)
-                                    let _ = c.grammarErrorOnNode(mod, diagnostics.X_0_modifier_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t5_.v }]))
+                                    let _ = c.grammarErrorOnNode(mod, diagnostics.X_0_modifier_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t5_.v }]))
                                 }
                                 t4_ += 1
                             }
@@ -2309,7 +2337,7 @@ pub fn CheckerPtr.checkGrammarObjectLiteralExpression(c: checker.CheckerPtr, nod
                                 let mod = t6_.at(t7_)
                                 if ast.IsModifier(mod) {
                                     let t8_ = scanner.GetTextOfNode(mod)
-                                    let _ = c.grammarErrorOnNode(mod, diagnostics.X_0_modifier_cannot_be_used_here.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t8_.v }]))
+                                    let _ = c.grammarErrorOnNode(mod, diagnostics.X_0_modifier_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: t8_.v }]))
                                 }
                                 t7_ += 1
                             }
@@ -2370,10 +2398,10 @@ pub fn CheckerPtr.checkGrammarObjectLiteralExpression(c: checker.CheckerPtr, nod
                 } else {
                     if (currentKind & checker.DeclarationMeaningMethod) != 0 && (existingKind & checker.DeclarationMeaningMethod) != 0 {
                         let t9_ = scanner.GetTextOfNode(name)
-                        let _ = c.grammarErrorOnNode(name, diagnostics.Duplicate_identifier_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t9_.v }]))
+                        let _ = c.grammarErrorOnNode(name, diagnostics.Duplicate_identifier_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: t9_.v }]))
                     } else if (currentKind & checker.DeclarationMeaningPropertyAssignment) != 0 && (existingKind & checker.DeclarationMeaningPropertyAssignment) != 0 {
                         let t10_ = scanner.GetTextOfNode(name)
-                        let _ = c.grammarErrorOnNode(name, diagnostics.An_object_literal_cannot_have_multiple_properties_with_the_same_name.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: t10_.v }]))
+                        let _ = c.grammarErrorOnNode(name, diagnostics.An_object_literal_cannot_have_multiple_properties_with_the_same_name.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: t10_.v }]))
                     } else if (currentKind & checker.DeclarationMeaningGetOrSetAccessor) != 0 && (existingKind & checker.DeclarationMeaningGetOrSetAccessor) != 0 {
                         if existingKind != checker.DeclarationMeaningGetOrSetAccessor && currentKind != existingKind {
                             seen.set(effectiveName, currentKind | existingKind)
@@ -2406,6 +2434,8 @@ pub fn CheckerPtr_checkGrammarObjectLiteralExpression_f1(env: u32, child: ast.No
 // Go: grammarchecks.go:76
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarRegularExpressionLiteral(c: checker.CheckerPtr, node: ast.RegularExpressionLiteralPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
     let sourceFile = ast.GetSourceFileOfNode((ast.NodePtr { h: node.h + 0 }).AsNode())
     if !c.hasParseDiagnostics(sourceFile) {
         let lastError = rt.Ptr.new<ast.DiagnosticPtr>(ast.DiagnosticPtr {})
@@ -2421,7 +2451,7 @@ pub fn CheckerPtr.checkGrammarRegularExpressionLiteral(c: checker.CheckerPtr, no
         let t3_ = t2_.Pos()
         c.regExpScanner().ResetTokenState(t3_)
         let _ = c.regExpScanner().Scan()
-        let tokenIsRegularExpressionLiteral = c.regExpScanner().ReScanSlashToken(rt.slice_of<bool>([true])) == ast.KindRegularExpressionLiteral
+        let tokenIsRegularExpressionLiteral = c.regExpScanner().ReScanSlashToken(rt.slice_at<bool>(frame_.at, [true])) == ast.KindRegularExpressionLiteral
         c.regExpScanner().SetText(rt.Str { v: 0 })
         c.regExpScanner().SetOnError(rt.Func {})
         debug.Assert(tokenIsRegularExpressionLiteral, rt.Slice<rt.Iface> {})
@@ -2449,6 +2479,8 @@ pub fn CheckerPtr_checkGrammarRegularExpressionLiteral_f1(env: u32, message: dia
 // Go: grammarchecks.go:107
 @overflow(wrap)
 pub fn CheckerPtr.checkGrammarPrivateIdentifierExpression(c: checker.CheckerPtr, privId: ast.PrivateIdentifierPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
     let privIdAsNode = (ast.NodePtr { h: privId.h + 0 }).AsNode()
     if ast.GetContainingClass((ast.NodePtr { h: privId.h + 0 }).AsNode()).is_nil() {
         return c.grammarErrorOnNode((ast.NodePtr { h: privId.h + 0 }).AsNode(), diagnostics.Private_identifiers_are_not_allowed_outside_class_bodies.get(), rt.Slice<rt.Iface> {})
@@ -2459,7 +2491,7 @@ pub fn CheckerPtr.checkGrammarPrivateIdentifierExpression(c: checker.CheckerPtr,
         }
         let isInOperation = ast.IsBinaryExpression(privId.Parent()) && privId.Parent().AsBinaryExpression().OperatorToken().Kind() == ast.KindInKeyword
         if c.getSymbolForPrivateIdentifierExpression(privIdAsNode).is_nil() && (!isInOperation) {
-            return c.grammarErrorOnNode(privIdAsNode, diagnostics.Cannot_find_name_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: privId.Text().v }]))
+            return c.grammarErrorOnNode(privIdAsNode, diagnostics.Cannot_find_name_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: privId.Text().v }]))
         }
     }
     return false
