@@ -9,8 +9,10 @@ checker can get.
 
 - **Tests:** all 139,974 of TypeScript's compiler tests pass on Linux, macOS and Windows. The same 1,729 are skipped as in
   Go.
-- **Speed:** about the same as the Go compiler so far. Nothing is tuned yet, and memory is never freed.
-- **Next:** `--watch`, popular projects, then speed, memory and binary size. The language server comes last.
+- **Popular projects:** the same messages and the same output files as `tsc` 7.1.2 for VS Code, Sentry, Playwright,
+  TypeORM, Excalidraw, tRPC, T3 Code, TanStack Query and Effect. `tools/projects.py` compares them.
+- **Speed:** about the same as the Go compiler so far. Nothing is tuned yet.
+- **Next:** `--watch`, then speed, memory and binary size. The language server comes last.
 
 ## Try it
 

@@ -5,9 +5,12 @@ macOS arm64 and Windows x64 run in parallel on Blacksmith, and each one does thi
 
 1. Restore Blood from the cache, or download it and check its SHA-256.
 2. `blood check`, `blood test`, then a release build of `tsc`.
-3. Run the built `tsc --version`.
+3. Compile a small project with the built `tsc` and compare it with what the reference gives (`tools/ci/smoke.sh`).
 
-A new push cancels the run before it.
+At the same time, Linux translates TypeScript's compiler tests, and then all three systems build and run them
+(`tools/suite.py`).
+
+A run that has started finishes. Of the pushes that wait for it, only the newest one runs.
 
 `tools/ci/blood.sha256` pins the Blood version and the hash of each archive. `tools/ci/install-blood.sh` reads it
 and installs into `~/blood-toolchain`. Changing either file starts a new cache.

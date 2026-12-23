@@ -7,7 +7,7 @@ For each configuration: the messages and the exit code must be the same. --emit 
 declarations and source maps, and compares them file by file. Prints the median time and the peak memory of
 both. tools/projects-setup.sh fetches the projects. Differences stay in ~/.cache/bloody-tsc/projects/out.
 """
-import argparse, difflib, hashlib, os, pathlib, shutil, statistics, subprocess, sys, time
+import argparse, difflib, hashlib, os, pathlib, re, shutil, statistics, subprocess, sys, time
 
 # name, project, configuration, more options for a check. The first ones are the benchmarks of ts-rust.
 CONFIGS = """
@@ -96,7 +96,9 @@ def main() -> int:
                     shutil.rmtree(kept, ignore_errors=True)
                     if to.exists():
                         to.rename(kept)
-        text = {t: (out / f"{name}.{t}.txt").read_text("utf-8", "replace").splitlines() for t in tools}
+        # After a panic (tsc itself has some) only the message counts, not the stack.
+        text = {t: re.split(r"^goroutine \d+ \[", (out / f"{name}.{t}.txt").read_text("utf-8", "replace"), maxsplit=1,
+                            flags=re.M)[0].splitlines() for t in tools}
         notes = []
         if code["go"] != code["blood"]:
             notes.append(f"exit code {code['blood']}, not {code['go']}")
