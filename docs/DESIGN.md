@@ -53,7 +53,8 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 | `[N]T` | `[T; N]` | as in C |
 
 - **Interfaces:** `t` is the number of the dynamic type. `d` holds the value if it fits in 8 bytes (handles, numbers,
-  strings), else the handle of a copy. `k` says which: 0 plain bits, 1 a string, 2 the bits of an `f64`, 3 a copy.
+  strings), else the handle of a copy. `k` says which: 0 plain bits, 1 a string, 2 the bits of an `f64`, 3 a copy,
+  4 the handle of a map, which can't be compared.
   Methods are called through generated functions that `match` on `t`.
 - **Functions:** `id` is the number of a function in the program, `env` the handle of its captured variables. For each
   signature the translator writes one function that calls by `match` on `id`.
@@ -95,7 +96,7 @@ Map:   Map.make<K, V>(hint)   m.get(k) -> V   m.get2(k) -> (V, bool)   m.has(k) 
        m.len()   m.clear()   m.is_nil()   m.lookup(k) -> addr (of the value, or 0)   m.place(k) -> addr (of the value, added if missing: `m[k] += 1` looks up once)
        iteration: m.first() -> i64   m.next(i) -> i64   (-1 ends)   m.key_at(i)   m.value_at(i)
        K implements rt.Key { parts(k) -> u64, part(k, i) -> Part }
-Iface: i.is_nil()   iface_eq(a, b) (kinds 0 to 2; the translator compares copies)
+Iface: i.is_nil()   iface_eq(a, b)
 ```
 
 - **Strings compare with `s.eq(t)`.** A trait function in Blood may not need `Unsafe`, so `==` cannot read the heap: on a
@@ -108,6 +109,7 @@ go(f: Func)          processors() -> i64      max_running(n) -> i64 (GOMAXPROCS)
 monotonic() -> i64   wall_clock() -> i64      (nanoseconds)
 Chan:  Chan.make<T>(size)   c.send(v)   c.receive() -> T   c.receive2() -> (T, bool)   c.close()   c.len()   c.cap()   c.is_nil()
 select: chan_ticket()   c.try_send(v) -> bool   c.try_receive() -> (ready, T, ok)   chan_wait(ticket)
+        select_first(n) -> i64: the case to try first, another one each time
 atomic_load_u32(addr), store, swap, cas, add, and, or, and the same for u64
 mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : each lock is one or two zeroed u32
 ```
@@ -116,6 +118,7 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
   channel, a wait group or a timer lets another one start, so waiting never blocks the program.
 - An interface that holds a struct or an array points to a copy. The translator lists what each such type consists of
   (`gen.BOXES`), so that the runtime can compare and hash the copies: as keys of `map[any]` and `sync.Map`, and for `==`.
+  The list also has the types that can't be compared: `==` and maps panic with their name, as in Go.
 - Go panics on a bad index. So do `at`, `set` and `sub`: `rt.CHECK` turns the checks off for a release.
 - A map walks in the order of insertion. Entries may be added or deleted during a walk, as Go allows.
 - `push` grows as Go does (double up to 256, then by a quarter) and always moves to a new array, as in Go: code can see
@@ -129,30 +132,48 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 | `break` inside a `switch` | a `loop` that runs once |
 | `continue` in a loop with a post statement | the post statement is written before it |
 | labels | a flag, tested after the inner loop |
-| `defer` | `defer`. If it sits in a nested block: a flag, and one `defer` at the top |
-| `a, b = b, a` | through temporaries |
+| `defer` | in a program that recovers: the list of the thread, see below. Else `defer`; in a nested block with a flag, in a loop a list |
+| `a, b = b, a` | through temporaries. What the places need is evaluated first: indexes, and variables that the same statement changes |
 | shift by a variable | `rt.shl`, `rt.shr`: Go gives 0 for a large count |
 | `a / b`, `a % b` | `rt.div`, `rt.rem`, unless `b` is a constant: Go panics on 0, and the lowest number / -1 is itself |
 | `panic(..)` at the end of a function | `rt.panic(..)`, then a zero value is returned |
 | `recover()` | see below |
-| `defer` in a loop | a list of function values, called at the end |
 | `x op= y` on a field | one load, one store |
-| `for x := range f` | the loop body becomes a function |
+| `for x := range f` | the loop body becomes a function. A `return` in it sets the results of the function around it |
 
 ## Recover
 
 Blood cannot unwind a stack. So a function that defers a call which recovers (`catches` in `recover.go`) runs its body in a
-goroutine of its own and waits for it:
+goroutine of its own and waits for it (`rt/recover.blood`):
 
-- A panic runs the deferred calls of that function on top of the stack where it happened, as in Go. If one recovers, the
-  function returns its results. If not, the panic goes on in the function's caller.
+- In a program with such a function, each thread has a list of its deferred calls, as function values. A function runs
+  those that came after its start when it ends.
+- A panic runs all of them on top of the stack where it happened, the newest first: those of the functions in between,
+  then those of the function that waits. If one recovers, that function returns its results. If not, the panic goes on in
+  its caller, or ends the program with the text of all panics that are not over.
 - The goroutine that panicked then sleeps forever.
-- **Deferred calls of other functions do not run**, neither of those in between nor when nobody recovers and the program
-  ends. A mutex that one of them holds stays locked.
+- `recover()` only works in the function that was deferred, not in one that it calls: a function with a `recover()` first
+  asks the runtime for the panic that it was deferred for (`rt.direct`).
+- **Not translated**, and reported: a function that recovers and is used as a value, and a deferred call of an interface
+  method that recovers. The caller could not know it.
+- In a program that never recovers, a panic ends the program at once, without the deferred calls.
 - The runtime's own errors, such as a bad index, are values of type `runtime.Error` for `recover`.
 - Reading through nil gives zeros, so it does not panic. A failed index, a division by 0 and `panic(v)` do.
 
-A call of such a function costs one goroutine. All other functions cost nothing extra.
+A call of such a function costs one goroutine. A deferred call costs two memory writes and a call through the table of
+functions.
+
+## Initialization
+
+- Packages start in the order of Go's linker: of those whose imports are done, the first one by path (`initorder.go`).
+- A package variable that nobody reads is left out, unless its value is computed with an effect: a store that the program
+  can see, a panic, or a call that the translator can't look into (`effects.go`).
+
+## What cannot be translated
+
+`tools/translate.sh` lists each place that it cannot translate, and each type error in the packages that are used, and then
+fails. `-lenient` turns that off, for work on a part of a program: `tools/try.sh` uses it. Such a place is, for example, a
+`goto` that crosses another one: `goto A`, then `goto B`, then the labels `A` and `B`.
 
 ## The system
 

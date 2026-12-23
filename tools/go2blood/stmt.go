@@ -88,7 +88,7 @@ func (c *fn) stmtRange(list []ast.Stmt, from, to int, regions []region) {
 		}
 		r := regions[best]
 		if r.to > to {
-			c.t.problem(list[i].Pos(), "a goto into a loop in %s", c.top.name)
+			c.t.problem(list[i].Pos(), "gotos that cross in %s", c.top.name)
 		}
 		j := c.enter(&jump{stmt: &ast.EmptyStmt{}, gotoLabel: r.label, isLoop: r.back, isBlood: true})
 		c.line("loop {")
