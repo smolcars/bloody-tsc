@@ -42,3 +42,8 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   therefore uses a second stack: see [DESIGN.md](DESIGN.md#recover).
 - **A `loop` without `break` or `return` is refused** (`infinite_loop_without_type`). `while true { .. }` works.
 - **An array literal can't repeat zero times** (`[x; 0]`), but `[]` works for every array of length 0.
+- **`if std.os.target() is .Windows { .. }` leaves out the branch for other systems.** So one function can call C functions
+  that only one system has. All their names must be in `ffi.symbols`. A branch on anything else is kept, and does not link.
+- **`blood build --target x86_64-pc-windows-msvc --emit ir`** (or `aarch64-apple-darwin`) finds what does not compile for the other
+  systems, in seconds and without their linkers.
+- **A closure can't be a local variable.** Write a function.
