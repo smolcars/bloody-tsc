@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"sort"
 )
@@ -86,7 +87,59 @@ func changed() {
 	fmt.Println(n == 2 || n == 3) // Go may or may not show the new one.
 }
 
+// walks looks at what an iterator shows after its map or the variable with the map has changed.
+func walks() {
+	m := map[int]int{1: 10, 2: 20, 3: 30, 4: 40}
+	delete(m, 2)
+	m[5] = 50
+	it := reflect.ValueOf(&m).Elem().MapRange()
+	it.Next()
+	n := 1
+	m = map[int]int{6: 60}
+	for it.Next() {
+		n++
+	}
+	fmt.Println(n)
+
+	m = map[int]int{1: 10, 2: 20, 3: 30}
+	it = reflect.ValueOf(m).MapRange()
+	it.Next()
+	delete(m, int(it.Key().Int()))
+	fmt.Println(it.Value())
+
+	nan := map[float64]int{math.NaN(): 9, 2: 2, 3: 3, 4: 4}
+	for it = reflect.ValueOf(nan).MapRange(); it.Next(); {
+		if k := it.Key().Float(); k != k {
+			delete(nan, 2)
+			nan[5] = 5
+			fmt.Println(it.Value())
+			break
+		}
+	}
+
+	hidden := struct{ m map[int]int }{map[int]int{1: 11}}
+	it = reflect.ValueOf(hidden).Field(0).MapRange()
+	it.Next()
+	fmt.Println(it.Value().CanInterface())
+	delete(hidden.m, 1)
+	fmt.Println(it.Value().CanInterface())
+}
+
+func panics(name string, f func()) {
+	defer func() { fmt.Println(name, recover() != nil) }()
+	f()
+}
+
 func main() {
+	walks()
+	panics("reset", func() { new(reflect.MapIter).Reset(reflect.ValueOf(3)) })
+	panics("wrong key", func() { reflect.ValueOf(map[string]int(nil)).MapIndex(reflect.ValueOf(3)) })
+	panics("no hash", func() { reflect.ValueOf(map[any]int(nil)).SetMapIndex(reflect.ValueOf([]int{1}), reflect.Value{}) })
+	zeros := map[float64]int{0: 1}
+	zeros[math.Copysign(0, -1)] = 2
+	for k, v := range zeros {
+		fmt.Println(math.Signbit(k), v)
+	}
 	onlyReflected()
 	changed()
 	x := narrow{1}

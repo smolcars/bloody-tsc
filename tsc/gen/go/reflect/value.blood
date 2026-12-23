@@ -415,39 +415,69 @@ pub fn Value.must(v: go.reflect.Value, k: u64, method: rt.Str) needs { rt.Go } {
     }
 }
 
-// Go: value.go:700
-// Zero gives the zero value of a type. The heap is zero at address 0, for more bytes than any type has.
+// Go: value.go:870
+// Equal is ==.
 @overflow(wrap)
-pub fn Zero(t: rt.Iface) -> go.reflect.Value needs { rt.Go } {
-    if t.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_reflect__Zero_nil_.v })
+pub fn Value.Equal(v: go.reflect.Value, u: go.reflect.Value) -> bool needs { rt.Go } {
+    let v = v
+    let u = u
+    if v.Kind() == go.reflect.Interface {
+        v = v.Elem()
     }
-    let r = gen.m_common(t)
-    if r.box() != go.reflect.boxCopy {
-        return go.reflect.Value { typ: r, flag: go.reflect.flagWord }
+    if u.Kind() == go.reflect.Interface {
+        u = u.Elem()
     }
-    return go.reflect.Value { typ: r }
-}
-
-// Go: value.go:34
-@overflow(wrap)
-pub fn RtypePtr.box(t: go.reflect.RtypePtr) -> u32 needs { rt.Go } {
-    match t.Kind() {
-        go.reflect.String => {
-            return go.reflect.boxString
-        }
+    if (!v.IsValid()) || (!u.IsValid()) {
+        return v.IsValid() == u.IsValid()
+    }
+    if v.typ != u.typ {
+        return false
+    }
+    match v.Kind() {
         go.reflect.Float32 | go.reflect.Float64 => {
-            return go.reflect.boxFloat
+            return v.Float() == u.Float()
         }
-        go.reflect.Complex64 | go.reflect.Complex128 | go.reflect.Array | go.reflect.Func | go.reflect.Interface | go.reflect.Slice | go.reflect.Struct => {
-            return go.reflect.boxCopy
+        go.reflect.Complex64 | go.reflect.Complex128 => {
+            return ({ let x_ = v.Complex(); let y_ = u.Complex(); x_.re == y_.re && x_.im == y_.im })
         }
-        go.reflect.Map => {
-            return go.reflect.boxMap
+        go.reflect.String => {
+            return rt.Str.eq(v.String(), u.String())
+        }
+        go.reflect.Pointer => {
+            return v.Pointer() == u.Pointer()
+        }
+        go.reflect.Array => {
+            {
+                let t1_ = v.typ.length()
+                let i: i64 = 0
+                while i < t1_ {
+                    if !v.Index(i).Equal(u.Index(i)) {
+                        return false
+                    }
+                    i += 1
+                }
+            }
+            return true
+        }
+        go.reflect.Struct => {
+            {
+                let t2_ = v.typ.fields()
+                let i: i64 = 0
+                while i < t2_.len() {
+                    if !v.Field(i).Equal(u.Field(i)) {
+                        return false
+                    }
+                    i += 1
+                }
+            }
+            return true
+        }
+        go.reflect.Func | go.reflect.Slice | go.reflect.Map => {
+            gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_reflect_Value_Equal__values_of_type_.concat(v.typ.str()).concat(lit.s__are_not_comparable).v })
         }
         _ => {}
     }
-    return go.reflect.boxBits
+    return v.word() == u.word()
 }
 
 // Go: value.go:197
@@ -480,6 +510,27 @@ pub fn Value.box(v: go.reflect.Value) -> rt.Iface needs { rt.Go } {
         rt.copy_mem(at, v.at, v.typ.size())
     }
     return rt.native.iface_of(v.typ.id(), go.reflect.boxCopy, at / 8)
+}
+
+// Go: value.go:34
+@overflow(wrap)
+pub fn RtypePtr.box(t: go.reflect.RtypePtr) -> u32 needs { rt.Go } {
+    match t.Kind() {
+        go.reflect.String => {
+            return go.reflect.boxString
+        }
+        go.reflect.Float32 | go.reflect.Float64 => {
+            return go.reflect.boxFloat
+        }
+        go.reflect.Complex64 | go.reflect.Complex128 | go.reflect.Array | go.reflect.Func | go.reflect.Interface | go.reflect.Slice | go.reflect.Struct => {
+            return go.reflect.boxCopy
+        }
+        go.reflect.Map => {
+            return go.reflect.boxMap
+        }
+        _ => {}
+    }
+    return go.reflect.boxBits
 }
 
 // Go: value.go:1059
@@ -913,6 +964,20 @@ pub fn Value.SetString(v: go.reflect.Value, x: rt.Str) needs { rt.Go } {
     v.mustSet(lit.s_SetString)
     v.must(go.reflect.String, lit.s_SetString)
     rt.store<u64>(v.at, rt.native.str_bits(x))
+}
+
+// Go: value.go:700
+// Zero gives the zero value of a type. The heap is zero at address 0, for more bytes than any type has.
+@overflow(wrap)
+pub fn Zero(t: rt.Iface) -> go.reflect.Value needs { rt.Go } {
+    if t.is_nil() {
+        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_reflect__Zero_nil_.v })
+    }
+    let r = gen.m_common(t)
+    if r.box() != go.reflect.boxCopy {
+        return go.reflect.Value { typ: r, flag: go.reflect.flagWord }
+    }
+    return go.reflect.Value { typ: r }
 }
 
 // Go: value.go:593

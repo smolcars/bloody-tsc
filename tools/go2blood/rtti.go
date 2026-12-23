@@ -469,6 +469,9 @@ func writeSignature(t *types.Signature, write func(types.Type) string) string {
 
 // emitMaps writes the operations on maps that reflect calls with the number of the type of the keys.
 func (t *Translator) emitMaps() {
+	if !slices.ContainsFunc([]string{"mapFind", "mapPlace", "mapDelete", "mapClear"}, func(name string) bool { return t.reach.Natives["reflect."+name] != 0 }) {
+		return
+	}
 	byKey := map[string][]string{} // Types that are the same in Blood
 	var keys []string
 	seen := map[int]bool{}

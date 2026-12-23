@@ -28,14 +28,10 @@ func copyAt(from, size uintptr) uintptr {
 
 func (v Value) MapIndex(key Value) Value {
 	v.must(Map, "MapIndex")
-	m := uint32(v.word())
-	if m == 0 {
-		return Value{}
-	}
 	k := key
 	k.flag &^= flagReadOnly
 	size, value := v.typ.entry()
-	at := mapFind(v.typ.key.id, m, k.assignTo(v.typ.key, "reflect.Value.MapIndex").inMemory(), size, value)
+	at := mapFind(v.typ.key.id, uint32(v.word()), k.assignTo(v.typ.key, "reflect.Value.MapIndex").inMemory(), size, value)
 	if at == 0 {
 		return Value{}
 	}
@@ -52,9 +48,7 @@ func (v Value) SetMapIndex(key, elem Value) {
 	k := key.assignTo(v.typ.key, "reflect.Value.SetMapIndex").inMemory()
 	size, value := v.typ.entry()
 	if elem.typ == nil {
-		if m != 0 {
-			mapDelete(v.typ.key.id, m, k, size)
-		}
+		mapDelete(v.typ.key.id, m, k, size)
 		return
 	}
 	elem = elem.assignTo(v.typ.elem, "reflect.Value.SetMapIndex")
@@ -75,6 +69,7 @@ type MapIter struct {
 	m     Value
 	entry int
 	key   uintptr // A copy, because the entry can move.
+	value uintptr // A copy too if the key isn't equal to itself. Else 0: the value is that of the map now.
 	state uint8   // 0 not started, 1 at an entry, 2 at the end
 }
 
@@ -92,6 +87,8 @@ func (it *MapIter) Next() bool {
 	m := uint32(it.m.word())
 	switch it.state {
 	case 0:
+		// The walk stays with this map if the variable gets another one.
+		it.m = Value{typ: it.m.typ, flag: it.m.flag&flagReadOnly | flagWord, at: uintptr(m)}
 		it.entry = mapFirst(m)
 	case 1:
 		it.entry = mapNext(m, it.entry)
@@ -103,8 +100,13 @@ func (it *MapIter) Next() bool {
 		return false
 	}
 	it.state = 1
-	size, _ := it.m.typ.entry()
-	it.key = copyAt(mapEntry(m, it.entry, size), it.m.typ.key.size)
+	size, value := it.m.typ.entry()
+	at := mapEntry(m, it.entry, size)
+	it.key = copyAt(at, it.m.typ.key.size)
+	it.value = 0
+	if k := it.Key(); !k.Equal(k) {
+		it.value = copyAt(at+value, it.m.typ.elem.size)
+	}
 	return true
 }
 
@@ -124,20 +126,19 @@ func (it *MapIter) Key() Value {
 
 func (it *MapIter) Value() Value {
 	it.check("MapIter.Value")
-	m := uint32(it.m.word())
-	size, value := it.m.typ.entry()
-	at := mapFind(it.m.typ.key.id, m, it.key, size, value)
-	if at == 0 { // The key is a NaN, or the entry was deleted.
-		// The high halves count how often the entries moved.
-		if mapFirst(m)>>32 != it.entry>>32 {
-			return Zero(it.m.typ.elem)
-		}
-		at = mapEntry(m, it.entry, size) + value
+	at := it.value
+	if at == 0 {
+		size, value := it.m.typ.entry()
+		at = mapFind(it.m.typ.key.id, uint32(it.m.word()), it.key, size, value)
 	}
+	// The address is 0, where everything is zero, if the entry was deleted.
 	return Value{typ: it.m.typ.elem, flag: it.m.flag & flagReadOnly, at: copyAt(at, it.m.typ.elem.size)}
 }
 
 func (it *MapIter) Reset(v Value) {
+	if v.typ != nil {
+		v.must(Map, "MapIter.Reset")
+	}
 	it.m = v
 	it.state = 0
 }
