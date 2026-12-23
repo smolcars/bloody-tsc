@@ -4,7 +4,30 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+
+	"github.com/microsoft/TypeScript/tsc/internal/core"
 )
+
+// The groups of the compiler: see the overlay.
+func groups() {
+	for _, limit := range []int{0, 1, 3} {
+		var now, most, all atomic.Int64
+		g := core.NewWorkGroup(limit)
+		for range 50 {
+			g.Queue(func() {
+				n := now.Add(1)
+				for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+				}
+				g.Queue(func() { all.Add(1) })
+				now.Add(-1)
+			})
+		}
+		g.RunAndWait()
+		println(limit, all.Load(), limit == 0 || most.Load() <= int64(limit))
+	}
+	defer func() { println(recover() != nil) }()
+	core.NewWorkGroup(-1)
+}
 
 func main() {
 	runtime.GOMAXPROCS(3)
@@ -36,4 +59,5 @@ func main() {
 	var p sync.Pool
 	p.New = func() any { return 4 }
 	println(p.Get().(int))
+	groups()
 }

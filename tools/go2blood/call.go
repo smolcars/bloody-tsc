@@ -14,6 +14,9 @@ func (c *fn) call(e *ast.CallExpr) string {
 		return c.convert(c.typeOf(e), e.Args[0])
 	}
 	if name := builtinName(c.info(), fun); name != "" {
+		if c.spreads(e) != nil && name != "print" && name != "println" {
+			return c.call(c.wrapBuiltin(e))
+		}
 		return c.builtin(name, e)
 	}
 	if here := c.caller(fun, e); here != "" {
@@ -345,7 +348,8 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 			return "rt.Str.unsafe_of(" + c.sliceLen(call.Args[0], e.Args[1]) + ")"
 		}
 		if b := firstByteOf(e.Args[0]); b != nil {
-			return "rt.Str.unsafe_of(" + c.sliceLen(b, e.Args[1]) + ")"
+			name := c.tempName() // it panics if there is none
+			return fmt.Sprintf("{ let %s = %s; let _ = %[1]s.at(0); rt.Str.unsafe_of(%[1]s.sub(0, %[3]s)) }", name, c.expr(b), c.index(e.Args[1]))
 		}
 		return fmt.Sprintf("rt.str_at(%s, %s)", c.expr(e.Args[0]), c.index(e.Args[1]))
 	case "Slice":
@@ -420,6 +424,9 @@ func firstByteOf(e ast.Expr) ast.Expr {
 
 func (c *fn) sliceLen(b, n ast.Expr) string {
 	text := c.expr(b)
+	if c.calls(b) {
+		return paren(text) + ".sub(0, " + c.index(n) + ")"
+	}
 	if call, ok := ast.Unparen(n).(*ast.CallExpr); ok && builtinName(c.info(), call.Fun) == "len" && c.expr(call.Args[0]) == text {
 		return text
 	}

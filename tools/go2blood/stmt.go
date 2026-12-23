@@ -1026,8 +1026,8 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 	return text, pre
 }
 
-// wrapBuiltin writes a deferred call of a builtin with a function: defer println(x) is
-// defer func(a0 int) { println(a0) }(x).
+// wrapBuiltin writes a call of a builtin with a function: defer println(x) is
+// defer func(a0 int) { println(a0) }(x), and min(f()) is func(a0, a1 int) int { return min(a0, a1) }(f()).
 func (c *fn) wrapBuiltin(e *ast.CallExpr) *ast.CallExpr {
 	if builtinName(c.info(), e.Fun) == "recover" {
 		c.t.problem(e.Pos(), "defer recover()")
@@ -1050,13 +1050,25 @@ func (c *fn) wrapBuiltin(e *ast.CallExpr) *ast.CallExpr {
 			for v := range tuple.Variables() {
 				param(v.Type())
 			}
+		} else if c.isNil(a) {
+			typ := types.Universe.Lookup("any").Type()                         // for panic
+			if m, ok := info.TypeOf(e.Args[0]).Underlying().(*types.Map); ok { // for delete
+				typ = m.Key()
+			}
+			param(typ)
 		} else {
 			param(info.TypeOf(a))
 		}
 	}
 	info.Types[inner] = info.Types[e]
-	lit := &ast.FuncLit{Type: &ast.FuncType{Func: e.Pos(), Params: fields}, Body: &ast.BlockStmt{List: []ast.Stmt{&ast.ExprStmt{X: inner}}}}
-	info.Types[lit] = types.TypeAndValue{Type: types.NewSignatureType(nil, nil, nil, types.NewTuple(params...), nil, false)}
+	var body ast.Stmt = &ast.ExprStmt{X: inner}
+	var results *types.Tuple
+	if tv := info.Types[e]; tv.IsValue() {
+		body = &ast.ReturnStmt{Results: []ast.Expr{inner}}
+		results = types.NewTuple(types.NewParam(e.Pos(), nil, "", tv.Type))
+	}
+	lit := &ast.FuncLit{Type: &ast.FuncType{Func: e.Pos(), Params: fields}, Body: &ast.BlockStmt{List: []ast.Stmt{body}}}
+	info.Types[lit] = types.TypeAndValue{Type: types.NewSignatureType(nil, nil, nil, types.NewTuple(params...), results, false)}
 	return &ast.CallExpr{Fun: lit, Args: e.Args}
 }
 

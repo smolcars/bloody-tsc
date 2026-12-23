@@ -272,7 +272,14 @@ func clauseBody(clauses []ast.Stmt, i int) []ast.Stmt {
 	body := clauses[i].(*ast.CaseClause).Body
 	if n := len(body); n > 0 {
 		if b, ok := body[n-1].(*ast.BranchStmt); ok && b.Tok == token.FALLTHROUGH {
-			return append(append([]ast.Stmt{}, body[:n-1]...), clauseBody(clauses, i+1)...)
+			own := &ast.BlockStmt{Lbrace: clauses[i].(*ast.CaseClause).Colon, List: body[:n-1], Rbrace: b.Pos()}
+			for _, s := range own.List {
+				a, isAssign := s.(*ast.AssignStmt)
+				if _, isDecl := s.(*ast.DeclStmt); isDecl || isAssign && a.Tok == token.DEFINE { // not for the next case
+					return append([]ast.Stmt{own}, clauseBody(clauses, i+1)...)
+				}
+			}
+			return append(append([]ast.Stmt{}, own.List...), clauseBody(clauses, i+1)...)
 		}
 	}
 	return body

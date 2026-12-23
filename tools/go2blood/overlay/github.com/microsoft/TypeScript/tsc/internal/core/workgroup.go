@@ -25,6 +25,9 @@ func NewWorkGroup(concurrency int) WorkGroup {
 	case 1:
 		return &singleThreadedWorkGroup{}
 	}
+	if concurrency < 0 {
+		NewLimitedSemaphore(concurrency) // panics, as it does in the original
+	}
 	return &parallelWorkGroup{limit: concurrency}
 }
 

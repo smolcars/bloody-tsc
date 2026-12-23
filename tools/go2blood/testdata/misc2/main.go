@@ -1,6 +1,8 @@
 // Command misc2 has small programs that were translated wrongly.
 package main
 
+import "unsafe"
+
 type S int
 
 func (S) Caller() { println("Caller") }
@@ -72,7 +74,40 @@ func copied() {
 	}
 }
 
+func pair() (int, int)             { return 2, 1 }
+func appended() ([]int, int)       { return []int{5}, 6 }
+func lookedUp() (map[int]int, int) { return map[int]int{1: 1, 2: 2}, 2 }
+
+func spreads() {
+	println(min(pair()), max(pair()), int(real(complex(func() (float64, float64) { return 1, 2 }()))))
+	s := append(appended())
+	println(len(s), s[1])
+	delete(lookedUp())
+}
+
+func once() {
+	number := func() complex128 { println("number"); return 0 }
+	println(number() == 0)
+	bytes := func() []byte { println("bytes"); return []byte("A") }
+	println(unsafe.String(unsafe.SliceData(bytes()), len(bytes())))
+}
+
+func falls() {
+	x := 1
+	switch {
+	case x == 1:
+		x := 2
+		println(x)
+		fallthrough
+	default:
+		println(x)
+	}
+}
+
 func main() {
+	spreads()
+	once()
+	falls()
 	copied()
 	S(1).Caller()
 	literalsInLoops()
