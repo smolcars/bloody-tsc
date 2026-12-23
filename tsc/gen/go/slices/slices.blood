@@ -821,7 +821,7 @@ pub fn Clone_Slice_NodePtr_NodePtr(s: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.Nod
 // Delete zeroes the elements s[len(s)-(j-i):len(s)].
 // If the result is empty, it has the same nilness as s.
 @overflow(wrap)
-pub fn Delete_Slice_SymbolPtr_SymbolPtr(s: rt.Slice<ast.SymbolPtr>, i: i64, j: i64) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+pub fn Delete_Slice_SymbolEntry_SymbolEntry(s: rt.Slice<ast.SymbolEntry>, i: i64, j: i64) -> rt.Slice<ast.SymbolEntry> needs { rt.Go } {
     let s = s
     let _ = s.sub3(i, j, s.len())
     // bounds check
@@ -1488,6 +1488,22 @@ pub fn Compact_Slice_NodePtr_NodePtr(s: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.N
         }
     }
     return s
+}
+
+// Go: slices.go:355
+// Clone returns a copy of the slice.
+// The elements are copied using assignment, so this is a shallow clone.
+// The result may have additional unused capacity.
+// The result preserves the nilness of s.
+@overflow(wrap)
+pub fn Clone_Slice_SymbolEntry_SymbolEntry(s: rt.Slice<ast.SymbolEntry>) -> rt.Slice<ast.SymbolEntry> needs { rt.Go } {
+    // Preserve nilness in case it matters.
+    if s.is_nil() {
+        return rt.Slice<ast.SymbolEntry> {}
+    }
+    // Avoid s[:0:0] as it leads to unwanted liveness when cloning a
+    // zero-length slice of a large array; see https://go.dev/issue/68488.
+    return rt.Slice.make<ast.SymbolEntry>(0, 0).push_all(s)
 }
 
 // Go: slices.go:96

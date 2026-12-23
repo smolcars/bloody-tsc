@@ -1,6 +1,6 @@
 // A sampling profiler for machines where perf is not allowed. Loaded with LD_PRELOAD, it interrupts the
 // process after each millisecond of processor time and writes down where it was, and who called it.
-// See profile.py.
+// See profile.py. With SAMPLES_WHEN_RAISED there is no timer: only when the program raises SIGPROF itself.
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <link.h>
@@ -68,6 +68,7 @@ __attribute__((constructor)) static void start(void) {
   dl_iterate_phdr(find, 0);
   struct sigaction action = {.sa_sigaction = sample, .sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK};
   sigaction(SIGPROF, &action, 0);
+  if (getenv("SAMPLES_WHEN_RAISED")) return;
   struct itimerval each = {{0, 1000}, {0, 1000}};
   setitimer(ITIMER_PROF, &each, 0);
 }
