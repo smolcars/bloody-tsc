@@ -41,7 +41,7 @@ and installs into `~/blood-toolchain`. Changing either file starts a new cache.
 which CI is green:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
 It takes about ten minutes:

@@ -46,7 +46,8 @@ Allocation is a pointer bump per thread. Checker threads get large stacks, becau
 
 ## Milestones
 
-Each one ends with its check passing on Linux, macOS and Windows, then a review by Astra and Gemini.
+Each one ends with its check passing on Linux, macOS and Windows, then a review by Astra and Gemini. All are done since
+December 23, 2026. For number 8, [the design](DESIGN.md#speed) says how far we are from ts-rust and why.
 
 | # | Milestone | Done when |
 |---|---|---|

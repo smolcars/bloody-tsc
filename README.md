@@ -24,9 +24,9 @@ It does what `tsc` does and gives the same answers. We made it to find out how f
 | ✅ **`tsc`** | Checks types and writes `.js`, `.d.ts` and source maps. `--build` and `--watch` work too |
 | ✅ **Tests** | All 139,974 of TypeScript's own compiler tests pass on Linux, macOS and Windows. We skip only the 1,729 that TypeScript skips |
 | ✅ **Real projects** | Same messages and same files as `tsc` 7.1.2 for VS Code, Sentry, Playwright, TypeORM, Excalidraw, tRPC, T3 Code, TanStack Query and Effect |
-| ✅ **Downloads** | [For Linux, macOS and Windows](https://github.com/smolcars/bloody-tsc/releases), 13 MB without anything else to install. No npm package yet |
+| ✅ **Downloads** | [For Linux, macOS and Windows](https://github.com/smolcars/bloody-tsc/releases), 20 MB without anything else to install. No npm package yet |
 | 🚧 **Speed** | More than twice as fast as `tsc`, but 1.7 times slower than tsc-rs, the fastest one we know |
-| 🚧 **Editor support** | In progress. The language server passes all 4,338 of TypeScript's editor tests, but it uses too much memory, so it isn't in the downloads yet |
+| ✅ **Editor support** | [The language server](#in-an-editor) and the API server work too. All 4,338 of TypeScript's own editor tests pass |
 
 ## Speed
 
@@ -48,8 +48,8 @@ Seconds to check a project, lower is better:
 On Linux, or on a Mac with `macos-arm64` instead of `linux-x64`:
 
 ```sh
-curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.1.0/bloody-tsc-v0.1.0-linux-x64.tar.gz | tar xz
-bloody-tsc-v0.1.0-linux-x64/bloody-tsc --noEmit -p path/to/your/project
+curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.0/bloody-tsc-v0.2.0-linux-x64.tar.gz | tar xz
+bloody-tsc-v0.2.0-linux-x64/bloody-tsc --noEmit -p path/to/your/project
 ```
 
 For Windows, unpack `windows-x64.zip` from the [releases](https://github.com/smolcars/bloody-tsc/releases).
@@ -60,6 +60,20 @@ For Windows, unpack `windows-x64.zip` from the [releases](https://github.com/smo
 
 It takes the same options as `tsc`. If its answer differs from `tsc` 7.1.2, that's a bug:
 [tell us](https://github.com/smolcars/bloody-tsc/issues).
+
+### In an editor
+
+`bloody-tsc --lsp --stdio` is TypeScript's language server, for any editor that can start one. In Neovim 0.11 or later, with
+`bloody-tsc` on your `PATH`:
+
+```lua
+vim.lsp.config("bloody-tsc", {
+  cmd = { "bloody-tsc", "--lsp", "--stdio" },
+  filetypes = { "typescript", "typescriptreact", "javascript", "javascriptreact" },
+  root_markers = { "tsconfig.json", "package.json" },
+})
+vim.lsp.enable("bloody-tsc")
+```
 
 ### Build it yourself
 

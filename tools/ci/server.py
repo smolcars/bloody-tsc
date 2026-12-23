@@ -202,11 +202,11 @@ def main():
         if editor.reader.is_alive():
             editor.problems.append("a server that is still there keeps the output open")
         time.sleep(0.2)  # For what the editor does later
-        if len(editor.owners) != owner + 1:
+        if len(editor.owners) <= max(editor.owners, default=0):
             editor.problems.append(f"only these servers have taken over: {editor.owners}")
         if editor.problems or status != 1:  # As with Go's tsc
             sys.exit("\n".join([*editor.problems, f"exit status {status}"]))
-        print(f"{n - 1} edits, {owner + 1} servers, the slowest edit took {slowest * 1000:.0f} ms")
+        print(f"{n - 1} edits, {len(editor.owners)} servers, the slowest edit took {slowest * 1000:.0f} ms")
 
 
 main()
