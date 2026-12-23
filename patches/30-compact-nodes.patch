@@ -1,0 +1,1814 @@
+Nodes were a third of all memory, and are a quarter smaller. The ids of nodes and symbols take 4 bytes instead of 8: 32 GiB
+can't hold 2^31 of either, so the ids of a block generator start there. An embedded struct starts at a multiple of 8 bytes, so in
+the frequent nodes a plain field follows each embedded struct of 4 bytes. Those structs have no methods any more, because the
+size of a struct with methods is a multiple of 8, too: the functions of Node that chose by kind take the field itself.
+
+diff --git a/internal/ast/ast.go b/internal/ast/ast.go
+index a3600a6..6e7f88c 100644
+--- a/internal/ast/ast.go
++++ b/internal/ast/ast.go
+@@ -180,7 +180,7 @@ type Node struct {
+ 	Kind   Kind `customlint:"protected"`
+ 	Flags  NodeFlags
+ 	Loc    core.TextRange
+-	id     atomic.Uint64
++	id     uint32 // atomic
+ 	Parent *Node
+ }
+ 
+@@ -1440,21 +1440,10 @@ const (
+ 
+ // DeclarationBase
+ 
+-func (node *DeclarationBase) DeclarationData() *DeclarationBase { return node }
+-
+ func IsDeclarationNode(node *Node) bool {
+ 	return node.DeclarationData() != nil
+ }
+ 
+-// ExportableBase
+-
+-func (node *ExportableBase) ExportableData() *ExportableBase { return node }
+-
+-// ModifiersBase
+-
+-func (node *ModifiersBase) Modifiers() *ModifierList             { return node.modifiers }
+-func (node *ModifiersBase) setModifiers(modifiers *ModifierList) { node.modifiers = modifiers }
+-
+ // LocalsContainerBase
+ 
+ func (node *LocalsContainerBase) LocalsContainerData() *LocalsContainerBase { return node }
+@@ -1489,10 +1478,6 @@ func (node *FunctionLikeWithBodyBase) FunctionLikeData() *FunctionLikeBase {
+ }
+ func (node *FunctionLikeWithBodyBase) BodyData() *BodyBase { return &node.BodyBase }
+ 
+-// FlowNodeBase
+-
+-func (node *FlowNodeBase) FlowNodeData() *FlowNodeBase { return node }
+-
+ // if you provide nil for file, this code will walk to the root of the tree to find the file
+ func (node *Node) JSDoc(file *SourceFile) []*Node {
+ 	if node.Flags&NodeFlagsHasJSDoc == 0 {
+@@ -1533,21 +1518,18 @@ func (node *Node) EagerJSDoc(file *SourceFile) []*Node {
+ 
+ // CompositeBase
+ 
+-func (node *CompositeBase) subtreeFactsWorker(self *Node) SubtreeFacts {
++func subtreeFactsWorker(node *CompositeBase, self *Node) SubtreeFacts {
+ 	// computeSubtreeFacts() is expected to be idempotent, so races will only impact time, not correctness.
+-	facts := SubtreeFacts(node.facts.Load())
++	// SAFETY: node.facts is the only field. A field whose address is taken would start at a multiple of 8.
++	address := (*uint32)(unsafe.Pointer(node))
++	facts := SubtreeFacts(atomic.LoadUint32(address))
+ 	if facts&SubtreeFactsComputed == 0 {
+ 		facts |= self.computeSubtreeFacts() | SubtreeFactsComputed
+-		node.facts.Store(uint32(facts))
++		atomic.StoreUint32(address, uint32(facts))
+ 	}
+ 	return facts &^ SubtreeFactsComputed
+ }
+ 
+-func (node *CompositeBase) computeSubtreeFacts() SubtreeFacts {
+-	// This method must be implemented by the concrete node type.
+-	panic("not implemented")
+-}
+-
+ // TypeSyntaxBase
+ 
+ func (node *TypeSyntaxBase) computeSubtreeFacts() SubtreeFacts { return SubtreeContainsTypeScript }
+@@ -1858,9 +1840,8 @@ func (node *ExportSpecifier) computeSubtreeFacts() SubtreeFacts {
+ 
+ // NamedMemberBase
+ 
+-func (node *NamedMemberBase) Modifiers() *ModifierList             { return node.modifiers }
+-func (node *NamedMemberBase) setModifiers(modifiers *ModifierList) { node.modifiers = modifiers }
+-func (node *NamedMemberBase) Name() *DeclarationName               { return node.name }
++func (node *NamedMemberBase) Modifiers() *ModifierList { return node.modifiers }
++func (node *NamedMemberBase) Name() *DeclarationName   { return node.name }
+ 
+ func (node *ConstructorDeclaration) computeSubtreeFacts() SubtreeFacts {
+ 	if node.Body == nil {
+@@ -1989,8 +1970,6 @@ func (node *BinaryExpression) computeSubtreeFacts() SubtreeFacts {
+ 	return facts
+ }
+ 
+-func (node *BinaryExpression) setModifiers(modifiers *ModifierList) { node.modifiers = modifiers }
+-
+ func (node *YieldExpression) computeSubtreeFacts() SubtreeFacts {
+ 	return propagateSubtreeFacts(node.Expression) | SubtreeContainsForAwaitOrAsyncGenerator
+ }
+diff --git a/internal/ast/ast_generated.go b/internal/ast/ast_generated.go
+index 5d841b5..2ccebe0 100644
+--- a/internal/ast/ast_generated.go
++++ b/internal/ast/ast_generated.go
+@@ -147,7 +147,7 @@ type FlowNodeBase struct {
+ }
+ 
+ type CompositeBase struct {
+-	facts atomic.Uint32
++	facts uint32 // atomic
+ }
+ 
+ type TypeSyntaxBase struct{}
+@@ -723,8 +723,8 @@ func IsPrivateIdentifier(node *Node) bool {
+ type QualifiedName struct {
+ 	NodeBase
+ 	FlowNodeBase
++	Left *EntityName
+ 	CompositeBase
+-	Left  *EntityName
+ 	Right *MemberName
+ }
+ 
+@@ -871,9 +871,10 @@ func IsEmptyStatement(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type IfStatement struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	Expression *Expression
+ 	CompositeBase
+-	Expression    *Expression
+ 	ThenStatement *Statement
+ 	ElseStatement *Statement // Optional
+ }
+@@ -1065,13 +1066,14 @@ func IsForStatement(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type ForInOrOfStatement struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	AwaitModifier *AwaitKeyword // Optional
+ 	LocalsContainerBase
+ 	CompositeBase
+-	AwaitModifier *AwaitKeyword // Optional
+-	Initializer   *ForInitializer
+-	Expression    *Expression
+-	Statement     *Statement
++	Initializer *ForInitializer
++	Expression  *Expression
++	Statement   *Statement
+ }
+ 
+ func (f *NodeFactory) NewForInOrOfStatement(kind Kind, awaitModifier *AwaitKeyword, initializer *ForInitializer, expression *Expression, statement *Statement) *Node {
+@@ -1199,9 +1201,10 @@ func IsContinueStatement(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type ReturnStatement struct {
+-	StatementBase
+-	CompositeBase
++	NodeBase
++	FlowNodeBase
+ 	Expression *Expression // Optional
++	CompositeBase
+ }
+ 
+ func (f *NodeFactory) NewReturnStatement(expression *Expression) *Node {
+@@ -1663,7 +1666,8 @@ func IsLabeledStatement(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type ExpressionStatement struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
+ 	Expression *Expression
+ }
+ 
+@@ -1705,11 +1709,12 @@ func IsExpressionStatement(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type Block struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	Statements *StatementList
+ 	LocalsContainerBase
+ 	CompositeBase
+-	Statements *StatementList
+-	MultiLine  bool
++	MultiLine bool
+ }
+ 
+ func (f *NodeFactory) NewBlock(statements *StatementList, multiLine bool) *Node {
+@@ -1751,10 +1756,11 @@ func IsBlock(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type VariableStatement struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	DeclarationList *VariableDeclarationListNode
+ 	ModifiersBase
+ 	CompositeBase
+-	DeclarationList *VariableDeclarationListNode
+ }
+ 
+ func (f *NodeFactory) NewVariableStatement(modifiers *ModifierList, declarationList *VariableDeclarationListNode) *Node {
+@@ -1794,12 +1800,12 @@ func IsVariableStatement(node *Node) bool {
+ type VariableDeclaration struct {
+ 	NodeBase
+ 	DeclarationBase
++	name *BindingName
+ 	ExportableBase
+-	CompositeBase
+-	name             *BindingName
+ 	ExclamationToken *ExclamationToken // Optional
+-	Type             *TypeNode         // Optional
+-	Initializer      *Expression       // Optional
++	CompositeBase
++	Type        *TypeNode   // Optional
++	Initializer *Expression // Optional
+ }
+ 
+ func (f *NodeFactory) NewVariableDeclaration(name *BindingName, exclamationToken *ExclamationToken, typeNode *TypeNode, initializer *Expression) *Node {
+@@ -1937,13 +1943,13 @@ func IsArrayBindingPattern(node *Node) bool {
+ type ParameterDeclaration struct {
+ 	NodeBase
+ 	DeclarationBase
++	DotDotDotToken *DotDotDotToken // Optional
+ 	ModifiersBase
++	name *BindingName
+ 	CompositeBase
+-	DotDotDotToken *DotDotDotToken // Optional
+-	name           *BindingName
+-	QuestionToken  *QuestionToken // Optional
+-	Type           *TypeNode      // Optional
+-	Initializer    *Expression    // Optional
++	QuestionToken *QuestionToken // Optional
++	Type          *TypeNode      // Optional
++	Initializer   *Expression    // Optional
+ }
+ 
+ func (f *NodeFactory) NewParameterDeclaration(modifiers *ModifierList, dotDotDotToken *DotDotDotToken, name *BindingName, questionToken *QuestionToken, typeNode *TypeNode, initializer *Expression) *Node {
+@@ -1996,13 +2002,13 @@ func IsParameterDeclaration(node *Node) bool {
+ type BindingElement struct {
+ 	NodeBase
+ 	DeclarationBase
++	DotDotDotToken *DotDotDotToken // Optional
+ 	ExportableBase
++	PropertyName *PropertyName // Optional
+ 	FlowNodeBase
++	name *BindingName // Optional
+ 	CompositeBase
+-	DotDotDotToken *DotDotDotToken // Optional
+-	PropertyName   *PropertyName   // Optional
+-	name           *BindingName    // Optional
+-	Initializer    *Expression     // Optional
++	Initializer *Expression // Optional
+ }
+ 
+ func (f *NodeFactory) NewBindingElement(dotDotDotToken *DotDotDotToken, propertyName *PropertyName, name *BindingName, initializer *Expression) *Node {
+@@ -2088,14 +2094,15 @@ func IsMissingDeclaration(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type FunctionDeclaration struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	name *IdentifierNode // Optional
+ 	DeclarationBase
++	ReturnFlowNode *FlowNode
+ 	ExportableBase
+ 	ModifiersBase
+ 	FunctionLikeWithBodyBase
+ 	CompositeBase
+-	name           *IdentifierNode // Optional
+-	ReturnFlowNode *FlowNode
+ }
+ 
+ func (f *NodeFactory) NewFunctionDeclaration(modifiers *ModifierList, asteriskToken *AsteriskToken, name *IdentifierNode, typeParameters *TypeParameterList, parameters *ParameterList, typeNode *TypeNode, fullSignature *TypeNode, body *FunctionBody) *Node {
+@@ -2254,8 +2261,8 @@ func IsClassExpression(node *Node) bool {
+ type HeritageClause struct {
+ 	NodeBase
+ 	CompositeBase
+-	Token Kind
+ 	Types *HeritageClauseElementList
++	Token Kind
+ }
+ 
+ func (f *NodeFactory) NewHeritageClause(token Kind, types *HeritageClauseElementList) *Node {
+@@ -2294,14 +2301,15 @@ func IsHeritageClause(node *Node) bool {
+ 
+ type InterfaceDeclaration struct {
+ 	TypeSyntaxBase
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	name *IdentifierNode
+ 	DeclarationBase
++	TypeParameters *TypeParameterList // Optional
+ 	ExportableBase
+-	ModifiersBase
+-	name            *IdentifierNode
+-	TypeParameters  *TypeParameterList  // Optional
+ 	HeritageClauses *HeritageClauseList // Optional
+-	Members         *TypeElementList
++	ModifiersBase
++	Members *TypeElementList
+ }
+ 
+ func (f *NodeFactory) NewInterfaceDeclaration(modifiers *ModifierList, name *IdentifierNode, typeParameters *TypeParameterList, heritageClauses *HeritageClauseList, members *TypeElementList) *Node {
+@@ -2351,14 +2359,15 @@ func IsInterfaceDeclaration(node *Node) bool {
+ 
+ type TypeAliasDeclaration struct {
+ 	TypeSyntaxBase
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	name *IdentifierNode
+ 	DeclarationBase
++	TypeParameters *TypeParameterList // Optional
+ 	ExportableBase
++	Type *TypeNode
+ 	ModifiersBase
+ 	LocalsContainerBase
+-	name           *IdentifierNode
+-	TypeParameters *TypeParameterList // Optional
+-	Type           *TypeNode
+ }
+ 
+ func (f *NodeFactory) NewTypeAliasDeclaration(modifiers *ModifierList, name *IdentifierNode, typeParameters *TypeParameterList, typeNode *TypeNode) *Node {
+@@ -2434,9 +2443,9 @@ func IsJSTypeAliasDeclaration(node *Node) bool {
+ type EnumMember struct {
+ 	NodeBase
+ 	DeclarationBase
++	Initializer *Expression // Optional
+ 	NamedMemberBase
+ 	CompositeBase
+-	Initializer *Expression // Optional
+ }
+ 
+ func (f *NodeFactory) NewEnumMember(name *PropertyName, initializer *Expression) *Node {
+@@ -2614,13 +2623,14 @@ func IsNotEmittedTypeElement(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type ImportDeclaration struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	ImportClause *ImportClauseNode // Optional
+ 	ModifiersBase
++	ModuleSpecifier *Expression
+ 	CompositeBase
++	Attributes *ImportAttributesNode // Optional
+ 	DeclarationBase
+-	ImportClause    *ImportClauseNode // Optional
+-	ModuleSpecifier *Expression
+-	Attributes      *ImportAttributesNode // Optional
+ }
+ 
+ func (f *NodeFactory) NewImportDeclaration(modifiers *ModifierList, importClause *ImportClauseNode, moduleSpecifier *Expression, attributes *ImportAttributesNode) *Node {
+@@ -3014,11 +3024,11 @@ func IsNamedExports(node *Node) bool {
+ type ExportSpecifier struct {
+ 	NodeBase
+ 	DeclarationBase
++	PropertyName *ModuleExportName // Optional
+ 	ExportableBase
++	name *ModuleExportName
+ 	CompositeBase
+-	IsTypeOnly   bool
+-	PropertyName *ModuleExportName // Optional
+-	name         *ModuleExportName
++	IsTypeOnly bool
+ }
+ 
+ func (f *NodeFactory) NewExportSpecifier(isTypeOnly bool, propertyName *ModuleExportName, name *ModuleExportName) *Node {
+@@ -3475,8 +3485,8 @@ type PropertySignatureDeclaration struct {
+ 	TypeSyntaxBase
+ 	NodeBase
+ 	DeclarationBase
++	Type *TypeNode // Optional
+ 	NamedMemberBase
+-	Type        *TypeNode   // Optional
+ 	Initializer *Expression // Optional
+ }
+ 
+@@ -3529,9 +3539,9 @@ type PropertyDeclaration struct {
+ 	ClassElementBase
+ 	NodeBase
+ 	DeclarationBase
++	Type *TypeNode // Optional
+ 	NamedMemberBase
+ 	CompositeBase
+-	Type        *TypeNode   // Optional
+ 	Initializer *Expression // Optional
+ }
+ 
+@@ -3825,10 +3835,10 @@ func IsNoSubstitutionTemplateLiteral(node *Node) bool {
+ type BinaryExpression struct {
+ 	ExpressionBase
+ 	DeclarationBase
++	Left *Expression
+ 	ModifiersBase
++	Type *TypeNode // Optional
+ 	CompositeBase
+-	Left          *Expression
+-	Type          *TypeNode // Optional
+ 	OperatorToken *BinaryOperatorToken
+ 	Right         *Expression
+ }
+@@ -4005,11 +4015,11 @@ func IsYieldExpression(node *Node) bool {
+ type ArrowFunction struct {
+ 	ExpressionBase
+ 	DeclarationBase
++	EqualsGreaterThanToken *EqualsGreaterThanToken
+ 	ModifiersBase
+ 	FunctionLikeWithBodyBase
+ 	FlowNodeBase
+ 	CompositeBase
+-	EqualsGreaterThanToken *EqualsGreaterThanToken
+ }
+ 
+ func (f *NodeFactory) NewArrowFunction(modifiers *ModifierList, typeParameters *TypeParameterList, parameters *ParameterList, typeNode *TypeNode, fullSignature *TypeNode, equalsGreaterThanToken *EqualsGreaterThanToken, body *ConciseBody) *Node {
+@@ -4063,12 +4073,12 @@ func IsArrowFunction(node *Node) bool {
+ type FunctionExpression struct {
+ 	PrimaryExpressionBase
+ 	DeclarationBase
++	name *IdentifierNode // Optional
+ 	ModifiersBase
++	ReturnFlowNode *FlowNode
+ 	FunctionLikeWithBodyBase
+ 	FlowNodeBase
+ 	CompositeBase
+-	name           *IdentifierNode // Optional
+-	ReturnFlowNode *FlowNode
+ }
+ 
+ func (f *NodeFactory) NewFunctionExpression(modifiers *ModifierList, asteriskToken *AsteriskToken, name *IdentifierNode, typeParameters *TypeParameterList, parameters *ParameterList, typeNode *TypeNode, fullSignature *TypeNode, body *FunctionBody) *Node {
+@@ -4264,8 +4274,8 @@ func IsConditionalExpression(node *Node) bool {
+ type PropertyAccessExpression struct {
+ 	MemberExpressionBase
+ 	FlowNodeBase
++	Expression *Expression
+ 	CompositeBase
+-	Expression       *Expression
+ 	QuestionDotToken *QuestionDotToken // Optional
+ 	name             *MemberName
+ }
+@@ -4314,8 +4324,8 @@ func IsPropertyAccessExpression(node *Node) bool {
+ type ElementAccessExpression struct {
+ 	MemberExpressionBase
+ 	FlowNodeBase
++	Expression *Expression
+ 	CompositeBase
+-	Expression         *Expression
+ 	QuestionDotToken   *QuestionDotToken // Optional
+ 	ArgumentExpression *Expression
+ }
+@@ -4366,8 +4376,8 @@ func IsElementAccessExpression(node *Node) bool {
+ type CallExpression struct {
+ 	LeftHandSideExpressionBase
+ 	DeclarationBase
++	Expression *Expression
+ 	CompositeBase
+-	Expression       *Expression
+ 	QuestionDotToken *QuestionDotToken // Optional
+ 	TypeArguments    *TypeList         // Optional
+ 	Arguments        *ElementList
+@@ -4812,9 +4822,9 @@ func IsArrayLiteralExpression(node *Node) bool {
+ type ObjectLiteralExpression struct {
+ 	PrimaryExpressionBase
+ 	DeclarationBase
+-	CompositeBase
+ 	Properties *NodeList
+-	MultiLine  bool
++	CompositeBase
++	MultiLine bool
+ }
+ 
+ func (f *NodeFactory) NewObjectLiteralExpression(properties *NodeList, multiLine bool) *Node {
+@@ -4899,9 +4909,9 @@ type PropertyAssignment struct {
+ 	ObjectLiteralElementBase
+ 	NodeBase
+ 	DeclarationBase
++	Type *TypeNode // Optional
+ 	NamedMemberBase
+ 	CompositeBase
+-	Type        *TypeNode // Optional
+ 	Initializer *Expression
+ }
+ 
+@@ -4954,9 +4964,9 @@ type ShorthandPropertyAssignment struct {
+ 	ObjectLiteralElementBase
+ 	NodeBase
+ 	DeclarationBase
++	Type *TypeNode // Optional
+ 	NamedMemberBase
+ 	CompositeBase
+-	Type                        *TypeNode    // Optional
+ 	EqualsToken                 *EqualsToken // Optional
+ 	ObjectAssignmentInitializer *Expression  // Optional
+ }
+@@ -5521,8 +5531,9 @@ func IsIndexedAccessTypeNode(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type TypeReferenceNode struct {
+-	NodeWithTypeArgumentsBase
+-	TypeName *EntityName
++	TypeNodeBase
++	TypeArguments *TypeList // Optional
++	TypeName      *EntityName
+ }
+ 
+ func (f *NodeFactory) NewTypeReferenceNode(typeName *EntityName, typeArguments *TypeList) *Node {
+@@ -8258,14 +8269,15 @@ func IsImportEqualsDeclaration(node *Node) bool {
+ // ──────────────────────────────────────────────────────────────────────
+ 
+ type ExportDeclaration struct {
+-	StatementBase
++	NodeBase
++	FlowNodeBase
++	ExportClause *NamedExportBindings // Optional
+ 	DeclarationBase
++	ModuleSpecifier *Expression // Optional
+ 	ModifiersBase
++	Attributes *ImportAttributesNode // Optional
+ 	CompositeBase
+-	IsTypeOnly      bool
+-	ExportClause    *NamedExportBindings  // Optional
+-	ModuleSpecifier *Expression           // Optional
+-	Attributes      *ImportAttributesNode // Optional
++	IsTypeOnly bool
+ }
+ 
+ func (f *NodeFactory) NewExportDeclaration(modifiers *ModifierList, isTypeOnly bool, exportClause *NamedExportBindings, moduleSpecifier *Expression, attributes *ImportAttributesNode) *Node {
+@@ -8359,11 +8371,11 @@ func IsImportTypeNode(node *Node) bool {
+ type ImportClause struct {
+ 	NodeBase
+ 	DeclarationBase
++	name *IdentifierNode // Optional
+ 	ExportableBase
++	NamedBindings *NamedImportBindings // Optional
+ 	CompositeBase
+ 	PhaseModifier ImportPhaseModifierSyntaxKind // Optional
+-	name          *IdentifierNode               // Optional
+-	NamedBindings *NamedImportBindings          // Optional
+ }
+ 
+ func (f *NodeFactory) NewImportClause(phaseModifier ImportPhaseModifierSyntaxKind, name *IdentifierNode, namedBindings *NamedImportBindings) *Node {
+@@ -8408,11 +8420,11 @@ func IsImportClause(node *Node) bool {
+ type ImportSpecifier struct {
+ 	NodeBase
+ 	DeclarationBase
++	PropertyName *ModuleExportName // Optional
+ 	ExportableBase
++	name *IdentifierNode
+ 	CompositeBase
+-	IsTypeOnly   bool
+-	PropertyName *ModuleExportName // Optional
+-	name         *IdentifierNode
++	IsTypeOnly bool
+ }
+ 
+ func (f *NodeFactory) NewImportSpecifier(isTypeOnly bool, propertyName *ModuleExportName, name *IdentifierNode) *Node {
+@@ -8613,8 +8625,8 @@ type TypeParameterDeclaration struct {
+ 	TypeSyntaxBase
+ 	NodeBase
+ 	DeclarationBase
++	name *IdentifierNode
+ 	ModifiersBase
+-	name        *IdentifierNode
+ 	Constraint  *TypeNode   // Optional
+ 	Expression  *Expression // Optional
+ 	DefaultType *TypeNode   // Optional
+@@ -10467,61 +10479,61 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindQualifiedName:
+ 		// SAFETY: This case only matches kinds allocated as a QualifiedName, which embeds its Node header at offset zero.
+-		return (*QualifiedName)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*QualifiedName)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindComputedPropertyName:
+ 		// SAFETY: This case only matches kinds allocated as a ComputedPropertyName, which embeds its Node header at offset zero.
+-		return (*ComputedPropertyName)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ComputedPropertyName)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindDecorator:
+ 		// SAFETY: This case only matches kinds allocated as a Decorator, which embeds its Node header at offset zero.
+-		return (*Decorator)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*Decorator)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindEmptyStatement:
+ 		return n.computeSubtreeFacts()
+ 	case KindIfStatement:
+ 		// SAFETY: This case only matches kinds allocated as a IfStatement, which embeds its Node header at offset zero.
+-		return (*IfStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*IfStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindDoStatement:
+ 		// SAFETY: This case only matches kinds allocated as a DoStatement, which embeds its Node header at offset zero.
+-		return (*DoStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*DoStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindWhileStatement:
+ 		// SAFETY: This case only matches kinds allocated as a WhileStatement, which embeds its Node header at offset zero.
+-		return (*WhileStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*WhileStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindForStatement:
+ 		// SAFETY: This case only matches kinds allocated as a ForStatement, which embeds its Node header at offset zero.
+-		return (*ForStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ForStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindForInStatement, KindForOfStatement:
+ 		// SAFETY: This case only matches kinds allocated as a ForInOrOfStatement, which embeds its Node header at offset zero.
+-		return (*ForInOrOfStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ForInOrOfStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindBreakStatement:
+ 		return n.computeSubtreeFacts()
+ 	case KindContinueStatement:
+ 		return n.computeSubtreeFacts()
+ 	case KindReturnStatement:
+ 		// SAFETY: This case only matches kinds allocated as a ReturnStatement, which embeds its Node header at offset zero.
+-		return (*ReturnStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ReturnStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindWithStatement:
+ 		// SAFETY: This case only matches kinds allocated as a WithStatement, which embeds its Node header at offset zero.
+-		return (*WithStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*WithStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindSwitchStatement:
+ 		// SAFETY: This case only matches kinds allocated as a SwitchStatement, which embeds its Node header at offset zero.
+-		return (*SwitchStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*SwitchStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindCaseBlock:
+ 		// SAFETY: This case only matches kinds allocated as a CaseBlock, which embeds its Node header at offset zero.
+-		return (*CaseBlock)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*CaseBlock)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindCaseClause:
+ 		// SAFETY: This case only matches kinds allocated as a CaseClause, which embeds its Node header at offset zero.
+-		return (*CaseClause)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*CaseClause)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindDefaultClause:
+ 		// SAFETY: This case only matches kinds allocated as a DefaultClause, which embeds its Node header at offset zero.
+-		return (*DefaultClause)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*DefaultClause)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindThrowStatement:
+ 		// SAFETY: This case only matches kinds allocated as a ThrowStatement, which embeds its Node header at offset zero.
+-		return (*ThrowStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ThrowStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindTryStatement:
+ 		// SAFETY: This case only matches kinds allocated as a TryStatement, which embeds its Node header at offset zero.
+-		return (*TryStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*TryStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindCatchClause:
+ 		// SAFETY: This case only matches kinds allocated as a CatchClause, which embeds its Node header at offset zero.
+-		return (*CatchClause)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*CatchClause)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindDebuggerStatement:
+ 		return n.computeSubtreeFacts()
+ 	case KindLabeledStatement:
+@@ -10530,114 +10542,114 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindBlock:
+ 		// SAFETY: This case only matches kinds allocated as a Block, which embeds its Node header at offset zero.
+-		return (*Block)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*Block)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindVariableStatement:
+ 		// SAFETY: This case only matches kinds allocated as a VariableStatement, which embeds its Node header at offset zero.
+-		return (*VariableStatement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*VariableStatement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindVariableDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a VariableDeclaration, which embeds its Node header at offset zero.
+-		return (*VariableDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*VariableDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindVariableDeclarationList:
+ 		// SAFETY: This case only matches kinds allocated as a VariableDeclarationList, which embeds its Node header at offset zero.
+-		return (*VariableDeclarationList)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*VariableDeclarationList)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindObjectBindingPattern, KindArrayBindingPattern:
+ 		// SAFETY: This case only matches kinds allocated as a BindingPattern, which embeds its Node header at offset zero.
+-		return (*BindingPattern)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*BindingPattern)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindParameter:
+ 		// SAFETY: This case only matches kinds allocated as a ParameterDeclaration, which embeds its Node header at offset zero.
+-		return (*ParameterDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ParameterDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindBindingElement:
+ 		// SAFETY: This case only matches kinds allocated as a BindingElement, which embeds its Node header at offset zero.
+-		return (*BindingElement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*BindingElement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindMissingDeclaration:
+ 		return n.computeSubtreeFacts()
+ 	case KindFunctionDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionDeclaration, which embeds its Node header at offset zero.
+-		return (*FunctionDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*FunctionDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindClassDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ClassDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ClassDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindClassExpression:
+ 		// SAFETY: This case only matches kinds allocated as a ClassExpression, which embeds its Node header at offset zero.
+-		return (*ClassExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ClassExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindHeritageClause:
+ 		// SAFETY: This case only matches kinds allocated as a HeritageClause, which embeds its Node header at offset zero.
+-		return (*HeritageClause)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*HeritageClause)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindInterfaceDeclaration:
+ 		return n.computeSubtreeFacts()
+ 	case KindTypeAliasDeclaration, KindJSTypeAliasDeclaration:
+ 		return n.computeSubtreeFacts()
+ 	case KindEnumMember:
+ 		// SAFETY: This case only matches kinds allocated as a EnumMember, which embeds its Node header at offset zero.
+-		return (*EnumMember)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*EnumMember)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindEnumDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a EnumDeclaration, which embeds its Node header at offset zero.
+-		return (*EnumDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*EnumDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindModuleBlock:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleBlock, which embeds its Node header at offset zero.
+-		return (*ModuleBlock)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ModuleBlock)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindNotEmittedStatement:
+ 		return n.computeSubtreeFacts()
+ 	case KindNotEmittedTypeElement:
+ 		return n.computeSubtreeFacts()
+ 	case KindImportDeclaration, KindJSImportDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ImportDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ImportDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindExternalModuleReference:
+ 		return n.computeSubtreeFacts()
+ 	case KindNamespaceImport:
+ 		return n.computeSubtreeFacts()
+ 	case KindNamedImports:
+ 		// SAFETY: This case only matches kinds allocated as a NamedImports, which embeds its Node header at offset zero.
+-		return (*NamedImports)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*NamedImports)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindExportAssignment:
+ 		// SAFETY: This case only matches kinds allocated as a ExportAssignment, which embeds its Node header at offset zero.
+-		return (*ExportAssignment)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ExportAssignment)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindNamespaceExportDeclaration:
+ 		return n.computeSubtreeFacts()
+ 	case KindNamespaceExport:
+ 		return n.computeSubtreeFacts()
+ 	case KindNamedExports:
+ 		// SAFETY: This case only matches kinds allocated as a NamedExports, which embeds its Node header at offset zero.
+-		return (*NamedExports)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*NamedExports)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindExportSpecifier:
+ 		// SAFETY: This case only matches kinds allocated as a ExportSpecifier, which embeds its Node header at offset zero.
+-		return (*ExportSpecifier)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ExportSpecifier)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindCallSignature:
+ 		return n.computeSubtreeFacts()
+ 	case KindConstructSignature:
+ 		return n.computeSubtreeFacts()
+ 	case KindConstructor:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorDeclaration, which embeds its Node header at offset zero.
+-		return (*ConstructorDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ConstructorDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindGetAccessor:
+ 		// SAFETY: This case only matches kinds allocated as a GetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*GetAccessorDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*GetAccessorDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindSetAccessor:
+ 		// SAFETY: This case only matches kinds allocated as a SetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*SetAccessorDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*SetAccessorDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindIndexSignature:
+ 		return n.computeSubtreeFacts()
+ 	case KindMethodSignature:
+ 		return n.computeSubtreeFacts()
+ 	case KindMethodDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a MethodDeclaration, which embeds its Node header at offset zero.
+-		return (*MethodDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*MethodDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindPropertySignature:
+ 		return n.computeSubtreeFacts()
+ 	case KindPropertyDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyDeclaration, which embeds its Node header at offset zero.
+-		return (*PropertyDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*PropertyDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindSemicolonClassElement:
+ 		return n.computeSubtreeFacts()
+ 	case KindClassStaticBlockDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ClassStaticBlockDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindOmittedExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindBinaryExpression:
+ 		// SAFETY: This case only matches kinds allocated as a BinaryExpression, which embeds its Node header at offset zero.
+-		return (*BinaryExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*BinaryExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindPrefixUnaryExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindPostfixUnaryExpression:
+@@ -10646,60 +10658,60 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindArrowFunction:
+ 		// SAFETY: This case only matches kinds allocated as a ArrowFunction, which embeds its Node header at offset zero.
+-		return (*ArrowFunction)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ArrowFunction)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindFunctionExpression:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionExpression, which embeds its Node header at offset zero.
+-		return (*FunctionExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*FunctionExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindAsExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindSatisfiesExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindConditionalExpression:
+ 		// SAFETY: This case only matches kinds allocated as a ConditionalExpression, which embeds its Node header at offset zero.
+-		return (*ConditionalExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ConditionalExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindPropertyAccessExpression:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyAccessExpression, which embeds its Node header at offset zero.
+-		return (*PropertyAccessExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*PropertyAccessExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindElementAccessExpression:
+ 		// SAFETY: This case only matches kinds allocated as a ElementAccessExpression, which embeds its Node header at offset zero.
+-		return (*ElementAccessExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ElementAccessExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindCallExpression:
+ 		// SAFETY: This case only matches kinds allocated as a CallExpression, which embeds its Node header at offset zero.
+-		return (*CallExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*CallExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindNewExpression:
+ 		// SAFETY: This case only matches kinds allocated as a NewExpression, which embeds its Node header at offset zero.
+-		return (*NewExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*NewExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindMetaProperty:
+ 		// SAFETY: This case only matches kinds allocated as a MetaProperty, which embeds its Node header at offset zero.
+-		return (*MetaProperty)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*MetaProperty)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindNonNullExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindSpreadElement:
+ 		return n.computeSubtreeFacts()
+ 	case KindTemplateExpression:
+ 		// SAFETY: This case only matches kinds allocated as a TemplateExpression, which embeds its Node header at offset zero.
+-		return (*TemplateExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*TemplateExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindTemplateSpan:
+ 		return n.computeSubtreeFacts()
+ 	case KindTaggedTemplateExpression:
+ 		// SAFETY: This case only matches kinds allocated as a TaggedTemplateExpression, which embeds its Node header at offset zero.
+-		return (*TaggedTemplateExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*TaggedTemplateExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindParenthesizedExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindArrayLiteralExpression:
+ 		// SAFETY: This case only matches kinds allocated as a ArrayLiteralExpression, which embeds its Node header at offset zero.
+-		return (*ArrayLiteralExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ArrayLiteralExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindObjectLiteralExpression:
+ 		// SAFETY: This case only matches kinds allocated as a ObjectLiteralExpression, which embeds its Node header at offset zero.
+-		return (*ObjectLiteralExpression)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ObjectLiteralExpression)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindSpreadAssignment:
+ 		return n.computeSubtreeFacts()
+ 	case KindPropertyAssignment:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyAssignment, which embeds its Node header at offset zero.
+-		return (*PropertyAssignment)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*PropertyAssignment)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindShorthandPropertyAssignment:
+ 		// SAFETY: This case only matches kinds allocated as a ShorthandPropertyAssignment, which embeds its Node header at offset zero.
+-		return (*ShorthandPropertyAssignment)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ShorthandPropertyAssignment)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindDeleteExpression:
+ 		return n.computeSubtreeFacts()
+ 	case KindTypeOfExpression:
+@@ -10728,7 +10740,7 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindExpressionWithTypeArguments:
+ 		// SAFETY: This case only matches kinds allocated as a ExpressionWithTypeArguments, which embeds its Node header at offset zero.
+-		return (*ExpressionWithTypeArguments)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ExpressionWithTypeArguments)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindLiteralType:
+ 		return n.computeSubtreeFacts()
+ 	case KindThisType:
+@@ -10737,10 +10749,10 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindImportAttribute:
+ 		// SAFETY: This case only matches kinds allocated as a ImportAttribute, which embeds its Node header at offset zero.
+-		return (*ImportAttribute)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ImportAttribute)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindImportAttributes:
+ 		// SAFETY: This case only matches kinds allocated as a ImportAttributes, which embeds its Node header at offset zero.
+-		return (*ImportAttributes)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ImportAttributes)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindTypeQuery:
+ 		return n.computeSubtreeFacts()
+ 	case KindMappedType:
+@@ -10771,29 +10783,29 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindJsxElement:
+ 		// SAFETY: This case only matches kinds allocated as a JsxElement, which embeds its Node header at offset zero.
+-		return (*JsxElement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxElement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxAttributes:
+ 		// SAFETY: This case only matches kinds allocated as a JsxAttributes, which embeds its Node header at offset zero.
+-		return (*JsxAttributes)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxAttributes)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxNamespacedName:
+ 		// SAFETY: This case only matches kinds allocated as a JsxNamespacedName, which embeds its Node header at offset zero.
+-		return (*JsxNamespacedName)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxNamespacedName)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxOpeningElement:
+ 		// SAFETY: This case only matches kinds allocated as a JsxOpeningElement, which embeds its Node header at offset zero.
+-		return (*JsxOpeningElement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxOpeningElement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxSelfClosingElement:
+ 		// SAFETY: This case only matches kinds allocated as a JsxSelfClosingElement, which embeds its Node header at offset zero.
+-		return (*JsxSelfClosingElement)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxSelfClosingElement)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxFragment:
+ 		// SAFETY: This case only matches kinds allocated as a JsxFragment, which embeds its Node header at offset zero.
+-		return (*JsxFragment)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxFragment)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxOpeningFragment:
+ 		return n.computeSubtreeFacts()
+ 	case KindJsxClosingFragment:
+ 		return n.computeSubtreeFacts()
+ 	case KindJsxAttribute:
+ 		// SAFETY: This case only matches kinds allocated as a JsxAttribute, which embeds its Node header at offset zero.
+-		return (*JsxAttribute)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*JsxAttribute)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJsxSpreadAttribute:
+ 		return n.computeSubtreeFacts()
+ 	case KindJsxClosingElement:
+@@ -10862,24 +10874,24 @@ func (n *Node) SubtreeFacts() SubtreeFacts {
+ 		return n.computeSubtreeFacts()
+ 	case KindSourceFile:
+ 		// SAFETY: This case only matches kinds allocated as a SourceFile, which embeds its Node header at offset zero.
+-		return (*SourceFile)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*SourceFile)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindModuleDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleDeclaration, which embeds its Node header at offset zero.
+-		return (*ModuleDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ModuleDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindImportEqualsDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ImportEqualsDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportEqualsDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ImportEqualsDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindExportDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ExportDeclaration, which embeds its Node header at offset zero.
+-		return (*ExportDeclaration)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ExportDeclaration)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindImportType:
+ 		return n.computeSubtreeFacts()
+ 	case KindImportClause:
+ 		// SAFETY: This case only matches kinds allocated as a ImportClause, which embeds its Node header at offset zero.
+-		return (*ImportClause)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ImportClause)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindImportSpecifier:
+ 		// SAFETY: This case only matches kinds allocated as a ImportSpecifier, which embeds its Node header at offset zero.
+-		return (*ImportSpecifier)(unsafe.Pointer(n)).subtreeFactsWorker(n)
++		return subtreeFactsWorker(&(*ImportSpecifier)(unsafe.Pointer(n)).CompositeBase, n)
+ 	case KindJSDocText:
+ 		return n.computeSubtreeFacts()
+ 	case KindJSDocLink:
+@@ -12149,136 +12161,136 @@ func (n *Node) FlowNodeData() *FlowNodeBase {
+ 	switch nodeFlowNodeDataDispatch[n.Kind] {
+ 	case 1:
+ 		// SAFETY: This case only matches kinds allocated as a Identifier, which embeds its Node header at offset zero.
+-		return (*Identifier)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*Identifier)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 2:
+ 		// SAFETY: This case only matches kinds allocated as a QualifiedName, which embeds its Node header at offset zero.
+-		return (*QualifiedName)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*QualifiedName)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 3:
+ 		// SAFETY: This case only matches kinds allocated as a EmptyStatement, which embeds its Node header at offset zero.
+-		return (*EmptyStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*EmptyStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 4:
+ 		// SAFETY: This case only matches kinds allocated as a IfStatement, which embeds its Node header at offset zero.
+-		return (*IfStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*IfStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 5:
+ 		// SAFETY: This case only matches kinds allocated as a DoStatement, which embeds its Node header at offset zero.
+-		return (*DoStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*DoStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 6:
+ 		// SAFETY: This case only matches kinds allocated as a WhileStatement, which embeds its Node header at offset zero.
+-		return (*WhileStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*WhileStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 7:
+ 		// SAFETY: This case only matches kinds allocated as a ForStatement, which embeds its Node header at offset zero.
+-		return (*ForStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ForStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 8:
+ 		// SAFETY: This case only matches kinds allocated as a ForInOrOfStatement, which embeds its Node header at offset zero.
+-		return (*ForInOrOfStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ForInOrOfStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 9:
+ 		// SAFETY: This case only matches kinds allocated as a BreakStatement, which embeds its Node header at offset zero.
+-		return (*BreakStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*BreakStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 10:
+ 		// SAFETY: This case only matches kinds allocated as a ContinueStatement, which embeds its Node header at offset zero.
+-		return (*ContinueStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ContinueStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 11:
+ 		// SAFETY: This case only matches kinds allocated as a ReturnStatement, which embeds its Node header at offset zero.
+-		return (*ReturnStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ReturnStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 12:
+ 		// SAFETY: This case only matches kinds allocated as a WithStatement, which embeds its Node header at offset zero.
+-		return (*WithStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*WithStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 13:
+ 		// SAFETY: This case only matches kinds allocated as a SwitchStatement, which embeds its Node header at offset zero.
+-		return (*SwitchStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*SwitchStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 14:
+ 		// SAFETY: This case only matches kinds allocated as a ThrowStatement, which embeds its Node header at offset zero.
+-		return (*ThrowStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ThrowStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 15:
+ 		// SAFETY: This case only matches kinds allocated as a TryStatement, which embeds its Node header at offset zero.
+-		return (*TryStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*TryStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 16:
+ 		// SAFETY: This case only matches kinds allocated as a DebuggerStatement, which embeds its Node header at offset zero.
+-		return (*DebuggerStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*DebuggerStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 17:
+ 		// SAFETY: This case only matches kinds allocated as a LabeledStatement, which embeds its Node header at offset zero.
+-		return (*LabeledStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*LabeledStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 18:
+ 		// SAFETY: This case only matches kinds allocated as a ExpressionStatement, which embeds its Node header at offset zero.
+-		return (*ExpressionStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ExpressionStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 19:
+ 		// SAFETY: This case only matches kinds allocated as a Block, which embeds its Node header at offset zero.
+-		return (*Block)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*Block)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 20:
+ 		// SAFETY: This case only matches kinds allocated as a VariableStatement, which embeds its Node header at offset zero.
+-		return (*VariableStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*VariableStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 21:
+ 		// SAFETY: This case only matches kinds allocated as a BindingElement, which embeds its Node header at offset zero.
+-		return (*BindingElement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*BindingElement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 22:
+ 		// SAFETY: This case only matches kinds allocated as a MissingDeclaration, which embeds its Node header at offset zero.
+-		return (*MissingDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*MissingDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 23:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionDeclaration, which embeds its Node header at offset zero.
+-		return (*FunctionDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*FunctionDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 24:
+ 		// SAFETY: This case only matches kinds allocated as a ClassDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ClassDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 25:
+ 		// SAFETY: This case only matches kinds allocated as a InterfaceDeclaration, which embeds its Node header at offset zero.
+-		return (*InterfaceDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*InterfaceDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 26:
+ 		// SAFETY: This case only matches kinds allocated as a TypeAliasDeclaration, which embeds its Node header at offset zero.
+-		return (*TypeAliasDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*TypeAliasDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 27:
+ 		// SAFETY: This case only matches kinds allocated as a EnumDeclaration, which embeds its Node header at offset zero.
+-		return (*EnumDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*EnumDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 28:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleBlock, which embeds its Node header at offset zero.
+-		return (*ModuleBlock)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ModuleBlock)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 29:
+ 		// SAFETY: This case only matches kinds allocated as a NotEmittedStatement, which embeds its Node header at offset zero.
+-		return (*NotEmittedStatement)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*NotEmittedStatement)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 30:
+ 		// SAFETY: This case only matches kinds allocated as a ImportDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ImportDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 31:
+ 		// SAFETY: This case only matches kinds allocated as a ExportAssignment, which embeds its Node header at offset zero.
+-		return (*ExportAssignment)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ExportAssignment)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 32:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceExportDeclaration, which embeds its Node header at offset zero.
+-		return (*NamespaceExportDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*NamespaceExportDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 33:
+ 		// SAFETY: This case only matches kinds allocated as a GetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*GetAccessorDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*GetAccessorDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 34:
+ 		// SAFETY: This case only matches kinds allocated as a SetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*SetAccessorDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*SetAccessorDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 35:
+ 		// SAFETY: This case only matches kinds allocated as a MethodDeclaration, which embeds its Node header at offset zero.
+-		return (*MethodDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*MethodDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 36:
+ 		// SAFETY: This case only matches kinds allocated as a KeywordExpression, which embeds its Node header at offset zero.
+-		return (*KeywordExpression)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*KeywordExpression)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 37:
+ 		// SAFETY: This case only matches kinds allocated as a ArrowFunction, which embeds its Node header at offset zero.
+-		return (*ArrowFunction)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ArrowFunction)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 38:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionExpression, which embeds its Node header at offset zero.
+-		return (*FunctionExpression)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*FunctionExpression)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 39:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyAccessExpression, which embeds its Node header at offset zero.
+-		return (*PropertyAccessExpression)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*PropertyAccessExpression)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 40:
+ 		// SAFETY: This case only matches kinds allocated as a ElementAccessExpression, which embeds its Node header at offset zero.
+-		return (*ElementAccessExpression)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ElementAccessExpression)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 41:
+ 		// SAFETY: This case only matches kinds allocated as a MetaProperty, which embeds its Node header at offset zero.
+-		return (*MetaProperty)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*MetaProperty)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 42:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleDeclaration, which embeds its Node header at offset zero.
+-		return (*ModuleDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ModuleDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 43:
+ 		// SAFETY: This case only matches kinds allocated as a ImportEqualsDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportEqualsDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ImportEqualsDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	case 44:
+ 		// SAFETY: This case only matches kinds allocated as a ExportDeclaration, which embeds its Node header at offset zero.
+-		return (*ExportDeclaration)(unsafe.Pointer(n)).FlowNodeData()
++		return &(*ExportDeclaration)(unsafe.Pointer(n)).FlowNodeBase
+ 	default:
+ 		return nil
+ 	}
+@@ -12349,172 +12361,172 @@ func (n *Node) DeclarationData() *DeclarationBase {
+ 	switch nodeDeclarationDataDispatch[n.Kind] {
+ 	case 1:
+ 		// SAFETY: This case only matches kinds allocated as a VariableDeclaration, which embeds its Node header at offset zero.
+-		return (*VariableDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*VariableDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 2:
+ 		// SAFETY: This case only matches kinds allocated as a ParameterDeclaration, which embeds its Node header at offset zero.
+-		return (*ParameterDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ParameterDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 3:
+ 		// SAFETY: This case only matches kinds allocated as a BindingElement, which embeds its Node header at offset zero.
+-		return (*BindingElement)(unsafe.Pointer(n)).DeclarationData()
++		return &(*BindingElement)(unsafe.Pointer(n)).DeclarationBase
+ 	case 4:
+ 		// SAFETY: This case only matches kinds allocated as a MissingDeclaration, which embeds its Node header at offset zero.
+-		return (*MissingDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*MissingDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 5:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionDeclaration, which embeds its Node header at offset zero.
+-		return (*FunctionDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*FunctionDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 6:
+ 		// SAFETY: This case only matches kinds allocated as a ClassDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ClassDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 7:
+ 		// SAFETY: This case only matches kinds allocated as a ClassExpression, which embeds its Node header at offset zero.
+-		return (*ClassExpression)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ClassExpression)(unsafe.Pointer(n)).DeclarationBase
+ 	case 8:
+ 		// SAFETY: This case only matches kinds allocated as a InterfaceDeclaration, which embeds its Node header at offset zero.
+-		return (*InterfaceDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*InterfaceDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 9:
+ 		// SAFETY: This case only matches kinds allocated as a TypeAliasDeclaration, which embeds its Node header at offset zero.
+-		return (*TypeAliasDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*TypeAliasDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 10:
+ 		// SAFETY: This case only matches kinds allocated as a EnumMember, which embeds its Node header at offset zero.
+-		return (*EnumMember)(unsafe.Pointer(n)).DeclarationData()
++		return &(*EnumMember)(unsafe.Pointer(n)).DeclarationBase
+ 	case 11:
+ 		// SAFETY: This case only matches kinds allocated as a EnumDeclaration, which embeds its Node header at offset zero.
+-		return (*EnumDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*EnumDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 12:
+ 		// SAFETY: This case only matches kinds allocated as a NotEmittedTypeElement, which embeds its Node header at offset zero.
+-		return (*NotEmittedTypeElement)(unsafe.Pointer(n)).DeclarationData()
++		return &(*NotEmittedTypeElement)(unsafe.Pointer(n)).DeclarationBase
+ 	case 13:
+ 		// SAFETY: This case only matches kinds allocated as a ImportDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ImportDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 14:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceImport, which embeds its Node header at offset zero.
+-		return (*NamespaceImport)(unsafe.Pointer(n)).DeclarationData()
++		return &(*NamespaceImport)(unsafe.Pointer(n)).DeclarationBase
+ 	case 15:
+ 		// SAFETY: This case only matches kinds allocated as a ExportAssignment, which embeds its Node header at offset zero.
+-		return (*ExportAssignment)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ExportAssignment)(unsafe.Pointer(n)).DeclarationBase
+ 	case 16:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceExportDeclaration, which embeds its Node header at offset zero.
+-		return (*NamespaceExportDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*NamespaceExportDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 17:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceExport, which embeds its Node header at offset zero.
+-		return (*NamespaceExport)(unsafe.Pointer(n)).DeclarationData()
++		return &(*NamespaceExport)(unsafe.Pointer(n)).DeclarationBase
+ 	case 18:
+ 		// SAFETY: This case only matches kinds allocated as a ExportSpecifier, which embeds its Node header at offset zero.
+-		return (*ExportSpecifier)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ExportSpecifier)(unsafe.Pointer(n)).DeclarationBase
+ 	case 19:
+ 		// SAFETY: This case only matches kinds allocated as a CallSignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*CallSignatureDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*CallSignatureDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 20:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructSignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*ConstructSignatureDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ConstructSignatureDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 21:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorDeclaration, which embeds its Node header at offset zero.
+-		return (*ConstructorDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ConstructorDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 22:
+ 		// SAFETY: This case only matches kinds allocated as a GetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*GetAccessorDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*GetAccessorDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 23:
+ 		// SAFETY: This case only matches kinds allocated as a SetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*SetAccessorDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*SetAccessorDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 24:
+ 		// SAFETY: This case only matches kinds allocated as a IndexSignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*IndexSignatureDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*IndexSignatureDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 25:
+ 		// SAFETY: This case only matches kinds allocated as a MethodSignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*MethodSignatureDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*MethodSignatureDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 26:
+ 		// SAFETY: This case only matches kinds allocated as a MethodDeclaration, which embeds its Node header at offset zero.
+-		return (*MethodDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*MethodDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 27:
+ 		// SAFETY: This case only matches kinds allocated as a PropertySignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*PropertySignatureDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*PropertySignatureDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 28:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyDeclaration, which embeds its Node header at offset zero.
+-		return (*PropertyDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*PropertyDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 29:
+ 		// SAFETY: This case only matches kinds allocated as a SemicolonClassElement, which embeds its Node header at offset zero.
+-		return (*SemicolonClassElement)(unsafe.Pointer(n)).DeclarationData()
++		return &(*SemicolonClassElement)(unsafe.Pointer(n)).DeclarationBase
+ 	case 30:
+ 		// SAFETY: This case only matches kinds allocated as a ClassStaticBlockDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 31:
+ 		// SAFETY: This case only matches kinds allocated as a NoSubstitutionTemplateLiteral, which embeds its Node header at offset zero.
+-		return (*NoSubstitutionTemplateLiteral)(unsafe.Pointer(n)).DeclarationData()
++		return &(*NoSubstitutionTemplateLiteral)(unsafe.Pointer(n)).DeclarationBase
+ 	case 32:
+ 		// SAFETY: This case only matches kinds allocated as a BinaryExpression, which embeds its Node header at offset zero.
+-		return (*BinaryExpression)(unsafe.Pointer(n)).DeclarationData()
++		return &(*BinaryExpression)(unsafe.Pointer(n)).DeclarationBase
+ 	case 33:
+ 		// SAFETY: This case only matches kinds allocated as a ArrowFunction, which embeds its Node header at offset zero.
+-		return (*ArrowFunction)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ArrowFunction)(unsafe.Pointer(n)).DeclarationBase
+ 	case 34:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionExpression, which embeds its Node header at offset zero.
+-		return (*FunctionExpression)(unsafe.Pointer(n)).DeclarationData()
++		return &(*FunctionExpression)(unsafe.Pointer(n)).DeclarationBase
+ 	case 35:
+ 		// SAFETY: This case only matches kinds allocated as a CallExpression, which embeds its Node header at offset zero.
+-		return (*CallExpression)(unsafe.Pointer(n)).DeclarationData()
++		return &(*CallExpression)(unsafe.Pointer(n)).DeclarationBase
+ 	case 36:
+ 		// SAFETY: This case only matches kinds allocated as a ObjectLiteralExpression, which embeds its Node header at offset zero.
+-		return (*ObjectLiteralExpression)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ObjectLiteralExpression)(unsafe.Pointer(n)).DeclarationBase
+ 	case 37:
+ 		// SAFETY: This case only matches kinds allocated as a SpreadAssignment, which embeds its Node header at offset zero.
+-		return (*SpreadAssignment)(unsafe.Pointer(n)).DeclarationData()
++		return &(*SpreadAssignment)(unsafe.Pointer(n)).DeclarationBase
+ 	case 38:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyAssignment, which embeds its Node header at offset zero.
+-		return (*PropertyAssignment)(unsafe.Pointer(n)).DeclarationData()
++		return &(*PropertyAssignment)(unsafe.Pointer(n)).DeclarationBase
+ 	case 39:
+ 		// SAFETY: This case only matches kinds allocated as a ShorthandPropertyAssignment, which embeds its Node header at offset zero.
+-		return (*ShorthandPropertyAssignment)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ShorthandPropertyAssignment)(unsafe.Pointer(n)).DeclarationBase
+ 	case 40:
+ 		// SAFETY: This case only matches kinds allocated as a MappedTypeNode, which embeds its Node header at offset zero.
+-		return (*MappedTypeNode)(unsafe.Pointer(n)).DeclarationData()
++		return &(*MappedTypeNode)(unsafe.Pointer(n)).DeclarationBase
+ 	case 41:
+ 		// SAFETY: This case only matches kinds allocated as a TypeLiteralNode, which embeds its Node header at offset zero.
+-		return (*TypeLiteralNode)(unsafe.Pointer(n)).DeclarationData()
++		return &(*TypeLiteralNode)(unsafe.Pointer(n)).DeclarationBase
+ 	case 42:
+ 		// SAFETY: This case only matches kinds allocated as a NamedTupleMember, which embeds its Node header at offset zero.
+-		return (*NamedTupleMember)(unsafe.Pointer(n)).DeclarationData()
++		return &(*NamedTupleMember)(unsafe.Pointer(n)).DeclarationBase
+ 	case 43:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionTypeNode, which embeds its Node header at offset zero.
+-		return (*FunctionTypeNode)(unsafe.Pointer(n)).DeclarationData()
++		return &(*FunctionTypeNode)(unsafe.Pointer(n)).DeclarationBase
+ 	case 44:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorTypeNode, which embeds its Node header at offset zero.
+-		return (*ConstructorTypeNode)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ConstructorTypeNode)(unsafe.Pointer(n)).DeclarationBase
+ 	case 45:
+ 		// SAFETY: This case only matches kinds allocated as a JsxAttributes, which embeds its Node header at offset zero.
+-		return (*JsxAttributes)(unsafe.Pointer(n)).DeclarationData()
++		return &(*JsxAttributes)(unsafe.Pointer(n)).DeclarationBase
+ 	case 46:
+ 		// SAFETY: This case only matches kinds allocated as a JsxAttribute, which embeds its Node header at offset zero.
+-		return (*JsxAttribute)(unsafe.Pointer(n)).DeclarationData()
++		return &(*JsxAttribute)(unsafe.Pointer(n)).DeclarationBase
+ 	case 47:
+ 		// SAFETY: This case only matches kinds allocated as a JsxSpreadAttribute, which embeds its Node header at offset zero.
+-		return (*JsxSpreadAttribute)(unsafe.Pointer(n)).DeclarationData()
++		return &(*JsxSpreadAttribute)(unsafe.Pointer(n)).DeclarationBase
+ 	case 48:
+ 		// SAFETY: This case only matches kinds allocated as a JSDocSignature, which embeds its Node header at offset zero.
+-		return (*JSDocSignature)(unsafe.Pointer(n)).DeclarationData()
++		return &(*JSDocSignature)(unsafe.Pointer(n)).DeclarationBase
+ 	case 49:
+ 		// SAFETY: This case only matches kinds allocated as a SourceFile, which embeds its Node header at offset zero.
+-		return (*SourceFile)(unsafe.Pointer(n)).DeclarationData()
++		return &(*SourceFile)(unsafe.Pointer(n)).DeclarationBase
+ 	case 50:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleDeclaration, which embeds its Node header at offset zero.
+-		return (*ModuleDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ModuleDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 51:
+ 		// SAFETY: This case only matches kinds allocated as a ImportEqualsDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportEqualsDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ImportEqualsDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 52:
+ 		// SAFETY: This case only matches kinds allocated as a ExportDeclaration, which embeds its Node header at offset zero.
+-		return (*ExportDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ExportDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 53:
+ 		// SAFETY: This case only matches kinds allocated as a ImportClause, which embeds its Node header at offset zero.
+-		return (*ImportClause)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ImportClause)(unsafe.Pointer(n)).DeclarationBase
+ 	case 54:
+ 		// SAFETY: This case only matches kinds allocated as a ImportSpecifier, which embeds its Node header at offset zero.
+-		return (*ImportSpecifier)(unsafe.Pointer(n)).DeclarationData()
++		return &(*ImportSpecifier)(unsafe.Pointer(n)).DeclarationBase
+ 	case 55:
+ 		// SAFETY: This case only matches kinds allocated as a TypeParameterDeclaration, which embeds its Node header at offset zero.
+-		return (*TypeParameterDeclaration)(unsafe.Pointer(n)).DeclarationData()
++		return &(*TypeParameterDeclaration)(unsafe.Pointer(n)).DeclarationBase
+ 	case 56:
+ 		// SAFETY: This case only matches kinds allocated as a JSDocTypeLiteral, which embeds its Node header at offset zero.
+-		return (*JSDocTypeLiteral)(unsafe.Pointer(n)).DeclarationData()
++		return &(*JSDocTypeLiteral)(unsafe.Pointer(n)).DeclarationBase
+ 	default:
+ 		return nil
+ 	}
+@@ -12542,46 +12554,46 @@ func (n *Node) ExportableData() *ExportableBase {
+ 	switch nodeExportableDataDispatch[n.Kind] {
+ 	case 1:
+ 		// SAFETY: This case only matches kinds allocated as a VariableDeclaration, which embeds its Node header at offset zero.
+-		return (*VariableDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*VariableDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 2:
+ 		// SAFETY: This case only matches kinds allocated as a BindingElement, which embeds its Node header at offset zero.
+-		return (*BindingElement)(unsafe.Pointer(n)).ExportableData()
++		return &(*BindingElement)(unsafe.Pointer(n)).ExportableBase
+ 	case 3:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionDeclaration, which embeds its Node header at offset zero.
+-		return (*FunctionDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*FunctionDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 4:
+ 		// SAFETY: This case only matches kinds allocated as a ClassDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*ClassDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 5:
+ 		// SAFETY: This case only matches kinds allocated as a ClassExpression, which embeds its Node header at offset zero.
+-		return (*ClassExpression)(unsafe.Pointer(n)).ExportableData()
++		return &(*ClassExpression)(unsafe.Pointer(n)).ExportableBase
+ 	case 6:
+ 		// SAFETY: This case only matches kinds allocated as a InterfaceDeclaration, which embeds its Node header at offset zero.
+-		return (*InterfaceDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*InterfaceDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 7:
+ 		// SAFETY: This case only matches kinds allocated as a TypeAliasDeclaration, which embeds its Node header at offset zero.
+-		return (*TypeAliasDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*TypeAliasDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 8:
+ 		// SAFETY: This case only matches kinds allocated as a EnumDeclaration, which embeds its Node header at offset zero.
+-		return (*EnumDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*EnumDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 9:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceImport, which embeds its Node header at offset zero.
+-		return (*NamespaceImport)(unsafe.Pointer(n)).ExportableData()
++		return &(*NamespaceImport)(unsafe.Pointer(n)).ExportableBase
+ 	case 10:
+ 		// SAFETY: This case only matches kinds allocated as a ExportSpecifier, which embeds its Node header at offset zero.
+-		return (*ExportSpecifier)(unsafe.Pointer(n)).ExportableData()
++		return &(*ExportSpecifier)(unsafe.Pointer(n)).ExportableBase
+ 	case 11:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleDeclaration, which embeds its Node header at offset zero.
+-		return (*ModuleDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*ModuleDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 12:
+ 		// SAFETY: This case only matches kinds allocated as a ImportEqualsDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportEqualsDeclaration)(unsafe.Pointer(n)).ExportableData()
++		return &(*ImportEqualsDeclaration)(unsafe.Pointer(n)).ExportableBase
+ 	case 13:
+ 		// SAFETY: This case only matches kinds allocated as a ImportClause, which embeds its Node header at offset zero.
+-		return (*ImportClause)(unsafe.Pointer(n)).ExportableData()
++		return &(*ImportClause)(unsafe.Pointer(n)).ExportableBase
+ 	case 14:
+ 		// SAFETY: This case only matches kinds allocated as a ImportSpecifier, which embeds its Node header at offset zero.
+-		return (*ImportSpecifier)(unsafe.Pointer(n)).ExportableData()
++		return &(*ImportSpecifier)(unsafe.Pointer(n)).ExportableBase
+ 	default:
+ 		return nil
+ 	}
+@@ -13105,97 +13117,97 @@ func (n *Node) Modifiers() *ModifierList {
+ 	switch nodeModifiersDispatch[n.Kind] {
+ 	case 1:
+ 		// SAFETY: This case only matches kinds allocated as a VariableStatement, which embeds its Node header at offset zero.
+-		return (*VariableStatement)(unsafe.Pointer(n)).Modifiers()
++		return (*VariableStatement)(unsafe.Pointer(n)).modifiers
+ 	case 2:
+ 		// SAFETY: This case only matches kinds allocated as a ParameterDeclaration, which embeds its Node header at offset zero.
+-		return (*ParameterDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ParameterDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 3:
+ 		// SAFETY: This case only matches kinds allocated as a MissingDeclaration, which embeds its Node header at offset zero.
+-		return (*MissingDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*MissingDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 4:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionDeclaration, which embeds its Node header at offset zero.
+-		return (*FunctionDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*FunctionDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 5:
+ 		// SAFETY: This case only matches kinds allocated as a ClassDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ClassDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 6:
+ 		// SAFETY: This case only matches kinds allocated as a ClassExpression, which embeds its Node header at offset zero.
+-		return (*ClassExpression)(unsafe.Pointer(n)).Modifiers()
++		return (*ClassExpression)(unsafe.Pointer(n)).modifiers
+ 	case 7:
+ 		// SAFETY: This case only matches kinds allocated as a InterfaceDeclaration, which embeds its Node header at offset zero.
+-		return (*InterfaceDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*InterfaceDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 8:
+ 		// SAFETY: This case only matches kinds allocated as a TypeAliasDeclaration, which embeds its Node header at offset zero.
+-		return (*TypeAliasDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*TypeAliasDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 9:
+ 		// SAFETY: This case only matches kinds allocated as a EnumDeclaration, which embeds its Node header at offset zero.
+-		return (*EnumDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*EnumDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 10:
+ 		// SAFETY: This case only matches kinds allocated as a ImportDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ImportDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 11:
+ 		// SAFETY: This case only matches kinds allocated as a ExportAssignment, which embeds its Node header at offset zero.
+-		return (*ExportAssignment)(unsafe.Pointer(n)).Modifiers()
++		return (*ExportAssignment)(unsafe.Pointer(n)).modifiers
+ 	case 12:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceExportDeclaration, which embeds its Node header at offset zero.
+-		return (*NamespaceExportDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*NamespaceExportDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 13:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorDeclaration, which embeds its Node header at offset zero.
+-		return (*ConstructorDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ConstructorDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 14:
+ 		// SAFETY: This case only matches kinds allocated as a GetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*GetAccessorDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*GetAccessorDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 15:
+ 		// SAFETY: This case only matches kinds allocated as a SetAccessorDeclaration, which embeds its Node header at offset zero.
+-		return (*SetAccessorDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*SetAccessorDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 16:
+ 		// SAFETY: This case only matches kinds allocated as a IndexSignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*IndexSignatureDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*IndexSignatureDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 17:
+ 		// SAFETY: This case only matches kinds allocated as a MethodSignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*MethodSignatureDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*MethodSignatureDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 18:
+ 		// SAFETY: This case only matches kinds allocated as a MethodDeclaration, which embeds its Node header at offset zero.
+-		return (*MethodDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*MethodDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 19:
+ 		// SAFETY: This case only matches kinds allocated as a PropertySignatureDeclaration, which embeds its Node header at offset zero.
+-		return (*PropertySignatureDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*PropertySignatureDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 20:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyDeclaration, which embeds its Node header at offset zero.
+-		return (*PropertyDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*PropertyDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 21:
+ 		// SAFETY: This case only matches kinds allocated as a ClassStaticBlockDeclaration, which embeds its Node header at offset zero.
+-		return (*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 22:
+ 		// SAFETY: This case only matches kinds allocated as a BinaryExpression, which embeds its Node header at offset zero.
+-		return (*BinaryExpression)(unsafe.Pointer(n)).Modifiers()
++		return (*BinaryExpression)(unsafe.Pointer(n)).modifiers
+ 	case 23:
+ 		// SAFETY: This case only matches kinds allocated as a ArrowFunction, which embeds its Node header at offset zero.
+-		return (*ArrowFunction)(unsafe.Pointer(n)).Modifiers()
++		return (*ArrowFunction)(unsafe.Pointer(n)).modifiers
+ 	case 24:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionExpression, which embeds its Node header at offset zero.
+-		return (*FunctionExpression)(unsafe.Pointer(n)).Modifiers()
++		return (*FunctionExpression)(unsafe.Pointer(n)).modifiers
+ 	case 25:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyAssignment, which embeds its Node header at offset zero.
+-		return (*PropertyAssignment)(unsafe.Pointer(n)).Modifiers()
++		return (*PropertyAssignment)(unsafe.Pointer(n)).modifiers
+ 	case 26:
+ 		// SAFETY: This case only matches kinds allocated as a ShorthandPropertyAssignment, which embeds its Node header at offset zero.
+-		return (*ShorthandPropertyAssignment)(unsafe.Pointer(n)).Modifiers()
++		return (*ShorthandPropertyAssignment)(unsafe.Pointer(n)).modifiers
+ 	case 27:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorTypeNode, which embeds its Node header at offset zero.
+-		return (*ConstructorTypeNode)(unsafe.Pointer(n)).Modifiers()
++		return (*ConstructorTypeNode)(unsafe.Pointer(n)).modifiers
+ 	case 28:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleDeclaration, which embeds its Node header at offset zero.
+-		return (*ModuleDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ModuleDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 29:
+ 		// SAFETY: This case only matches kinds allocated as a ImportEqualsDeclaration, which embeds its Node header at offset zero.
+-		return (*ImportEqualsDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ImportEqualsDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 30:
+ 		// SAFETY: This case only matches kinds allocated as a ExportDeclaration, which embeds its Node header at offset zero.
+-		return (*ExportDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*ExportDeclaration)(unsafe.Pointer(n)).modifiers
+ 	case 31:
+ 		// SAFETY: This case only matches kinds allocated as a TypeParameterDeclaration, which embeds its Node header at offset zero.
+-		return (*TypeParameterDeclaration)(unsafe.Pointer(n)).Modifiers()
++		return (*TypeParameterDeclaration)(unsafe.Pointer(n)).modifiers
+ 	default:
+ 		return nil
+ 	}
+@@ -13205,97 +13217,97 @@ func (n *MutableNode) SetModifiers(modifiers *ModifierList) {
+ 	switch n.Kind {
+ 	case KindVariableStatement:
+ 		// SAFETY: This case only matches kinds allocated as a VariableStatement, which embeds its Node header at offset zero.
+-		(*VariableStatement)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*VariableStatement)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindParameter:
+ 		// SAFETY: This case only matches kinds allocated as a ParameterDeclaration, which embeds its Node header at offset zero.
+-		(*ParameterDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ParameterDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindMissingDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a MissingDeclaration, which embeds its Node header at offset zero.
+-		(*MissingDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*MissingDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindFunctionDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionDeclaration, which embeds its Node header at offset zero.
+-		(*FunctionDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*FunctionDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindClassDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ClassDeclaration, which embeds its Node header at offset zero.
+-		(*ClassDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ClassDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindClassExpression:
+ 		// SAFETY: This case only matches kinds allocated as a ClassExpression, which embeds its Node header at offset zero.
+-		(*ClassExpression)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ClassExpression)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindInterfaceDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a InterfaceDeclaration, which embeds its Node header at offset zero.
+-		(*InterfaceDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*InterfaceDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindTypeAliasDeclaration, KindJSTypeAliasDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a TypeAliasDeclaration, which embeds its Node header at offset zero.
+-		(*TypeAliasDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*TypeAliasDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindEnumDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a EnumDeclaration, which embeds its Node header at offset zero.
+-		(*EnumDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*EnumDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindImportDeclaration, KindJSImportDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ImportDeclaration, which embeds its Node header at offset zero.
+-		(*ImportDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ImportDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindExportAssignment:
+ 		// SAFETY: This case only matches kinds allocated as a ExportAssignment, which embeds its Node header at offset zero.
+-		(*ExportAssignment)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ExportAssignment)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindNamespaceExportDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a NamespaceExportDeclaration, which embeds its Node header at offset zero.
+-		(*NamespaceExportDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*NamespaceExportDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindConstructor:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorDeclaration, which embeds its Node header at offset zero.
+-		(*ConstructorDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ConstructorDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindGetAccessor:
+ 		// SAFETY: This case only matches kinds allocated as a GetAccessorDeclaration, which embeds its Node header at offset zero.
+-		(*GetAccessorDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*GetAccessorDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindSetAccessor:
+ 		// SAFETY: This case only matches kinds allocated as a SetAccessorDeclaration, which embeds its Node header at offset zero.
+-		(*SetAccessorDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*SetAccessorDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindIndexSignature:
+ 		// SAFETY: This case only matches kinds allocated as a IndexSignatureDeclaration, which embeds its Node header at offset zero.
+-		(*IndexSignatureDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*IndexSignatureDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindMethodSignature:
+ 		// SAFETY: This case only matches kinds allocated as a MethodSignatureDeclaration, which embeds its Node header at offset zero.
+-		(*MethodSignatureDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*MethodSignatureDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindMethodDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a MethodDeclaration, which embeds its Node header at offset zero.
+-		(*MethodDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*MethodDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindPropertySignature:
+ 		// SAFETY: This case only matches kinds allocated as a PropertySignatureDeclaration, which embeds its Node header at offset zero.
+-		(*PropertySignatureDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*PropertySignatureDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindPropertyDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyDeclaration, which embeds its Node header at offset zero.
+-		(*PropertyDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*PropertyDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindClassStaticBlockDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ClassStaticBlockDeclaration, which embeds its Node header at offset zero.
+-		(*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ClassStaticBlockDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindBinaryExpression:
+ 		// SAFETY: This case only matches kinds allocated as a BinaryExpression, which embeds its Node header at offset zero.
+-		(*BinaryExpression)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*BinaryExpression)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindArrowFunction:
+ 		// SAFETY: This case only matches kinds allocated as a ArrowFunction, which embeds its Node header at offset zero.
+-		(*ArrowFunction)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ArrowFunction)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindFunctionExpression:
+ 		// SAFETY: This case only matches kinds allocated as a FunctionExpression, which embeds its Node header at offset zero.
+-		(*FunctionExpression)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*FunctionExpression)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindPropertyAssignment:
+ 		// SAFETY: This case only matches kinds allocated as a PropertyAssignment, which embeds its Node header at offset zero.
+-		(*PropertyAssignment)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*PropertyAssignment)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindShorthandPropertyAssignment:
+ 		// SAFETY: This case only matches kinds allocated as a ShorthandPropertyAssignment, which embeds its Node header at offset zero.
+-		(*ShorthandPropertyAssignment)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ShorthandPropertyAssignment)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindConstructorType:
+ 		// SAFETY: This case only matches kinds allocated as a ConstructorTypeNode, which embeds its Node header at offset zero.
+-		(*ConstructorTypeNode)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ConstructorTypeNode)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindModuleDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ModuleDeclaration, which embeds its Node header at offset zero.
+-		(*ModuleDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ModuleDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindImportEqualsDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ImportEqualsDeclaration, which embeds its Node header at offset zero.
+-		(*ImportEqualsDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ImportEqualsDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindExportDeclaration:
+ 		// SAFETY: This case only matches kinds allocated as a ExportDeclaration, which embeds its Node header at offset zero.
+-		(*ExportDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*ExportDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	case KindTypeParameter:
+ 		// SAFETY: This case only matches kinds allocated as a TypeParameterDeclaration, which embeds its Node header at offset zero.
+-		(*TypeParameterDeclaration)(unsafe.Pointer(n)).setModifiers(modifiers)
++		(*TypeParameterDeclaration)(unsafe.Pointer(n)).modifiers = modifiers
+ 	}
+ }
+ 
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index a07cd7e..13ac96d 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -5,7 +5,6 @@ import (
+ 	"iter"
+ 	"slices"
+ 	"strings"
+-	"sync/atomic"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+ 	"github.com/microsoft/TypeScript/tsc/internal/debug"
+@@ -18,7 +17,7 @@ import (
+ type Symbol struct {
+ 	flags      SymbolFlags
+ 	checkFlags CheckFlags // Non-zero only in transient symbols created by Checker
+-	id         atomic.Uint64
++	id         uint32     // atomic
+ 	data       *symbolData
+ }
+ 
+diff --git a/internal/ast/utilities.go b/internal/ast/utilities.go
+index c63ce72..9d6a706 100644
+--- a/internal/ast/utilities.go
++++ b/internal/ast/utilities.go
+@@ -15,48 +15,48 @@ import (
+ // Atomic ids
+ 
+ var (
+-	nextNodeId        atomic.Uint64
+-	nextSymbolId      atomic.Uint64
+-	nextNodeBlockId   atomic.Uint64
+-	nextSymbolBlockId atomic.Uint64
++	nextNodeId        atomic.Uint32
++	nextSymbolId      atomic.Uint32
++	nextNodeBlockId   atomic.Uint32
++	nextSymbolBlockId atomic.Uint32
+ )
+ 
+ func GetNodeId(node *Node) NodeId {
+-	id := node.id.Load()
++	id := atomic.LoadUint32(&node.id)
+ 	if id == 0 {
+ 		// Worst case, we burn a few ids if we have to CAS.
+ 		id = nextNodeId.Add(1)
+-		if !node.id.CompareAndSwap(0, id) {
+-			id = node.id.Load()
++		if !atomic.CompareAndSwapUint32(&node.id, 0, id) {
++			id = atomic.LoadUint32(&node.id)
+ 		}
+ 	}
+ 	return NodeId(id)
+ }
+ 
+ func GetSymbolId(symbol *Symbol) SymbolId {
+-	id := symbol.id.Load()
++	id := atomic.LoadUint32(&symbol.id)
+ 	if id == 0 {
+ 		// Worst case, we burn a few ids if we have to CAS.
+ 		id = nextSymbolId.Add(1)
+-		if !symbol.id.CompareAndSwap(0, id) {
+-			id = symbol.id.Load()
++		if !atomic.CompareAndSwapUint32(&symbol.id, 0, id) {
++			id = atomic.LoadUint32(&symbol.id)
+ 		}
+ 	}
+ 	return SymbolId(id)
+ }
+ 
+ const (
+-	BlockIdOffset = 0x1_0000_0000_0000
++	BlockIdOffset = 0x8000_0000
+ 	BlockIdSize   = core.LinkPageSize
+ )
+ 
+ type NodeIdGenerator struct {
+-	nextId uint64
+-	lastId uint64
++	nextId uint32
++	lastId uint32
+ }
+ 
+ func (a *NodeIdGenerator) GetNodeId(node *Node) NodeId {
+-	id := node.id.Load()
++	id := atomic.LoadUint32(&node.id)
+ 	if id == 0 {
+ 		if a.nextId == a.lastId {
+ 			a.nextId = nextNodeBlockId.Add(BlockIdSize) - BlockIdSize
+@@ -64,20 +64,20 @@ func (a *NodeIdGenerator) GetNodeId(node *Node) NodeId {
+ 		}
+ 		id = a.nextId + BlockIdOffset
+ 		a.nextId++
+-		if !node.id.CompareAndSwap(0, id) {
+-			id = node.id.Load()
++		if !atomic.CompareAndSwapUint32(&node.id, 0, id) {
++			id = atomic.LoadUint32(&node.id)
+ 		}
+ 	}
+ 	return NodeId(id)
+ }
+ 
+ type SymbolIdGenerator struct {
+-	nextId uint64
+-	lastId uint64
++	nextId uint32
++	lastId uint32
+ }
+ 
+ func (a *SymbolIdGenerator) GetSymbolId(symbol *Symbol) SymbolId {
+-	id := symbol.id.Load()
++	id := atomic.LoadUint32(&symbol.id)
+ 	if id == 0 {
+ 		if a.nextId == a.lastId {
+ 			a.nextId = nextSymbolBlockId.Add(BlockIdSize) - BlockIdSize
+@@ -85,8 +85,8 @@ func (a *SymbolIdGenerator) GetSymbolId(symbol *Symbol) SymbolId {
+ 		}
+ 		id = a.nextId + BlockIdOffset
+ 		a.nextId++
+-		if !symbol.id.CompareAndSwap(0, id) {
+-			id = symbol.id.Load()
++		if !atomic.CompareAndSwapUint32(&symbol.id, 0, id) {
++			id = atomic.LoadUint32(&symbol.id)
+ 		}
+ 	}
+ 	return SymbolId(id)
