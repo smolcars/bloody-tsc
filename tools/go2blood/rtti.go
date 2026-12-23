@@ -482,6 +482,7 @@ func (t *Translator) emitMaps() {
 			continue
 		}
 		seen[id] = true
+		t.needKey(m.Key())
 		key := t.typ(m.Key())
 		if byKey[key] == nil {
 			keys = append(keys, key)

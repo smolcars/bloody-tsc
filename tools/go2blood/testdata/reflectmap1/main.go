@@ -54,6 +54,19 @@ func show(m any, missing any) {
 	fmt.Println(c.Len(), c.MapIndex(reflect.ValueOf(missing)).IsValid())
 }
 
+// Only reflect knows the type of a map with these keys.
+type hidden struct {
+	name string
+	n    int
+}
+
+func onlyReflected() {
+	var f func(map[hidden]int)
+	m := reflect.MakeMap(reflect.TypeOf(f).In(0))
+	m.SetMapIndex(reflect.ValueOf(hidden{"a", 1}), reflect.ValueOf(5))
+	fmt.Println(m.Len(), m.MapIndex(reflect.ValueOf(hidden{"a", 1})), m.MapIndex(reflect.ValueOf(hidden{"a", 2})).IsValid())
+}
+
 // changed looks at an entry again after the map has changed.
 func changed() {
 	m := map[int]int{1: 1, 2: 2, 3: 3, 4: 4}
@@ -74,6 +87,7 @@ func changed() {
 }
 
 func main() {
+	onlyReflected()
 	changed()
 	x := narrow{1}
 	p := &x.n
