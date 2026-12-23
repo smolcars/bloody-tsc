@@ -199,8 +199,9 @@ pub fn EncoderStatePtr.Flush(e: go.encoding.json.jsontext.EncoderStatePtr) -> rt
         // Thus, write errors aren't fatal so long as the io.Writer
         // maintains consistent state after errors.
         if n > 0 {
-            let t2_ = rt.Slice.copy_from<u8>(e.Buf(), e.Buf().from(n))
-            e.set_Buf(e.Buf().sub(0, t2_))
+            let t2_ = e.Buf().from(n)
+            let t3_ = rt.Slice.copy_from<u8>(e.Buf(), t2_)
+            e.set_Buf(e.Buf().sub(0, t3_))
         }
         return rt.Iface { t: 106, d: go.encoding.json.jsontext.IoErrorPtr.new_(go.encoding.json.jsontext.IoError { action: lit.s_write, err: err }).h.to_u64() }
     }
@@ -214,7 +215,7 @@ pub fn EncoderStatePtr.Flush(e: go.encoding.json.jsontext.EncoderStatePtr) -> rt
     let grow = e.Buf().cap() <= 2048
     // Growing can be expensive, so only grow
     // if a sufficient number of bytes have been processed.
-    grow = grow && { let t3_ = (go.encoding.json.jsontext.EncodeBufferPtr { h: e.h + 9 }).previousOffsetEnd(); e.Buf().cap() < (t3_ / 2) }
+    grow = grow && e.Buf().cap() < ((go.encoding.json.jsontext.EncodeBufferPtr { h: e.h + 9 }).previousOffsetEnd() / 2)
     if grow {
         e.set_Buf(rt.Slice.make<u8>(0, e.Buf().cap() * 2))
     }
@@ -569,7 +570,7 @@ pub fn EncoderStatePtr.reformatObject(e: go.encoding.json.jsontext.EncoderStateP
     let names: go.encoding.json.jsontext.ObjectNamespacePtr = go.encoding.json.jsontext.ObjectNamespacePtr {}
     if !e.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {
         go.encoding.json.jsontext.Ptr_objectNamespaceStack_push(rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: e.h + 7 })
-        rt.defer_call(rt.Func { id: 65, env: (rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: e.h + 7 }).h })
+        rt.defer_call(rt.Func { id: 66, env: (rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: e.h + 7 }).h })
         names = go.encoding.json.jsontext.objectNamespaceStack_Last(e.Namespaces())
     }
     depth += 1

@@ -23,7 +23,7 @@ pub fn collectAllAffectedFiles(ctx: rt.Iface, program: execute.incremental.Progr
     // update their diagnostics
     wg.set(core.NewWorkGroup(concurrency))
     let emitKind = execute.incremental.GetFileEmitKind(program.snapshot().options())
-    result.Range(rt.Func { id: 11, env: { let new_env_ = frame_.at + 2; rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), handler); rt.store<u32>(rt.addr(new_env_) + 4, emitKind); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, wg); new_env_ } })
+    result.Range(rt.Func { id: 11, env: { let new_env_ = frame_.at + 2; rt.store<u32>(rt.addr(new_env_), emitKind); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 4, handler); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, wg); new_env_ } })
     gen.m_RunAndWait(wg.get())
     // Update the snapshot with the new state
     handler.updateSnapshot()
@@ -32,10 +32,10 @@ pub fn collectAllAffectedFiles(ctx: rt.Iface, program: execute.incremental.Progr
 // Go: line 372
 @overflow(wrap)
 pub fn collectAllAffectedFiles_f2(env: u32) needs { rt.Go } {
-    let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env))
-    let file = rt.load<rt.Str>(rt.addr(env) + 8)
-    let wg = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 16)
-    let result = rt.load<collections.SyncSet_SourceFilePtrPtr>(rt.addr(env) + 20)
+    let file = rt.load<rt.Str>(rt.addr(env))
+    let wg = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 8)
+    let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env) + 12)
+    let result = rt.load<collections.SyncSet_SourceFilePtrPtr>(rt.addr(env) + 16)
     handler.collectFilesAffectedBy(file, wg.get(), result)
 }
 
@@ -45,29 +45,28 @@ pub fn collectAllAffectedFiles_f1(env: u32, file: rt.Str) -> bool needs { rt.Go 
     let wg = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env))
     let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env) + 4)
     let result = rt.load<collections.SyncSet_SourceFilePtrPtr>(rt.addr(env) + 8)
-    gen.m_Queue(wg.get(), rt.Func { id: 345, env: { let new_env_ = rt.alloc(24); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), handler); rt.store<rt.Str>(rt.addr(new_env_) + 8, file); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 16, wg); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 20, result); new_env_ } })
+    gen.m_Queue(wg.get(), rt.Func { id: 345, env: { let new_env_ = rt.alloc(20); rt.store<rt.Str>(rt.addr(new_env_), file); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, wg); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 12, handler); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 16, result); new_env_ } })
     return true
 }
 
 // Go: line 390
 @overflow(wrap)
 pub fn collectAllAffectedFiles_f4(env: u32) needs { rt.Go } {
-    let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env))
-    let dtsMayChange = rt.load<rt.Map<rt.Str, u32>>(rt.addr(env) + 4)
-    let file = rt.load<ast.SourceFilePtr>(rt.addr(env) + 8)
+    let dtsMayChange = rt.load<rt.Map<rt.Str, u32>>(rt.addr(env))
+    let file = rt.load<ast.SourceFilePtr>(rt.addr(env) + 4)
+    let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env) + 8)
     handler.handleDtsMayChangeOfAffectedFile(dtsMayChange, file)
 }
 
 // Go: line 387
 @overflow(wrap)
 pub fn collectAllAffectedFiles_f3(env: u32, file: ast.SourceFilePtr) -> bool needs { rt.Go } {
-    let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env))
-    let emitKind = rt.load<u32>(rt.addr(env) + 4)
+    let emitKind = rt.load<u32>(rt.addr(env))
+    let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env) + 4)
     let wg = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 8)
     // remove the cached semantic diagnostics and handle dts emit and js emit if needed
-    let t1_ = file.PathKey()
-    let dtsMayChange = handler.getDtsMayChange(t1_, emitKind)
-    gen.m_Queue(wg.get(), rt.Func { id: 346, env: { let new_env_ = rt.alloc(12); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), handler); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, file); new_env_ } })
+    let dtsMayChange = handler.getDtsMayChange(file.PathKey(), emitKind)
+    gen.m_Queue(wg.get(), rt.Func { id: 346, env: { let new_env_ = rt.alloc(12); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_), dtsMayChange); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 8, handler); new_env_ } })
     return true
 }
 
@@ -367,8 +366,7 @@ pub fn AffectedFilesHandlerPtr.updateShapeSignature(h: execute.incremental.Affec
     (go.sync.MutexPtr { h: update.h + 0 }).Lock()
     rt.defer_call(rt.Func { id: 348, env: (go.sync.MutexPtr { h: update.h + 0 }).h })
     {
-        let t2_ = file.PathKey()
-        let (existing, ok) = (collections.SyncMap_PathKey_UpdatedSignaturePtrPtr { h: h.h + 4 }).LoadOrStore(t2_, update)
+        let (existing, ok) = (collections.SyncMap_PathKey_UpdatedSignaturePtrPtr { h: h.h + 4 }).LoadOrStore(file.PathKey(), update)
         if ok {
             // Ensure calculations for existing ones are complete before using the value
             (go.sync.MutexPtr { h: existing.h + 0 }).Lock()
@@ -376,8 +374,8 @@ pub fn AffectedFilesHandlerPtr.updateShapeSignature(h: execute.incremental.Affec
             return h.isChangedSignature(file.PathKey())
         }
     }
-    let t4_ = file.PathKey()
-    let (info, _) = (collections.SyncMap_PathKey_FileInfoPtrPtr { h: h.program().snapshot().h + 0 }).Load(t4_)
+    let t3_ = file.PathKey()
+    let (info, _) = (collections.SyncMap_PathKey_FileInfoPtrPtr { h: h.program().snapshot().h + 0 }).Load(t3_)
     let prevSignature = info.signature()
     // JSON files have no declaration output from which to compute a shape
     // signature, so use the file version to conservatively invalidate dependents.
@@ -400,8 +398,8 @@ pub fn AffectedFilesHandlerPtr_updateShapeSignature_go1(env: u32) needs { rt.Go 
 
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr_updateShapeSignature_go2(env: u32) needs { rt.Go } {
-    let t3_ = go.sync.MutexPtr { h: env }
-    t3_.Unlock()
+    let t2_ = go.sync.MutexPtr { h: env }
+    t2_.Unlock()
 }
 
 // Go: affectedfileshandler.go:47

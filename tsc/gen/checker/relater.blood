@@ -169,9 +169,7 @@ pub fn CheckerPtr.getTypeAtPosition(c: checker.CheckerPtr, signature: checker.Si
 // Go: relater.go:1822
 @overflow(wrap)
 pub fn CheckerPtr.tryGetTypeAtPosition(c: checker.CheckerPtr, signature: checker.SignaturePtr, pos: i64) -> checker.TypePtr needs { rt.Go } {
-    let t1_ = checker.signatureHasRestParameter(signature)
-    let t2_ = core.IfElse_int(t1_, 1, 0)
-    let paramCount = signature.parameters().len() - t2_
+    let paramCount = signature.parameters().len() - core.IfElse_int(checker.signatureHasRestParameter(signature), 1, 0)
     if pos < paramCount {
         return c.getTypeOfParameter(signature.parameters().at(pos))
     }
@@ -987,7 +985,7 @@ t4_ })
         {
             let tr = r.c().tracer()
             if !tr.is_nil() {
-                rt.defer_call(rt.Func { id: 98, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_checkTypes, lit.s_structuredTypeRelatedTo, { let t5_ = rt.Map.make<rt.Str, rt.Iface>(2)
+                rt.defer_call(rt.Func { id: 99, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_checkTypes, lit.s_structuredTypeRelatedTo, { let t5_ = rt.Map.make<rt.Str, rt.Iface>(2)
 t5_.set(lit.s_sourceId, rt.Iface { t: 162, d: source.id().to_u64() })
 t5_.set(lit.s_targetId, rt.Iface { t: 162, d: target.id().to_u64() })
 t5_ }, false)); new_env_ } })
@@ -2197,35 +2195,34 @@ pub fn CheckerPtr.isTypeSubsetOfUnion(c: checker.CheckerPtr, source: checker.Typ
         }
         // Scan by identity unless a few source types are looked for in a large target. A CompareTypes call costs
         // roughly 8 pointer comparisons, so there a binary search is cheaper than walking the target.
-        let t1_ = go.math.bits.Len(targetTypes.len().to_u64())
-        if ((sourceTypes.len() * t1_) * 8) >= targetTypes.len() {
+        if ((sourceTypes.len() * go.math.bits.Len(targetTypes.len().to_u64())) * 8) >= targetTypes.len() {
             {
-                let t2_ = sourceTypes
-                let t3_: i64 = 0
-                while t3_ < t2_.len() {
-                    let t = t2_.at(t3_)
+                let t1_ = sourceTypes
+                let t2_: i64 = 0
+                while t2_ < t1_.len() {
+                    let t = t1_.at(t2_)
                     let i = go.slices.Index_Slice_TypePtr_TypePtr(targetTypes, t)
                     if i < 0 {
                         return false
                     }
                     // Union types are sorted by CompareTypes, so the next source type can only appear after this one.
                     targetTypes = targetTypes.from(i + 1)
-                    t3_ += 1
+                    t2_ += 1
                 }
             }
             return true
         }
         {
-            let t4_ = sourceTypes
-            let t5_: i64 = 0
-            while t5_ < t4_.len() {
-                let t = t4_.at(t5_)
+            let t3_ = sourceTypes
+            let t4_: i64 = 0
+            while t4_ < t3_.len() {
+                let t = t3_.at(t4_)
                 let (i, found) = go.slices.BinarySearchFunc_Slice_TypePtr_TypePtr_TypePtr(targetTypes, t, rt.Func { id: 1 })
                 if !found {
                     return false
                 }
                 targetTypes = targetTypes.from(i + 1)
-                t5_ += 1
+                t4_ += 1
             }
         }
         return true
@@ -3193,7 +3190,7 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
                         if (sourceFlags & checker.ElementFlagsVariable) != 0 || (targetFlags & checker.ElementFlagsVariable) != 0 {
                             canExcludeDiscriminants = false
                         }
-                        if (canExcludeDiscriminants && { let t3_ = go.strconv.Itoa(sourcePosition); excludedProperties.Has(t3_) }) {
+                        if canExcludeDiscriminants && excludedProperties.Has(go.strconv.Itoa(sourcePosition)) {
                             sourcePosition += 1
                             continue
                         }
@@ -3239,20 +3236,20 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
     }
     if checker.isObjectLiteralType(target) {
         {
-            let t4_ = checker.excludeProperties(r.c().getPropertiesOfType(source), excludedProperties.get_())
-            let t5_: i64 = 0
-            while t5_ < t4_.len() {
-                let sourceProp = t4_.at(t5_)
-                let t6_ = sourceProp.Name()
-                if r.c().getPropertyOfObjectType(target, t6_).is_nil() {
+            let t3_ = checker.excludeProperties(r.c().getPropertiesOfType(source), excludedProperties.get_())
+            let t4_: i64 = 0
+            while t4_ < t3_.len() {
+                let sourceProp = t3_.at(t4_)
+                let t5_ = sourceProp.Name()
+                if r.c().getPropertyOfObjectType(target, t5_).is_nil() {
                     if reportErrors {
-                        let t7_ = r.c().symbolToString(sourceProp)
-                        let t8_ = r.c().TypeToString(target)
-                        r.reportError(diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: t7_.v }, rt.Iface { t: 7, k: 1, d: t8_.v }]))
+                        let t6_ = r.c().symbolToString(sourceProp)
+                        let t7_ = r.c().TypeToString(target)
+                        r.reportError(diagnostics.Property_0_does_not_exist_on_type_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: t6_.v }, rt.Iface { t: 7, k: 1, d: t7_.v }]))
                     }
                     return checker.TernaryFalse
                 }
-                t5_ += 1
+                t4_ += 1
             }
         }
     }
@@ -3261,10 +3258,10 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
     let properties = r.c().getPropertiesOfType(target)
     let numericNamesOnly = checker.isTupleType(source) && checker.isTupleType(target)
     {
-        let t9_ = checker.excludeProperties(properties, excludedProperties.get_())
-        let t10_: i64 = 0
-        while t10_ < t9_.len() {
-            let targetProp = t9_.at(t10_)
+        let t8_ = checker.excludeProperties(properties, excludedProperties.get_())
+        let t9_: i64 = 0
+        while t9_ < t8_.len() {
+            let targetProp = t8_.at(t9_)
             let name = targetProp.Name()
             if (targetProp.Flags() & ast.SymbolFlagsPrototype) == 0 && ((!numericNamesOnly) || jsnum.IsNumericLiteralName(name) || rt.Str.eq(name, lit.s_length)) && ((!optionalsOnly) || (targetProp.Flags() & ast.SymbolFlagsOptional) != 0) {
                 let sourceProp = r.c().getPropertyOfType(source, name)
@@ -3276,7 +3273,7 @@ pub fn RelaterPtr.propertiesRelatedTo(r: checker.RelaterPtr, source: checker.Typ
                     result &= related
                 }
             }
-            t10_ += 1
+            t9_ += 1
         }
     }
     return result
@@ -3589,8 +3586,7 @@ pub fn excludeProperties(properties: rt.Slice<ast.SymbolPtr>, excludedProperties
         let i: i64 = 0
         while i < t2_.len() {
             let r#prop = t2_.at(i)
-            let t3_ = r#prop.Name()
-            if !excludedProperties.Has(t3_) {
+            if !excludedProperties.Has(r#prop.Name()) {
                 if excluded {
                     reduced = reduced.push(r#prop)
                 }
@@ -4171,18 +4167,17 @@ t3_ })
             let sourceProperty = t6_.at(i)
             let sourcePropertyType = r.c().getNonMissingTypeOfSymbol(sourceProperty)
             sourceDiscriminantTypes.set(i, sourcePropertyType.Distributed())
-            let t7_ = sourceProperty.Name()
-            excludedProperties.Add(t7_)
+            excludedProperties.Add(sourceProperty.Name())
             i += 1
         }
     }
     // Build the cartesian product
     let discriminantCombinations = rt.Slice.make<rt.Slice<checker.TypePtr>>(numCombinations, numCombinations)
     {
-        let t8_ = numCombinations
+        let t7_ = numCombinations
         let i: i64 = 0
-        while i < t8_ {
-            let combination = { let t9_ = sourceDiscriminantTypes.len(); rt.Slice.make<checker.TypePtr>(t9_, t9_) }
+        while i < t7_ {
+            let combination = { let t8_ = sourceDiscriminantTypes.len(); rt.Slice.make<checker.TypePtr>(t8_, t8_) }
             let n = i
             {
                 let j = sourceDiscriminantTypes.len() - 1
@@ -4202,26 +4197,26 @@ t3_ })
     // constituents of 'target'. If any combination does not have a match then 'source' is not relatable.
     let matchingTypes: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
     {
-        let t10_ = discriminantCombinations
-        let t11_: i64 = 0
-        while t11_ < t10_.len() {
-            let combination = t10_.at(t11_)
+        let t9_ = discriminantCombinations
+        let t10_: i64 = 0
+        while t10_ < t9_.len() {
+            let combination = t9_.at(t10_)
             let hasMatch = false
             {
-                let t12_ = target.Types()
-                let t13_: i64 = 0
-                while t13_ < t12_.len() {
-                    let t = t12_.at(t13_)
+                let t11_ = target.Types()
+                let t12_: i64 = 0
+                while t12_ < t11_.len() {
+                    let t = t11_.at(t12_)
                     {
-                        let t14_ = sourcePropertiesFiltered
+                        let t13_ = sourcePropertiesFiltered
                         let i: i64 = 0
-                        let t15_: i64 = 0
-                        while i < t14_.len() {
+                        let t14_: i64 = 0
+                        while i < t13_.len() {
                             let sourceProperty = sourcePropertiesFiltered.at(i)
-                            let t16_ = sourceProperty.Name()
-                            let targetProperty = r.c().getPropertyOfType(t, t16_)
+                            let t15_ = sourceProperty.Name()
+                            let targetProperty = r.c().getPropertyOfType(t, t15_)
                             if targetProperty.is_nil() {
-                                t15_ = 4
+                                t14_ = 4
                                 break
                             }
                             if sourceProperty == targetProperty {
@@ -4235,35 +4230,35 @@ t3_ })
                             // If the target property could not be found, or if the properties were not related,
                             // then this constituent is not a match.
                             if related == checker.TernaryFalse {
-                                t15_ = 4
+                                t14_ = 4
                                 break
                             }
                             i += 1
                         }
-                        if t15_ == 4 {
-                            t13_ += 1
+                        if t14_ == 4 {
+                            t12_ += 1
                             continue
                         }
                     }
                     matchingTypes = core.AppendIfUnique_TypePtr(matchingTypes, t)
                     hasMatch = true
-                    t13_ += 1
+                    t12_ += 1
                 }
             }
             if !hasMatch {
                 // We failed to match any type for this combination.
                 return checker.TernaryFalse
             }
-            t11_ += 1
+            t10_ += 1
         }
     }
     // Compare the remaining non-discriminant properties of each match.
     let result = checker.TernaryTrue
     {
-        let t17_ = matchingTypes
-        let t18_: i64 = 0
-        while t18_ < t17_.len() {
-            let t = t17_.at(t18_)
+        let t16_ = matchingTypes
+        let t17_: i64 = 0
+        while t17_ < t16_.len() {
+            let t = t16_.at(t17_)
             result &= r.propertiesRelatedTo(source, t, false, excludedProperties.get_(), false, checker.IntersectionStateNone)
             // reportErrors
             // optionalsOnly
@@ -4287,7 +4282,7 @@ t3_ })
             if result == checker.TernaryFalse {
                 return result
             }
-            t18_ += 1
+            t17_ += 1
         }
     }
     return result
@@ -4500,8 +4495,7 @@ pub fn CheckerPtr.getTupleElementLabelFromBindingElement(c: checker.CheckerPtr, 
                     let elements = node.Name().Elements()
                     let lastElement = core.LastOrNil_NodePtr(elements)
                     let lastElementIsBindingElementRest = !lastElement.is_nil() && ast.IsBindingElement(lastElement) && checker.hasDotDotDotToken(lastElement)
-                    let t1_ = core.IfElse_int(lastElementIsBindingElementRest, 1, 0)
-                    let elementCount = elements.len() - t1_
+                    let elementCount = elements.len() - core.IfElse_int(lastElementIsBindingElementRest, 1, 0)
                     if index < elementCount {
                         let element = elements.at(index)
                         if ast.IsBindingElement(element) {
@@ -4606,9 +4600,7 @@ pub fn CheckerPtr.getParameterCount(c: checker.CheckerPtr, signature: checker.Si
 // Go: relater.go:1884
 @overflow(wrap)
 pub fn CheckerPtr.getNameableDeclarationAtPosition(c: checker.CheckerPtr, signature: checker.SignaturePtr, pos: i64) -> ast.NodePtr needs { rt.Go } {
-    let t1_ = checker.signatureHasRestParameter(signature)
-    let t2_ = core.IfElse_int(t1_, 1, 0)
-    let paramCount = signature.parameters().len() - t2_
+    let paramCount = signature.parameters().len() - core.IfElse_int(checker.signatureHasRestParameter(signature), 1, 0)
     if pos < paramCount {
         let decl = signature.parameters().at(pos).ValueDeclaration()
         if !decl.is_nil() && c.isValidDeclarationForTupleLabel(decl) {
@@ -4654,9 +4646,7 @@ pub fn CheckerPtr.compareSignaturesIdentical(c: checker.CheckerPtr, source: chec
         return checker.TernaryFalse
     }
     // Check that the two signatures have the same number of type parameters.
-    let t1_ = source.TypeParameters()
-    let t2_ = target.TypeParameters()
-    if t1_.len() != t2_.len() {
+    if source.TypeParameters().len() != target.TypeParameters().len() {
         return checker.TernaryFalse
     }
     // Check that type parameter constraints and defaults match. If they do, instantiate the source
@@ -4664,9 +4654,9 @@ pub fn CheckerPtr.compareSignaturesIdentical(c: checker.CheckerPtr, source: chec
     if target.TypeParameters().len() != 0 {
         let mapper = checker.newTypeMapper(source.TypeParameters(), target.TypeParameters())
         {
-            let t3_ = target.TypeParameters().len()
+            let t1_ = target.TypeParameters().len()
             let i: i64 = 0
-            while i < t3_ {
+            while i < t1_ {
                 let s = source.TypeParameters().at(i)
                 let t = target.TypeParameters().at(i)
                 if !(s == t || (gen.call_TypePtr_TypePtr__Ternary(compareTypes, c.instantiateType(c.getConstraintOrUnknownFromTypeParameter(s), mapper), c.getConstraintOrUnknownFromTypeParameter(t)) != checker.TernaryFalse && gen.call_TypePtr_TypePtr__Ternary(compareTypes, c.instantiateType(c.getDefaultOrUnknownFromTypeParameter(s), mapper), c.getDefaultOrUnknownFromTypeParameter(t)) != checker.TernaryFalse)) {
@@ -4693,9 +4683,9 @@ pub fn CheckerPtr.compareSignaturesIdentical(c: checker.CheckerPtr, source: chec
         }
     }
     {
-        let t4_ = c.getParameterCount(target)
+        let t2_ = c.getParameterCount(target)
         let i: i64 = 0
-        while i < t4_ {
+        while i < t2_ {
             let s = c.getTypeAtPosition(source, i)
             let t = c.getTypeAtPosition(target, i)
             let related = gen.call_TypePtr_TypePtr__Ternary(compareTypes, t, s)
@@ -4812,9 +4802,7 @@ pub fn CheckerPtr.compareTypeParametersIdentical(c: checker.CheckerPtr, sourcePa
 // Go: relater.go:1986
 @overflow(wrap)
 pub fn CheckerPtr.getParameterNameAtPosition(c: checker.CheckerPtr, signature: checker.SignaturePtr, pos: i64) -> rt.Str needs { rt.Go } {
-    let t1_ = checker.signatureHasRestParameter(signature)
-    let t2_ = core.IfElse_int(t1_, 1, 0)
-    let paramCount = signature.parameters().len() - t2_
+    let paramCount = signature.parameters().len() - core.IfElse_int(checker.signatureHasRestParameter(signature), 1, 0)
     if pos < paramCount {
         return signature.parameters().at(pos).Name()
     }
@@ -5257,13 +5245,12 @@ pub fn CheckerPtr.getVariancesWorker(c: checker.CheckerPtr, symbol: ast.SymbolPt
         {
             let tr = c.tracer()
             if !tr.is_nil() {
-                let t1_ = c.getDeclaredTypeOfSymbol(symbol)
-                traceArgs.set({ let t2_ = rt.Map.make<rt.Str, rt.Iface>(2)
-t2_.set(lit.s_arity, rt.Iface { t: 20, d: typeParameters.len().to_u64() })
-t2_.set(lit.s_id, rt.Iface { t: 162, d: t1_.id().to_u64() })
-t2_ })
+                traceArgs.set({ let t1_ = rt.Map.make<rt.Str, rt.Iface>(2)
+t1_.set(lit.s_arity, rt.Iface { t: 20, d: typeParameters.len().to_u64() })
+t1_.set(lit.s_id, rt.Iface { t: 162, d: c.getDeclaredTypeOfSymbol(symbol).id().to_u64() })
+t1_ })
                 let popFn = tr.Push(lit.s_checkTypes, lit.s_getVariancesWorker, traceArgs.get(), true)
-                rt.defer_call(rt.Func { id: 119, env: { let new_env_ = frame_.at + 1; rt.store<checker.VarianceLinksPtr>(rt.addr(new_env_), links); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, traceArgs); rt.store<rt.Func>(rt.addr(new_env_) + 8, popFn); new_env_ } })
+                rt.defer_call(rt.Func { id: 120, env: { let new_env_ = frame_.at + 1; rt.store<checker.VarianceLinksPtr>(rt.addr(new_env_), links); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, traceArgs); rt.store<rt.Func>(rt.addr(new_env_) + 8, popFn); new_env_ } })
             }
         }
         let stackIndex = c.getVarianceStackIndex(symbol)
@@ -5273,12 +5260,12 @@ t2_ })
                 c.set_resolutionStart(c.typeResolutions().len())
             }
             c.set_varianceStack(c.varianceStack().push(checker.VarianceStackEntry { symbol: symbol, typeParameters: typeParameters }))
-            let variances = { let t5_ = typeParameters.len(); rt.Slice.make<u32>(t5_, t5_) }
+            let variances = { let t4_ = typeParameters.len(); rt.Slice.make<u32>(t4_, t4_) }
             {
-                let t6_ = typeParameters
+                let t5_ = typeParameters
                 let i: i64 = 0
-                while i < t6_.len() {
-                    let tp = t6_.at(i)
+                while i < t5_.len() {
+                    let tp = t5_.at(i)
                     let modifiers = c.getTypeParameterModifiers(tp)
                     let variance: u32 = 0u32
                     if (modifiers & ast.ModifierFlagsOut) != 0 {
@@ -5367,12 +5354,12 @@ pub fn CheckerPtr_getVariancesWorker_f1(env: u32) needs { rt.Go } {
     let links = rt.load<checker.VarianceLinksPtr>(rt.addr(env))
     let traceArgs = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(env) + 4)
     let popFn = rt.load<rt.Func>(rt.addr(env) + 8)
-    let formatted = { let t3_ = links.variances().len(); rt.Slice.make<rt.Str>(t3_, t3_) }
+    let formatted = { let t2_ = links.variances().len(); rt.Slice.make<rt.Str>(t2_, t2_) }
     {
-        let t4_ = links.variances()
+        let t3_ = links.variances()
         let i: i64 = 0
-        while i < t4_.len() {
-            let v = t4_.at(i)
+        while i < t3_.len() {
+            let v = t3_.at(i)
             formatted.set(i, checker.VarianceFlags_String(v))
             i += 1
         }

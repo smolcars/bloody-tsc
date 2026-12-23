@@ -38,24 +38,25 @@ pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
             let t5_: i64 = -1
             let t6_: (rt.Iface, bool) = (rt.Iface {}, false)
             let t7_: (i64, bool) = (0i64, false)
-            let t8_ = rt.select_first(2)
+            let (t8_, t9_) = rt.select_order(2)
             loop {
                 let seen_ = rt.chan_ticket()
                 for _ in 0..2 {
                     match t8_ {
                         0 => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t6_ = (value_, ok_); t5_ = 0 } }
-                        _ => { let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t7_ = (value_, ok_); t5_ = 1 } }
+                        1 => { let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t7_ = (value_, ok_); t5_ = 1 } }
+                        _ => {}
                     }
                     if t5_ >= 0 { break }
-                    t8_ = if t8_ == 1 { 0 } else { t8_ + 1 }
+                    t8_ = (t8_ + t9_) % 2
                 }
                 if t5_ >= 0 { break }
                 rt.chan_wait(seen_)
             }
             match t5_ {
                 0 => {
-                    let (t9_, t10_) = t6_
-                    let sig = t9_
+                    let (t10_, t11_) = t6_
+                    let sig = t10_
                     if !interrupted.is_nil() {
                         osutil.ExitWithSignal(sig)
                     }
@@ -63,26 +64,26 @@ pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
                     gen.call(cancel)
                 }
                 1 => {
-                    let (t11_, t12_) = t7_
-                    let status = t11_
+                    let (t12_, t13_) = t7_
+                    let status = t12_
                     gen.call(cancel)
                     gen.call(stopSignals)
                     if interrupted.is_nil() {
                         // Account for a signal queued as the command finished.
                         {
-                            let t13_ = signals
-                            let t14_: i64 = -1
-                            let t15_: (rt.Iface, bool) = (rt.Iface {}, false)
+                            let t14_ = signals
+                            let t15_: i64 = -1
+                            let t16_: (rt.Iface, bool) = (rt.Iface {}, false)
                             loop {
                                 let seen_ = rt.chan_ticket()
-                                let (ready_, value_, ok_) = t13_.try_receive(); if ready_ { t15_ = (value_, ok_); t14_ = 0 }
-                                if t14_ >= 0 { break }
+                                let (ready_, value_, ok_) = t14_.try_receive(); if ready_ { t16_ = (value_, ok_); t15_ = 0 }
+                                if t15_ >= 0 { break }
                                 break
                             }
-                            match t14_ {
+                            match t15_ {
                                 0 => {
-                                    let (t17_, t18_) = t15_
-                                    let sig = t17_
+                                    let (t19_, t20_) = t16_
+                                    let sig = t19_
                                     interrupted = sig
                                 }
                                 _ => {

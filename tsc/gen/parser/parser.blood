@@ -7,7 +7,7 @@ pub fn ParseIsolatedEntityName(text: rt.Str) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
     defer { rt.defer_end(mark_) }
     let p = parser.getParser()
-    rt.defer_call(rt.Func { id: 97, env: p.h })
+    rt.defer_call(rt.Func { id: 98, env: p.h })
     p.initializeState(ast.SourceFileParseOptions {}, text, core.ScriptKindJS)
     let _ = p.nextToken()
     let entityName = p.parseEntityName(true, false, diagnostics.MessagePtr {})
@@ -92,8 +92,7 @@ pub fn ParserPtr.parseEntityName(p: parser.ParserPtr, allowReservedWords: bool, 
             // `typeArguments` to report it as a grammar error in the checker.
             break
         }
-        let t1_ = p.parseRightSideOfDot(allowReservedWords, allowPrivateName, true)
-        entity = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewQualifiedName(entity, t1_), pos)
+        entity = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewQualifiedName(entity, p.parseRightSideOfDot(allowReservedWords, allowPrivateName, true)), pos)
         // allowUnicodeEscapeSequenceInIdentifierName
     }
     return entity
@@ -466,7 +465,7 @@ pub fn ParseSourceFile(opts: ast.SourceFileParseOptions, sourceText: rt.Str, scr
     let mark_ = rt.defer_mark()
     defer { rt.defer_end(mark_) }
     let p = parser.getParser()
-    rt.defer_call(rt.Func { id: 181, env: p.h })
+    rt.defer_call(rt.Func { id: 182, env: p.h })
     p.initializeState(opts, sourceText, scriptKind)
     let _ = p.nextToken()
     if p.scriptKind() == core.ScriptKindJSON {
@@ -544,10 +543,7 @@ pub fn ParserPtr.parseJSONText(p: parser.ParserPtr) -> ast.SourceFilePtr needs {
         {
             let (es, ok) = { if expressions.t == 238 { (rt.load<rt.Slice<ast.NodePtr>>(expressions.d * 8), true) } else { (rt.Slice<ast.NodePtr> {}, false) } }
             if ok {
-                let t1_ = p.nodePos()
-                let t2_ = core.NewTextRange(pos, t1_)
-                let t3_ = p.newNodeList(t2_, es)
-                expression = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewArrayLiteralExpression(t3_, false), pos)
+                expression = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewArrayLiteralExpression(p.newNodeList(core.NewTextRange(pos, p.nodePos()), es), false), pos)
             } else {
                 expression = ast.NodePtr { h: gen.expect(expressions, 80).d.to_u32() }
             }
@@ -1058,8 +1054,7 @@ pub fn ParserPtr.parseBlock(p: parser.ParserPtr, ignoreMissingOpenBrace: bool, d
         }
         return result
     }
-    let t1_ = p.createMissingList()
-    let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewBlock(t1_, multiline), pos)
+    let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewBlock(p.createMissingList(), multiline), pos)
     let _ = p.withJSDoc(result, jsdoc)
     return result
 }
@@ -1220,13 +1215,11 @@ pub fn ParserPtr.parseForOrForInOrForOfStatement(p: parser.ParserPtr) -> ast.Nod
     if (!awaitToken.is_nil() && p.parseExpected(ast.KindOfKeyword)) || (awaitToken.is_nil() && p.parseOptional(ast.KindOfKeyword)) {
         let expression = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func { id: 3 })
         let _ = p.parseExpected(ast.KindCloseParenToken)
-        let t1_ = p.parseStatement()
-        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForInOrOfStatement(ast.KindForOfStatement, awaitToken, initializer, expression, t1_)
+        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForInOrOfStatement(ast.KindForOfStatement, awaitToken, initializer, expression, p.parseStatement())
     } else if p.parseOptional(ast.KindInKeyword) {
         let expression = p.parseExpressionAllowIn()
         let _ = p.parseExpected(ast.KindCloseParenToken)
-        let t2_ = p.parseStatement()
-        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForInOrOfStatement(ast.KindForInStatement, ast.NodePtr {}, initializer, expression, t2_)
+        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForInOrOfStatement(ast.KindForInStatement, ast.NodePtr {}, initializer, expression, p.parseStatement())
         // awaitToken
     } else {
         let _ = p.parseExpected(ast.KindSemicolonToken)
@@ -1240,8 +1233,7 @@ pub fn ParserPtr.parseForOrForInOrForOfStatement(p: parser.ParserPtr) -> ast.Nod
             incrementor = p.parseExpressionAllowIn()
         }
         let _ = p.parseExpected(ast.KindCloseParenToken)
-        let t3_ = p.parseStatement()
-        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForStatement(initializer, condition, incrementor, t3_)
+        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForStatement(initializer, condition, incrementor, p.parseStatement())
     }
     let _ = p.finishNode(result, pos)
     let _ = p.withJSDoc(result, jsdoc)
@@ -1443,8 +1435,7 @@ pub fn ParserPtr.parseExpressionOrLabeledStatement(p: parser.ParserPtr) -> ast.N
     let hasParen = p.token() == ast.KindOpenParenToken
     let expression = p.parseExpression()
     if expression.Kind() == ast.KindIdentifier && p.parseOptional(ast.KindColonToken) {
-        let t1_ = p.parseStatement()
-        let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewLabeledStatement(expression, t1_), pos)
+        let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewLabeledStatement(expression, p.parseStatement()), pos)
         let _ = p.withJSDoc(result, jsdoc)
         return result
     }
@@ -1752,9 +1743,7 @@ pub fn ParserPtr.parseYieldExpression(p: parser.ParserPtr) -> ast.NodePtr needs 
     let _ = p.nextToken()
     let result: ast.NodePtr = ast.NodePtr {}
     if (!p.hasPrecedingLineBreak()) && (p.token() == ast.KindAsteriskToken || p.isStartOfExpression()) {
-        let t1_ = p.parseOptionalToken(ast.KindAsteriskToken)
-        let t2_ = p.parseAssignmentExpressionOrHigher()
-        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewYieldExpression(t1_, t2_)
+        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewYieldExpression(p.parseOptionalToken(ast.KindAsteriskToken), p.parseAssignmentExpressionOrHigher())
     } else {
         // if the next token is not on the same line as yield.  or we don't have an '*' or
         // the start of an expression, then this is just a simple "yield" expression.
@@ -2704,8 +2693,7 @@ pub fn ParserPtr.parsePostfixTypeOrHigher(p: parser.ParserPtr) -> ast.NodePtr ne
 pub fn ParserPtr.parseTypeOperator(p: parser.ParserPtr, operator: i16) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.parseExpected(operator)
-    let t1_ = p.parseTypeOperatorOrHigher()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeOperatorNode(operator, t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeOperatorNode(operator, p.parseTypeOperatorOrHigher()), pos)
 }
 
 // Go: parser.go:2836
@@ -2713,8 +2701,7 @@ pub fn ParserPtr.parseTypeOperator(p: parser.ParserPtr, operator: i16) -> ast.No
 pub fn ParserPtr.parseInferType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.parseExpected(ast.KindInferKeyword)
-    let t1_ = p.parseTypeParameterOfInferType()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewInferTypeNode(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewInferTypeNode(p.parseTypeParameterOfInferType()), pos)
 }
 
 // Go: parser.go:2842
@@ -2914,9 +2901,7 @@ pub fn ParserPtr.parseKeywordTypeNode(p: parser.ParserPtr) -> ast.NodePtr needs 
 @overflow(wrap)
 pub fn ParserPtr.parseTypeReference(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseEntityNameOfTypeReference()
-    let t2_ = p.parseTypeArgumentsOfTypeReference()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeReferenceNode(t1_, t2_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeReferenceNode(p.parseEntityNameOfTypeReference(), p.parseTypeArgumentsOfTypeReference()), pos)
 }
 
 // Go: parser.go:2986
@@ -2933,8 +2918,7 @@ pub fn ParserPtr.parseJSDocNullableType(p: parser.ParserPtr) -> ast.NodePtr need
     let pos = p.nodePos()
     // skip the ?
     let _ = p.nextToken()
-    let t1_ = p.parseTypeOperatorOrHigher()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocNullableType(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocNullableType(p.parseTypeOperatorOrHigher()), pos)
 }
 
 // Go: parser.go:2992
@@ -2942,8 +2926,7 @@ pub fn ParserPtr.parseJSDocNullableType(p: parser.ParserPtr) -> ast.NodePtr need
 pub fn ParserPtr.parseJSDocNonNullableType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.nextToken()
-    let t1_ = p.parseTypeOperatorOrHigher()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocNonNullableType(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocNonNullableType(p.parseTypeOperatorOrHigher()), pos)
 }
 
 // Go: parser.go:3022
@@ -2977,8 +2960,7 @@ pub fn ParserPtr.parseThisTypeNode(p: parser.ParserPtr) -> ast.NodePtr needs { r
 @overflow(wrap)
 pub fn ParserPtr.parseThisTypePredicate(p: parser.ParserPtr, lhs: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let _ = p.nextToken()
-    let t1_ = p.parseType()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypePredicateNode(ast.NodePtr {}, lhs, t1_), lhs.Pos())
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypePredicateNode(ast.NodePtr {}, lhs, p.parseType()), lhs.Pos())
     // assertsModifier
 }
 
@@ -3105,8 +3087,7 @@ pub fn ParserPtr.parseMappedType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
 @overflow(wrap)
 pub fn ParserPtr.parseTypeLiteral(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseObjectTypeMembers()
-    let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeLiteralNode(t1_), pos)
+    let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeLiteralNode(p.parseObjectTypeMembers()), pos)
     return result
 }
 
@@ -3114,8 +3095,7 @@ pub fn ParserPtr.parseTypeLiteral(p: parser.ParserPtr) -> ast.NodePtr needs { rt
 @overflow(wrap)
 pub fn ParserPtr.parseTupleType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseBracketedList(parser.PCTupleElementTypes, rt.Func { id: 9 }, ast.KindOpenBracketToken, ast.KindCloseBracketToken)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTupleTypeNode(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTupleTypeNode(p.parseBracketedList(parser.PCTupleElementTypes, rt.Func { id: 9 }, ast.KindOpenBracketToken, ast.KindCloseBracketToken)), pos)
 }
 
 // Go: parser.go:3812
@@ -3150,9 +3130,7 @@ pub fn ParserPtr.parseAssertsTypePredicate(p: parser.ParserPtr) -> ast.NodePtr n
 @overflow(wrap)
 pub fn ParserPtr.parseTemplateType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseTemplateHead(false)
-    let t2_ = p.parseTemplateTypeSpans()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateLiteralTypeNode(t1_, t2_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateLiteralTypeNode(p.parseTemplateHead(false), p.parseTemplateTypeSpans()), pos)
     // isTaggedTemplate
 }
 
@@ -3164,10 +3142,7 @@ pub fn ParserPtr.parseTemplateHead(p: parser.ParserPtr, isTaggedTemplate: bool) 
         // isTaggedTemplate
     }
     let pos = p.nodePos()
-    let t1_ = p.scanner().TokenValue()
-    let t2_ = p.getTemplateLiteralRawText(2)
-    let t3_ = p.scanner().TokenFlags()
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateHead(t1_, t2_, t3_)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateHead(p.scanner().TokenValue(), p.getTemplateLiteralRawText(2), p.scanner().TokenFlags())
     // endLength
     let _ = p.nextToken()
     return p.finishNode(result, pos)
@@ -3192,9 +3167,7 @@ pub fn ParserPtr.parseTemplateTypeSpans(p: parser.ParserPtr) -> ast.NodeListPtr 
 @overflow(wrap)
 pub fn ParserPtr.parseTemplateTypeSpan(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseType()
-    let t2_ = p.parseLiteralOfTemplateSpan(false)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateLiteralTypeSpan(t1_, t2_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateLiteralTypeSpan(p.parseType(), p.parseLiteralOfTemplateSpan(false)), pos)
     // isTaggedTemplate
 }
 
@@ -3225,16 +3198,10 @@ pub fn ParserPtr.parseTemplateMiddleOrTail(p: parser.ParserPtr) -> ast.NodePtr n
     let pos = p.nodePos()
     let result: ast.NodePtr = ast.NodePtr {}
     if p.token() == ast.KindTemplateMiddle {
-        let t1_ = p.scanner().TokenValue()
-        let t2_ = p.getTemplateLiteralRawText(2)
-        let t3_ = p.scanner().TokenFlags()
-        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateMiddle(t1_, t2_, t3_)
+        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateMiddle(p.scanner().TokenValue(), p.getTemplateLiteralRawText(2), p.scanner().TokenFlags())
         // endLength
     } else {
-        let t4_ = p.scanner().TokenValue()
-        let t5_ = p.getTemplateLiteralRawText(1)
-        let t6_ = p.scanner().TokenFlags()
-        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateTail(t4_, t5_, t6_)
+        result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateTail(p.scanner().TokenValue(), p.getTemplateLiteralRawText(1), p.scanner().TokenFlags())
         // endLength
     }
     let _ = p.nextToken()
@@ -3297,13 +3264,11 @@ pub fn ParserPtr.scanStartOfNamedTupleElement(p: parser.ParserPtr) -> bool needs
 pub fn ParserPtr.parseTupleElementType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     if p.parseOptional(ast.KindDotDotDotToken) {
-        let t1_ = p.parseType()
-        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewRestTypeNode(t1_), pos)
+        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewRestTypeNode(p.parseType()), pos)
     }
     let typeNode = p.parseType()
     if ast.IsJSDocNullableType(typeNode) && typeNode.Pos() == typeNode.Type().Pos() {
-        let t2_ = typeNode.Type()
-        let node = (ast.NodeFactoryPtr { h: p.h + 1 }).NewOptionalTypeNode(t2_)
+        let node = (ast.NodeFactoryPtr { h: p.h + 1 }).NewOptionalTypeNode(typeNode.Type())
         node.set_Flags(typeNode.Flags())
         node.set_Loc(typeNode.Loc())
         typeNode.Type().set_Parent(node)
@@ -4168,8 +4133,7 @@ pub fn ParserPtr.parseTypeOrTypePredicate(p: parser.ParserPtr) -> ast.NodePtr ne
         let id = p.parseIdentifier()
         if p.token() == ast.KindIsKeyword && (!p.hasPrecedingLineBreak()) {
             let _ = p.nextToken()
-            let t1_ = p.parseType()
-            return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypePredicateNode(ast.NodePtr {}, id, t1_), pos)
+            return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypePredicateNode(ast.NodePtr {}, id, p.parseType()), pos)
             // assertsModifier
         }
         p.rewind(state)
@@ -4233,9 +4197,7 @@ pub fn ParserPtr.parseParameterEx(p: parser.ParserPtr, inOuterAwaitContext: bool
     // stopOnStartOfClassStaticBlock
     p.set_contextFlags(saveContextFlags)
     if p.token() == ast.KindThisKeyword {
-        let t1_ = p.createIdentifier(true)
-        let t2_ = p.parseTypeAnnotation()
-        let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(modifiers, ast.NodePtr {}, t1_, ast.NodePtr {}, t2_, ast.NodePtr {})
+        let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(modifiers, ast.NodePtr {}, p.createIdentifier(true), ast.NodePtr {}, p.parseTypeAnnotation(), ast.NodePtr {})
         // dotDotDotToken
         // isIdentifier
         // questionToken
@@ -4250,11 +4212,7 @@ pub fn ParserPtr.parseParameterEx(p: parser.ParserPtr, inOuterAwaitContext: bool
     if (!allowAmbiguity) && (!p.isParameterNameStart()) {
         return ast.NodePtr {}
     }
-    let t3_ = p.parseNameOfParameter(modifiers)
-    let t4_ = p.parseOptionalToken(ast.KindQuestionToken)
-    let t5_ = p.parseTypeAnnotation()
-    let t6_ = p.parseInitializer()
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(modifiers, dotDotDotToken, t3_, t4_, t5_, t6_)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(modifiers, dotDotDotToken, p.parseNameOfParameter(modifiers), p.parseOptionalToken(ast.KindQuestionToken), p.parseTypeAnnotation(), p.parseInitializer())
     let _ = p.withJSDoc(p.finishNode(result, pos), jsdoc)
     return result
 }
@@ -4674,8 +4632,7 @@ pub fn ParserPtr.parseCallExpressionRest(p: parser.ParserPtr, pos: i64, expressi
             let inner = expression
             let argumentList = p.parseArgumentList()
             let isOptionalChain = !questionDotToken.is_nil() || p.tryReparseOptionalChain(expression)
-            let t1_ = core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)
-            expression = p.checkCommonJSModuleIndicator(p.checkJSSyntax(p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewCallExpression(expression, questionDotToken, typeArguments, argumentList, t1_), pos)))
+            expression = p.checkCommonJSModuleIndicator(p.checkJSSyntax(p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewCallExpression(expression, questionDotToken, typeArguments, argumentList, core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)), pos)))
             p.unparseExpressionWithTypeArguments(inner, typeArguments, expression)
             continue
         }
@@ -4741,8 +4698,7 @@ pub fn ParserPtr.parseLeftHandSideExpressionOrHigher(p: parser.ParserPtr) -> ast
             // advance past the 'import'
             let _ = p.nextToken()
             // advance past the dot
-            let t1_ = p.parseImportMetaPropertyName()
-            expression = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewMetaProperty(ast.KindImportKeyword, t1_), pos)
+            expression = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewMetaProperty(ast.KindImportKeyword, p.parseImportMetaPropertyName()), pos)
             if ast.IsImportPhaseMetaProperty(expression) {
                 if p.token() == ast.KindOpenParenToken || p.token() == ast.KindLessThanToken {
                     p.set_sourceFlags(p.sourceFlags() | ast.NodeFlagsPossiblyContainsDynamicImport)
@@ -4876,8 +4832,7 @@ pub fn ParserPtr.parseSuperExpression(p: parser.ParserPtr) -> ast.NodePtr needs 
     // If it wasn't then just try to parse out a '.' and report an error.
     let _ = p.parseErrorAtCurrentToken(diagnostics.X_super_must_be_followed_by_an_argument_list_or_member_access.get(), rt.Slice<rt.Iface> {})
     // private names will never work with `super` (`super.#foo`), but that's a semantic error, not syntactic
-    let t1_ = p.parseRightSideOfDot(true, true, true)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAccessExpression(expression, ast.NodePtr {}, t1_, ast.NodeFlagsNone), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAccessExpression(expression, ast.NodePtr {}, p.parseRightSideOfDot(true, true, true), ast.NodeFlagsNone), pos)
     // questionDotToken
     // allowIdentifierNames
     // allowPrivateIdentifiers
@@ -4933,8 +4888,7 @@ pub fn ParserPtr.parseTaggedTemplateRest(p: parser.ParserPtr, pos: i64, tag: ast
         // isTaggedTemplate
     }
     let isOptionalChain = !questionDotToken.is_nil() || (tag.Flags() & ast.NodeFlagsOptionalChain) != 0
-    let t1_ = core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)
-    return p.checkJSSyntax(p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTaggedTemplateExpression(tag, questionDotToken, typeArguments, template, t1_), pos))
+    return p.checkJSSyntax(p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTaggedTemplateExpression(tag, questionDotToken, typeArguments, template, core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)), pos))
 }
 
 // Go: parser.go:5994
@@ -4972,9 +4926,7 @@ pub fn ParserPtr.parseLiteralExpression(p: parser.ParserPtr) -> ast.NodePtr need
 @overflow(wrap)
 pub fn ParserPtr.parseTemplateExpression(p: parser.ParserPtr, isTaggedTemplate: bool) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseTemplateHead(isTaggedTemplate)
-    let t2_ = p.parseTemplateSpans(isTaggedTemplate)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateExpression(t1_, t2_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateExpression(p.parseTemplateHead(isTaggedTemplate), p.parseTemplateSpans(isTaggedTemplate)), pos)
 }
 
 // Go: parser.go:5743
@@ -5700,9 +5652,7 @@ pub fn ParserPtr.convertEntityNameExpressionToEntityName(p: parser.ParserPtr, no
         return node
     }
     let propertyAccess = node.AsPropertyAccessExpression()
-    let t1_ = p.convertEntityNameExpressionToEntityName(propertyAccess.Expression())
-    let t2_ = propertyAccess.Name()
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewQualifiedName(t1_, t2_)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewQualifiedName(p.convertEntityNameExpressionToEntityName(propertyAccess.Expression()), propertyAccess.Name())
     return p.finishNodeWithEnd(result, node.Pos(), node.End())
 }
 
@@ -5872,17 +5822,16 @@ pub fn ParserPtr.parsePropertyAccessExpressionRest(p: parser.ParserPtr, pos: i64
     // allowPrivateIdentifiers
     // allowUnicodeEscapeSequenceInIdentifierName
     let isOptionalChain = !questionDotToken.is_nil() || p.tryReparseOptionalChain(expression)
-    let t1_ = core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)
-    let propertyAccess = (ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAccessExpression(expression, questionDotToken, name, t1_)
+    let propertyAccess = (ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAccessExpression(expression, questionDotToken, name, core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone))
     if isOptionalChain && ast.IsPrivateIdentifier(name) {
         let _ = p.parseErrorAtRange(p.skipRangeTrivia(name.Loc()), diagnostics.An_optional_chain_cannot_contain_private_identifiers.get(), rt.Slice<rt.Iface> {})
     }
     if ast.IsExpressionWithTypeArguments(expression) {
         let typeArguments = expression.TypeArgumentList()
         if !typeArguments.is_nil() {
-            let t2_ = typeArguments.Pos()
-            let t3_ = typeArguments.End()
-            let loc = core.NewTextRange(t2_ - 1, scanner.SkipTrivia(p.sourceText(), t3_) + 1)
+            let t1_ = typeArguments.Pos()
+            let t2_ = typeArguments.End()
+            let loc = core.NewTextRange(t1_ - 1, scanner.SkipTrivia(p.sourceText(), t2_) + 1)
             let _ = p.parseErrorAtRange(loc, diagnostics.An_instantiation_expression_cannot_be_followed_by_a_property_access.get(), rt.Slice<rt.Iface> {})
         }
     }
@@ -5906,8 +5855,7 @@ pub fn ParserPtr.parseElementAccessExpressionRest(p: parser.ParserPtr, pos: i64,
     }
     let _ = p.parseExpected(ast.KindCloseBracketToken)
     let isOptionalChain = !questionDotToken.is_nil() || p.tryReparseOptionalChain(expression)
-    let t1_ = core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewElementAccessExpression(expression, questionDotToken, argumentExpression, t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewElementAccessExpression(expression, questionDotToken, argumentExpression, core.IfElse_NodeFlags(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)), pos)
 }
 
 // Go: parser.go:5606
@@ -6258,8 +6206,7 @@ pub fn ParserPtr.parseUpdateExpression(p: parser.ParserPtr) -> ast.NodePtr needs
     if p.token() == ast.KindPlusPlusToken || p.token() == ast.KindMinusMinusToken {
         let operator = p.token()
         let _ = p.nextToken()
-        let t1_ = p.parseLeftHandSideExpressionOrHigher()
-        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPrefixUnaryExpression(operator, t1_), pos)
+        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPrefixUnaryExpression(operator, p.parseLeftHandSideExpressionOrHigher()), pos)
     } else if p.languageVariant() == core.LanguageVariantJSX && p.token() == ast.KindLessThanToken && p.lookAhead(rt.Func { id: 38 }) {
         // JSXElement is part of primaryExpression
         return p.parseJsxElementOrSelfClosingElementOrFragment(true, -1, ast.NodePtr {}, false)
@@ -6327,8 +6274,7 @@ pub fn ParserPtr.parsePrefixUnaryExpression(p: parser.ParserPtr) -> ast.NodePtr 
     let pos = p.nodePos()
     let operator = p.token()
     let _ = p.nextToken()
-    let t1_ = p.parseSimpleUnaryExpression()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPrefixUnaryExpression(operator, t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPrefixUnaryExpression(operator, p.parseSimpleUnaryExpression()), pos)
 }
 
 // Go: parser.go:5292
@@ -6336,8 +6282,7 @@ pub fn ParserPtr.parsePrefixUnaryExpression(p: parser.ParserPtr) -> ast.NodePtr 
 pub fn ParserPtr.parseDeleteExpression(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.nextToken()
-    let t1_ = p.parseSimpleUnaryExpression()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewDeleteExpression(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewDeleteExpression(p.parseSimpleUnaryExpression()), pos)
 }
 
 // Go: parser.go:5298
@@ -6345,8 +6290,7 @@ pub fn ParserPtr.parseDeleteExpression(p: parser.ParserPtr) -> ast.NodePtr needs
 pub fn ParserPtr.parseTypeOfExpression(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.nextToken()
-    let t1_ = p.parseSimpleUnaryExpression()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeOfExpression(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeOfExpression(p.parseSimpleUnaryExpression()), pos)
 }
 
 // Go: parser.go:5304
@@ -6354,8 +6298,7 @@ pub fn ParserPtr.parseTypeOfExpression(p: parser.ParserPtr) -> ast.NodePtr needs
 pub fn ParserPtr.parseVoidExpression(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.nextToken()
-    let t1_ = p.parseSimpleUnaryExpression()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewVoidExpression(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewVoidExpression(p.parseSimpleUnaryExpression()), pos)
 }
 
 // Go: parser.go:4918
@@ -6424,9 +6367,7 @@ pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserP
         }
         // force reset parent pointers from possibly discarded parse result
         ast.KindJsxOpeningFragment => {
-            let t11_ = p.parseJsxChildren(opening)
-            let t12_ = p.parseJsxClosingFragment(inExpressionContext)
-            result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxFragment(opening, t11_, t12_), pos)
+            result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxFragment(opening, p.parseJsxChildren(opening), p.parseJsxClosingFragment(inExpressionContext)), pos)
         }
         ast.KindJsxSelfClosingElement => {
             // Nothing else to do for self-closing elements
@@ -6494,8 +6435,7 @@ pub fn ParserPtr.isAwaitExpression(p: parser.ParserPtr) -> bool needs { rt.Go } 
 pub fn ParserPtr.parseAwaitExpression(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.nextToken()
-    let t1_ = p.parseSimpleUnaryExpression()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewAwaitExpression(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewAwaitExpression(p.parseSimpleUnaryExpression()), pos)
 }
 
 // Go: parser.go:4162
@@ -6624,8 +6564,7 @@ pub fn ParserPtr.parseJsxElementName(p: parser.ParserPtr) -> ast.NodePtr needs {
     }
     let expression = initialExpression
     while p.parseOptional(ast.KindDotToken) {
-        let t1_ = p.parseRightSideOfDot(true, false, false)
-        expression = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAccessExpression(expression, ast.NodePtr {}, t1_, ast.NodeFlagsNone), pos)
+        expression = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAccessExpression(expression, ast.NodePtr {}, p.parseRightSideOfDot(true, false, false), ast.NodeFlagsNone), pos)
         // allowIdentifierNames
         // allowPrivateIdentifiers
         // allowUnicodeEscapeSequenceInIdentifierName
@@ -6642,8 +6581,7 @@ pub fn ParserPtr.parseJsxTagName(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
     let tagName = p.parseJsxIdentifierName()
     if p.parseOptional(ast.KindColonToken) {
         let _ = p.scanJsxIdentifier()
-        let t1_ = p.parseJsxIdentifierName()
-        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxNamespacedName(tagName, t1_), pos)
+        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxNamespacedName(tagName, p.parseJsxIdentifierName()), pos)
     }
     if isThis {
         let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewKeywordExpression(ast.KindThisKeyword)
@@ -6722,8 +6660,7 @@ pub fn ParserPtr.parseJsxChild(p: parser.ParserPtr, openingTag: ast.NodePtr, tok
 @overflow(wrap)
 pub fn ParserPtr.parseJsxText(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.scanner().TokenValue()
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxText(t1_, p.token() == ast.KindJsxTextAllWhiteSpaces)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxText(p.scanner().TokenValue(), p.token() == ast.KindJsxTextAllWhiteSpaces)
     let _ = p.scanJsxText()
     return p.finishNode(result, pos)
 }
@@ -6764,8 +6701,7 @@ pub fn ParserPtr.parseExpectedWithoutAdvancing(p: parser.ParserPtr, kind: i16) -
 @overflow(wrap)
 pub fn ParserPtr.parseJsxAttributes(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    let t1_ = p.parseList(parser.PCJsxAttributes, rt.Func { id: 27 })
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxAttributes(t1_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxAttributes(p.parseList(parser.PCJsxAttributes, rt.Func { id: 27 })), pos)
 }
 
 // Go: parser.go:5195
@@ -6775,9 +6711,7 @@ pub fn ParserPtr.parseJsxAttribute(p: parser.ParserPtr) -> ast.NodePtr needs { r
         return p.parseJsxSpreadAttribute()
     }
     let pos = p.nodePos()
-    let t1_ = p.parseJsxAttributeName()
-    let t2_ = p.parseJsxAttributeValue()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxAttribute(t1_, t2_), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxAttribute(p.parseJsxAttributeName(), p.parseJsxAttributeValue()), pos)
 }
 
 // Go: parser.go:5203
@@ -6799,8 +6733,7 @@ pub fn ParserPtr.parseJsxAttributeName(p: parser.ParserPtr) -> ast.NodePtr needs
     let attrName = p.parseJsxIdentifierName()
     if p.parseOptional(ast.KindColonToken) {
         let _ = p.scanJsxIdentifier()
-        let t1_ = p.parseJsxIdentifierName()
-        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxNamespacedName(attrName, t1_), pos)
+        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxNamespacedName(attrName, p.parseJsxIdentifierName()), pos)
     }
     return attrName
 }

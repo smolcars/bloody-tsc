@@ -50,10 +50,7 @@ pub fn ParserPtr.reparseUnhosted(p: parser.ParserPtr, tag: ast.NodePtr, parent: 
                 if isNamespace {
                     modifiers = p.createExportModifier(tag)
                 }
-                let t1_ = p.getInnermostNameOfJSDocNamespace(fullName)
-                let t2_ = p.checkNonIdentifierName(t1_)
-                let t3_ = p.addDeepCloneReparse(t2_)
-                let typeAlias = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSTypeAliasDeclaration(modifiers, t3_, ast.NodeListPtr {}, ast.NodePtr {})
+                let typeAlias = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSTypeAliasDeclaration(modifiers, p.addDeepCloneReparse(p.checkNonIdentifierName(p.getInnermostNameOfJSDocNamespace(fullName))), ast.NodeListPtr {}, ast.NodePtr {})
                 typeAlias.AsTypeAliasDeclaration().set_TypeParameters(p.gatherTypeParameters(jsDoc, true))
                 // typedefOrCallback
                 let t: ast.NodePtr = ast.NodePtr {}
@@ -88,9 +85,7 @@ pub fn ParserPtr.reparseUnhosted(p: parser.ParserPtr, tag: ast.NodePtr, parent: 
                     modifiers = p.createExportModifier(tag)
                 }
                 let functionType = p.reparseJSDocSignature(typeExpression, tag, jsDoc, tag, ast.ModifierListPtr {})
-                let t4_ = p.getInnermostNameOfJSDocNamespace(fullName)
-                let t5_ = p.addDeepCloneReparse(t4_)
-                let typeAlias = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSTypeAliasDeclaration(modifiers, t5_, ast.NodeListPtr {}, functionType)
+                let typeAlias = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSTypeAliasDeclaration(modifiers, p.addDeepCloneReparse(p.getInnermostNameOfJSDocNamespace(fullName)), ast.NodeListPtr {}, functionType)
                 typeAlias.AsTypeAliasDeclaration().set_TypeParameters(p.gatherTypeParameters(jsDoc, true))
                 // typedefOrCallback
                 p.finishReparsedNode(typeAlias, tag)
@@ -107,21 +102,17 @@ pub fn ParserPtr.reparseUnhosted(p: parser.ParserPtr, tag: ast.NodePtr, parent: 
                 }
                 let importClause = p.addDeepCloneReparse(importTag.ImportClause())
                 importClause.AsImportClause().set_PhaseModifier(ast.KindTypeKeyword)
-                let t6_ = (ast.NodePtr { h: importTag.h + 0 }).Modifiers()
-                let t7_ = (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparseModifiers(t6_)
-                let t8_ = p.addDeepCloneReparse(importTag.ModuleSpecifier())
-                let t9_ = p.addDeepCloneReparse(importTag.Attributes())
-                let importDeclaration = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSImportDeclaration(t7_, importClause, t8_, t9_)
+                let importDeclaration = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSImportDeclaration((ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparseModifiers((ast.NodePtr { h: importTag.h + 0 }).Modifiers()), importClause, p.addDeepCloneReparse(importTag.ModuleSpecifier()), p.addDeepCloneReparse(importTag.Attributes()))
                 p.finishReparsedNode(importDeclaration, tag)
                 p.set_reparseList(p.reparseList().push(importDeclaration))
             }
             ast.KindJSDocOverloadTag => {
                 // Create overload signatures only for function, method, and constructor declarations outside object literals
                 if (ast.IsFunctionDeclaration(parent) || ast.IsMethodDeclaration(parent) || ast.IsConstructorDeclaration(parent)) && (p.parsingContexts() & 4096) == 0 {
-                    let t10_ = tag.AsJSDocOverloadTag()
-                    let t11_ = parent.Modifiers()
-                    let t12_ = p.reparseJSDocSignature(t10_.TypeExpression(), parent, jsDoc, tag, t11_)
-                    p.set_reparseList(p.reparseList().push(t12_))
+                    let t1_ = tag.AsJSDocOverloadTag()
+                    let t2_ = parent.Modifiers()
+                    let t3_ = p.reparseJSDocSignature(t1_.TypeExpression(), parent, jsDoc, tag, t2_)
+                    p.set_reparseList(p.reparseList().push(t3_))
                 }
             }
             _ => {}
@@ -317,8 +308,7 @@ pub fn ParserPtr.reparseHosted(p: parser.ParserPtr, tag: ast.NodePtr, parent: as
                 if !fun.is_nil() {
                     let params = fun.Parameters()
                     if params.len() == 0 || (params.at(0).Name().Kind() != ast.KindThisKeyword && (!ast.IsThisIdentifier(params.at(0).Name()))) {
-                        let t5_ = (ast.NodeFactoryPtr { h: p.h + 1 }).NewIdentifier(lit.s_this)
-                        let thisParam = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, ast.NodePtr {}, t5_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
+                        let thisParam = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, ast.NodePtr {}, (ast.NodeFactoryPtr { h: p.h + 1 }).NewIdentifier(lit.s_this), ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
                         // decorators
                         // modifiers
                         // questionToken
@@ -331,10 +321,10 @@ pub fn ParserPtr.reparseHosted(p: parser.ParserPtr, tag: ast.NodePtr, parent: as
                         let newParams = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice(params.len() + 1)
                         newParams.set(0, thisParam)
                         {
-                            let t6_ = params
+                            let t5_ = params
                             let i: i64 = 0
-                            while i < t6_.len() {
-                                let param = t6_.at(i)
+                            while i < t5_.len() {
+                                let param = t5_.at(i)
                                 newParams.set(i + 1, param)
                                 i += 1
                             }
@@ -450,28 +440,28 @@ pub fn ParserPtr.reparseHosted(p: parser.ParserPtr, tag: ast.NodePtr, parent: as
                         {
                             let implementsClause = core.Find_NodePtr(class.HeritageClauses().Nodes(), rt.Func { id: 189, env: 0 })
                             if !implementsClause.is_nil() {
+                                let t6_ = implementsClause.AsHeritageClause()
                                 let t7_ = implementsClause.AsHeritageClause()
-                                let t8_ = implementsClause.AsHeritageClause()
-                                let t9_ = p.addDeepCloneReparse(implementsTag.ClassName())
-                                let t10_ = t8_.Types().Nodes().push(t9_)
-                                t7_.Types().set_Nodes(t10_)
+                                let t8_ = p.addDeepCloneReparse(implementsTag.ClassName())
+                                let t9_ = t7_.Types().Nodes().push(t8_)
+                                t6_.Types().set_Nodes(t9_)
                                 p.finishMutatedNode(implementsClause)
                                 return
                             }
                         }
                     }
-                    let t11_ = p.addDeepCloneReparse(implementsTag.ClassName())
-                    let t12_ = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice1(t11_)
-                    let typesList = p.newNodeList(implementsTag.ClassName().Loc(), t12_)
+                    let t10_ = p.addDeepCloneReparse(implementsTag.ClassName())
+                    let t11_ = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice1(t10_)
+                    let typesList = p.newNodeList(implementsTag.ClassName().Loc(), t11_)
                     let heritageClause = (ast.NodeFactoryPtr { h: p.h + 1 }).NewHeritageClause(ast.KindImplementsKeyword, typesList)
                     p.finishReparsedNode(heritageClause, implementsTag.ClassName())
                     if class.HeritageClauses().is_nil() {
-                        let t13_ = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice1(heritageClause)
-                        let heritageClauses = p.newNodeList(implementsTag.ClassName().Loc(), t13_)
+                        let t12_ = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice1(heritageClause)
+                        let heritageClauses = p.newNodeList(implementsTag.ClassName().Loc(), t12_)
                         class.set_HeritageClauses(heritageClauses)
                     } else {
-                        let t14_ = class.HeritageClauses().Nodes().push(heritageClause)
-                        class.HeritageClauses().set_Nodes(t14_)
+                        let t13_ = class.HeritageClauses().Nodes().push(heritageClause)
+                        class.HeritageClauses().set_Nodes(t13_)
                     }
                     p.finishMutatedNode(parent)
                 }
@@ -563,13 +553,11 @@ pub fn ParserPtr.reparseJSDocTypeLiteral(p: parser.ParserPtr, t: ast.NodePtr) ->
                     name = name.AsQualifiedName().Right()
                 }
                 if ast.IsIdentifier(name) && (!scanner.IsValidIdentifier(name.AsIdentifier().Text())) {
-                    let t3_ = name.AsIdentifier()
-                    name = p.addTransformedReparse((ast.NodeFactoryPtr { h: p.h + 1 }).NewStringLiteral(t3_.Text(), ast.TokenFlagsNone), name)
+                    name = p.addTransformedReparse((ast.NodeFactoryPtr { h: p.h + 1 }).NewStringLiteral(name.AsIdentifier().Text(), ast.TokenFlagsNone), name)
                 } else {
                     name = p.addDeepCloneReparse(name)
                 }
-                let t4_ = p.makeQuestionIfOptional(jsprop)
-                let property = (ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertySignatureDeclaration(ast.ModifierListPtr {}, name, t4_, ast.NodePtr {}, ast.NodePtr {})
+                let property = (ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertySignatureDeclaration(ast.ModifierListPtr {}, name, p.makeQuestionIfOptional(jsprop), ast.NodePtr {}, ast.NodePtr {})
                 if !jsprop.TypeExpression().is_nil() {
                     property.AsPropertySignatureDeclaration().set_Type(p.reparseJSDocTypeLiteral(jsprop.TypeExpression().Type()))
                 }
@@ -579,8 +567,7 @@ pub fn ParserPtr.reparseJSDocTypeLiteral(p: parser.ParserPtr, t: ast.NodePtr) ->
                 t2_ += 1
             }
         }
-        let t5_ = p.newNodeList(jstypeliteral.Loc(), properties)
-        t = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeLiteralNode(t5_)
+        t = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeLiteralNode(p.newNodeList(jstypeliteral.Loc(), properties))
         if isArrayType {
             p.finishReparsedNode(t, (ast.NodePtr { h: jstypeliteral.h + 0 }).AsNode())
             t = (ast.NodeFactoryPtr { h: p.h + 1 }).NewArrayTypeNode(t)
@@ -670,16 +657,7 @@ pub fn ParserPtr.gatherTypeParameters(p: parser.ParserPtr, j: ast.NodePtr, typed
                     let tp = t3_.at(t4_)
                     let reparse: ast.NodePtr = ast.NodePtr {}
                     if !constraint.is_nil() && firstTypeParameter {
-                        let t5_ = tp.Modifiers()
-                        let t6_ = (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparseModifiers(t5_)
-                        let t7_ = tp.Name()
-                        let t8_ = p.checkNonIdentifierName(t7_)
-                        let t9_ = p.addDeepCloneReparse(t8_)
-                        let t10_ = constraint.Type()
-                        let t11_ = p.addDeepCloneReparse(t10_)
-                        let t12_ = tp.AsTypeParameterDeclaration()
-                        let t13_ = p.addDeepCloneReparse(t12_.DefaultType())
-                        reparse = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeParameterDeclaration(t6_, t9_, t11_, ast.NodePtr {}, t13_)
+                        reparse = (ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeParameterDeclaration((ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparseModifiers(tp.Modifiers()), p.addDeepCloneReparse(p.checkNonIdentifierName(tp.Name())), p.addDeepCloneReparse(constraint.Type()), ast.NodePtr {}, p.addDeepCloneReparse(tp.AsTypeParameterDeclaration().DefaultType()))
                         // expression
                         p.finishReparsedNode(reparse, tp)
                     } else {
@@ -851,8 +829,7 @@ pub fn ParserPtr.reparseJSDocComment(p: parser.ParserPtr, node: ast.NodePtr, tag
     {
         let comment = tag.CommentList()
         if !comment.is_nil() {
-            let t1_ = core.Map_NodePtr_NodePtr(comment.Nodes(), rt.Func { id: 18, env: (ast.NodeFactoryPtr { h: p.h + 1 }).h })
-            let newComment = (ast.NodeFactoryPtr { h: p.h + 1 }).NewNodeList(t1_)
+            let newComment = (ast.NodeFactoryPtr { h: p.h + 1 }).NewNodeList(core.Map_NodePtr_NodePtr(comment.Nodes(), rt.Func { id: 18, env: (ast.NodeFactoryPtr { h: p.h + 1 }).h }))
             newComment.set_Loc(comment.Loc())
             let propJSDoc = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDoc(newComment, ast.NodeListPtr {})
             p.finishReparsedNode(propJSDoc, tag)
@@ -914,16 +891,13 @@ pub fn ParserPtr.wrapInJSDocNamespace(p: parser.ParserPtr, fullName: ast.NodePtr
     let wrapped = p.wrapInJSDocNamespace(fullName.Body(), statement, true)
     // nested
     let t1_ = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice1(wrapped)
-    let t2_ = p.newNodeList(fullName.Loc(), t1_)
-    let block = (ast.NodeFactoryPtr { h: p.h + 1 }).NewModuleBlock(t2_)
+    let block = (ast.NodeFactoryPtr { h: p.h + 1 }).NewModuleBlock(p.newNodeList(fullName.Loc(), t1_))
     p.finishReparsedNode(block, fullName)
     let modifiers: ast.ModifierListPtr = ast.ModifierListPtr {}
     if nested {
         modifiers = p.createExportModifier(fullName)
     }
-    let t3_ = fullName.Name()
-    let t4_ = p.addDeepCloneReparse(t3_)
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewModuleDeclaration(modifiers, ast.KindNamespaceKeyword, t4_, ast.NodePtr {}, block)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewModuleDeclaration(modifiers, ast.KindNamespaceKeyword, p.addDeepCloneReparse(fullName.Name()), ast.NodePtr {}, block)
     p.finishReparsedNode(result, fullName)
     p.set_reparsedClones(p.reparsedClones().push(result))
     return result
@@ -938,23 +912,16 @@ pub fn ParserPtr.reparseJSDocSignature(p: parser.ParserPtr, jsSignature: ast.Nod
     let clonedModifiers = (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparseModifiers(modifiers)
     match fun.Kind() {
         ast.KindFunctionDeclaration => {
-            let t1_ = fun.Name()
-            let t2_ = p.checkNonIdentifierName(t1_)
-            let t3_ = (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparse(t2_)
-            signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewFunctionDeclaration(clonedModifiers, ast.NodePtr {}, t3_, ast.NodeListPtr {}, ast.NodeListPtr {}, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
+            signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewFunctionDeclaration(clonedModifiers, ast.NodePtr {}, (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparse(p.checkNonIdentifierName(fun.Name())), ast.NodeListPtr {}, ast.NodeListPtr {}, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
         }
         ast.KindMethodDeclaration => {
-            let t4_ = fun.Name()
-            let t5_ = p.checkNonIdentifierName(t4_)
-            let t6_ = (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparse(t5_)
-            signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewMethodDeclaration(clonedModifiers, ast.NodePtr {}, t6_, ast.NodePtr {}, ast.NodeListPtr {}, ast.NodeListPtr {}, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
+            signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewMethodDeclaration(clonedModifiers, ast.NodePtr {}, (ast.NodeFactoryPtr { h: p.h + 1 }).DeepCloneReparse(p.checkNonIdentifierName(fun.Name())), ast.NodePtr {}, ast.NodeListPtr {}, ast.NodeListPtr {}, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
         }
         ast.KindConstructor => {
             signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewConstructorDeclaration(clonedModifiers, ast.NodeListPtr {}, ast.NodeListPtr {}, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
         }
         ast.KindJSDocCallbackTag => {
-            let t7_ = (ast.NodeFactoryPtr { h: p.h + 1 }).NewKeywordTypeNode(ast.KindAnyKeyword)
-            signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewFunctionTypeNode(ast.NodeListPtr {}, ast.NodeListPtr {}, t7_)
+            signature = (ast.NodeFactoryPtr { h: p.h + 1 }).NewFunctionTypeNode(ast.NodeListPtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: p.h + 1 }).NewKeywordTypeNode(ast.KindAnyKeyword))
         }
         _ => {
             gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unexpected_kind_.concat(ast.Kind_String(fun.Kind())).v })
@@ -966,10 +933,10 @@ pub fn ParserPtr.reparseJSDocSignature(p: parser.ParserPtr, jsSignature: ast.Nod
     }
     let parameters = (core.Arena_NodePtrPtr { h: p.h + 23 }).NewSlice(0)
     {
-        let t8_ = jsSignature.AsJSDocSignature().Parameters().Nodes()
+        let t1_ = jsSignature.AsJSDocSignature().Parameters().Nodes()
         let pi: i64 = 0
-        while pi < t8_.len() {
-            let param = t8_.at(pi)
+        while pi < t1_.len() {
+            let param = t1_.at(pi)
             let parameter: ast.NodePtr = ast.NodePtr {}
             if param.Kind() == ast.KindJSDocThisTag {
                 let thisTag = param.AsJSDocThisTag()
@@ -1004,41 +971,38 @@ pub fn ParserPtr.reparseJSDocSignature(p: parser.ParserPtr, jsSignature: ast.Nod
                 let name = jsparam.Name()
                 if ast.IsIdentifier(name) && (!scanner.IsValidIdentifier(name.AsIdentifier().Text())) {
                     // drop invalid chars for _, if empty, write _0, etc., so we have a valid param name to emit later
-                    let result = { let t9_ = go.strings.BuilderPtr { h: frame_.at }; t9_.set_(go.strings.Builder {}); t9_ }
+                    let result = { let t2_ = go.strings.BuilderPtr { h: frame_.at }; t2_.set_(go.strings.Builder {}); t2_ }
                     {
-                        let t10_ = name.AsIdentifier().Text()
+                        let t3_ = name.AsIdentifier().Text()
                         let i: i64 = 0
-                        while i < t10_.len() {
-                            let (t12_, t11_) = t10_.rune_at(i)
-                            let ch = t12_
+                        while i < t3_.len() {
+                            let (t5_, t4_) = t3_.rune_at(i)
+                            let ch = t5_
                             if i == 0 {
                                 if !scanner.IsIdentifierStart(ch) {
                                     let _ = result.WriteRune(95)
                                 } else {
                                     let _ = result.WriteRune(ch)
                                 }
-                                i += t11_
+                                i += t4_
                                 continue
                             } else if !scanner.IsIdentifierPart(ch) {
                                 let _ = result.WriteRune(95)
                             } else {
                                 let _ = result.WriteRune(ch)
                             }
-                            i += t11_
+                            i += t4_
                         }
                     }
                     if result.Len() == 0 {
                         let _ = result.WriteRune(95)
-                        let t13_ = go.strconv.Itoa(pi)
-                        let _ = result.WriteString(t13_)
+                        let _ = result.WriteString(go.strconv.Itoa(pi))
                     }
-                    let t14_ = result.String()
-                    name = p.addTransformedReparse((ast.NodeFactoryPtr { h: p.h + 1 }).NewIdentifier(t14_), name)
+                    name = p.addTransformedReparse((ast.NodeFactoryPtr { h: p.h + 1 }).NewIdentifier(result.String()), name)
                 } else {
                     name = p.addDeepCloneReparse(name)
                 }
-                let t15_ = p.makeQuestionIfOptional(jsparam)
-                parameter = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, dotDotDotToken, name, t15_, paramType, ast.NodePtr {})
+                parameter = (ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, dotDotDotToken, name, p.makeQuestionIfOptional(jsparam), paramType, ast.NodePtr {})
             }
             p.finishReparsedNode(parameter, param)
             parameters = parameters.push(parameter)

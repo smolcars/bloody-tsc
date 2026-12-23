@@ -6,16 +6,20 @@ namespace gen
 pub fn bool_bits(b: bool) -> u64 { if b { 1 } else { 0 } }
 
 /// Copies the first values of the package variables to the heap.
-@overflow(wrap)
 pub fn load_data() needs { rt.Go } {
-    let words: [u64] = DATA
+    load_text()
+    load_words()
+    rt.store<u64>(rt.ST_BOXES, BOXES)
+}
+
+@overflow(wrap)
+fn store_words(at: u64, words: [u64]) needs { rt.Go } {
     let n = words.len()
     let i: u64 = 0
     while i < n {
-        rt.store<u64>(DATA_AT + i * 8, words[i])
+        rt.store<u64>(at + i * 8, words[i])
         i += 1
     }
-    rt.store<u64>(rt.ST_BOXES, BOXES)
 }
 
 @cold
@@ -33,10 +37,19 @@ pub fn bad_type(got: u32, want: u32) needs { rt.Go } {
     rt.panic(rt.Str.of("interface conversion: interface is ").concat(type_name(got)).concat(rt.Str.of(", not ")).concat(type_name(want)))
 }
 
-/// panic(v)
+/// The same for a type of interface.
 @cold
-pub fn panic_value(v: rt.Iface) needs { rt.Go } {
-    rt.panic_with(v, panic_text(v))
+pub fn bad_iface(got: u32, want: str) needs { rt.Go } {
+    let text = rt.Str.of("interface conversion: ")
+    if got == 0 { rt.panic(text.concat(rt.Str.of("interface is nil, not ")).concat(rt.Str.of(want))) }
+    rt.panic(text.concat(type_name(got)).concat(rt.Str.of(" is not ")).concat(rt.Str.of(want)).concat(rt.Str.of(": missing method")))
+}
+
+/// The receiver of a method that is called later.
+@inline(always)
+pub fn not_nil(i: rt.Iface) -> rt.Iface needs { rt.Go } {
+    if i.is_nil() { nil_call() }
+    i
 }
 
 /// Sets the package variables that need code, in Go's order.
@@ -50,7 +63,6 @@ pub fn init_packages() needs { rt.Go } {
     go.int.poll.init1_()
     go.io.init1_()
     go.hash.crc32.init1_()
-    go.runtime.pprof.init1_()
     go.strconv.init1_()
     go.encoding.base32.init1_()
     go.encoding.base64.init1_()
@@ -67,6 +79,7 @@ pub fn init_packages() needs { rt.Go } {
     go.unicode.init1_()
     go.unicode.init2_()
     go.unicode.init3_()
+    go.unicode.init4_()
     go.bytes.init1_()
     go.golang_org.x.text.unicode.norm.init1_()
     go.bufio.init1_()
@@ -98,6 +111,7 @@ pub fn init_packages() needs { rt.Go } {
     go.regexp.initfn1_()
     semver.init1_()
     stringutil.init1_()
+    stringutil.init2_()
     tspath.init1_()
     core.init1_()
     diagnostics.init1_()
@@ -106,6 +120,7 @@ pub fn init_packages() needs { rt.Go } {
     ast.init1_()
     pseudochecker.init1_()
     scanner.init1_()
+    scanner.init2_()
     binder.init1_()
     diagnosticwriter.init1_()
     parser.init1_()
@@ -117,6 +132,10 @@ pub fn init_packages() needs { rt.Go } {
     contentmapper.init1_()
     module.init1_()
     tsoptions.init1_()
+    tsoptions.init2_()
+    tsoptions.init3_()
+    tsoptions.init4_()
+    tsoptions.init5_()
     modulespecifiers.init1_()
     checker.init1_()
     compiler.init1_()

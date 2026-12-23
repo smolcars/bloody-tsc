@@ -50,8 +50,7 @@ pub fn EmitFilesHandlerPtr_getEmitOptions_f1(env: u32, fileName: rt.Str, text: r
                 emitSignature = signature
             }
             if !rt.Str.eq(signature, info.signature()) {
-                let t2_ = data.SourceFile().PathKey()
-                (collections.SyncMap_PathKey_StrPtr { h: h.h + 3 }).Store(t2_, signature)
+                (collections.SyncMap_PathKey_StrPtr { h: h.h + 3 }).Store(data.SourceFile().PathKey(), signature)
             }
             // Store d.ts emit hash so later can be compared to check if d.ts has changed.
             // Currently we do this only for composite projects since these are the only projects that can be referenced by other projects
@@ -110,8 +109,7 @@ pub fn EmitFilesHandlerPtr.updateSnapshot(h: execute.incremental.EmitFilesHandle
             while t4_ < t3_.len() {
                 let file = t3_.at(t4_)
                 {
-                    let t5_ = file.PathKey()
-                    let (latestChangedDtsFile, ok) = (collections.SyncMap_PathKey_RootedFilePathPtr { h: h.h + 7 }).Load(t5_)
+                    let (latestChangedDtsFile, ok) = (collections.SyncMap_PathKey_RootedFilePathPtr { h: h.h + 7 }).Load(file.PathKey())
                     if ok {
                         h.program().snapshot().set_latestChangedDtsFile(latestChangedDtsFile)
                         (go.sync.atomic.BoolPtr { h: h.program().snapshot().h + 26 }).Store(true)
@@ -119,24 +117,23 @@ pub fn EmitFilesHandlerPtr.updateSnapshot(h: execute.incremental.EmitFilesHandle
                     }
                 }
                 {
-                    let t6_ = file.PathKey()
-                    let (update, ok) = (collections.SyncMap_PathKey_EmitUpdatePtrPtr { h: h.h + 10 }).Load(t6_)
+                    let (update, ok) = (collections.SyncMap_PathKey_EmitUpdatePtrPtr { h: h.h + 10 }).Load(file.PathKey())
                     if ok {
                         if !update.dtsErrorsFromCache() {
                             if update.pendingKind() == 0 {
-                                let t7_ = file.PathKey()
-                                (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Delete(t7_)
+                                let t5_ = file.PathKey()
+                                (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Delete(t5_)
                             } else {
-                                let t8_ = file.PathKey()
-                                (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Store(t8_, update.pendingKind())
+                                let t6_ = file.PathKey()
+                                (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Store(t6_, update.pendingKind())
                             }
                             (go.sync.atomic.BoolPtr { h: h.program().snapshot().h + 26 }).Store(true)
                         }
                         if !update.result().is_nil() {
                             results = results.push(update.result())
                             if update.result().Diagnostics().len() != 0 {
-                                let t9_ = file.PathKey()
-                                (collections.SyncMap_PathKey_DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtrPtr { h: h.program().snapshot().h + 10 }).Store(t9_, execute.incremental.DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtr.new_(execute.incremental.DiagnosticsOrBuildInfoDiagnosticsWithFileName { diagnostics: update.result().Diagnostics() }))
+                                let t7_ = file.PathKey()
+                                (collections.SyncMap_PathKey_DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtrPtr { h: h.program().snapshot().h + 10 }).Store(t7_, execute.incremental.DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtr.new_(execute.incremental.DiagnosticsOrBuildInfoDiagnosticsWithFileName { diagnostics: update.result().Diagnostics() }))
                             }
                         }
                     }
@@ -298,8 +295,7 @@ pub fn EmitFilesHandlerPtr_emitFilesIncremental_f2(env: u32) needs { rt.Go } {
     }
     h.updateHasEmitDiagnostics(result)
     // Update the pendingEmit for the file
-    let t3_ = execute.incremental.getPendingEmitKind(emitKind, pendingKind)
-    (collections.SyncMap_PathKey_EmitUpdatePtrPtr { h: h.h + 10 }).Store(path, execute.incremental.EmitUpdatePtr.new_(execute.incremental.EmitUpdate { pendingKind: t3_, result: result }))
+    (collections.SyncMap_PathKey_EmitUpdatePtrPtr { h: h.h + 10 }).Store(path, execute.incremental.EmitUpdatePtr.new_(execute.incremental.EmitUpdate { pendingKind: execute.incremental.getPendingEmitKind(emitKind, pendingKind), result: result }))
 }
 
 // Go: line 125
@@ -333,8 +329,7 @@ pub fn EmitFilesHandlerPtr_emitFilesIncremental_f3(env: u32, path: rt.Str, diagn
                 return true
             }
             let (pendingKind, _) = (collections.SyncMap_PathKey_FileEmitKindPtr { h: h.program().snapshot().h + 14 }).Load(path)
-            let t4_ = diagnostics_.getDiagnostics(h.program().program(), affectedFile)
-            (collections.SyncMap_PathKey_EmitUpdatePtrPtr { h: h.h + 10 }).Store(path, execute.incremental.EmitUpdatePtr.new_(execute.incremental.EmitUpdate { pendingKind: pendingKind, result: compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: true, Diagnostics: t4_ }), dtsErrorsFromCache: true }))
+            (collections.SyncMap_PathKey_EmitUpdatePtrPtr { h: h.h + 10 }).Store(path, execute.incremental.EmitUpdatePtr.new_(execute.incremental.EmitUpdate { pendingKind: pendingKind, result: compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: true, Diagnostics: diagnostics_.getDiagnostics(h.program().program(), affectedFile) }), dtsErrorsFromCache: true }))
         }
     }
     return true
@@ -399,10 +394,8 @@ pub fn EmitFilesHandlerPtr.skipDtsOutputOfComposite(h: execute.incremental.EmitF
             differsOnlyInMap.set(core.Tristate_IsTrue(h.program().Options().Build()))
         }
     } else {
-        let t3_ = file.PathKey()
-        (collections.SyncMap_PathKey_RootedFilePathPtr { h: h.h + 7 }).Store(t3_, outputFileName)
+        (collections.SyncMap_PathKey_RootedFilePathPtr { h: h.h + 7 }).Store(file.PathKey(), outputFileName)
     }
-    let t4_ = file.PathKey()
-    (collections.SyncMap_PathKey_EmitSignaturePtrPtr { h: h.h + 5 }).Store(t4_, execute.incremental.EmitSignaturePtr.new_(execute.incremental.EmitSignature { signature: newSignature }))
+    (collections.SyncMap_PathKey_EmitSignaturePtrPtr { h: h.h + 5 }).Store(file.PathKey(), execute.incremental.EmitSignaturePtr.new_(execute.incremental.EmitSignature { signature: newSignature }))
     return false
 }

@@ -531,7 +531,7 @@ pub fn CheckerPtr.getTemplateLiteralType(c: checker.CheckerPtr, texts: rt.Slice<
     // combined length of the segments already moved into newTexts
     let tooLarge = rt.Ptr.at<bool>(frame_.at + 13, false)
     let addSpans = rt.Ptr.at<rt.Func>(frame_.at + 14, rt.Func {})
-    addSpans.set(rt.Func { id: 1, env: { let new_env_ = frame_.at + 15; rt.store<go.strings.BuilderPtr>(rt.addr(new_env_), sb); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, addSpans); rt.store<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(new_env_) + 12, newTypes); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 16, newTexts); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, textLength); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 24, tooLarge); new_env_ } })
+    addSpans.set(rt.Func { id: 1, env: { let new_env_ = frame_.at + 15; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, sb); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, addSpans); rt.store<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(new_env_) + 12, newTypes); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 16, newTexts); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, textLength); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 24, tooLarge); new_env_ } })
     if !gen.call_Slice_Str_Slice_TypePtr__bool(addSpans.get(), texts, types) {
         if tooLarge.get() {
             let _ = c.error(c.currentNode(), diagnostics.Type_instantiation_is_excessively_deep_and_possibly_infinite.get(), rt.Slice<rt.Iface> {})
@@ -542,9 +542,9 @@ pub fn CheckerPtr.getTemplateLiteralType(c: checker.CheckerPtr, texts: rt.Slice<
     if newTypes.get().len() == 0 {
         return c.getStringLiteralType(stringutil.CombineSurrogatePairs(sb.String()))
     }
-    let t11_ = sb.String()
-    let t12_ = stringutil.CombineSurrogatePairs(t11_)
-    newTexts.set(newTexts.get().push(t12_))
+    let t9_ = sb.String()
+    let t10_ = stringutil.CombineSurrogatePairs(t9_)
+    newTexts.set(newTexts.get().push(t10_))
     if core.Every_Str(newTexts.get(), rt.Func { id: 5, env: 0 }) {
         if core.Every_TypePtr(newTypes.get(), rt.Func { id: 2, env: 0 }) {
             return c.stringType()
@@ -582,8 +582,8 @@ pub fn CheckerPtr_getTemplateLiteralType_f2(env: u32, t: checker.TypePtr) -> che
 // Go: line 30319
 @overflow(wrap)
 pub fn CheckerPtr_getTemplateLiteralType_f3(env: u32, texts: rt.Slice<rt.Str>, types: rt.Slice<checker.TypePtr>) -> bool needs { rt.Go } {
-    let sb = rt.load<go.strings.BuilderPtr>(rt.addr(env))
-    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 4)
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let sb = rt.load<go.strings.BuilderPtr>(rt.addr(env) + 4)
     let addSpans = rt.load<rt.Ptr<rt.Func>>(rt.addr(env) + 8)
     let newTypes = rt.load<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(env) + 12)
     let newTexts = rt.load<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(env) + 16)
@@ -595,32 +595,30 @@ pub fn CheckerPtr_getTemplateLiteralType_f3(env: u32, texts: rt.Slice<rt.Str>, t
         while i < t2_.len() {
             let t = t2_.at(i)
             if (t.flags() & 15372) != 0 {
-                let t3_ = c.getTemplateStringForType(t)
-                let _ = sb.WriteString(t3_)
+                let _ = sb.WriteString(c.getTemplateStringForType(t))
                 let _ = sb.WriteString(texts.at(i + 1))
             } else if (t.flags() & checker.TypeFlagsTemplateLiteral) != 0 {
+                let _ = sb.WriteString(t.AsTemplateLiteralType().texts().at(0))
+                let t3_ = t.AsTemplateLiteralType()
                 let t4_ = t.AsTemplateLiteralType()
-                let _ = sb.WriteString(t4_.texts().at(0))
-                let t5_ = t.AsTemplateLiteralType()
-                let t6_ = t.AsTemplateLiteralType()
-                if !gen.call_Slice_Str_Slice_TypePtr__bool(addSpans.get(), t5_.texts(), t6_.types()) {
+                if !gen.call_Slice_Str_Slice_TypePtr__bool(addSpans.get(), t3_.texts(), t4_.types()) {
                     return false
                 }
                 let _ = sb.WriteString(texts.at(i + 1))
             } else if c.isGenericIndexType(t) || c.isPatternLiteralPlaceholderType(t) {
                 newTypes.set(newTypes.get().push(t))
-                let t7_ = sb.String()
-                let t8_ = stringutil.CombineSurrogatePairs(t7_)
-                newTexts.set(newTexts.get().push(t8_))
-                let t9_ = sb.Len()
-                textLength.set(textLength.get() + t9_)
+                let t5_ = sb.String()
+                let t6_ = stringutil.CombineSurrogatePairs(t5_)
+                newTexts.set(newTexts.get().push(t6_))
+                let t7_ = sb.Len()
+                textLength.set(textLength.get() + t7_)
                 sb.Reset()
                 let _ = sb.WriteString(texts.at(i + 1))
             } else {
                 return false
             }
-            let t10_ = sb.Len()
-            if (textLength.get() + t10_) > 50000000 || newTypes.get().len() > 100000 {
+            let t8_ = sb.Len()
+            if (textLength.get() + t8_) > 50000000 || newTypes.get().len() > 100000 {
                 tooLarge.set(true)
                 return false
             }
@@ -1533,10 +1531,7 @@ pub fn CheckerPtr.resolveSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) ->
 pub fn CheckerPtr.cloneSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
     let result = c.newSymbol(symbol.Flags(), symbol.Name())
     // Force reallocation if anything is ever appended to declarations
-    let t1_ = symbol.Declarations()
-    let t2_ = symbol.Declarations()
-    let t3_ = symbol.Declarations()
-    result.SetDeclarations(t1_.sub3(0, t2_.len(), t3_.len()))
+    result.SetDeclarations(symbol.Declarations().sub3(0, symbol.Declarations().len(), symbol.Declarations().len()))
     result.SetParent(symbol.Parent())
     result.SetValueDeclaration(symbol.ValueDeclaration())
     result.SetMembers(symbol.Members().Clone(), ast.SymbolExtraArenaPtr { h: c.h + 67 })
@@ -2573,16 +2568,12 @@ pub fn CheckerPtr.checkExpressionEx(c: checker.CheckerPtr, node: ast.NodePtr, ch
     {
         let tr = c.tracer()
         if !tr.is_nil() {
-            let t1_ = node.Pos()
-            let t2_ = node.End()
-            let t3_ = ast.GetSourceFileOfNode(node)
-            let t4_ = t3_.FileName()
-            rt.defer_call(rt.Func { id: 79, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkExpression, { let t5_ = rt.Map.make<rt.Str, rt.Iface>(4)
-t5_.set(lit.s_kind, rt.Iface { t: 77, d: node.Kind().to_u64() })
-t5_.set(lit.s_pos, rt.Iface { t: 20, d: t1_.to_u64() })
-t5_.set(lit.s_end, rt.Iface { t: 20, d: t2_.to_u64() })
-t5_.set(lit.s_path, rt.Iface { t: 38, k: 1, d: t4_.v })
-t5_ }, false)); new_env_ } })
+            rt.defer_call(rt.Func { id: 80, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkExpression, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(4)
+t1_.set(lit.s_kind, rt.Iface { t: 77, d: node.Kind().to_u64() })
+t1_.set(lit.s_pos, rt.Iface { t: 20, d: node.Pos().to_u64() })
+t1_.set(lit.s_end, rt.Iface { t: 20, d: node.End().to_u64() })
+t1_.set(lit.s_path, rt.Iface { t: 38, k: 1, d: ast.GetSourceFileOfNode(node).FileName().v })
+t1_ }, false)); new_env_ } })
         }
     }
     let saveCurrentNode = c.currentNode()
@@ -2599,8 +2590,8 @@ t5_ }, false)); new_env_ } })
 
 @overflow(wrap)
 pub fn CheckerPtr_checkExpressionEx_go1(env: u32) needs { rt.Go } {
-    let t6_ = rt.load<rt.Func>(rt.addr(env))
-    gen.call(t6_)
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
 }
 
 // Go: checker.go:7957
@@ -3341,7 +3332,7 @@ pub fn CheckerPtr.mapTypeEx(c: checker.CheckerPtr, t: checker.TypePtr, f: rt.Fun
         types = u.origin().Types()
     }
     let set = rt.Ptr.at<checker.TemporaryTypeSetPtr>(frame_.at, checker.TemporaryTypeSetPtr {})
-    rt.defer_call(rt.Func { id: 82, env: { let new_env_ = frame_.at + 1; rt.store<rt.Ptr<checker.TemporaryTypeSetPtr>>(rt.addr(new_env_), set); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); new_env_ } })
+    rt.defer_call(rt.Func { id: 83, env: { let new_env_ = frame_.at + 1; rt.store<rt.Ptr<checker.TemporaryTypeSetPtr>>(rt.addr(new_env_), set); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); new_env_ } })
     let mappedTypes: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
     let changed: bool = false
     {
@@ -3446,7 +3437,7 @@ pub fn CheckerPtr.getUnionTypeWorker(c: checker.CheckerPtr, types: rt.Slice<chec
     let mark_ = rt.defer_mark()
     defer { rt.defer_end(mark_) }
     let set = c.getTemporaryTypeSet()
-    rt.defer_call(rt.Func { id: 83, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
+    rt.defer_call(rt.Func { id: 84, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
     let (typeSet, includes) = c.addTypesToUnion(types, set.values().sub(0, 0))
     set.set_values(typeSet)
     if unionReduction != checker.UnionReductionNone {
@@ -3998,12 +3989,10 @@ pub fn getUnionKey(types: rt.Slice<checker.TypePtr>, origin: checker.TypePtr, al
         b.writeTypes(types)
     } else if (origin.flags() & checker.TypeFlagsUnion) != 0 {
         b.writeByte(124)
-        let t2_ = origin.Types()
-        b.writeTypes(t2_)
+        b.writeTypes(origin.Types())
     } else if (origin.flags() & checker.TypeFlagsIntersection) != 0 {
         b.writeByte(38)
-        let t3_ = origin.Types()
-        b.writeTypes(t3_)
+        b.writeTypes(origin.Types())
     } else if (origin.flags() & checker.TypeFlagsIndex) != 0 {
         // origin type id alone is insufficient, as `keyof x` may resolve to multiple WIP values while `x` is still resolving
         b.writeByte(35)
@@ -5485,30 +5474,34 @@ pub fn CheckerPtr.getSymbolAtLocation(c: checker.CheckerPtr, node: ast.NodePtr, 
             if !ast.IsThisInTypeQuery(node) {
                 return c.getSymbolOfNameOrPropertyAccessExpression(node)
             }
-            let container = c.getThisContainer(node, false, false)
-            // includeArrowFunctions
-            // includeClassComputedPropertyName
-            if ast.IsFunctionLike(container) {
-                let sig = c.getSignatureFromDeclaration(container)
-                if !sig.ThisParameter().is_nil() {
-                    return sig.ThisParameter()
+            {
+                let container = c.getThisContainer(node, false, false)
+                // includeArrowFunctions
+                // includeClassComputedPropertyName
+                if ast.IsFunctionLike(container) {
+                    let sig = c.getSignatureFromDeclaration(container)
+                    if !sig.ThisParameter().is_nil() {
+                        return sig.ThisParameter()
+                    }
                 }
-            }
-            if ast.IsInExpressionContext(node) {
-                return c.checkExpression(node).symbol()
+                if ast.IsInExpressionContext(node) {
+                    return c.checkExpression(node).symbol()
+                }
             }
             return c.getTypeFromThisTypeNode(node).symbol()
         }
         ast.KindThisKeyword => {
-            let container = c.getThisContainer(node, false, false)
-            if ast.IsFunctionLike(container) {
-                let sig = c.getSignatureFromDeclaration(container)
-                if !sig.ThisParameter().is_nil() {
-                    return sig.ThisParameter()
+            {
+                let container = c.getThisContainer(node, false, false)
+                if ast.IsFunctionLike(container) {
+                    let sig = c.getSignatureFromDeclaration(container)
+                    if !sig.ThisParameter().is_nil() {
+                        return sig.ThisParameter()
+                    }
                 }
-            }
-            if ast.IsInExpressionContext(node) {
-                return c.checkExpression(node).symbol()
+                if ast.IsInExpressionContext(node) {
+                    return c.checkExpression(node).symbol()
+                }
             }
             return c.getTypeFromThisTypeNode(node).symbol()
         }
@@ -6052,7 +6045,7 @@ pub fn CheckerPtr.getSignatureFromDeclaration(c: checker.CheckerPtr, declaration
                 flags |= checker.SignatureFlagsHasLiteralTypes
             }
             // Record a new minimum argument count if this is not an optional parameter
-            let isOptionalParameter = checker.isOptionalDeclaration(param) || !param.Initializer().is_nil() || checker.isRestParameter(param) || (!iife.is_nil() && { let t3_ = iife.Arguments(); parameters.len() > t3_.len() } && typeNode.is_nil())
+            let isOptionalParameter = checker.isOptionalDeclaration(param) || !param.Initializer().is_nil() || checker.isRestParameter(param) || (!iife.is_nil() && parameters.len() > iife.Arguments().len() && typeNode.is_nil())
             if !isOptionalParameter {
                 minArgumentCount = parameters.len()
             }
@@ -6354,7 +6347,7 @@ pub fn CheckerPtr.getIntersectionTypeEx(c: checker.CheckerPtr, types: rt.Slice<c
     let mark_ = rt.defer_mark()
     defer { rt.defer_end(mark_) }
     let set = c.getTemporaryTypeSet()
-    rt.defer_call(rt.Func { id: 90, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
+    rt.defer_call(rt.Func { id: 91, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
     let includes = c.addTypesToIntersection(checker.OrderedSet_TypePtrPtr { h: set.h + 0 }, 0, types)
     let typeSet = set.values()
     let objectFlags = checker.ObjectFlagsNone
@@ -6900,7 +6893,7 @@ pub fn CheckerPtr.filterType(c: checker.CheckerPtr, t: checker.TypePtr, f: rt.Fu
         // The filtered lists are only needed while constructing the result, which copies them
         // into a new type if needed, so borrow temporary storage for them.
         let set = c.getTemporaryTypeSet()
-        rt.defer_call(rt.Func { id: 91, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
+        rt.defer_call(rt.Func { id: 92, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
         let filtered = set.values().sub(0, 0).push_all(types.sub(0, firstRemoved))
         {
             let t3_ = types.from(firstRemoved + 1)
@@ -6924,7 +6917,7 @@ pub fn CheckerPtr.filterType(c: checker.CheckerPtr, t: checker.TypePtr, f: rt.Fu
             // Otherwise, construct a new filtered origin type.
             let originTypes = origin.Types()
             let originSet = c.getTemporaryTypeSet()
-            rt.defer_call(rt.Func { id: 92, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, originSet); new_env_ } })
+            rt.defer_call(rt.Func { id: 93, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, originSet); new_env_ } })
             let originFiltered = originSet.values().sub(0, 0)
             {
                 let t7_ = originTypes
@@ -9039,7 +9032,7 @@ pub fn CheckerPtr.getConditionalType(c: checker.CheckerPtr, root: checker.Condit
         // When the check and extends types are simple tuple types of the same arity, we defer resolution of the
         // conditional type when any tuple elements are generic. This is such that non-distributable conditional
         // types can be written `[X] extends [Y] ? ...` and be deferred similarly to `X extends Y ? ...`.
-        let checkTuples = c.isSimpleTupleType(checkTypeNode) && c.isSimpleTupleType(extendsTypeNode) && { let t1_ = checkTypeNode.Elements(); let t2_ = extendsTypeNode.Elements(); t1_.len() == t2_.len() }
+        let checkTuples = c.isSimpleTupleType(checkTypeNode) && c.isSimpleTupleType(extendsTypeNode) && checkTypeNode.Elements().len() == extendsTypeNode.Elements().len()
         let checkTypeDeferred = c.isDeferredType(checkType, checkTuples)
         let combinedMapper: checker.TypeMapperPtr = checker.TypeMapperPtr {}
         if root.inferTypeParameters().len() != 0 {
@@ -9104,8 +9097,8 @@ pub fn CheckerPtr.getConditionalType(c: checker.CheckerPtr, root: checker.Condit
                 let falseType = c.getTypeFromTypeNode(root.node().FalseType())
                 if (falseType.flags() & checker.TypeFlagsConditional) != 0 {
                     let newRoot = falseType.AsConditionalType().root()
-                    let t3_ = (ast.NodePtr { h: root.node().h + 0 }).AsNode()
-                    if newRoot.node().Parent() == t3_ && ((!newRoot.isDistributive()) || newRoot.checkType() == root.checkType()) {
+                    let t1_ = (ast.NodePtr { h: root.node().h + 0 }).AsNode()
+                    if newRoot.node().Parent() == t1_ && ((!newRoot.isDistributive()) || newRoot.checkType() == root.checkType()) {
                         root = newRoot
                         continue
                     }
@@ -11407,7 +11400,7 @@ pub fn CheckerPtr.removeType(c: checker.CheckerPtr, t: checker.TypePtr, targetTy
         if ok {
             // Remove the target type from the slice.
             let set = c.getTemporaryTypeSet()
-            rt.defer_call(rt.Func { id: 94, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
+            rt.defer_call(rt.Func { id: 95, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryTypeSetPtr>(rt.addr(new_env_) + 4, set); new_env_ } })
             set.set_values(set.values().sub(0, 0).push_all(types.sub(0, i)))
             set.set_values(set.values().push_all(types.from(i + 1)))
             let filtered = set.values()
@@ -12262,8 +12255,7 @@ pub fn CheckerPtr.getPropertiesOfContext(c: checker.CheckerPtr, context: checker
                         let t4_: i64 = 0
                         while t4_ < t3_.len() {
                             let r#prop = t3_.at(t4_)
-                            let t5_ = r#prop.Name()
-                            names.Set(t5_, r#prop)
+                            names.Set(r#prop.Name(), r#prop)
                             t4_ += 1
                         }
                     }
@@ -14277,23 +14269,20 @@ pub fn CheckerPtr.getArgumentArityError(c: checker.CheckerPtr, node: ast.NodePtr
         }
         let parameter: ast.NodePtr = ast.NodePtr {}
         if !closestSignature.is_nil() && !closestSignature.declaration().is_nil() {
-            let t3_ = closestSignature.declaration().Parameters()
-            let t4_ = closestSignature.ThisParameter()
-            let t5_ = core.IfElse_int(!t4_.is_nil(), 1, 0)
-            parameter = core.ElementOrNil_NodePtr(t3_, args.len() + t5_)
+            parameter = core.ElementOrNil_NodePtr(closestSignature.declaration().Parameters(), args.len() + core.IfElse_int(!closestSignature.ThisParameter().is_nil(), 1, 0))
         }
         if !parameter.is_nil() {
             let related: ast.DiagnosticPtr = ast.DiagnosticPtr {}
             if ast.IsBindingPattern(parameter.Name()) {
                 related = checker.NewDiagnosticForNode(parameter, diagnostics.An_argument_matching_this_binding_pattern_was_not_provided.get(), rt.Slice<rt.Iface> {})
             } else if checker.isRestParameter(parameter) {
-                let t6_ = parameter.Name()
-                let t7_ = t6_.Text()
-                related = checker.NewDiagnosticForNode(parameter, diagnostics.Arguments_for_the_rest_parameter_0_were_not_provided.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 7, k: 1, d: t7_.v }]))
+                let t3_ = parameter.Name()
+                let t4_ = t3_.Text()
+                related = checker.NewDiagnosticForNode(parameter, diagnostics.Arguments_for_the_rest_parameter_0_were_not_provided.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 7, k: 1, d: t4_.v }]))
             } else {
-                let t8_ = parameter.Name()
-                let t9_ = t8_.Text()
-                related = checker.NewDiagnosticForNode(parameter, diagnostics.An_argument_for_0_was_not_provided.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 7, k: 1, d: t9_.v }]))
+                let t5_ = parameter.Name()
+                let t6_ = t5_.Text()
+                related = checker.NewDiagnosticForNode(parameter, diagnostics.An_argument_for_0_was_not_provided.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 7, k: 1, d: t6_.v }]))
             }
             let _ = diagnostic.AddRelatedInfo(related)
         }
@@ -16140,8 +16129,7 @@ pub fn CheckerPtr_couldAccessOptionalProperty_f1(env: u32, p: ast.SymbolPtr) -> 
 @overflow(wrap)
 pub fn CheckerPtr.getLiteralTypeFromProperty(c: checker.CheckerPtr, r#prop: ast.SymbolPtr, include: u32, includeNonPublic: bool) -> checker.TypePtr needs { rt.Go } {
     if includeNonPublic || (checker.getDeclarationModifierFlagsFromSymbol(r#prop) & ast.ModifierFlagsNonPublicAccessibilityModifier) == 0 {
-        let t1_ = c.getLateBoundSymbol(r#prop)
-        let t = (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: c.h + 105 }).Get(t1_).getNameType()
+        let t = (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: c.h + 105 }).Get(c.getLateBoundSymbol(r#prop)).getNameType()
         if t.is_nil() {
             if rt.Str.eq(r#prop.Name(), lit.s_default) {
                 t = c.getStringLiteralType(lit.s_default)
@@ -16297,10 +16285,8 @@ pub fn CheckerPtr.getPropertiesOfUnionOrIntersectionType(c: checker.CheckerPtr, 
                     let t7_: i64 = 0
                     while t7_ < t6_.len() {
                         let r#prop = t6_.at(t7_)
-                        let t8_ = r#prop.Name()
-                        if !checked.Has(t8_) {
-                            let t9_ = r#prop.Name()
-                            checked.Add(t9_)
+                        if !checked.Has(r#prop.Name()) {
+                            checked.Add(r#prop.Name())
                             let combinedProp = c.getPropertyOfUnionOrIntersectionType(t, r#prop.Name(), (t.flags() & checker.TypeFlagsIntersection) != 0)
                             // skipObjectFunctionPropertyAugment
                             if !combinedProp.is_nil() {
@@ -17156,10 +17142,7 @@ pub fn CheckerPtr.hasBindableName(c: checker.CheckerPtr, node: ast.NodePtr) -> b
 // Go: checker.go:20705
 @overflow(wrap)
 pub fn CheckerPtr.getAccessorThisParameter(c: checker.CheckerPtr, accessor: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let t1_ = accessor.Parameters()
-    let t2_ = ast.IsGetAccessorDeclaration(accessor)
-    let t3_ = core.IfElse_int(t2_, 1, 2)
-    if t1_.len() == t3_ {
+    if accessor.Parameters().len() == core.IfElse_int(ast.IsGetAccessorDeclaration(accessor), 1, 2) {
         return ast.GetThisParameter(accessor)
     }
     return ast.NodePtr {}
@@ -17966,8 +17949,7 @@ pub fn CheckerPtr.isPropertyInitializedInStaticBlocks(c: checker.CheckerPtr, pro
             let staticBlock = t1_.at(t2_)
             // static block must be within the provided range as they are evaluated in document order (unlike constructors)
             if staticBlock.Pos() >= startPos && staticBlock.Pos() <= endPos {
-                let t3_ = (ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordExpression(ast.KindThisKeyword)
-                let reference = (ast.NodeFactoryPtr { h: c.h + 77 }).NewPropertyAccessExpression(t3_, ast.NodePtr {}, propName, ast.NodeFlagsNone)
+                let reference = (ast.NodeFactoryPtr { h: c.h + 77 }).NewPropertyAccessExpression((ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordExpression(ast.KindThisKeyword), ast.NodePtr {}, propName, ast.NodeFlagsNone)
                 reference.Expression().set_Parent(reference)
                 reference.set_Parent(staticBlock)
                 reference.FlowNodeData().set_FlowNode(staticBlock.AsClassStaticBlockDeclaration().ReturnFlowNode())
@@ -18032,8 +18014,9 @@ pub fn KeyBuilderPtr.writeString(b: checker.KeyBuilderPtr, s: rt.Str) needs { rt
             return
         }
     }
-    let t1_ = rt.copy_str(rt.Slice<u8> { off: rt.addr(b.h) + 24, len: 192, cap: 192 }.from(b.inlineLength()), s)
-    b.set_inlineLength(b.inlineLength() + t1_)
+    let t1_ = rt.Slice<u8> { off: rt.addr(b.h) + 24, len: 192, cap: 192 }.from(b.inlineLength())
+    let t2_ = rt.copy_str(t1_, s)
+    b.set_inlineLength(b.inlineLength() + t2_)
 }
 
 // Go: checker.go:26442
@@ -19342,7 +19325,7 @@ pub fn CheckerPtr.getIterationTypesOfIterableWorker(c: checker.CheckerPtr, t: ch
                 let iterationTypes = { let t3_ = checker.IterationTypesPtr { h: frame_.at }; t3_.set_(c.getIterationTypesOfIterableWorker(constituent, use, ast.NodePtr {})); t3_ }
                 if !iterationTypes.hasTypes() {
                     if !errorNode.is_nil() {
-                        c.addDeferredDiagnostic(rt.Func { id: 114, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, errorNode); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, t); rt.store<u32>(rt.addr(new_env_) + 12, use); new_env_ } })
+                        c.addDeferredDiagnostic(rt.Func { id: 115, env: { let new_env_ = rt.alloc(16); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, errorNode); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, t); rt.store<u32>(rt.addr(new_env_) + 12, use); new_env_ } })
                     }
                     return checker.IterationTypes {}
                 }
@@ -19407,7 +19390,7 @@ pub fn CheckerPtr.getIterationTypesOfIterableWorker(c: checker.CheckerPtr, t: ch
     if !errorNode.is_nil() {
         // We defer the diagnostic because TypeToString may attempt to resolve symbols that are already being
         // resolved, possibly causing circularities.
-        c.addDeferredDiagnostic(rt.Func { id: 115, env: { let new_env_ = rt.alloc(20); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, errorNode); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, t); rt.store<u32>(rt.addr(new_env_) + 12, use); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 16, diags); new_env_ } })
+        c.addDeferredDiagnostic(rt.Func { id: 116, env: { let new_env_ = rt.alloc(20); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, errorNode); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, t); rt.store<u32>(rt.addr(new_env_) + 12, use); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 16, diags); new_env_ } })
     }
     return checker.IterationTypes {}
 }
@@ -21639,8 +21622,9 @@ pub fn CheckerPtr.getSingleBaseForNonAugmentingSubtype(c: checker.CheckerPtr, t:
         instantiatedBase = bases.at(0)
     } else {
         let t1_ = c.getTypeArguments(t)
-        let t2_ = checker.newTypeMapper(typeParameters, t1_.sub(0, typeParameters.len()))
-        instantiatedBase = c.instantiateType(bases.at(0), t2_)
+        let t2_ = t1_.sub(0, typeParameters.len())
+        let t3_ = checker.newTypeMapper(typeParameters, t2_)
+        instantiatedBase = c.instantiateType(bases.at(0), t3_)
     }
     if c.getTypeArguments(t).len() > typeParameters.len() {
         instantiatedBase = c.getTypeWithThisArgument(instantiatedBase, core.LastOrNil_TypePtr(c.getTypeArguments(t)), false)
@@ -22212,15 +22196,14 @@ pub fn CheckerPtr.getSpreadType(c: checker.CheckerPtr, left: checker.TypePtr, ri
             let lastLeft = types.at(types.len() - 1)
             if c.isNonGenericObjectType(lastLeft) && c.isNonGenericObjectType(right.get()) {
                 let newTypes = go.slices.Clone_Slice_TypePtr_TypePtr(types)
-                let t1_ = c.getSpreadType(lastLeft, right.get(), symbol, objectFlags, readonly)
-                newTypes.set(newTypes.len() - 1, t1_)
+                newTypes.set(newTypes.len() - 1, c.getSpreadType(lastLeft, right.get(), symbol, objectFlags, readonly))
                 return c.getIntersectionType(newTypes)
             }
         }
         return c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at + 10, [left.get(), right.get()]))
     }
     let members = ast.NewSymbolTable()
-    let skippedPrivateMembers = { let t2_ = collections.Set_StrPtr { h: frame_.at + 11 }; t2_.set_(collections.Set_Str {}); t2_ }
+    let skippedPrivateMembers = { let t1_ = collections.Set_StrPtr { h: frame_.at + 11 }; t1_.set_(collections.Set_Str {}); t1_ }
     let indexInfos: rt.Slice<checker.IndexInfoPtr> = rt.Slice<checker.IndexInfoPtr> {}
     if left.get() == c.emptyObjectType() {
         indexInfos = c.getIndexInfosOfType(right.get())
@@ -22228,27 +22211,25 @@ pub fn CheckerPtr.getSpreadType(c: checker.CheckerPtr, left: checker.TypePtr, ri
         indexInfos = c.getUnionIndexInfos(rt.slice_at<checker.TypePtr>(frame_.at + 12, [left.get(), right.get()]))
     }
     {
-        let t3_ = c.getPropertiesOfType(right.get())
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let rightProp = t3_.at(t4_)
+        let t2_ = c.getPropertiesOfType(right.get())
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let rightProp = t2_.at(t3_)
             if (checker.getDeclarationModifierFlagsFromSymbol(rightProp) & 6) != 0 {
-                let t5_ = rightProp.Name()
-                skippedPrivateMembers.Add(t5_)
+                skippedPrivateMembers.Add(rightProp.Name())
             } else if c.isSpreadableProperty(rightProp) {
                 members.Set(rightProp.Name(), c.getSpreadSymbol(rightProp, readonly))
             }
-            t4_ += 1
+            t3_ += 1
         }
     }
     {
-        let t6_ = c.getPropertiesOfType(left.get())
-        let t7_: i64 = 0
-        while t7_ < t6_.len() {
-            let leftProp = t6_.at(t7_)
-            let t8_ = leftProp.Name()
-            if skippedPrivateMembers.Has(t8_) || (!c.isSpreadableProperty(leftProp)) {
-                t7_ += 1
+        let t4_ = c.getPropertiesOfType(left.get())
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let leftProp = t4_.at(t5_)
+            if skippedPrivateMembers.Has(leftProp.Name()) || (!c.isSpreadableProperty(leftProp)) {
+                t5_ += 1
                 continue
             }
             if !members.Get(leftProp.Name()).is_nil() {
@@ -22280,7 +22261,7 @@ pub fn CheckerPtr.getSpreadType(c: checker.CheckerPtr, left: checker.TypePtr, ri
             } else {
                 members.Set(leftProp.Name(), c.getSpreadSymbol(leftProp, readonly))
             }
-            t7_ += 1
+            t5_ += 1
         }
     }
     let spreadIndexInfos = core.SameMap_IndexInfoPtr(indexInfos, rt.Func { id: 2, env: { let new_env_ = frame_.at + 14; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<bool>(rt.addr(new_env_) + 4, readonly); new_env_ } })
@@ -23367,8 +23348,7 @@ pub fn CheckerPtr.newFunctionType(c: checker.CheckerPtr, typeParameters: rt.Slic
 // Creates a synthetic `Signature` corresponding to a call signature.
 @overflow(wrap)
 pub fn CheckerPtr.newCallSignature(c: checker.CheckerPtr, typeParameters: rt.Slice<checker.TypePtr>, thisParameter: ast.SymbolPtr, parameters: rt.Slice<ast.SymbolPtr>, returnType: checker.TypePtr) -> checker.SignaturePtr needs { rt.Go } {
-    let t1_ = (ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordTypeNode(ast.KindAnyKeyword)
-    let decl = (ast.NodeFactoryPtr { h: c.h + 77 }).NewFunctionTypeNode(ast.NodeListPtr {}, ast.NodeListPtr {}, t1_)
+    let decl = (ast.NodeFactoryPtr { h: c.h + 77 }).NewFunctionTypeNode(ast.NodeListPtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordTypeNode(ast.KindAnyKeyword))
     return c.newSignature(checker.SignatureFlagsNone, decl, typeParameters, thisParameter, parameters, returnType, checker.TypePredicatePtr {}, parameters.len())
 }
 
@@ -24824,16 +24804,12 @@ pub fn CheckerPtr.checkVariableDeclaration(c: checker.CheckerPtr, node: ast.Node
     {
         let tr = c.tracer()
         if !tr.is_nil() {
-            let t1_ = node.Pos()
-            let t2_ = node.End()
-            let t3_ = ast.GetSourceFileOfNode(node)
-            let t4_ = t3_.FileName()
-            rt.defer_call(rt.Func { id: 120, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkVariableDeclaration, { let t5_ = rt.Map.make<rt.Str, rt.Iface>(4)
-t5_.set(lit.s_kind, rt.Iface { t: 77, d: node.Kind().to_u64() })
-t5_.set(lit.s_pos, rt.Iface { t: 20, d: t1_.to_u64() })
-t5_.set(lit.s_end, rt.Iface { t: 20, d: t2_.to_u64() })
-t5_.set(lit.s_path, rt.Iface { t: 38, k: 1, d: t4_.v })
-t5_ }, false)); new_env_ } })
+            rt.defer_call(rt.Func { id: 121, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkVariableDeclaration, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(4)
+t1_.set(lit.s_kind, rt.Iface { t: 77, d: node.Kind().to_u64() })
+t1_.set(lit.s_pos, rt.Iface { t: 20, d: node.Pos().to_u64() })
+t1_.set(lit.s_end, rt.Iface { t: 20, d: node.End().to_u64() })
+t1_.set(lit.s_path, rt.Iface { t: 38, k: 1, d: ast.GetSourceFileOfNode(node).FileName().v })
+t1_ }, false)); new_env_ } })
         }
     }
     let _ = c.checkGrammarVariableDeclaration(node.AsVariableDeclaration())
@@ -24842,8 +24818,8 @@ t5_ }, false)); new_env_ } })
 
 @overflow(wrap)
 pub fn CheckerPtr_checkVariableDeclaration_go1(env: u32) needs { rt.Go } {
-    let t6_ = rt.load<rt.Func>(rt.addr(env))
-    gen.call(t6_)
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
 }
 
 // Go: checker.go:4344
@@ -27281,7 +27257,7 @@ pub fn CheckerPtr.checkCollisionWithGlobalPromiseInGeneratedCode(c: checker.Chec
 @overflow(wrap)
 pub fn CheckerPtr.recordPotentialCollisionWithWeakMapSetInGeneratedCode(c: checker.CheckerPtr, node: ast.NodePtr, name: ast.NodePtr) needs { rt.Go } {
     if c.languageVersion() <= core.ScriptTargetES2021 && (c.needCollisionCheckForIdentifier(node, name, lit.s_WeakMap) || c.needCollisionCheckForIdentifier(node, name, lit.s_WeakSet)) {
-        c.addDeferredDiagnostic(rt.Func { id: 122, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); new_env_ } })
+        c.addDeferredDiagnostic(rt.Func { id: 123, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); new_env_ } })
     }
 }
 
@@ -27297,7 +27273,7 @@ pub fn CheckerPtr_recordPotentialCollisionWithWeakMapSetInGeneratedCode_f1(env: 
 @overflow(wrap)
 pub fn CheckerPtr.recordPotentialCollisionWithReflectInGeneratedCode(c: checker.CheckerPtr, node: ast.NodePtr, name: ast.NodePtr) needs { rt.Go } {
     if !name.is_nil() && c.languageVersion() <= core.ScriptTargetES2021 && c.needCollisionCheckForIdentifier(node, name, lit.s_Reflect) {
-        c.addDeferredDiagnostic(rt.Func { id: 123, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); new_env_ } })
+        c.addDeferredDiagnostic(rt.Func { id: 124, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); new_env_ } })
     }
 }
 
@@ -27648,17 +27624,19 @@ pub fn CheckerPtr.getDeclarationSpaces(c: checker.CheckerPtr, node: ast.NodePtr)
             return 7i32
         }
         ast.KindExportAssignment | ast.KindBinaryExpression => {
-            let expression: ast.NodePtr = ast.NodePtr {}
-            if ast.IsExportAssignment(node) {
-                expression = node.Expression()
-            } else {
-                expression = node.AsBinaryExpression().Right()
+            {
+                let expression: ast.NodePtr = ast.NodePtr {}
+                if ast.IsExportAssignment(node) {
+                    expression = node.Expression()
+                } else {
+                    expression = node.AsBinaryExpression().Right()
+                }
+                // Export assigned entity name expressions act as aliases and should fall through, otherwise they export values.
+                if (!ast.IsEntityNameExpression(expression)) || (c.getSymbolOfDeclaration(node).Flags() & ast.SymbolFlagsAlias) == 0 {
+                    return checker.DeclarationSpacesExportValue
+                }
+                // The below options all declare an Alias, which is allowed to merge with other values within the importing module.
             }
-            // Export assigned entity name expressions act as aliases and should fall through, otherwise they export values.
-            if (!ast.IsEntityNameExpression(expression)) || (c.getSymbolOfDeclaration(node).Flags() & ast.SymbolFlagsAlias) == 0 {
-                return checker.DeclarationSpacesExportValue
-            }
-            // The below options all declare an Alias, which is allowed to merge with other values within the importing module.
             let result = checker.DeclarationSpacesNone
             let target = c.resolveAlias(c.getSymbolOfDeclaration(node))
             {
@@ -28035,8 +28013,7 @@ pub fn CheckerPtr_checkObjectTypeForDuplicateDeclarations_f1(env: u32, symbol: a
 pub fn CheckerPtr.checkClassOrInterfaceForDuplicateIndexSignatures(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
     // Only check the type once
     {
-        let t1_ = c.getSymbolOfDeclaration(node)
-        let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 118 }).Get(t1_)
+        let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 118 }).Get(c.getSymbolOfDeclaration(node))
         if !links.indexSignaturesChecked() {
             links.set_indexSignaturesChecked(true)
             c.checkTypeForDuplicateIndexSignatures(node)
@@ -29050,12 +29027,9 @@ pub fn CheckerPtr.isPropertyWithoutInitializer(c: checker.CheckerPtr, node: ast.
 pub fn CheckerPtr.isPropertyInitializedInConstructor(c: checker.CheckerPtr, propName: ast.NodePtr, propType: checker.TypePtr, constructor: ast.NodePtr) -> bool needs { rt.Go } {
     let reference: ast.NodePtr = ast.NodePtr {}
     if ast.IsComputedPropertyName(propName) {
-        let t1_ = (ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordExpression(ast.KindThisKeyword)
-        let t2_ = propName.Expression()
-        reference = (ast.NodeFactoryPtr { h: c.h + 77 }).NewElementAccessExpression(t1_, ast.NodePtr {}, t2_, ast.NodeFlagsNone)
+        reference = (ast.NodeFactoryPtr { h: c.h + 77 }).NewElementAccessExpression((ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordExpression(ast.KindThisKeyword), ast.NodePtr {}, propName.Expression(), ast.NodeFlagsNone)
     } else {
-        let t3_ = (ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordExpression(ast.KindThisKeyword)
-        reference = (ast.NodeFactoryPtr { h: c.h + 77 }).NewPropertyAccessExpression(t3_, ast.NodePtr {}, propName, ast.NodeFlagsNone)
+        reference = (ast.NodeFactoryPtr { h: c.h + 77 }).NewPropertyAccessExpression((ast.NodeFactoryPtr { h: c.h + 77 }).NewKeywordExpression(ast.KindThisKeyword), ast.NodePtr {}, propName, ast.NodeFlagsNone)
     }
     reference.Expression().set_Parent(reference)
     reference.set_Parent(constructor)
@@ -30087,12 +30061,9 @@ pub fn CheckerPtr.getESSymbolLikeTypeForNode(c: checker.CheckerPtr, node: ast.No
                 let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
                 let _ = b.WriteString(lit.s_xfe)
                 let _ = b.WriteByte(64)
-                let t2_ = symbol.Name()
-                let _ = b.WriteString(t2_)
+                let _ = b.WriteString(symbol.Name())
                 let _ = b.WriteByte(64)
-                let t3_ = ast.GetSymbolId(symbol)
-                let t4_ = go.strconv.FormatUint(t3_, 10)
-                let _ = b.WriteString(t4_)
+                let _ = b.WriteString(go.strconv.FormatUint(ast.GetSymbolId(symbol), 10))
                 uniqueType = c.newUniqueESSymbolType(symbol, b.String())
                 c.uniqueESSymbolTypes().set(symbol, uniqueType)
             }
@@ -32010,7 +31981,7 @@ pub fn CheckerPtr.checkPropertyAccessExpressionOrQualifiedName(c: checker.Checke
                 return c.anyType()
             }
             if !rt.Str.eq(right.Text(), rt.Str { v: 0 }) && (!c.checkAndReportErrorForExtendingInterface(node)) {
-                c.addDeferredDiagnostic(rt.Func { id: 125, env: { let new_env_ = rt.alloc(17); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, right); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, leftType); rt.store<checker.TypePtr>(rt.addr(new_env_) + 12, apparentType); rt.store<bool>(rt.addr(new_env_) + 16, isUncheckedJS); new_env_ } })
+                c.addDeferredDiagnostic(rt.Func { id: 126, env: { let new_env_ = rt.alloc(17); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, right); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, leftType); rt.store<checker.TypePtr>(rt.addr(new_env_) + 12, apparentType); rt.store<bool>(rt.addr(new_env_) + 16, isUncheckedJS); new_env_ } })
             }
             return c.errorType()
         }
@@ -33119,7 +33090,7 @@ pub fn CheckerPtr.checkAndAggregateReturnExpressionTypes(c: checker.CheckerPtr, 
     let aggregatedTypes = rt.Ptr.at<rt.Slice<checker.TypePtr>>(frame_.at, rt.Slice<checker.TypePtr> {})
     let hasReturnWithNoExpression = rt.Ptr.at<bool>(frame_.at + 2, c.functionHasImplicitReturn(r#fn))
     let hasReturnOfTypeNever = rt.Ptr.at<bool>(frame_.at + 3, false)
-    let _ = ast.ForEachReturnStatement(r#fn.Body(), rt.Func { id: 135, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), hasReturnWithNoExpression); rt.store<u32>(rt.addr(new_env_) + 4, functionFlags); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, r#fn); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 12, c); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 16, hasReturnOfTypeNever); rt.store<u32>(rt.addr(new_env_) + 20, checkMode); rt.store<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(new_env_) + 24, aggregatedTypes); new_env_ } })
+    let _ = ast.ForEachReturnStatement(r#fn.Body(), rt.Func { id: 135, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), hasReturnWithNoExpression); rt.store<u32>(rt.addr(new_env_) + 4, functionFlags); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 12, r#fn); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 16, hasReturnOfTypeNever); rt.store<u32>(rt.addr(new_env_) + 20, checkMode); rt.store<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(new_env_) + 24, aggregatedTypes); new_env_ } })
     if aggregatedTypes.get().len() == 0 && (!hasReturnWithNoExpression.get()) && (hasReturnOfTypeNever.get() || checker.mayReturnNever(r#fn)) {
         return (rt.Slice<checker.TypePtr> {}, true)
     }
@@ -33134,8 +33105,8 @@ pub fn CheckerPtr.checkAndAggregateReturnExpressionTypes(c: checker.CheckerPtr, 
 pub fn CheckerPtr_checkAndAggregateReturnExpressionTypes_f1(env: u32, returnStatement: ast.NodePtr) -> bool needs { rt.Go } {
     let hasReturnWithNoExpression = rt.load<rt.Ptr<bool>>(rt.addr(env))
     let functionFlags = rt.load<u32>(rt.addr(env) + 4)
-    let r#fn = rt.load<ast.NodePtr>(rt.addr(env) + 8)
-    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 12)
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 8)
+    let r#fn = rt.load<ast.NodePtr>(rt.addr(env) + 12)
     let hasReturnOfTypeNever = rt.load<rt.Ptr<bool>>(rt.addr(env) + 16)
     let checkMode = rt.load<u32>(rt.addr(env) + 20)
     let aggregatedTypes = rt.load<rt.Ptr<rt.Slice<checker.TypePtr>>>(rt.addr(env) + 24)
@@ -33802,7 +33773,7 @@ pub fn CheckerPtr.isPotentiallyUncalledDecorator(c: checker.CheckerPtr, decorato
 pub fn CheckerPtr_isPotentiallyUncalledDecorator_f1(env: u32, sig: checker.SignaturePtr) -> bool needs { rt.Go } {
     let c = rt.load<checker.CheckerPtr>(rt.addr(env))
     let decorator = rt.load<ast.NodePtr>(rt.addr(env) + 4)
-    return sig.minArgumentCount() == 0 && (!checker.signatureHasRestParameter(sig)) && { let t1_ = c.getDecoratorArgumentCount(decorator, sig); sig.parameters().len() < t1_ }
+    return sig.minArgumentCount() == 0 && (!checker.signatureHasRestParameter(sig)) && sig.parameters().len() < c.getDecoratorArgumentCount(decorator, sig)
 }
 
 // Go: checker.go:9041
@@ -35734,7 +35705,7 @@ pub fn CheckerPtr.somePropertyReducesToNever(c: checker.CheckerPtr, t: checker.T
     defer { rt.defer_end(mark_) }
     // Collect declaration counts for each property across all constituent types of the intersection.
     let counts = c.getTemporaryPropertyCounts()
-    rt.defer_call(rt.Func { id: 130, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryPropertyCountsPtr>(rt.addr(new_env_) + 4, counts); new_env_ } })
+    rt.defer_call(rt.Func { id: 131, env: { let new_env_ = rt.alloc(8); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TemporaryPropertyCountsPtr>(rt.addr(new_env_) + 4, counts); new_env_ } })
     // Property names are unique within each constituent, so the first
     // constituent's names can be added without looking them up.
     let types = t.Types()
@@ -36445,7 +36416,7 @@ pub fn CheckerPtr.contextuallyCheckFunctionExpressionOrObjectLiteralMethod(c: ch
                     // Force resolution of all parameter types such that the absence of a contextual type is consistently reflected.
                     c.assignNonContextualParameterTypes(signature)
                 }
-            } else if (!contextualSignature.is_nil() && node.TypeParameters().is_nil() && { let t1_ = node.Parameters(); contextualSignature.parameters().len() > t1_.len() }) {
+            } else if !contextualSignature.is_nil() && node.TypeParameters().is_nil() && contextualSignature.parameters().len() > node.Parameters().len() {
                 let inferenceContext = c.getInferenceContext(node)
                 if (checkMode & checker.CheckModeInferential) != 0 {
                     c.inferFromAnnotatedParametersAndReturn(signature, contextualSignature, inferenceContext)
@@ -36467,13 +36438,11 @@ pub fn CheckerPtr.contextuallyCheckFunctionExpressionOrObjectLiteralMethod(c: ch
 // Go: checker.go:10509
 @overflow(wrap)
 pub fn CheckerPtr.inferFromAnnotatedParametersAndReturn(c: checker.CheckerPtr, sig: checker.SignaturePtr, context: checker.SignaturePtr, inferenceContext: checker.InferenceContextPtr) needs { rt.Go } {
-    let t1_ = checker.signatureHasRestParameter(sig)
-    let t2_ = core.IfElse_int(t1_, 1, 0)
-    let length = sig.parameters().len() - t2_
+    let length = sig.parameters().len() - core.IfElse_int(checker.signatureHasRestParameter(sig), 1, 0)
     {
-        let t3_ = length
+        let t1_ = length
         let i: i64 = 0
-        while i < t3_ {
+        while i < t1_ {
             let declaration = sig.parameters().at(i).ValueDeclaration()
             let typeNode = declaration.Type()
             if !typeNode.is_nil() {
@@ -36520,13 +36489,11 @@ pub fn CheckerPtr.assignContextualParameterTypes(c: checker.CheckerPtr, sig: che
             c.assignParameterType(sig.ThisParameter(), c.getTypeOfSymbol(context.ThisParameter()))
         }
     }
-    let t1_ = checker.signatureHasRestParameter(sig)
-    let t2_ = core.IfElse_int(t1_, 1, 0)
-    let length = sig.parameters().len() - t2_
+    let length = sig.parameters().len() - core.IfElse_int(checker.signatureHasRestParameter(sig), 1, 0)
     {
-        let t3_ = length
+        let t1_ = length
         let i: i64 = 0
-        while i < t3_ {
+        while i < t1_ {
             let parameter = sig.parameters().at(i)
             let declaration = parameter.ValueDeclaration()
             if declaration.Type().is_nil() {
@@ -36614,8 +36581,7 @@ pub fn CheckerPtr.assignBindingElementTypes(c: checker.CheckerPtr, pattern: ast.
                 let t = c.getBindingElementTypeFromParentType(element, parentType, false)
                 // noTupleBoundsCheck
                 if ast.IsIdentifier(name) {
-                    let t3_ = c.getSymbolOfDeclaration(element)
-                    (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: c.h + 105 }).Get(t3_).set_resolvedType(t)
+                    (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: c.h + 105 }).Get(c.getSymbolOfDeclaration(element)).set_resolvedType(t)
                 } else {
                     c.assignBindingElementTypes(name, t)
                 }
@@ -37534,25 +37500,22 @@ pub fn CheckerPtr.getMemberLayoutKey(c: checker.CheckerPtr, t: checker.TypePtr, 
     b.reserve(20i64 + (5i64 * baseTypes.len()))
     b.writeType(t)
     // Late binding may add new declared members, so include the declared member count in the key
-    let t2_ = t.AsInterfaceType()
-    let t3_ = t2_.declaredMembers().Len()
-    b.writeInt(t3_)
+    b.writeInt(t.AsInterfaceType().declaredMembers().Len())
     b.writeInt(baseTypes.len())
     {
-        let t4_ = baseTypes
-        let t5_: i64 = 0
-        while t5_ < t4_.len() {
-            let baseType = t4_.at(t5_)
+        let t2_ = baseTypes
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let baseType = t2_.at(t3_)
             if (baseType.objectFlags() & checker.ObjectFlagsReference) != 0 {
                 let _ = c.resolveStructuredTypeMembers(baseType)
                 b.writeByte(43)
-                let t6_ = baseType.AsTypeReference()
-                b.writeUint32(t6_.lazy().layout().id())
+                b.writeUint32(baseType.AsTypeReference().lazy().layout().id())
             } else {
                 b.writeByte(45)
                 b.writeType(baseType)
             }
-            t5_ += 1
+            t3_ += 1
         }
     }
     return checker.KeyBuilderPtr.hash(b)
@@ -37674,7 +37637,7 @@ pub fn CheckerPtr.discriminateContextualTypeByObjectMembers(c: checker.CheckerPt
     let discriminated = c.getMatchingUnionConstituentForObjectLiteral(contextualType, node)
     if discriminated.is_nil() {
         let discriminantProperties = core.Filter_NodePtr(node.Properties(), rt.Func { id: 156, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ } })
-        let discriminantMembers = core.Filter_SymbolPtr(c.getLayoutPropertiesOfType(contextualType), rt.Func { id: 27, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, node); new_env_ } })
+        let discriminantMembers = core.Filter_SymbolPtr(c.getLayoutPropertiesOfType(contextualType), rt.Func { id: 27, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), node); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 8, contextualType); new_env_ } })
         let discriminator = checker.ObjectLiteralDiscriminatorPtr.new_(checker.ObjectLiteralDiscriminator { c: c, props: discriminantProperties, members: discriminantMembers })
         discriminated = c.discriminateTypeByDiscriminableItems(contextualType, rt.Iface { t: 191, d: discriminator.h.to_u64() })
     }
@@ -37703,9 +37666,9 @@ pub fn CheckerPtr_discriminateContextualTypeByObjectMembers_f1(env: u32, p: ast.
 // Go: line 31954
 @overflow(wrap)
 pub fn CheckerPtr_discriminateContextualTypeByObjectMembers_f2(env: u32, s: ast.SymbolPtr) -> bool needs { rt.Go } {
-    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
-    let contextualType = rt.load<checker.TypePtr>(rt.addr(env) + 4)
-    let node = rt.load<ast.NodePtr>(rt.addr(env) + 8)
+    let node = rt.load<ast.NodePtr>(rt.addr(env))
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 4)
+    let contextualType = rt.load<checker.TypePtr>(rt.addr(env) + 8)
     return (s.Flags() & ast.SymbolFlagsOptional) != 0 && node.Symbol().Members().Get(s.Name()).is_nil() && c.isDiscriminantProperty(contextualType, s.Name())
 }
 
@@ -37737,7 +37700,7 @@ pub fn CheckerPtr.getMatchingUnionConstituentForObjectLiteral(c: checker.Checker
     defer { rt.unframe(frame_) }
     let keyPropertyName = c.getKeyPropertyName(unionType)
     if !rt.Str.eq(keyPropertyName, rt.Str { v: 0 }) {
-        let propNode = core.Find_NodePtr(node.Properties(), rt.Func { id: 158, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, keyPropertyName); new_env_ } })
+        let propNode = core.Find_NodePtr(node.Properties(), rt.Func { id: 158, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), keyPropertyName); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 8, c); new_env_ } })
         if !propNode.is_nil() {
             let propType = c.getContextFreeTypeOfExpression(propNode.Initializer())
             return c.getConstituentTypeForKeyType(unionType, propType)
@@ -37749,8 +37712,8 @@ pub fn CheckerPtr.getMatchingUnionConstituentForObjectLiteral(c: checker.Checker
 // Go: line 31967
 @overflow(wrap)
 pub fn CheckerPtr_getMatchingUnionConstituentForObjectLiteral_f1(env: u32, p: ast.NodePtr) -> bool needs { rt.Go } {
-    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
-    let keyPropertyName = rt.load<rt.Str>(rt.addr(env) + 8)
+    let keyPropertyName = rt.load<rt.Str>(rt.addr(env))
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 8)
     return !p.Symbol().is_nil() && ast.IsPropertyAssignment(p) && rt.Str.eq(p.Symbol().Name(), keyPropertyName) && c.isPossiblyDiscriminantValue(p.Initializer())
 }
 
@@ -40129,8 +40092,7 @@ pub fn CheckerPtr.addDeclarationToLateBoundSymbol(c: checker.CheckerPtr, symbol:
     let frame_ = rt.frame(2)
     defer { rt.unframe(frame_) }
     debug.Assert((symbol.CheckFlags() & ast.CheckFlagsLate) != 0, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Expected_a_late_bound_symbol_.v }]))
-    let t1_ = member.Symbol()
-    (core.LinkStore_SymbolPtr_LateBoundLinksPtr { h: c.h + 114 }).Get(t1_).set_lateSymbol(symbol)
+    (core.LinkStore_SymbolPtr_LateBoundLinksPtr { h: c.h + 114 }).Get(member.Symbol()).set_lateSymbol(symbol)
     if symbol.Declarations().len() == 0 || (member.Symbol().Flags() & ast.SymbolFlagsReplaceableByMethod) == 0 {
         symbol.SetFlags(symbol.Flags() | symbolFlags)
         symbol.SetDeclarations(symbol.Declarations().push(member))
@@ -40140,12 +40102,12 @@ pub fn CheckerPtr.addDeclarationToLateBoundSymbol(c: checker.CheckerPtr, symbol:
         let oldFlags = symbol.Flags()
         symbol.SetFlags(ast.SymbolFlagsTransient)
         {
-            let t2_ = symbol.Declarations()
-            let t3_: i64 = 0
-            while t3_ < t2_.len() {
-                let d = t2_.at(t3_)
+            let t1_ = symbol.Declarations()
+            let t2_: i64 = 0
+            while t2_ < t1_.len() {
+                let d = t1_.at(t2_)
                 symbol.SetFlags(symbol.Flags() | d.Symbol().Flags())
-                t3_ += 1
+                t2_ += 1
             }
         }
         if (oldFlags & ast.SymbolFlagsAccessor) != 0 {
@@ -40953,7 +40915,7 @@ pub fn CheckerPtr.produceDeferredDiagnostics(c: checker.CheckerPtr) needs { rt.G
 // Go: checker.go:16037
 @overflow(wrap)
 pub fn CheckerPtr.GetAmbientModules(c: checker.CheckerPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
-    (go.sync.OncePtr { h: c.h + 288 }).Do(rt.Func { id: 221, env: c.h })
+    (go.sync.OncePtr { h: c.h + 288 }).Do(rt.Func { id: 222, env: c.h })
     return c.ambientModules()
 }
 
@@ -41175,25 +41137,24 @@ pub fn CheckerPtr.checkUnusedRenamedBindingElements(c: checker.CheckerPtr) needs
         let t2_: i64 = 0
         while t2_ < t1_.len() {
             let node = t1_.at(t2_)
-            let t3_ = c.getSymbolOfDeclaration(node)
-            if (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 104 }).Get(t3_).referenceKinds() == 0 {
+            if (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 104 }).Get(c.getSymbolOfDeclaration(node)).referenceKinds() == 0 {
                 let wrappingDeclaration = ast.WalkUpBindingElementsAndPatterns(node)
                 debug.Assert(ast.IsPartOfParameterDeclaration(wrappingDeclaration), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Only_parameter_declaration_should_be_che.v }]))
+                let t3_ = node.Name()
                 let t4_ = node.Name()
-                let t5_ = node.Name()
-                let t6_ = scanner.DeclarationNameToString(t5_)
-                let t7_ = node.PropertyName()
-                let t8_ = scanner.DeclarationNameToString(t7_)
-                let diagnostic = checker.NewDiagnosticForNode(t4_, diagnostics.X_0_is_an_unused_renaming_of_1_Did_you_intend_to_use_it_as_a_type_annotation.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: t6_.v }, rt.Iface { t: 7, k: 1, d: t8_.v }]))
+                let t5_ = scanner.DeclarationNameToString(t4_)
+                let t6_ = node.PropertyName()
+                let t7_ = scanner.DeclarationNameToString(t6_)
+                let diagnostic = checker.NewDiagnosticForNode(t3_, diagnostics.X_0_is_an_unused_renaming_of_1_Did_you_intend_to_use_it_as_a_type_annotation.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: t5_.v }, rt.Iface { t: 7, k: 1, d: t7_.v }]))
                 if wrappingDeclaration.Type().is_nil() {
                     // entire parameter does not have type annotation, suggest adding an annotation
-                    let t9_ = ast.GetSourceFileOfNode(wrappingDeclaration)
+                    let t8_ = ast.GetSourceFileOfNode(wrappingDeclaration)
+                    let t9_ = wrappingDeclaration.End()
                     let t10_ = wrappingDeclaration.End()
-                    let t11_ = wrappingDeclaration.End()
-                    let t12_ = core.NewTextRange(t10_, t11_)
-                    let t13_ = node.PropertyName()
-                    let t14_ = scanner.DeclarationNameToString(t13_)
-                    let _ = diagnostic.AddRelatedInfo(ast.NewDiagnostic(t9_, t12_, diagnostics.We_can_only_write_a_type_for_0_by_adding_a_type_for_the_entire_parameter_here.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: t14_.v }])))
+                    let t11_ = core.NewTextRange(t9_, t10_)
+                    let t12_ = node.PropertyName()
+                    let t13_ = scanner.DeclarationNameToString(t12_)
+                    let _ = diagnostic.AddRelatedInfo(ast.NewDiagnostic(t8_, t11_, diagnostics.We_can_only_write_a_type_for_0_by_adding_a_type_for_the_entire_parameter_here.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: t13_.v }])))
                 }
                 let _ = c.addDiagnostic(diagnostic)
             }
@@ -41338,26 +41299,26 @@ pub fn CheckerPtr.checkUnusedLocalsAndParameters(c: checker.CheckerPtr, node: as
         gen.call_Func_4(t1_, rt.Func { id: 27, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<collections.Set_NodePtrPtr>(rt.addr(new_env_) + 4, variableParents); rt.store<rt.Ptr<rt.Map<ast.NodePtr, rt.Slice<ast.NodePtr>>>>(rt.addr(new_env_) + 8, importClauses); new_env_ } })
     }
     {
-        let t7_ = variableParents.Keys()
-        let t8_ = t7_.first()
-        while t8_ >= 0 {
-            let declaration = t7_.key_at(t8_)
+        let t6_ = variableParents.Keys()
+        let t7_ = t6_.first()
+        while t7_ >= 0 {
+            let declaration = t6_.key_at(t7_)
             if ast.IsVariableDeclarationList(declaration) {
                 c.reportUnusedVariables(declaration)
             } else {
                 c.reportUnusedParameters(declaration)
             }
-            t8_ = t7_.next(t8_)
+            t7_ = t6_.next(t7_)
         }
     }
     {
-        let t9_ = importClauses.get()
-        let t10_ = t9_.first()
-        while t10_ >= 0 {
-            let declaration = t9_.key_at(t10_)
-            let unuseds = t9_.value_at(t10_)
+        let t8_ = importClauses.get()
+        let t9_ = t8_.first()
+        while t9_ >= 0 {
+            let declaration = t8_.key_at(t9_)
+            let unuseds = t8_.value_at(t9_)
             c.reportUnusedImports(declaration, unuseds)
-            t10_ = t9_.next(t10_)
+            t9_ = t8_.next(t9_)
         }
     }
 }
@@ -41379,16 +41340,15 @@ pub fn CheckerPtr_checkUnusedLocalsAndParameters_f1(env: u32, p0_: rt.Str, p1_: 
         while t4_ < t3_.len() {
             let declaration = t3_.at(t4_)
             if ast.IsVariableDeclaration(declaration) || ast.IsParameterDeclaration(declaration) || ast.IsBindingElement(declaration) {
-                let t5_ = ast.GetRootDeclaration(declaration)
-                variableParents.Add(t5_.Parent())
+                variableParents.Add(ast.GetRootDeclaration(declaration).Parent())
             } else if ast.IsImportClause(declaration) || ast.IsImportSpecifier(declaration) || ast.IsNamespaceImport(declaration) {
                 if !checker.isIdentifierThatStartsWithUnderscore(declaration.Name()) {
                     if importClauses.get().is_nil() {
                         importClauses.set(rt.Map.make<ast.NodePtr, rt.Slice<ast.NodePtr>>(0))
                     }
                     let importClause = checker.importClauseFromImported(declaration)
-                    let t6_ = importClauses.get().get(importClause).push(declaration)
-                    importClauses.get().set(importClause, t6_)
+                    let t5_ = importClauses.get().get(importClause).push(declaration)
+                    importClauses.get().set(importClause, t5_)
                 }
             } else {
                 if (!ast.IsTypeParameterDeclaration(declaration)) && (!ast.IsAmbientModule(declaration)) {
@@ -41418,9 +41378,7 @@ pub fn CheckerPtr.checkUnusedInferTypeParameter(c: checker.CheckerPtr, node: ast
 // Go: checker.go:7536
 @overflow(wrap)
 pub fn CheckerPtr.isUnreferencedTypeParameter(c: checker.CheckerPtr, typeParameter: ast.NodePtr) -> bool needs { rt.Go } {
-    let t1_ = typeParameter.Symbol()
-    let t2_ = c.getMergedSymbol(t1_)
-    return ((core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 104 }).Get(t2_).referenceKinds() & ast.SymbolFlagsTypeParameter) == 0 && (!checker.isIdentifierThatStartsWithUnderscore(typeParameter.Name()))
+    return ((core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 104 }).Get(c.getMergedSymbol(typeParameter.Symbol())).referenceKinds() & ast.SymbolFlagsTypeParameter) == 0 && (!checker.isIdentifierThatStartsWithUnderscore(typeParameter.Name()))
 }
 
 // Go: checker.go:7317
@@ -41576,8 +41534,7 @@ pub fn CheckerPtr.isUnreferencedVariableDeclaration(c: checker.CheckerPtr, node:
     if ast.IsBindingPattern(name) {
         return core.Every_NodePtr(node.Name().Elements(), rt.Func { id: 251, env: c.h })
     }
-    let t1_ = c.getSymbolOfDeclaration(node)
-    if ((core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 104 }).Get(t1_).referenceKinds() & ast.SymbolFlagsVariable) != 0 {
+    if ((core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 104 }).Get(c.getSymbolOfDeclaration(node)).referenceKinds() & ast.SymbolFlagsVariable) != 0 {
         return false
     }
     if ast.IsBindingElement(node) && ast.IsObjectBindingPattern(node.Parent()) {
@@ -41617,16 +41574,12 @@ pub fn CheckerPtr.checkDeferredNode(c: checker.CheckerPtr, node: ast.NodePtr) ne
     {
         let tr = c.tracer()
         if !tr.is_nil() {
-            let t1_ = node.Pos()
-            let t2_ = node.End()
-            let t3_ = ast.GetSourceFileOfNode(node)
-            let t4_ = t3_.FileName()
-            rt.defer_call(rt.Func { id: 411, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkDeferredNode, { let t5_ = rt.Map.make<rt.Str, rt.Iface>(4)
-t5_.set(lit.s_kind, rt.Iface { t: 77, d: node.Kind().to_u64() })
-t5_.set(lit.s_pos, rt.Iface { t: 20, d: t1_.to_u64() })
-t5_.set(lit.s_end, rt.Iface { t: 20, d: t2_.to_u64() })
-t5_.set(lit.s_path, rt.Iface { t: 38, k: 1, d: t4_.v })
-t5_ }, false)); new_env_ } })
+            rt.defer_call(rt.Func { id: 411, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkDeferredNode, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(4)
+t1_.set(lit.s_kind, rt.Iface { t: 77, d: node.Kind().to_u64() })
+t1_.set(lit.s_pos, rt.Iface { t: 20, d: node.Pos().to_u64() })
+t1_.set(lit.s_end, rt.Iface { t: 20, d: node.End().to_u64() })
+t1_.set(lit.s_path, rt.Iface { t: 38, k: 1, d: ast.GetSourceFileOfNode(node).FileName().v })
+t1_ }, false)); new_env_ } })
         }
     }
     let saveCurrentNode = c.currentNode()
@@ -41677,8 +41630,8 @@ t5_ }, false)); new_env_ } })
 
 @overflow(wrap)
 pub fn CheckerPtr_checkDeferredNode_go1(env: u32) needs { rt.Go } {
-    let t6_ = rt.load<rt.Func>(rt.addr(env))
-    gen.call(t6_)
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
 }
 
 // Go: checker.go:10476

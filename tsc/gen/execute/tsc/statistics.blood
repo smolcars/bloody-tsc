@@ -4,13 +4,7 @@ namespace execute.tsc
 // Go: statistics.go:72
 @overflow(wrap)
 pub fn statisticsFromProgram(input: execute.tsc.EmitInput, memStats: go.runtime.MemStatsPtr) -> execute.tsc.StatisticsPtr needs { rt.Go } {
-    let t1_ = compiler.ProgramPtr.SourceFiles(input.Program)
-    let t2_ = compiler.ProgramPtr.LineCount(input.Program)
-    let t3_ = compiler.ProgramPtr.IdentifierCount(input.Program)
-    let t4_ = compiler.ProgramPtr.SymbolCount(input.Program)
-    let t5_ = compiler.ProgramPtr.TypeCount(input.Program)
-    let t6_ = compiler.ProgramPtr.InstantiationCount(input.Program)
-    return execute.tsc.StatisticsPtr.new_(execute.tsc.Statistics { files: t1_.len(), lines: t2_, identifiers: t3_, symbols: t4_, types: t5_, instantiations: t6_, memoryUsed: memStats.Alloc(), memoryAllocs: memStats.Mallocs(), compileTimes: input.CompileTimes })
+    return execute.tsc.StatisticsPtr.new_(execute.tsc.Statistics { files: compiler.ProgramPtr.SourceFiles(input.Program).len(), lines: compiler.ProgramPtr.LineCount(input.Program), identifiers: compiler.ProgramPtr.IdentifierCount(input.Program), symbols: compiler.ProgramPtr.SymbolCount(input.Program), types: compiler.ProgramPtr.TypeCount(input.Program), instantiations: compiler.ProgramPtr.InstantiationCount(input.Program), memoryUsed: memStats.Alloc(), memoryAllocs: memStats.Mallocs(), compileTimes: input.CompileTimes })
 }
 
 // Go: statistics.go:86
@@ -22,7 +16,7 @@ pub fn StatisticsPtr.Report(s: execute.tsc.StatisticsPtr, w: rt.Iface, testing: 
     defer { rt.defer_end(mark_) }
     if !testing.is_nil() {
         gen.m_OnStatisticsStart(testing, w)
-        rt.defer_call(rt.Func { id: 28, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), testing); rt.store<rt.Iface>(rt.addr(new_env_) + 16, w); new_env_ } })
+        rt.defer_call(rt.Func { id: 28, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(testing)); rt.store<rt.Iface>(rt.addr(new_env_) + 16, w); new_env_ } })
     }
     let table = { let t3_ = execute.tsc.TablePtr { h: frame_.at }; t3_.set_(execute.tsc.Table {}); t3_ }
     let prefix: rt.Str = rt.Str {}
@@ -38,10 +32,8 @@ pub fn StatisticsPtr.Report(s: execute.tsc.StatisticsPtr, w: rt.Iface, testing: 
     execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Symbols), rt.Iface { t: 20, d: s.symbols().to_u64() })
     execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Types), rt.Iface { t: 20, d: s.types().to_u64() })
     execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Instantiations), rt.Iface { t: 20, d: s.instantiations().to_u64() })
-    let t4_ = go.fmt.Sprintf(lit.s__vK, rt.slice_of<rt.Iface>([rt.Iface { t: 29, d: s.memoryUsed() / 1024 }]))
-    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_used), rt.Iface { t: 7, k: 1, d: t4_.v })
-    let t5_ = go.strconv.FormatUint(s.memoryAllocs(), 10)
-    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_allocs), rt.Iface { t: 7, k: 1, d: t5_.v })
+    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_used), rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s__vK, rt.slice_of<rt.Iface>([rt.Iface { t: 29, d: s.memoryUsed() / 1024 }])).v })
+    execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Memory_allocs), rt.Iface { t: 7, k: 1, d: go.strconv.FormatUint(s.memoryAllocs(), 10).v })
     if s.compileTimes().ConfigTime() != 0 {
         execute.tsc.TablePtr.add(table, prefix.concat(lit.s_Config_time), rt.Iface { t: 69, d: s.compileTimes().ConfigTime().to_u64() })
     }

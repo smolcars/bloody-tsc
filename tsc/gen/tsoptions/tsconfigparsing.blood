@@ -532,12 +532,11 @@ pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, b
                 i += 1
                 continue
             }
-            let t2_ = gen.call_RootedFilePath__PathKey(keyMapper, validatedFileNames.at(i))
-            literalFileMap.Set(t2_, validatedFileNames.at(i))
+            literalFileMap.Set(gen.call_RootedFilePath__PathKey(keyMapper, validatedFileNames.at(i)), validatedFileNames.at(i))
             i += 1
         }
     }
-    let hasFile = rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(new_env_), literalFileMap); rt.store<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(new_env_) + 4, wildcardFileMap); new_env_ } }
+    let hasFile = rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(new_env_), wildcardFileMap); rt.store<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(new_env_) + 4, literalFileMap); new_env_ } }
     let jsonOnlyIncludeMatchers: vfs.vfsmatch.SpecMatcherPtr = vfs.vfsmatch.SpecMatcherPtr {}
     if validatedIncludeSpecs.len() > 0 {
         let readDirectory = rt.Func { id: 1 }
@@ -546,12 +545,12 @@ pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, b
         }
         let files = gen.call_FS_RootedDirectoryPath_Slice_Str_Slice_PathPattern_Slice_P_d702d5cf(readDirectory, host, basePath, core.Flatten_Str(supportedExtensionsWithJsonIfResolveJsonModule), validatedExcludeSpecs, validatedIncludeSpecs, 9223372036854775807)
         {
-            let t3_ = files
-            let t4_: i64 = 0
-            while t4_ < t3_.len() {
-                let file = t3_.at(t4_)
+            let t2_ = files
+            let t3_: i64 = 0
+            while t3_ < t2_.len() {
+                let file = t2_.at(t3_)
                 if mapperMatcher.IsUnclaimed(file) {
-                    t4_ += 1
+                    t3_ += 1
                     continue
                 }
                 if tspath.RootedFilePath_ExtensionIs(file, lit.s__json) {
@@ -569,7 +568,7 @@ pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, b
                             wildCardJsonFileMap.Set(key, file)
                         }
                     }
-                    t4_ += 1
+                    t3_ += 1
                     continue
                 }
                 // If we have already included a literal or wildcard path with a
@@ -581,7 +580,7 @@ pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, b
                 let key = gen.call_RootedFilePath__PathKey(keyMapper, file)
                 let siblings = tsoptions.ExtensionSiblingsPtr.new_(tsoptions.newExtensionSiblings(file, key, keyMapper))
                 if tsoptions.hasFileWithHigherPriorityExtension(siblings, supportedExtensions, hasFile) {
-                    t4_ += 1
+                    t3_ += 1
                     continue
                 }
                 // We may have included a wildcard path with a lower priority
@@ -592,28 +591,28 @@ pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, b
                 if (!literalFileMap.Has(key)) && (!wildcardFileMap.Has(key)) {
                     wildcardFileMap.Set(key, file)
                 }
-                t4_ += 1
+                t3_ += 1
             }
         }
     }
     let files = rt.Ptr.new<rt.Slice<rt.Str>>(rt.Slice.make<rt.Str>(0, (literalFileMap.Size() + wildcardFileMap.Size()) + wildCardJsonFileMap.Size()))
     {
-        let t5_ = literalFileMap.Values()
-        let t6_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_22(t5_, rt.Func { id: 5, env: files.h })
+        let t4_ = literalFileMap.Values()
+        let t5_ = rt.Ptr.new<i64>(0)
+        gen.call_Func_22(t4_, rt.Func { id: 5, env: files.h })
     }
     {
-        let t7_ = wildcardFileMap.Values()
-        let t8_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_22(t7_, rt.Func { id: 6, env: files.h })
+        let t6_ = wildcardFileMap.Values()
+        let t7_ = rt.Ptr.new<i64>(0)
+        gen.call_Func_22(t6_, rt.Func { id: 6, env: files.h })
     }
     {
-        let t9_ = wildCardJsonFileMap.Values()
-        let t10_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_22(t9_, rt.Func { id: 7, env: files.h })
+        let t8_ = wildCardJsonFileMap.Values()
+        let t9_ = rt.Ptr.new<i64>(0)
+        gen.call_Func_22(t8_, rt.Func { id: 7, env: files.h })
     }
-    let t11_ = literalFileMap.Size()
-    return (files.get(), t11_)
+    let t10_ = literalFileMap.Size()
+    return (files.get(), t10_)
 }
 
 // Go: line 2004
@@ -626,8 +625,8 @@ pub fn getFileNamesFromConfigSpecs_f1(env: u32, fileName: rt.Str) -> rt.Str need
 // Go: line 2036
 @overflow(wrap)
 pub fn getFileNamesFromConfigSpecs_f2(env: u32, key: rt.Str) -> bool needs { rt.Go } {
-    let literalFileMap = rt.load<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(env))
-    let wildcardFileMap = rt.load<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(env) + 4)
+    let wildcardFileMap = rt.load<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(env))
+    let literalFileMap = rt.load<collections.OrderedMap_PathKey_RootedFilePathPtr>(rt.addr(env) + 4)
     return literalFileMap.Has(key) || wildcardFileMap.Has(key)
 }
 
@@ -1442,12 +1441,13 @@ pub fn parseConfig(json_: collections.OrderedMap_Str_IfacePtr, sourceFile: tsopt
     if go.slices.Contains_Slice_PathKey_PathKey(resolutionStack.get(), resolvedPath) {
         let result: tsoptions.ParsedTsconfigPtr = tsoptions.ParsedTsconfigPtr {}
         let t1_ = go.slices.Index_Slice_PathKey_PathKey(resolutionStack.get(), resolvedPath)
-        let t2_ = core.Map_PathKey_Str(resolutionStack.get().from(t1_), rt.Func { id: 1 })
-        let t3_ = tspath.PathKey_AsString(resolvedPath)
-        let t4_ = t2_.push(t3_)
-        let t5_ = go.strings.Join(t4_, lit.s_x202d3e20)
-        let t6_ = ast.NewCompilerDiagnostic(diagnostics.Circularity_detected_while_resolving_configuration_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: t5_.v }]))
-        errors.set(errors.get().push(t6_))
+        let t2_ = resolutionStack.get().from(t1_)
+        let t3_ = core.Map_PathKey_Str(t2_, rt.Func { id: 1 })
+        let t4_ = tspath.PathKey_AsString(resolvedPath)
+        let t5_ = t3_.push(t4_)
+        let t6_ = go.strings.Join(t5_, lit.s_x202d3e20)
+        let t7_ = ast.NewCompilerDiagnostic(diagnostics.Circularity_detected_while_resolving_configuration_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: t6_.v }]))
+        errors.set(errors.get().push(t7_))
         if !json_.is_nil() {
             result = tsoptions.ParsedTsconfigPtr.new_(tsoptions.ParsedTsconfig { raw: rt.Iface { t: 37, d: json_.h.to_u64() } })
         } else {
@@ -1460,17 +1460,17 @@ pub fn parseConfig(json_: collections.OrderedMap_Str_IfacePtr, sourceFile: tsopt
     let ownConfig = rt.Ptr.at<tsoptions.ParsedTsconfigPtr>(frame_.at + 6, tsoptions.ParsedTsconfigPtr {})
     let err: rt.Slice<ast.DiagnosticPtr> = rt.Slice<ast.DiagnosticPtr> {}
     if !json_.is_nil() {
-        let (t7_, t8_) = tsoptions.parseOwnConfigOfJson(json_, fs, basePath, configFileName)
-        ownConfig.set(t7_)
-        err = t8_
+        let (t8_, t9_) = tsoptions.parseOwnConfigOfJson(json_, fs, basePath, configFileName)
+        ownConfig.set(t8_)
+        err = t9_
     } else {
-        let (t9_, t10_) = tsoptions.parseOwnConfigOfJsonSourceFile(tsoptions.tsconfigToSourceFile(sourceFile), fs, basePath, configFileName)
-        ownConfig.set(t9_)
-        err = t10_
+        let (t10_, t11_) = tsoptions.parseOwnConfigOfJsonSourceFile(tsoptions.tsconfigToSourceFile(sourceFile), fs, basePath, configFileName)
+        ownConfig.set(t10_)
+        err = t11_
     }
     errors.set(errors.get().push_all(err))
-    let t11_ = tsoptions.tsconfigToSourceFile(sourceFile)
-    ownConfig.get().set_contentMapperSourceFile(t11_)
+    let t12_ = tsoptions.tsconfigToSourceFile(sourceFile)
+    ownConfig.get().set_contentMapperSourceFile(t12_)
     if !ownConfig.get().options().is_nil() && !ownConfig.get().options().CompilerOptions().Paths().is_nil() {
         // If we end up needing to resolve relative paths from 'paths' relative to
         // the config file location, we'll need to know where that config file was.
@@ -1482,14 +1482,14 @@ pub fn parseConfig(json_: collections.OrderedMap_Str_IfacePtr, sourceFile: tsopt
     if ownConfig.get().extendedConfigPaths().len() != 0 {
         // copy the resolution stack so it is never reused between branches in potential diamond-problem scenarios.
         resolutionStack.set(resolutionStack.get().push(resolvedPath))
-        let result: tsoptions.ExtendsResultPtr = { let t18_ = tsoptions.ExtendsResultPtr { h: frame_.at + 16 }; t18_.set_(tsoptions.ExtendsResult { options: tsoptions.ParsedCompilerOptionsPtr.new_(tsoptions.ParsedCompilerOptions { CompilerOptions: core.CompilerOptionsPtr.new_(core.CompilerOptions {}), unresolvedPaths: rt.Map.make<rt.Str, rt.Iface>(0) }) }); t18_ }
+        let result: tsoptions.ExtendsResultPtr = { let t19_ = tsoptions.ExtendsResultPtr { h: frame_.at + 16 }; t19_.set_(tsoptions.ExtendsResult { options: tsoptions.ParsedCompilerOptionsPtr.new_(tsoptions.ParsedCompilerOptions { CompilerOptions: core.CompilerOptionsPtr.new_(core.CompilerOptions {}), unresolvedPaths: rt.Map.make<rt.Str, rt.Iface>(0) }) }); t19_ }
         {
-            let t19_ = ownConfig.get().extendedConfigPaths()
-            let t20_: i64 = 0
-            while t20_ < t19_.len() {
-                let extendedConfigPath = t19_.at(t20_)
+            let t20_ = ownConfig.get().extendedConfigPaths()
+            let t21_: i64 = 0
+            while t21_ < t20_.len() {
+                let extendedConfigPath = t20_.at(t21_)
                 gen.call_ExtendsResultPtr_RootedFilePath(applyExtendedConfig, result, extendedConfigPath)
-                t20_ += 1
+                t21_ += 1
             }
         }
         if !result.include().is_nil() {
@@ -1511,19 +1511,19 @@ pub fn parseConfig(json_: collections.OrderedMap_Str_IfacePtr, sourceFile: tsopt
         }
         if !sourceFile.is_nil() {
             {
-                let t21_ = (collections.Set_RootedFilePathPtr { h: result.h + 11 }).Keys()
-                let t22_ = t21_.first()
-                while t22_ >= 0 {
-                    let extendedSourceFile = t21_.key_at(t22_)
+                let t22_ = (collections.Set_RootedFilePathPtr { h: result.h + 11 }).Keys()
+                let t23_ = t22_.first()
+                while t23_ >= 0 {
+                    let extendedSourceFile = t22_.key_at(t23_)
                     if !rt.Str.eq(tspath.CaseSensitivity_PathKey(caseSensitivity, tspath.RootedFilePath_AsPath(extendedSourceFile)), resolvedPath) {
                         sourceFile.set_ExtendedSourceFiles(core.InsertSorted_RootedFilePath(sourceFile.ExtendedSourceFiles(), extendedSourceFile, rt.Func { id: 1 }))
                     }
-                    t22_ = t21_.next(t22_)
+                    t23_ = t22_.next(t23_)
                 }
             }
         }
-        let t23_ = tsoptions.mergeParsedCompilerOptions(result.options(), ownConfig.get().options(), ownConfig.get().raw())
-        ownConfig.get().set_options(t23_)
+        let t24_ = tsoptions.mergeParsedCompilerOptions(result.options(), ownConfig.get().options(), ownConfig.get().raw())
+        ownConfig.get().set_options(t24_)
     }
     return (ownConfig.get(), errors.get())
 }
@@ -1565,7 +1565,7 @@ pub fn parseConfig_f4(env: u32, propertyName: rt.Str) needs { rt.Go } {
     let rebaseExtendedSpecs = rt.load<rt.Func>(rt.addr(env) + 24)
     let result = rt.load<tsoptions.ExtendsResultPtr>(rt.addr(env) + 32)
     {
-        let (rawMap, ok) = { let t12_ = ownConfig.get().raw(); if t12_.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: t12_.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
+        let (rawMap, ok) = { let t13_ = ownConfig.get().raw(); if t13_.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: t13_.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
         if ok && rawMap.Has(propertyName) {
             return
         }
@@ -1575,7 +1575,7 @@ pub fn parseConfig_f4(env: u32, propertyName: rt.Str) needs { rt.Go } {
             let (rawMap, ok) = { if extendsRaw.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: extendsRaw.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
             if ok && rawMap.Has(propertyName) {
                 {
-                    let (slice, _) = { let t13_ = rawMap.GetOrZero(propertyName); if t13_.t == 43 { (rt.load<rt.Slice<rt.Iface>>(t13_.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
+                    let (slice, _) = { let t14_ = rawMap.GetOrZero(propertyName); if t14_.t == 43 { (rt.load<rt.Slice<rt.Iface>>(t14_.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
                     if !slice.is_nil() {
                         let value = gen.call_Slice_Iface__Slice_Iface(rebaseExtendedSpecs, slice)
                         if rt.Str.eq(propertyName, lit.s_include) {
@@ -1600,7 +1600,7 @@ pub fn parseConfig_f5(env: u32, value: rt.Iface) -> rt.Iface needs { rt.Go } {
     if !isMapper {
         return value
     }
-    let (include, hasInclude) = { let t16_ = mapper.GetOrZero(lit.s_include); if t16_.t == 43 { (rt.load<rt.Slice<rt.Iface>>(t16_.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
+    let (include, hasInclude) = { let t17_ = mapper.GetOrZero(lit.s_include); if t17_.t == 43 { (rt.load<rt.Slice<rt.Iface>>(t17_.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
     if !hasInclude {
         return value
     }
@@ -1636,8 +1636,8 @@ pub fn parseConfig_f1(env: u32, result: tsoptions.ExtendsResultPtr, extendedConf
             let (extendedRawMap, ok) = { if extendsRaw.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: extendsRaw.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
             if ok && extendedRawMap.Has(lit.s_contentMappers) {
                 result.set_contentMapperSourceFile(extendedConfig.contentMapperSourceFile())
-                let (t15_, _) = { let t14_ = extendedRawMap.GetOrZero(lit.s_contentMappers); if t14_.t == 43 { (rt.load<rt.Slice<rt.Iface>>(t14_.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
-                result.set_contentMappers(t15_)
+                let (t16_, _) = { let t15_ = extendedRawMap.GetOrZero(lit.s_contentMappers); if t15_.t == 43 { (rt.load<rt.Slice<rt.Iface>>(t15_.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
+                result.set_contentMappers(t16_)
                 result.set_contentMappersConfigFile(extendedConfig.contentMappersConfigFile())
                 result.set_contentMappers(core.Map_Iface_Iface(result.contentMappers(), rt.Func { id: 3, env: { let new_env_ = frame_.at + 10; rt.store<rt.Func>(rt.addr(new_env_), rebaseExtendedSpecs); new_env_ } }))
             }
@@ -1646,7 +1646,7 @@ pub fn parseConfig_f1(env: u32, result: tsoptions.ExtendsResultPtr, extendedConf
             let (extendedRawMap, ok) = { if extendsRaw.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: extendsRaw.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
             if ok && extendedRawMap.Has(lit.s_compileOnSave) {
                 {
-                    let (compileOnSave, ok) = { let t17_ = extendedRawMap.GetOrZero(lit.s_compileOnSave); if t17_.t == 6 { (t17_.d != 0, true) } else { (false, false) } }
+                    let (compileOnSave, ok) = { let t18_ = extendedRawMap.GetOrZero(lit.s_compileOnSave); if t18_.t == 6 { (t18_.d != 0, true) } else { (false, false) } }
                     if ok {
                         result.set_compileOnSave(compileOnSave)
                     }
@@ -2182,15 +2182,14 @@ pub fn getExtendedConfig(sourceFile: tsoptions.TsConfigSourceFilePtr, extendedCo
     }
     if !cacheEntry.extendedResult().is_nil() {
         if !sourceFile.is_nil() {
-            let t1_ = cacheEntry.extendedResult().SourceFile().FileName()
-            (collections.Set_RootedFilePathPtr { h: result.h + 11 }).Add(t1_)
+            (collections.Set_RootedFilePathPtr { h: result.h + 11 }).Add(cacheEntry.extendedResult().SourceFile().FileName())
             {
-                let t2_ = cacheEntry.extendedResult().ExtendedSourceFiles()
-                let t3_: i64 = 0
-                while t3_ < t2_.len() {
-                    let extendedSourceFile = t2_.at(t3_)
+                let t1_ = cacheEntry.extendedResult().ExtendedSourceFiles()
+                let t2_: i64 = 0
+                while t2_ < t1_.len() {
+                    let extendedSourceFile = t1_.at(t2_)
                     (collections.Set_RootedFilePathPtr { h: result.h + 11 }).Add(extendedSourceFile)
-                    t3_ += 1
+                    t2_ += 1
                 }
             }
         }

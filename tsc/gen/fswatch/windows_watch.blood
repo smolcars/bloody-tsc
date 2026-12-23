@@ -60,7 +60,7 @@ pub fn WindowsBackendPtr.closeWatch(b: fswatch.WindowsBackendPtr, w: fswatch.Dir
     return rt.Iface {}
 }
 
-// Go: windows_watch.go:124
+// Go: windows_watch.go:127
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.stop(s: fswatch.WindowsSubscriptionPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -79,9 +79,10 @@ pub fn WindowsSubscriptionPtr_stop_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: windows_watch.go:107
-// read asks for the next changes, unless the watch has stopped. The lock makes sure that stop ends
-// every read that starts.
+// Go: windows_watch.go:108
+// read asks for the next changes and returns nil, or an error if there won't be any. After nil somebody
+// has to call watchWait before anything is closed: until then Windows can write to the buffer. The lock
+// makes sure that stop ends every read that starts.
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.read(s: fswatch.WindowsSubscriptionPtr) -> rt.Iface needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -89,7 +90,7 @@ pub fn WindowsSubscriptionPtr.read(s: fswatch.WindowsSubscriptionPtr) -> rt.Ifac
     (go.sync.MutexPtr { h: s.h + 6 }).Lock()
     rt.defer_call(rt.Func { id: 507, env: (go.sync.MutexPtr { h: s.h + 6 }).h })
     if s.stopped() {
-        return rt.Iface {}
+        return fswatch.errStopped.get()
     }
     let e = rt.native.watch_start(s.handle(), s.dirWatch().recursive(), s.state(), s.r#buf())
     if e == (-65623) && s.r#buf().len() > 65536 {
@@ -108,7 +109,7 @@ pub fn WindowsSubscriptionPtr_read_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: windows_watch.go:139
+// Go: windows_watch.go:142
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.run(s: fswatch.WindowsSubscriptionPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -124,19 +125,16 @@ pub fn WindowsSubscriptionPtr.run(s: fswatch.WindowsSubscriptionPtr) needs { rt.
             let err = fswatch.WindowsSubscriptionPtr.read(s)
             if !err.is_nil() {
                 // The directory can be gone.
-                if !s.gone() {
+                if !rt.iface_eq(err, fswatch.errStopped.get()) && (!s.gone()) {
                     s.fatal(err)
                 }
                 return
             }
         }
-        if s.isStopped() {
-            return
-        }
     }
 }
 
-// Go: line 140
+// Go: line 143
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr_run_f1(env: u32, a0: rt.Chan<anon.S141>) needs { rt.Go } {
     a0.close()
@@ -155,7 +153,7 @@ pub fn WindowsSubscriptionPtr_run_go3(env: u32) needs { rt.Go } {
     rt.native.watch_close(t2_, t3_)
 }
 
-// Go: windows_watch.go:133
+// Go: windows_watch.go:136
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.isStopped(s: fswatch.WindowsSubscriptionPtr) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -234,8 +232,7 @@ pub fn WindowsSubscriptionPtr.gone(s: fswatch.WindowsSubscriptionPtr) -> bool ne
         }
     }
     (fswatch.EventListPtr { h: w.h + 3 }).remove(w.dir())
-    let t1_ = go.fmt.Errorf(lit.s__w__watched_directory_removed, rt.slice_of<rt.Iface>([fswatch.ErrWatchTerminated.get()]))
-    (fswatch.EventListPtr { h: w.h + 3 }).setError(t1_)
+    (fswatch.EventListPtr { h: w.h + 3 }).setError(go.fmt.Errorf(lit.s__w__watched_directory_removed, rt.slice_of<rt.Iface>([fswatch.ErrWatchTerminated.get()])))
     w.notify()
     s.stop()
     return true

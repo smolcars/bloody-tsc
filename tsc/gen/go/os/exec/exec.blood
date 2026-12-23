@@ -247,30 +247,30 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         return err
     }
     childFiles = childFiles.push(stdin)
-    let (t7_, t8_) = c.childStdout()
-    let stdout = t7_
-    err = t8_
+    let (t8_, t9_) = c.childStdout()
+    let stdout = t8_
+    err = t9_
     if !err.is_nil() {
         return err
     }
     childFiles = childFiles.push(stdout)
-    let (t9_, t10_) = c.childStderr(stdout)
-    let stderr = t9_
-    err = t10_
+    let (t10_, t11_) = c.childStderr(stdout)
+    let stderr = t10_
+    err = t11_
     if !err.is_nil() {
         return err
     }
     childFiles = childFiles.push(stderr)
     childFiles = childFiles.push_all(c.ExtraFiles())
-    let (t11_, t12_) = c.environ()
-    let env_ = t11_
-    err = t12_
+    let (t12_, t13_) = c.environ()
+    let env_ = t12_
+    err = t13_
     if !err.is_nil() {
         return err
     }
-    let (t14_, t15_) = go.os.StartProcess(lp, c.argv(), { let t13_ = go.os.ProcAttrPtr { h: frame_.at + 2 }; t13_.set_(go.os.ProcAttr { Dir: c.Dir(), Files: childFiles, Env: env_, Sys: c.SysProcAttr() }); t13_ })
-    c.set_Process(t14_)
-    err = t15_
+    let (t15_, t16_) = go.os.StartProcess(lp, c.argv(), { let t14_ = go.os.ProcAttrPtr { h: frame_.at + 2 }; t14_.set_(go.os.ProcAttr { Dir: c.Dir(), Files: childFiles, Env: env_, Sys: c.SysProcAttr() }); t14_ })
+    c.set_Process(t15_)
+    err = t16_
     if !err.is_nil() {
         return err
     }
@@ -282,12 +282,12 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         let statusc = rt.Chan.make<go.os.exec.GoroutineStatus>(1)
         statusc.send(go.os.exec.GoroutineStatus { running: c.goroutine().len() })
         {
-            let t16_ = c.goroutine()
-            let t17_: i64 = 0
-            while t17_ < t16_.len() {
-                let r#fn = t16_.at(t17_)
+            let t17_ = c.goroutine()
+            let t18_: i64 = 0
+            while t18_ < t17_.len() {
+                let r#fn = t17_.at(t18_)
                 rt.go(rt.Func { id: 330, env: { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), { let new_env_ = rt.alloc(8); rt.store<rt.Chan<go.os.exec.GoroutineStatus>>(rt.addr(new_env_), statusc); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 4, goroutineErr); new_env_ }); rt.store<rt.Func>(rt.addr(new_env_) + 4, r#fn); new_env_ } })
-                t17_ += 1
+                t18_ += 1
             }
         }
         c.set_goroutine(rt.Slice<rt.Func> {})
@@ -342,16 +342,16 @@ pub fn CmdPtr_Start_f2(env: u32, r#fn: rt.Func) needs { rt.Go } {
 
 @overflow(wrap)
 pub fn CmdPtr_Start_go3(env: u32) needs { rt.Go } {
-    let t18_ = rt.load<u32>(rt.addr(env))
-    let t19_ = rt.load<rt.Func>(rt.addr(env) + 4)
-    CmdPtr_Start_f2(t18_, t19_)
+    let t19_ = rt.load<u32>(rt.addr(env))
+    let t20_ = rt.load<rt.Func>(rt.addr(env) + 4)
+    CmdPtr_Start_f2(t19_, t20_)
 }
 
 @overflow(wrap)
 pub fn CmdPtr_Start_go4(env: u32) needs { rt.Go } {
-    let t20_ = rt.load<go.os.exec.CmdPtr>(rt.addr(env))
-    let t21_ = rt.load<rt.Chan<go.os.exec.CtxResult>>(rt.addr(env) + 4)
-    t20_.watchCtx(t21_)
+    let t21_ = rt.load<go.os.exec.CmdPtr>(rt.addr(env))
+    let t22_ = rt.load<rt.Chan<go.os.exec.CtxResult>>(rt.addr(env) + 4)
+    t21_.watchCtx(t22_)
 }
 
 // Go: exec.go:620
@@ -503,16 +503,17 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
         let t3_ = gen.m_Done(c.ctx())
         let t4_: i64 = -1
         let t5_: (anon.S141, bool) = (anon.S141 {}, false)
-        let t6_ = rt.select_first(2)
+        let (t6_, t7_) = rt.select_order(2)
         loop {
             let seen_ = rt.chan_ticket()
             for _ in 0..2 {
                 match t6_ {
                     0 => { if t1_.try_send(t2_) { t4_ = 0 } }
-                    _ => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t5_ = (value_, ok_); t4_ = 1 } }
+                    1 => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t5_ = (value_, ok_); t4_ = 1 } }
+                    _ => {}
                 }
                 if t4_ >= 0 { break }
-                t6_ = if t6_ == 1 { 0 } else { t6_ + 1 }
+                t6_ = (t6_ + t7_) % 2
             }
             if t4_ >= 0 { break }
             rt.chan_wait(seen_)
@@ -551,26 +552,27 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
     }
     let timer = go.time.NewTimer(c.WaitDelay())
     {
-        let t7_ = resultc
-        let t8_ = go.os.exec.CtxResult { err: err, timer: timer }
-        let t9_ = timer.C()
-        let t10_: i64 = -1
-        let t11_: (go.time.Time, bool) = (go.time.Time {}, false)
-        let t12_ = rt.select_first(2)
+        let t8_ = resultc
+        let t9_ = go.os.exec.CtxResult { err: err, timer: timer }
+        let t10_ = timer.C()
+        let t11_: i64 = -1
+        let t12_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let (t13_, t14_) = rt.select_order(2)
         loop {
             let seen_ = rt.chan_ticket()
             for _ in 0..2 {
-                match t12_ {
-                    0 => { if t7_.try_send(t8_) { t10_ = 0 } }
-                    _ => { let (ready_, value_, ok_) = t9_.try_receive(); if ready_ { t11_ = (value_, ok_); t10_ = 1 } }
+                match t13_ {
+                    0 => { if t8_.try_send(t9_) { t11_ = 0 } }
+                    1 => { let (ready_, value_, ok_) = t10_.try_receive(); if ready_ { t12_ = (value_, ok_); t11_ = 1 } }
+                    _ => {}
                 }
-                if t10_ >= 0 { break }
-                t12_ = if t12_ == 1 { 0 } else { t12_ + 1 }
+                if t11_ >= 0 { break }
+                t13_ = (t13_ + t14_) % 2
             }
-            if t10_ >= 0 { break }
+            if t11_ >= 0 { break }
             rt.chan_wait(seen_)
         }
-        match t10_ {
+        match t11_ {
             0 => {
                 // c.Process.Wait returned and we've handed the timer off to c.Wait.
                 // It will take care of goroutine shutdown from here.
@@ -597,19 +599,19 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
     }
     if !c.goroutineErr().is_nil() {
         {
-            let t13_ = c.goroutineErr()
-            let t14_: i64 = -1
-            let t15_: (rt.Iface, bool) = (rt.Iface {}, false)
+            let t15_ = c.goroutineErr()
+            let t16_: i64 = -1
+            let t17_: (rt.Iface, bool) = (rt.Iface {}, false)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready_, value_, ok_) = t13_.try_receive(); if ready_ { t15_ = (value_, ok_); t14_ = 0 }
-                if t14_ >= 0 { break }
+                let (ready_, value_, ok_) = t15_.try_receive(); if ready_ { t17_ = (value_, ok_); t16_ = 0 }
+                if t16_ >= 0 { break }
                 break
             }
-            match t14_ {
+            match t16_ {
                 0 => {
-                    let (t17_, t18_) = t15_
-                    let goroutineErr = t17_
+                    let (t20_, t21_) = t17_
+                    let goroutineErr = t20_
                     // Forward goroutineErr only if we don't have reason to believe it was
                     // caused by a call to Cancel or Kill above.
                     if err.is_nil() && (!killed) {
@@ -991,8 +993,8 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
             }
             match t2_ {
                 0 => {
-                    let (t5_, t6_) = t3_
-                    let err = t5_
+                    let (t6_, t7_) = t3_
+                    let err = t6_
                     // Avoid the overhead of starting a timer.
                     return err
                 }
@@ -1005,26 +1007,27 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
         timer.set(go.time.NewTimer(c.WaitDelay()))
     }
     {
-        let t7_ = timer.get().C()
-        let t8_ = c.goroutineErr()
-        let t9_: i64 = -1
-        let t10_: (go.time.Time, bool) = (go.time.Time {}, false)
-        let t11_: (rt.Iface, bool) = (rt.Iface {}, false)
-        let t12_ = rt.select_first(2)
+        let t8_ = timer.get().C()
+        let t9_ = c.goroutineErr()
+        let t10_: i64 = -1
+        let t11_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let t12_: (rt.Iface, bool) = (rt.Iface {}, false)
+        let (t13_, t14_) = rt.select_order(2)
         loop {
             let seen_ = rt.chan_ticket()
             for _ in 0..2 {
-                match t12_ {
-                    0 => { let (ready_, value_, ok_) = t7_.try_receive(); if ready_ { t10_ = (value_, ok_); t9_ = 0 } }
-                    _ => { let (ready_, value_, ok_) = t8_.try_receive(); if ready_ { t11_ = (value_, ok_); t9_ = 1 } }
+                match t13_ {
+                    0 => { let (ready_, value_, ok_) = t8_.try_receive(); if ready_ { t11_ = (value_, ok_); t10_ = 0 } }
+                    1 => { let (ready_, value_, ok_) = t9_.try_receive(); if ready_ { t12_ = (value_, ok_); t10_ = 1 } }
+                    _ => {}
                 }
-                if t9_ >= 0 { break }
-                t12_ = if t12_ == 1 { 0 } else { t12_ + 1 }
+                if t10_ >= 0 { break }
+                t13_ = (t13_ + t14_) % 2
             }
-            if t9_ >= 0 { break }
+            if t10_ >= 0 { break }
             rt.chan_wait(seen_)
         }
-        match t9_ {
+        match t10_ {
             0 => {
                 go.os.exec.closeDescriptors(c.parentIOPipes())
                 // Wait for the copying goroutines to finish, but ignore any error
@@ -1033,8 +1036,8 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
                 return go.os.exec.ErrWaitDelay.get()
             }
             1 => {
-                let (t13_, t14_) = t11_
-                let err = t13_
+                let (t15_, t16_) = t12_
+                let err = t15_
                 return err
             }
             _ => {

@@ -398,12 +398,15 @@ pub fn isAlpha(b: u8) -> bool needs { rt.Go } {
 pub fn ScannerPtr.gobble(s: go.golang_org.x.text.internal.language.ScannerPtr, e: rt.Iface) needs { rt.Go } {
     s.setError(e)
     if s.start() == 0 {
-        let t1_ = rt.Slice.copy_from<u8>(s.b(), s.b().from(go.golang_org.x.text.internal.language.ScannerPtr.next(s)))
-        s.set_b(s.b().sub(0, t1_))
+        let t1_ = s.b().from(go.golang_org.x.text.internal.language.ScannerPtr.next(s))
+        let t2_ = rt.Slice.copy_from<u8>(s.b(), t1_)
+        s.set_b(s.b().sub(0, t2_))
         s.set_end(0)
     } else {
-        let t2_ = rt.Slice.copy_from<u8>(s.b().from(s.start() - 1), s.b().from(s.end()))
-        s.set_b(s.b().sub(0, (s.start() - 1) + t2_))
+        let t3_ = s.b().from(s.start() - 1)
+        let t4_ = s.b().from(s.end())
+        let t5_ = rt.Slice.copy_from<u8>(t3_, t4_)
+        s.set_b(s.b().sub(0, (s.start() - 1) + t5_))
         s.set_end(s.start() - 1)
     }
     s.set_next(s.start())
@@ -575,8 +578,7 @@ pub fn parseExtension(scan: go.golang_org.x.text.internal.language.ScannerPtr) -
                             }
                         }
                         go.sort.Sort(rt.Iface { t: 57, k: 3, d: rt.Ptr.new<go.golang_org.x.text.internal.language.BytesSort>(go.golang_org.x.text.internal.language.BytesSort { b: attrs, n: 3 }).h.to_u64() })
-                        let t3_ = go.bytes.Join(attrs, go.golang_org.x.text.internal.language.separator.get())
-                        let _ = rt.Slice.copy_from<u8>(scan.b().from(p), t3_)
+                        let _ = rt.Slice.copy_from<u8>(scan.b().from(p), go.bytes.Join(attrs, go.golang_org.x.text.internal.language.separator.get()))
                         break
                     }
                     last = scan.token()
@@ -663,8 +665,8 @@ pub fn parseExtension(scan: go.golang_org.x.text.internal.language.ScannerPtr) -
             {
                 let n = scan.token().len()
                 if n >= 2 && n <= 3 && go.golang_org.x.text.internal.language.isAlpha(scan.token().at(1)) {
-                    let (_, t4_) = go.golang_org.x.text.internal.language.parseTag(scan, false)
-                    end = t4_
+                    let (_, t3_) = go.golang_org.x.text.internal.language.parseTag(scan, false)
+                    end = t3_
                     scan.toLower(start, end)
                 }
             }
@@ -686,8 +688,10 @@ pub fn parseExtension(scan: go.golang_org.x.text.internal.language.ScannerPtr) -
 // deleteRange removes the given range from s.b before the current token.
 @overflow(wrap)
 pub fn ScannerPtr.deleteRange(s: go.golang_org.x.text.internal.language.ScannerPtr, start: i64, end: i64) needs { rt.Go } {
-    let t1_ = rt.Slice.copy_from<u8>(s.b().from(start), s.b().from(end))
-    s.set_b(s.b().sub(0, start + t1_))
+    let t1_ = s.b().from(start)
+    let t2_ = s.b().from(end)
+    let t3_ = rt.Slice.copy_from<u8>(t1_, t2_)
+    s.set_b(s.b().sub(0, start + t3_))
     let diff = end - start
     s.set_next(go.golang_org.x.text.internal.language.ScannerPtr.next(s) - diff)
     s.set_start(s.start() - diff)
@@ -731,8 +735,7 @@ pub fn ScannerPtr.init(s: go.golang_org.x.text.internal.language.ScannerPtr) nee
 pub fn makeScannerString(s: rt.Str) -> go.golang_org.x.text.internal.language.Scanner needs { rt.Go } {
     let scan = go.golang_org.x.text.internal.language.ScannerPtr.new_(go.golang_org.x.text.internal.language.Scanner {})
     if s.len() <= 32 {
-        let t1_ = rt.copy_str(rt.Slice<u8> { off: rt.addr(scan.h) + 16, len: 32, cap: 32 }, s)
-        scan.set_b(rt.Slice<u8> { off: rt.addr(scan.h) + 16, len: 32, cap: 32 }.sub(0, t1_))
+        scan.set_b(rt.Slice<u8> { off: rt.addr(scan.h) + 16, len: 32, cap: 32 }.sub(0, rt.copy_str(rt.Slice<u8> { off: rt.addr(scan.h) + 16, len: 32, cap: 32 }, s)))
     } else {
         scan.set_b(s.bytes())
     }

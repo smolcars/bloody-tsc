@@ -241,25 +241,26 @@ pub fn ParserPtr.parseJSDocCommentWorker(p: parser.ParserPtr, start: i64, end: i
                     gen.call_Str(pushComment, p.scanner().TokenText())
                 }
                 ast.KindOpenBraceToken => {
-                    if inFencedCodeBlock {
-                        state = parser.jsdocStateSavingBackticks
-                        gen.call_Str(pushComment, p.scanner().TokenText())
-                        break
-                    }
-                    state = parser.jsdocStateSavingComments
-                    let commentEnd = p.scanner().TokenFullStart()
-                    let linkStart = p.scanner().TokenEnd() - 1
-                    let link = p.parseJSDocLink(linkStart)
-                    if !link.is_nil() {
-                        if linkEnd == start {
-                            comments.set(parser.removeLeadingNewlines(comments.get()))
+                    {
+                        if inFencedCodeBlock {
+                            state = parser.jsdocStateSavingBackticks
+                            gen.call_Str(pushComment, p.scanner().TokenText())
+                            break
                         }
-                        let t3_ = (core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())
-                        let jsdocText = p.finishNodeWithEnd((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText(t3_), linkEnd, commentEnd)
-                        commentParts = commentParts.push2(jsdocText, link)
-                        comments.set(comments.get().sub(0, 0))
-                        linkEnd = p.scanner().TokenEnd()
-                        break
+                        state = parser.jsdocStateSavingComments
+                        let commentEnd = p.scanner().TokenFullStart()
+                        let linkStart = p.scanner().TokenEnd() - 1
+                        let link = p.parseJSDocLink(linkStart)
+                        if !link.is_nil() {
+                            if linkEnd == start {
+                                comments.set(parser.removeLeadingNewlines(comments.get()))
+                            }
+                            let jsdocText = p.finishNodeWithEnd((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText((core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())), linkEnd, commentEnd)
+                            commentParts = commentParts.push2(jsdocText, link)
+                            comments.set(comments.get().sub(0, 0))
+                            linkEnd = p.scanner().TokenEnd()
+                            break
+                        }
                     }
                     // Anything else is doc comment text. We just save it. Because it
                     // wasn't a tag, we can no longer parse a tag on this line until we hit the next
@@ -301,10 +302,11 @@ pub fn ParserPtr.parseJSDocCommentWorker(p: parser.ParserPtr, start: i64, end: i
         commentsPos = p.scanner().TokenFullStart()
     }
     if comments.get().len() > 0 {
-        let t4_ = go.strings.TrimRightFunc(comments.get().at(comments.get().len() - 1), rt.Func { id: 2 })
-        comments.get().set(comments.get().len() - 1, t4_)
-        let t5_ = (core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())
-        let jsdocText = p.finishNodeWithEnd((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText(t5_), linkEnd, commentsPos)
+        let t3_ = comments.get().len()
+        let t4_ = comments.get().len()
+        let t5_ = go.strings.TrimRightFunc(comments.get().at(t4_ - 1), rt.Func { id: 2 })
+        comments.get().set(t3_ - 1, t5_)
+        let jsdocText = p.finishNodeWithEnd((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText((core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())), linkEnd, commentsPos)
         commentParts = commentParts.push(jsdocText)
     }
     if commentParts.len() > 0 && tags.len() > 0 && commentsPos == (-1) {
@@ -314,9 +316,7 @@ pub fn ParserPtr.parseJSDocCommentWorker(p: parser.ParserPtr, start: i64, end: i
     if tagsPos != (-1) {
         tagsNodeList = p.newNodeList(core.NewTextRange(tagsPos, tagsEnd), tags)
     }
-    let t6_ = core.NewTextRange(start, commentsPos)
-    let t7_ = p.newNodeList(t6_, commentParts)
-    let jsdocComment = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDoc(t7_, tagsNodeList)
+    let jsdocComment = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDoc(p.newNodeList(core.NewTextRange(start, commentsPos), commentParts), tagsNodeList)
     return p.finishNodeWithEnd(jsdocComment, fullStart, end)
 }
 
@@ -553,8 +553,7 @@ pub fn ParserPtr.parseJSDocLinkName(p: parser.ParserPtr) -> ast.NodePtr needs { 
         while p.token() == ast.KindPrivateIdentifier {
             let _ = p.scanner().ReScanHashToken()
             let _ = p.nextTokenJSDoc()
-            let t1_ = p.parseIdentifier()
-            name = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewQualifiedName(name, t1_), pos)
+            name = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewQualifiedName(name, p.parseIdentifier()), pos)
         }
         return name
     }
@@ -641,18 +640,14 @@ pub fn ParserPtr.parseJSDocIdentifierName(p: parser.ParserPtr, diagnosticMessage
 @overflow(wrap)
 pub fn ParserPtr.parseImplementsTag(p: parser.ParserPtr, start: i64, tagName: ast.NodePtr, margin: i64, indentText: rt.Str) -> ast.NodePtr needs { rt.Go } {
     let className = p.parseJSDocHeritageTypeReference()
-    let t1_ = p.nodePos()
-    let t2_ = p.parseTrailingTagComments(start, t1_, margin, indentText)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocImplementsTag(tagName, className, t2_), start)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocImplementsTag(tagName, className, p.parseTrailingTagComments(start, p.nodePos(), margin, indentText)), start)
 }
 
 // Go: jsdoc.go:924
 @overflow(wrap)
 pub fn ParserPtr.parseAugmentsTag(p: parser.ParserPtr, start: i64, tagName: ast.NodePtr, margin: i64, indentText: rt.Str) -> ast.NodePtr needs { rt.Go } {
     let className = p.parseJSDocHeritageTypeReference()
-    let t1_ = p.nodePos()
-    let t2_ = p.parseTrailingTagComments(start, t1_, margin, indentText)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocAugmentsTag(tagName, className, t2_), start)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocAugmentsTag(tagName, className, p.parseTrailingTagComments(start, p.nodePos(), margin, indentText)), start)
 }
 
 // Go: jsdoc.go:976
@@ -666,9 +661,7 @@ pub fn ParserPtr.parseSimpleTag(p: parser.ParserPtr, start: i64, createTag: rt.F
 pub fn ParserPtr.parseThisTag(p: parser.ParserPtr, start: i64, tagName: ast.NodePtr, margin: i64, indentText: rt.Str) -> ast.NodePtr needs { rt.Go } {
     let typeExpression = p.parseJSDocTypeExpression(true)
     p.skipWhitespace()
-    let t1_ = p.nodePos()
-    let t2_ = p.parseTrailingTagComments(start, t1_, margin, indentText)
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocThisTag(tagName, typeExpression, t2_)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocThisTag(tagName, typeExpression, p.parseTrailingTagComments(start, p.nodePos(), margin, indentText))
     return p.finishNode(result, start)
 }
 
@@ -708,9 +701,7 @@ pub fn ParserPtr.parseReturnTag(p: parser.ParserPtr, previousTags: rt.Slice<ast.
         let _ = p.parseErrorAt(t1_, t2_, diagnostics.X_0_tag_already_specified.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t3_.v }]))
     }
     let typeExpression = p.tryParseTypeExpression()
-    let t4_ = p.nodePos()
-    let t5_ = p.parseTrailingTagComments(start, t4_, indent, indentText)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocReturnTag(tagName, typeExpression, t5_), start)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocReturnTag(tagName, typeExpression, p.parseTrailingTagComments(start, p.nodePos(), indent, indentText)), start)
 }
 
 // Go: jsdoc.go:1289
@@ -732,9 +723,7 @@ pub fn ParserPtr.parseTemplateTag(p: parser.ParserPtr, start: i64, tagName: ast.
         constraint = p.parseJSDocTypeExpression(false)
     }
     let typeParameters = p.parseTemplateTagTypeParameters()
-    let t1_ = p.nodePos()
-    let t2_ = p.parseTrailingTagComments(start, t1_, indent, indentText)
-    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocTemplateTag(tagName, constraint, typeParameters, t2_)
+    let result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocTemplateTag(tagName, constraint, typeParameters, p.parseTrailingTagComments(start, p.nodePos(), indent, indentText))
     return p.finishNode(result, start)
 }
 
@@ -933,9 +922,7 @@ pub fn ParserPtr.parseImportTag(p: parser.ParserPtr, start: i64, tagName: ast.No
 // Go: jsdoc.go:780
 @overflow(wrap)
 pub fn ParserPtr.parseUnknownTag(p: parser.ParserPtr, start: i64, tagName: ast.NodePtr, indent: i64, indentText: rt.Str) -> ast.NodePtr needs { rt.Go } {
-    let t1_ = p.nodePos()
-    let t2_ = p.parseTrailingTagComments(start, t1_, indent, indentText)
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocUnknownTag(tagName, t2_), start)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocUnknownTag(tagName, p.parseTrailingTagComments(start, p.nodePos(), indent, indentText)), start)
 }
 
 // Go: jsdoc.go:534
@@ -1055,8 +1042,7 @@ pub fn ParserPtr.parseTagComments(p: parser.ParserPtr, indent: i64, initialMargi
                         } else {
                             commentStart = commentsPos
                         }
-                        let t4_ = (core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())
-                        let text = p.finishNodeWithEnd((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText(t4_), commentStart, commentEnd)
+                        let text = p.finishNodeWithEnd((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText((core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())), commentStart, commentEnd)
                         parts = parts.push(text)
                         parts = parts.push(link)
                         comments.set(comments.get().sub(0, 0))
@@ -1135,8 +1121,7 @@ pub fn ParserPtr.parseTagComments(p: parser.ParserPtr, indent: i64, initialMargi
         } else {
             commentStart = commentsPos
         }
-        let t5_ = (core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())
-        let text = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText(t5_), commentStart)
+        let text = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocText((core.Arena_StrPtr { h: p.h + 23 }).Clone(comments.get())), commentStart)
         parts = parts.push(text)
     }
     p.set_jsdocTagCommentsPartsSpace(parts.sub(0, 0))
@@ -1496,8 +1481,7 @@ pub fn ParserPtr.parseNestedTypeLiteral(p: parser.ParserPtr, typeExpression: ast
             }
         }
         if !children.is_nil() {
-            let t1_ = typeExpression.Type()
-            let literal = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocTypeLiteral(children, t1_.Kind() == ast.KindArrayType), pos)
+            let literal = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocTypeLiteral(children, typeExpression.Type().Kind() == ast.KindArrayType), pos)
             return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJSDocTypeExpression(literal), pos)
         }
     }

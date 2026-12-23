@@ -14,10 +14,14 @@ pub fn NewWorkGroup(concurrency: i64) -> rt.Iface needs { rt.Go } {
         }
         _ => {}
     }
+    if concurrency < 0 {
+        let _ = core.NewLimitedSemaphore(concurrency)
+        // panics, as it does in the original
+    }
     return rt.Iface { t: 70, d: core.ParallelWorkGroupPtr.new_(core.ParallelWorkGroup { limit: concurrency }).h.to_u64() }
 }
 
-// Go: workgroup.go:31
+// Go: workgroup.go:34
 @overflow(wrap)
 pub fn WorkGroupConcurrency(singleThreaded: bool) -> i64 needs { rt.Go } {
     if singleThreaded {
@@ -26,7 +30,7 @@ pub fn WorkGroupConcurrency(singleThreaded: bool) -> i64 needs { rt.Go } {
     return 0i64
 }
 
-// Go: workgroup.go:51
+// Go: workgroup.go:54
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.Queue(w: core.ParallelWorkGroupPtr, r#fn: rt.Func) needs { rt.Go } {
     let r#fn = rt.Ptr.new<rt.Func>(r#fn)
@@ -55,7 +59,7 @@ pub fn ParallelWorkGroupPtr_Queue_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: line 66
+// Go: line 69
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr_Queue_f2(env: u32) needs { rt.Go } {
     let r#fn = rt.load<rt.Ptr<rt.Func>>(rt.addr(env))
@@ -66,7 +70,7 @@ pub fn ParallelWorkGroupPtr_Queue_f2(env: u32) needs { rt.Go } {
     }
 }
 
-// Go: workgroup.go:99
+// Go: workgroup.go:102
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.Queue(w: core.SingleThreadedWorkGroupPtr, r#fn: rt.Func) needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -85,7 +89,7 @@ pub fn SingleThreadedWorkGroupPtr_Queue_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: workgroup.go:86
+// Go: workgroup.go:89
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.RunAndWait(w: core.ParallelWorkGroupPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -100,7 +104,7 @@ pub fn ParallelWorkGroupPtr_RunAndWait_go1(env: u32) needs { rt.Go } {
     t1_.Store(true)
 }
 
-// Go: workgroup.go:109
+// Go: workgroup.go:112
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.RunAndWait(w: core.SingleThreadedWorkGroupPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -121,7 +125,7 @@ pub fn SingleThreadedWorkGroupPtr_RunAndWait_go1(env: u32) needs { rt.Go } {
     t1_.Store(true)
 }
 
-// Go: workgroup.go:120
+// Go: workgroup.go:123
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.pop(w: core.SingleThreadedWorkGroupPtr) -> rt.Func needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -145,7 +149,7 @@ pub fn SingleThreadedWorkGroupPtr_pop_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: workgroup.go:74
+// Go: workgroup.go:77
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.next(w: core.ParallelWorkGroupPtr) -> rt.Func needs { rt.Go } {
     let mark_ = rt.defer_mark()

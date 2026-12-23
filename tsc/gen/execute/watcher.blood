@@ -27,7 +27,7 @@ pub fn WatcherPtr.start(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
     let t1_ = w.config().CompilerOptions()
     w.set_contentMapperHost(execute.tsc.NewContentMapperHost(ctx, w.sys(), t1_))
     if !w.contentMapperHost().is_nil() && w.testing().is_nil() {
-        rt.defer_call(rt.Func { id: 22, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), w.contentMapperHost()); new_env_ } })
+        rt.defer_call(rt.Func { id: 22, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(w.contentMapperHost())); new_env_ } })
     }
     w.replaceContentMapperProject(w.config())
     w.wm().Lock()
@@ -184,34 +184,31 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
             let t14_ = t13_.first()
             while t14_ >= 0 {
                 let dir = t13_.key_at(t14_)
-                let t15_ = tspath.RootedDirectoryPath_AsPath(dir)
-                (collections.SyncSet_RootedPathPtr { h: tfs.h + 2 }).Add(t15_)
+                (collections.SyncSet_RootedPathPtr { h: tfs.h + 2 }).Add(tspath.RootedDirectoryPath_AsPath(dir))
                 t14_ = t13_.next(t14_)
             }
         }
         if (!reloadedFileNames) && (!w.watchSetDirty()) && w.config().WildcardDirectories().len() > 0 {
-            let t16_ = gen.m_FS(w.sys())
-            w.set_config(w.config().ReloadFileNamesOfParsedCommandLine(t16_))
+            let t15_ = gen.m_FS(w.sys())
+            w.set_config(w.config().ReloadFileNamesOfParsedCommandLine(t15_))
         }
     }
     {
-        let t17_ = w.configFilePaths()
-        let t18_: i64 = 0
-        while t18_ < t17_.len() {
-            let path = t17_.at(t18_)
-            let t19_ = tspath.RootedFilePath_AsPath(path)
-            (collections.SyncSet_RootedPathPtr { h: tfs.h + 2 }).Add(t19_)
-            t18_ += 1
+        let t16_ = w.configFilePaths()
+        let t17_: i64 = 0
+        while t17_ < t16_.len() {
+            let path = t16_.at(t17_)
+            (collections.SyncSet_RootedPathPtr { h: tfs.h + 2 }).Add(tspath.RootedFilePath_AsPath(path))
+            t17_ += 1
         }
     }
     {
-        let t20_ = w.contentMapperWatchedFiles()
-        let t21_: i64 = 0
-        while t21_ < t20_.len() {
-            let path = t20_.at(t21_)
-            let t22_ = tspath.RootedFilePath_AsPath(path)
-            (collections.SyncSet_RootedPathPtr { h: tfs.h + 2 }).Add(t22_)
-            t21_ += 1
+        let t18_ = w.contentMapperWatchedFiles()
+        let t19_: i64 = 0
+        while t19_ < t18_.len() {
+            let path = t18_.at(t19_)
+            (collections.SyncSet_RootedPathPtr { h: tfs.h + 2 }).Add(tspath.RootedFilePath_AsPath(path))
+            t19_ += 1
         }
     }
     let (program, err) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: w.config() }, ProgramHosts: compiler.ProgramHosts { Host: rt.Iface { t: 271, d: host.h.to_u64() } } })
@@ -238,10 +235,10 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
     w.set_seenFiles(collections.NewSetWithSizeHint_PathKey(seenSlice.len()))
     (collections.Set_PathKeyPtr { h: w.h + 20 }).Clear()
     {
-        let t27_ = seenSlice
-        let t28_: i64 = 0
-        while t28_ < t27_.len() {
-            let p = t27_.at(t28_)
+        let t20_ = seenSlice
+        let t21_: i64 = 0
+        while t21_ < t20_.len() {
+            let p = t20_.at(t21_)
             let path = tspath.CaseSensitivity_PathKey(caseSensitivity, p)
             w.seenFiles().Add(path)
             {
@@ -253,23 +250,23 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
                     dir = tspath.PathKey_Parent(dir)
                 }
             }
-            t28_ += 1
+            t21_ += 1
         }
     }
     w.set_configMtimes(rt.Map.make<rt.Str, go.time.Time>(w.configFilePaths().len()))
     {
-        let t29_ = w.configFilePaths()
-        let t30_: i64 = 0
-        while t30_ < t29_.len() {
-            let cfgPath = t29_.at(t30_)
+        let t22_ = w.configFilePaths()
+        let t23_: i64 = 0
+        while t23_ < t22_.len() {
+            let cfgPath = t22_.at(t23_)
             {
                 let s = gen.m_Stat_2(gen.m_FS(w.sys()), tspath.RootedFilePath_AsPath(cfgPath))
                 if !s.is_nil() {
-                    let t31_ = gen.m_ModTime(s)
-                    w.configMtimes().set(cfgPath, t31_)
+                    let t24_ = gen.m_ModTime(s)
+                    w.configMtimes().set(cfgPath, t24_)
                 }
             }
-            t30_ += 1
+            t23_ += 1
         }
     }
     {
@@ -286,11 +283,11 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
     w.sourceFileCache().Range(rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_), programFiles); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); new_env_ } })
     let errorCount = result.Diagnostics.len()
     if errorCount == 1 {
-        let t32_ = ast.NewCompilerDiagnostic(diagnostics.Found_1_error_Watching_for_file_changes.get(), rt.Slice<rt.Iface> {})
-        gen.call_DiagnosticPtr(w.reportWatchStatus(), t32_)
+        let t25_ = ast.NewCompilerDiagnostic(diagnostics.Found_1_error_Watching_for_file_changes.get(), rt.Slice<rt.Iface> {})
+        gen.call_DiagnosticPtr(w.reportWatchStatus(), t25_)
     } else {
-        let t33_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at + 5, [rt.Iface { t: 20, d: errorCount.to_u64() }]))
-        gen.call_DiagnosticPtr(w.reportWatchStatus(), t33_)
+        let t26_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at + 5, [rt.Iface { t: 20, d: errorCount.to_u64() }]))
+        gen.call_DiagnosticPtr(w.reportWatchStatus(), t26_)
     }
     if !w.testing().is_nil() {
         gen.m_OnProgram(w.testing(), w.program())
@@ -305,11 +302,7 @@ pub fn WatcherPtr_doBuild_f1(env: u32, output: rt.Str, sourceFile: ast.SourceFil
     // Restored emit signatures confirm prior emission. Do not track these
     // output probes as input dependencies.
     if gen.m_FileExists(gen.m_FS(w.sys()), output) {
-        let t23_ = w.caseSensitivity()
-        let t24_ = tspath.RootedFilePath_AsPath(output)
-        let t25_ = tspath.CaseSensitivity_PathKey(t23_, t24_)
-        let t26_ = sourceFile.PathKey()
-        (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Store(t25_, t26_)
+        (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Store(tspath.CaseSensitivity_PathKey(w.caseSensitivity(), tspath.RootedFilePath_AsPath(output)), sourceFile.PathKey())
     }
 }
 
@@ -335,7 +328,7 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
     let mark_ = rt.defer_mark()
     defer { rt.defer_end(mark_) }
     w.wm().Lock()
-    rt.defer_call(rt.Func { id: 223, env: w.wm().h })
+    rt.defer_call(rt.Func { id: 224, env: w.wm().h })
     if !gen.m_Err(ctx).is_nil() {
         return
     }
@@ -364,7 +357,7 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
                         // A watched directory changed: the wildcard file set may have
                         // changed, so reload file names on the next build.
                         w.set_watchSetDirty(true)
-                        if (kind == fswatch.EventDelete || { let t4_ = w.caseSensitivity(); let t5_ = tspath.CaseSensitivity_PathKey(t4_, eventPath); (collections.Set_PathKeyPtr { h: w.h + 20 }).Has(t5_) }) {
+                        if kind == fswatch.EventDelete || (collections.Set_PathKeyPtr { h: w.h + 20 }).Has(tspath.CaseSensitivity_PathKey(w.caseSensitivity(), eventPath)) {
                             w.set_forceFullRebuild(true)
                         }
                         t3_ = t2_.next(t3_)
@@ -375,7 +368,7 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
                         contentMapperConfigChanged = true
                         w.set_forceFullRebuild(true)
                     }
-                    if (!w.config().ConfigFile().is_nil() && { let t6_ = tspath.RootedFilePathFromPath(eventPath); w.config().PossiblyMatchesFileName(t6_) }) {
+                    if (!w.config().ConfigFile().is_nil() && { let t4_ = tspath.RootedFilePathFromPath(eventPath); w.config().PossiblyMatchesFileName(t4_) }) {
                         if !w.seenFiles().Has(p) {
                             // A file that matches the project but was not previously
                             // seen appeared: a structural change that requires a full
@@ -414,8 +407,8 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
                 {
                     let err = gen.m_Refresh(w.contentMapperProject())
                     if !err.is_nil() {
-                        let t7_ = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_process_could_not_be_started_or_initialized.get(), rt.Slice<rt.Iface> {})
-                        gen.call_DiagnosticPtr(w.reportDiagnostic(), t7_)
+                        let t5_ = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_process_could_not_be_started_or_initialized.get(), rt.Slice<rt.Iface> {})
+                        gen.call_DiagnosticPtr(w.reportDiagnostic(), t5_)
                         return
                     }
                 }
@@ -448,8 +441,8 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
         }
         return
     }
-    let t8_ = ast.NewCompilerDiagnostic(diagnostics.File_change_detected_Starting_incremental_compilation.get(), rt.Slice<rt.Iface> {})
-    gen.call_DiagnosticPtr(w.reportWatchStatus(), t8_)
+    let t6_ = ast.NewCompilerDiagnostic(diagnostics.File_change_detected_Starting_incremental_compilation.get(), rt.Slice<rt.Iface> {})
+    gen.call_DiagnosticPtr(w.reportWatchStatus(), t6_)
     {
         let err = w.doBuild(ctx)
         if !err.is_nil() {
@@ -708,9 +701,7 @@ pub fn WatcherPtr.isDirectoryChange(w: execute.WatcherPtr, path: rt.Str) -> bool
     // Events do not distinguish files from directories. A former directory may
     // now be absent or a file after a coalesced update, but its dependencies
     // must still invalidate the file set and module resolutions.
-    let t1_ = w.caseSensitivity()
-    let t2_ = tspath.CaseSensitivity_PathKey(t1_, path)
-    return (collections.Set_PathKeyPtr { h: w.h + 20 }).Has(t2_)
+    return (collections.Set_PathKeyPtr { h: w.h + 20 }).Has(tspath.CaseSensitivity_PathKey(w.caseSensitivity(), path))
 }
 
 // Go: watcher.go:290
@@ -831,9 +822,7 @@ pub fn WatcherPtr_compileAndEmit_f1(env: u32, fileName: rt.Str, text: rt.Str, da
     if !data.is_nil() && !data.SourceFile().is_nil() {
         sourcePath = data.SourceFile().PathKey()
     }
-    let t2_ = tspath.RootedFilePath_AsPath(fileName)
-    let t3_ = tspath.CaseSensitivity_PathKey(caseSensitivity, t2_)
-    (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Store(t3_, sourcePath)
+    (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Store(tspath.CaseSensitivity_PathKey(caseSensitivity, tspath.RootedFilePath_AsPath(fileName)), sourcePath)
     return rt.Iface {}
 }
 

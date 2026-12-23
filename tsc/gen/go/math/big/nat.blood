@@ -457,7 +457,7 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
     }
     if stk.is_nil() {
         stk = go.math.big.getStack()
-        rt.defer_call(rt.Func { id: 50, env: stk.h })
+        rt.defer_call(rt.Func { id: 51, env: stk.h })
     }
     if y.len() == 1 && y.at(0) == 1 {
         // len(m) > 0
@@ -633,7 +633,8 @@ pub fn nat_expNNMontgomery(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Sl
     {
         let i = 2i64
         while i < 16 {
-            powers[rt.index(i, 16)] = go.math.big.nat_montgomery(powers[rt.index(i, 16)], powers[rt.index(i - 1, 16)], powers[1], m, k0, numWords)
+            let t3_ = go.math.big.nat_montgomery(powers[rt.index(i, 16)], powers[rt.index(i - 1, 16)], powers[1], m, k0, numWords)
+            powers[rt.index(i, 16)] = t3_
             i += 1
         }
     }
@@ -656,10 +657,10 @@ pub fn nat_expNNMontgomery(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Sl
                         z = go.math.big.nat_montgomery(z, zz, zz, m, k0, numWords)
                     }
                     zz = go.math.big.nat_montgomery(zz, z, powers[rt.index((yi >> 60).to_i64(), 16)], m, k0, numWords)
-                    let t3_ = zz
-                    let t4_ = z
-                    z = t3_
-                    zz = t4_
+                    let t4_ = zz
+                    let t5_ = z
+                    z = t4_
+                    zz = t5_
                     yi = yi << 4
                     j += 4
                 }
@@ -681,8 +682,8 @@ pub fn nat_expNNMontgomery(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Sl
         // The div is not expected to be reached.
         zz = go.math.big.nat_sub(zz, zz, m)
         if go.math.big.nat_cmp(zz, m) >= 0 {
-            let (_, t5_) = go.math.big.nat_div(rt.Slice<u64> {}, stk, rt.Slice<u64> {}, zz, m)
-            zz = t5_
+            let (_, t6_) = go.math.big.nat_div(rt.Slice<u64> {}, stk, rt.Slice<u64> {}, zz, m)
+            zz = t6_
         }
     }
     return go.math.big.nat_norm(zz)
@@ -725,7 +726,7 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
     }
     // zz is used to avoid allocating in mul as otherwise
     // the arguments would alias.
-    rt.defer_call(rt.Func { id: 52, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
+    rt.defer_call(rt.Func { id: 53, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
     let w = (((logM + 64) - 1) / 64).to_i64()
     let zz = stk.nat(w)
     // powers[i] contains x^i.
@@ -733,7 +734,8 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
     {
         let i: i64 = 0
         while i < 16 {
-            rt.store<rt.Slice<u64>>(rt.addr(powers.h) + rt.index(i, 16) * 16, stk.nat(w))
+            let t3_ = stk.nat(w)
+            rt.store<rt.Slice<u64>>(rt.addr(powers.h) + rt.index(i, 16) * 16, t3_)
             i += 1
         }
     }
@@ -786,35 +788,35 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
                     // gain. Use go test -bench=".*" in crypto/rsa
                     // to check performance before making changes.
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t3_ = z
-                    let t4_ = zz
-                    zz = t3_
-                    z = t4_
+                    let t4_ = z
+                    let t5_ = zz
+                    zz = t4_
+                    z = t5_
                     z = go.math.big.nat_trunc(z, z, logM)
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t5_ = z
-                    let t6_ = zz
-                    zz = t5_
-                    z = t6_
+                    let t6_ = z
+                    let t7_ = zz
+                    zz = t6_
+                    z = t7_
                     z = go.math.big.nat_trunc(z, z, logM)
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t7_ = z
-                    let t8_ = zz
-                    zz = t7_
-                    z = t8_
+                    let t8_ = z
+                    let t9_ = zz
+                    zz = t8_
+                    z = t9_
                     z = go.math.big.nat_trunc(z, z, logM)
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t9_ = z
-                    let t10_ = zz
-                    zz = t9_
-                    z = t10_
+                    let t10_ = z
+                    let t11_ = zz
+                    zz = t10_
+                    z = t11_
                     z = go.math.big.nat_trunc(z, z, logM)
                 }
                 zz = go.math.big.nat_mul(zz, stk, z, rt.load<rt.Slice<u64>>(rt.addr(powers.h) + rt.index((yi >> 60).to_i64(), 16) * 16))
-                let t11_ = z
-                let t12_ = zz
-                zz = t11_
-                z = t12_
+                let t12_ = z
+                let t13_ = zz
+                zz = t12_
+                z = t13_
                 z = go.math.big.nat_trunc(z, z, logM)
                 yi = yi << 4
                 advance = true

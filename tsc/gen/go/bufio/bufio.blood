@@ -87,14 +87,14 @@ pub fn WriterPtr.Write(b: go.bufio.WriterPtr, p: rt.Slice<u8>) -> (i64, rt.Iface
     let p = p
     let nn: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
-    while ({ let t1_ = b.Available(); p.len() > t1_ && b.err().is_nil() }) {
+    while p.len() > b.Available() && b.err().is_nil() {
         let n: i64 = 0i64
         if b.Buffered() == 0 {
             // Large write, empty buffer.
             // Write directly from p to avoid copy.
-            let (t2_, t3_) = gen.m_Write(b.wr(), p)
-            n = t2_
-            b.set_err(t3_)
+            let (t1_, t2_) = gen.m_Write(b.wr(), p)
+            n = t1_
+            b.set_err(t2_)
         } else {
             n = rt.Slice.copy_from<u8>(b.r#buf().from(b.n()), p)
             b.set_n(b.n() + n)
@@ -443,21 +443,21 @@ pub fn WriterPtr.WriteString(b: go.bufio.WriterPtr, s: rt.Str) -> (i64, rt.Iface
     let sw: rt.Iface = rt.Iface {}
     let tryStringWriter = true
     let nn = 0i64
-    while ({ let t1_ = b.Available(); s.len() > t1_ && b.err().is_nil() }) {
+    while s.len() > b.Available() && b.err().is_nil() {
         let n: i64 = 0i64
         if b.Buffered() == 0 && sw.is_nil() && tryStringWriter {
             // Check at most once whether b.wr is a StringWriter.
-            let (t3_, t4_) = { let t2_ = b.wr(); if gen.is_WriteString(t2_.t) { (t2_, true) } else { (rt.Iface {}, false) } }
-            sw = t3_
-            tryStringWriter = t4_
+            let (t2_, t3_) = { let t1_ = b.wr(); if gen.is_WriteString(t1_.t) { (t1_, true) } else { (rt.Iface {}, false) } }
+            sw = t2_
+            tryStringWriter = t3_
         }
         if b.Buffered() == 0 && tryStringWriter {
             // Large write, empty buffer, and the underlying writer supports
             // WriteString: forward the write to the underlying StringWriter.
             // This avoids an extra copy.
-            let (t5_, t6_) = gen.m_WriteString(sw, s)
-            n = t5_
-            b.set_err(t6_)
+            let (t4_, t5_) = gen.m_WriteString(sw, s)
+            n = t4_
+            b.set_err(t5_)
         } else {
             n = rt.copy_str(b.r#buf().from(b.n()), s)
             b.set_n(b.n() + n)

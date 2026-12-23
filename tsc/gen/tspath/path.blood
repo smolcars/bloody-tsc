@@ -287,8 +287,8 @@ pub fn CombinePaths(firstPath: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs 
     // To provide a way to "set" the path, keep track of the start and then slice.
     // This will waste some memory each time we do it, but saving memory is more common.
     let start = rt.Ptr.at<i64>(frame_.at + 2, 0i64)
-    let result = rt.Func { id: 1, env: { let new_env_ = frame_.at + 3; rt.store<go.strings.BuilderPtr>(rt.addr(new_env_), b); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, start); new_env_ } }
-    let setResult = rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<go.strings.BuilderPtr>(rt.addr(new_env_), b); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, start); new_env_ } }
+    let result = rt.Func { id: 1, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), start); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, b); new_env_ } }
+    let setResult = rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), start); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, b); new_env_ } }
     {
         let t4_ = paths
         let t5_: i64 = 0
@@ -319,16 +319,16 @@ pub fn CombinePaths(firstPath: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs 
 // Go: line 100
 @overflow(wrap)
 pub fn CombinePaths_f1(env: u32) -> rt.Str needs { rt.Go } {
-    let b = rt.load<go.strings.BuilderPtr>(rt.addr(env))
-    let start = rt.load<rt.Ptr<i64>>(rt.addr(env) + 4)
+    let start = rt.load<rt.Ptr<i64>>(rt.addr(env))
+    let b = rt.load<go.strings.BuilderPtr>(rt.addr(env) + 4)
     return b.String().from(start.get())
 }
 
 // Go: line 103
 @overflow(wrap)
 pub fn CombinePaths_f2(env: u32, value: rt.Str) needs { rt.Go } {
-    let b = rt.load<go.strings.BuilderPtr>(rt.addr(env))
-    let start = rt.load<rt.Ptr<i64>>(rt.addr(env) + 4)
+    let start = rt.load<rt.Ptr<i64>>(rt.addr(env))
+    let b = rt.load<go.strings.BuilderPtr>(rt.addr(env) + 4)
     start.set(b.Len())
     let _ = b.WriteString(value)
 }
@@ -586,7 +586,7 @@ pub fn ToFileNameLowerCase(fileName: rt.Str) -> rt.Str needs { rt.Go } {
         // (3) Immutability: We do not modify b after this point, so the string view
         //     observes immutable data.
         // (4) Non-empty: On this path len(b) > 0, so &b[0] is a valid, non-nil pointer.
-        return rt.Str.unsafe_of(b)
+        return { let t3_ = b; let _ = t3_.at(0); rt.Str.unsafe_of(t3_.sub(0, b.len())) }
     }
     return go.strings.Map(rt.Func { id: 2, env: 0 }, fileName)
 }
@@ -991,8 +991,7 @@ pub fn ResolvePath(path: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs { rt.G
 @overflow(wrap)
 pub fn ResolvePathWithoutTrailingDirectorySeparator(path: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs { rt.Go } {
     let resolved = tspath.ResolvePath(path, paths)
-    let t1_ = tspath.GetRootLength(resolved)
-    if resolved.len() > t1_ {
+    if resolved.len() > tspath.GetRootLength(resolved) {
         return tspath.RemoveTrailingDirectorySeparator(resolved)
     }
     return resolved

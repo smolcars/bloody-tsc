@@ -237,47 +237,49 @@ pub fn RegExpParserPtr.scanAlternative(p: scanner.RegExpParserPtr, isInGroup: bo
                 p.scanExpectedChar(41)
             }
             123 => {
-                p.incPos(1)
-                let digitsStart = p.pos()
-                p.scanDigits()
-                let minStr = p.scanner().tokenValue()
-                if (!p.anyUnicodeModeOrNonAnnexB()) && rt.Str.eq(minStr, rt.Str { v: 0 }) {
-                    isPreviousTermQuantifiable = true
-                    continue
-                }
-                if p.char() == 44 {
+                {
                     p.incPos(1)
+                    let digitsStart = p.pos()
                     p.scanDigits()
-                    let maxStr = p.scanner().tokenValue()
-                    if rt.Str.eq(minStr, rt.Str { v: 0 }) {
-                        if !rt.Str.eq(maxStr, rt.Str { v: 0 }) || p.char() == 125 {
-                            p.error(diagnostics.Incomplete_quantifier_Digit_expected.get(), digitsStart, 0, rt.Slice<rt.Iface> {})
-                        } else {
+                    let minStr = p.scanner().tokenValue()
+                    if (!p.anyUnicodeModeOrNonAnnexB()) && rt.Str.eq(minStr, rt.Str { v: 0 }) {
+                        isPreviousTermQuantifiable = true
+                        continue
+                    }
+                    if p.char() == 44 {
+                        p.incPos(1)
+                        p.scanDigits()
+                        let maxStr = p.scanner().tokenValue()
+                        if rt.Str.eq(minStr, rt.Str { v: 0 }) {
+                            if !rt.Str.eq(maxStr, rt.Str { v: 0 }) || p.char() == 125 {
+                                p.error(diagnostics.Incomplete_quantifier_Digit_expected.get(), digitsStart, 0, rt.Slice<rt.Iface> {})
+                            } else {
+                                p.error(diagnostics.Unexpected_0_Did_you_mean_to_escape_it_with_backslash.get(), start, 1, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: rt.Str.from_rune(ch).v }]))
+                                isPreviousTermQuantifiable = true
+                                continue
+                            }
+                        } else if !rt.Str.eq(maxStr, rt.Str { v: 0 }) {
+                            if scanner.compareDecimalStrings(minStr, maxStr) > 0 && (p.anyUnicodeModeOrNonAnnexB() || p.char() == 125) {
+                                let t6_ = p.pos()
+                                p.error(diagnostics.Numbers_out_of_order_in_quantifier.get(), digitsStart, t6_ - digitsStart, rt.Slice<rt.Iface> {})
+                            }
+                        }
+                    } else if rt.Str.eq(minStr, rt.Str { v: 0 }) {
+                        if p.anyUnicodeModeOrNonAnnexB() {
                             p.error(diagnostics.Unexpected_0_Did_you_mean_to_escape_it_with_backslash.get(), start, 1, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: rt.Str.from_rune(ch).v }]))
+                        }
+                        isPreviousTermQuantifiable = true
+                        continue
+                    }
+                    if p.char() != 125 {
+                        if p.anyUnicodeModeOrNonAnnexB() {
+                            let t7_ = p.pos()
+                            p.error(diagnostics.X_0_expected.get(), t7_, 0, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: lit.s_x7d.v }]))
+                            p.incPos(-1)
+                        } else {
                             isPreviousTermQuantifiable = true
                             continue
                         }
-                    } else if !rt.Str.eq(maxStr, rt.Str { v: 0 }) {
-                        if scanner.compareDecimalStrings(minStr, maxStr) > 0 && (p.anyUnicodeModeOrNonAnnexB() || p.char() == 125) {
-                            let t6_ = p.pos()
-                            p.error(diagnostics.Numbers_out_of_order_in_quantifier.get(), digitsStart, t6_ - digitsStart, rt.Slice<rt.Iface> {})
-                        }
-                    }
-                } else if rt.Str.eq(minStr, rt.Str { v: 0 }) {
-                    if p.anyUnicodeModeOrNonAnnexB() {
-                        p.error(diagnostics.Unexpected_0_Did_you_mean_to_escape_it_with_backslash.get(), start, 1, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: rt.Str.from_rune(ch).v }]))
-                    }
-                    isPreviousTermQuantifiable = true
-                    continue
-                }
-                if p.char() != 125 {
-                    if p.anyUnicodeModeOrNonAnnexB() {
-                        let t7_ = p.pos()
-                        p.error(diagnostics.X_0_expected.get(), t7_, 0, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: lit.s_x7d.v }]))
-                        p.incPos(-1)
-                    } else {
-                        isPreviousTermQuantifiable = true
-                        continue
                     }
                 }
                 p.incPos(1)
