@@ -1,0 +1,173 @@
+/// Go's testing/synctest: a test that sees a clock of its own. The clock stands still while anything
+/// runs, and jumps to the next moment that somebody sleeps for when all goroutines wait.
+///
+/// The whole program is in the bubble. tools/gotest.sh starts a program for each test, and `t.Parallel`
+/// does nothing, so nothing else runs then.
+namespace rt
+
+/// The state is at `ST_BUBBLE`. `sleepers` are in no order: there are a few.
+@repr(C)
+@derive(Copy)
+priv struct Bubble {
+    lock: u32
+    on: u32
+    now: i64
+    start: i64
+    sleepers: Slice<Sleeper>
+    /// The word that synctest.Wait sleeps on, or 0.
+    waiter: u64
+}
+priv const AT_ON: u64 = 4
+priv const AT_NOW: u64 = 8
+priv const AT_START: u64 = 16
+priv const AT_SLEEPERS: u64 = 24
+priv const AT_WAITER: u64 = 40
+
+/// Somebody who sleeps on the word at `word` until `at`. `mark` says to set the word to 1 then.
+@repr(C)
+@derive(Copy)
+priv struct Sleeper { at: i64, word: u64, mark: bool }
+
+/// The clock starts at midnight UTC of 2000-01-01.
+priv const BUBBLE_START: i64 = 946684800000000000
+
+pub fn in_bubble() -> bool needs { std.Unsafe } { load<u32>(ST_BUBBLE + AT_ON) != 0 }
+
+/// The two clocks of package time.
+@overflow(wrap)
+pub fn go_wall_clock() -> i64 needs { Go } {
+    if in_bubble() { BUBBLE_START + load<i64>(ST_BUBBLE + AT_NOW) - load<i64>(ST_BUBBLE + AT_START) } else { wall_clock() }
+}
+pub fn go_monotonic() -> i64 needs { Go } { if in_bubble() { load<i64>(ST_BUBBLE + AT_NOW) } else { monotonic() } }
+
+/// time.Sleep
+pub fn go_sleep(ns: i64) needs { Go } {
+    if !in_bubble() || ns <= 0 {
+        sleep(ns)
+        return
+    }
+    let word = addr(alloc(8))
+    sleep_until(ns, word, true)
+    while atomic_load_u32(word) == 0 { rest(word, 0) }
+}
+
+/// Like `rest_for`, with the time of the bubble.
+pub fn go_rest_for(word: u64, expected: u32, ns: u64) needs { Go } {
+    if !in_bubble() || ns == 0 {
+        rest_for(word, expected, ns)
+        return
+    }
+    sleep_until(ns.to_i64(), word, false)
+    rest(word, expected)
+    lock(ST_BUBBLE)
+    let list = load<Slice<Sleeper>>(ST_BUBBLE + AT_SLEEPERS)
+    let kept = Slice.nil<Sleeper>()
+    for i in 0..list.len() { if list.at(i).word != word { kept = kept.push(list.at(i)) } }
+    store<Slice<Sleeper>>(ST_BUBBLE + AT_SLEEPERS, kept)
+    unlock(ST_BUBBLE)
+}
+
+@overflow(wrap)
+priv fn sleep_until(ns: i64, word: u64, mark: bool) needs { Go } {
+    lock(ST_BUBBLE)
+    let s = Sleeper { at: load<i64>(ST_BUBBLE + AT_NOW) + ns, word: word, mark: mark }
+    store<Slice<Sleeper>>(ST_BUBBLE + AT_SLEEPERS, load<Slice<Sleeper>>(ST_BUBBLE + AT_SLEEPERS).push(s))
+    unlock(ST_BUBBLE)
+}
+
+/// synctest.Wait: until all other goroutines wait.
+pub fn bubble_wait() needs { Go } {
+    let word = addr(alloc(8))
+    store<u64>(ST_BUBBLE + AT_WAITER, word)
+    while atomic_load_u32(word) == 0 { rest(word, 0) }
+}
+
+/// Runs `f` in a bubble. It sets the word `done` at its end.
+pub fn bubble_run(f: Func, done: u64) needs { Go } {
+    // Not before the end of the last bubble, so that what waited there does not wait longer now.
+    let now = monotonic()
+    if load<i64>(ST_BUBBLE + AT_NOW) > now { now = load<i64>(ST_BUBBLE + AT_NOW) }
+    store<i64>(ST_BUBBLE + AT_NOW, now)
+    store<i64>(ST_BUBBLE + AT_START, now)
+    store<u32>(ST_BUBBLE + AT_ON, 1)
+    go(f)
+    leave()
+    let stuck = false
+    while !stuck {
+        until_all_wait()
+        let waiter = load<u64>(ST_BUBBLE + AT_WAITER)
+        if waiter != 0 {
+            store<u64>(ST_BUBBLE + AT_WAITER, 0)
+            atomic_store_u32(waiter, 1)
+            wake(waiter, true)
+        } else {
+            if atomic_load_u32(done) != 0 { break }
+            stuck = !next_moment()
+        }
+    }
+    enter()
+    store<u32>(ST_BUBBLE + AT_ON, 0)
+    if stuck { panic(Str.of("deadlock: all goroutines in bubble are blocked")) }
+}
+
+/// Moves the clock to the first moment that somebody waits for, and wakes them. False if there is none.
+priv fn next_moment() -> bool needs { Go } {
+    lock(ST_BUBBLE)
+    let list = load<Slice<Sleeper>>(ST_BUBBLE + AT_SLEEPERS)
+    if list.len() == 0 {
+        unlock(ST_BUBBLE)
+        return false
+    }
+    let first = list.at(0).at
+    for i in 1..list.len() { if list.at(i).at < first { first = list.at(i).at } }
+    if first > load<i64>(ST_BUBBLE + AT_NOW) { store<i64>(ST_BUBBLE + AT_NOW, first) }
+    let kept = Slice.nil<Sleeper>()
+    let due = Slice.nil<Sleeper>()
+    for i in 0..list.len() { if list.at(i).at <= first { due = due.push(list.at(i)) } else { kept = kept.push(list.at(i)) } }
+    store<Slice<Sleeper>>(ST_BUBBLE + AT_SLEEPERS, kept)
+    unlock(ST_BUBBLE)
+    for i in 0..due.len() {
+        let s = due.at(i)
+        if s.mark { atomic_store_u32(s.word, 1) }
+        wake(s.word, true)
+    }
+    true
+}
+
+/// Returns when all goroutines wait. One that was woken a moment ago does not count as running yet. On
+/// Linux its thread does not sleep anymore, which is exact. Elsewhere only time can tell.
+@overflow(wrap)
+priv fn until_all_wait() needs { Go } {
+    let word = addr(alloc(8))
+    let quiet: i64 = 0
+    let seen = load<u32>(ST_SCHED + AT_ENTERED)
+    let enough = if std.os.target() is .Linux { 2 } else { 50 }
+    while quiet < enough {
+        wait_for(word, 0, 50000)
+        lock(ST_SCHED)
+        let s = load<Sched>(ST_SCHED)
+        unlock(ST_SCHED)
+        if s.running == 0 && s.first == 0 && s.starting == 0 && s.entered == seen && threads_sleep() { quiet += 1 } else { quiet = 0 }
+        seen = s.entered
+    }
+}
+
+/// Whether Linux says that all other threads sleep.
+@overflow(wrap)
+priv fn threads_sleep() -> bool needs { Go } {
+    if std.os.target() is .Linux {
+        let err = Ptr.new<i64>(0)
+        let kinds = Ptr.new<Slice<u64>>(Slice.nil<u64>())
+        let threads = file_list(Str.of("/proc/self/task"), kinds, err.addr())
+        let awake: i64 = 0
+        for i in 0..threads.len() {
+            let stat = file_contents(Str.concat3(Str.of("/proc/self/task/"), threads.at(i), Str.of("/stat")), err.addr())
+            // The state comes after the name of the program: "123 (name) S ..".
+            let at = stat.len() - 1
+            while at > 0 && stat.at(at) != ')' { at -= 1 }
+            if at > 0 && stat.at(at + 2) == 'R' { awake += 1 }
+        }
+        return awake <= 1 // this one
+    }
+    true
+}

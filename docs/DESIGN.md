@@ -142,7 +142,9 @@ goroutine of its own and waits for it:
 - A panic runs the deferred calls of that function on top of the stack where it happened, as in Go. If one recovers, the
   function returns its results. If not, the panic goes on in the function's caller.
 - The goroutine that panicked then sleeps forever.
-- **Deferred calls of the functions in between do not run.** A mutex that one of them holds stays locked.
+- **Deferred calls of other functions do not run**, neither of those in between nor when nobody recovers and the program
+  ends. A mutex that one of them holds stays locked.
+- The runtime's own errors, such as a bad index, are values of type `runtime.Error` for `recover`.
 - Reading through nil gives zeros, so it does not panic. A failed index, a division by 0 and `panic(v)` do.
 
 A call of such a function costs one goroutine. All other functions cost nothing extra.
@@ -174,4 +176,6 @@ Go and compares the verdicts of all tests and subtests.
 
 - `testing`, `gotest.tools/v3/assert` and a part of `go-cmp` are overlays. `t.Fatal` marks the test as failed and never
   returns: its goroutine sleeps.
+- `testing/synctest` gives a test a clock of its own, which jumps ahead when all goroutines wait (`rt/bubble.blood`). The
+  whole program is in the bubble: `t.Parallel` does nothing, so no other test runs meanwhile.
 - [`leave-out.txt`](../tools/go2blood/leave-out.txt) names the tests that can't pass here, with the reason.

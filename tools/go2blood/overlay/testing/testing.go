@@ -219,6 +219,24 @@ func (t *T) Run(name string, f func(t *T)) bool {
 	return !sub.failed
 }
 
+// Bubble is for testing/synctest: run runs f with a T of its own, which has the name of t, and end
+// passes on how it went.
+func (t *T) Bubble(f func(t *T)) (run, end func()) {
+	in := &T{common: common{name: t.name, parent: &t.common}}
+	run = func() {
+		in.call(func() { f(in) })
+		in.finish()
+	}
+	end = func() {
+		if in.failed {
+			t.FailNow()
+		} else if in.skipped {
+			t.SkipNow()
+		}
+	}
+	return run, end
+}
+
 func (c *common) Fail() {
 	for ; c != nil; c = c.parent {
 		c.mu.Lock()
@@ -415,7 +433,8 @@ func isSpace(r rune) bool {
 	return r >= 0x2000 && r <= 0x200a
 }
 
-// Init makes the flags that tests look at. It runs before them, and nothing here uses the values.
+// Init makes the flags that tests look at. Nothing here uses their values: the names of the tests are
+// arguments.
 func Init() {
 	flag.String("test.run", "", "")
 	flag.String("test.fuzz", "", "")
@@ -430,9 +449,6 @@ func Short() bool { return false }
 func Verbose() bool { return true }
 
 func Testing() bool { return true }
-
-// Tests look this one up. It stays empty: the names of the tests are arguments here.
-var _ = flag.String("test.run", "", "run only tests that match")
 
 func CoverMode() string { return "" }
 

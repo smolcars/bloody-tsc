@@ -412,6 +412,9 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 			return false
 		case *ast.CallExpr:
 			r.lookup(p, n)
+			if builtinName(info, n.Fun) == "recover" {
+				r.typ(r.prog.panicError())
+			}
 		case *ast.Ident:
 			switch obj := info.Uses[n].(type) {
 			case *types.Func:

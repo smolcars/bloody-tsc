@@ -86,20 +86,36 @@ func (c *fn) catchCall(out *strings.Builder, inner string, params, args []string
 	return fmt.Sprintf("let catch_ = rt.catch_new()\n    rt.go(rt.Func { id: %d, env: %s })\n    rt.catch_wait(catch_)", id, env.create())
 }
 
+// panicError is the type of the runtime's own errors, from the overlay of package runtime. It is nil
+// in a program without that package.
+func (p *Program) panicError() types.Type {
+	if runtime := p.Packages["runtime"]; runtime != nil {
+		if name := runtime.Types.Scope().Lookup("panicError"); name != nil {
+			return name.Type()
+		}
+	}
+	return nil
+}
+
 // recovered writes gen.recovered, which is Go's recover. The runtime only has the text of a panic with
 // a string, and of its own errors.
 func (t *Translator) recovered() string {
 	if !t.usesRecover {
 		t.usesRecover = true
-		text := types.Typ[types.String]
+		text, own := t.typeID(types.Typ[types.String]), t.typeID(types.Typ[types.String])
+		if e := t.prog.panicError(); e != nil {
+			own = t.typeID(e)
+		}
 		fmt.Fprintf(&t.file("gen", "recover").body, `
 /// recover()
 pub fn recovered() -> rt.Iface needs { rt.Go } {
     let (panicking, v, text) = rt.recovered()
-    if panicking && v.t == 0 { return rt.Iface { t: %d, k: 1, d: text.v } }
+    if panicking && v.t == 0 {
+        return rt.Iface { t: if rt.is_own_error(text) { %d } else { %d }, k: 1, d: text.v }
+    }
     v
 }
-`, t.typeID(text))
+`, own, text)
 	}
 	return "gen.recovered()"
 }

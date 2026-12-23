@@ -912,18 +912,6 @@ func (v Value) Methods() iter.Seq2[Method, Value] {
 	}
 }
 
-// Fields lists the fields of a struct.
-func (v Value) Fields() iter.Seq2[StructField, Value] {
-	v.must(Struct, "Fields")
-	return func(yield func(StructField, Value) bool) {
-		for i := range v.NumField() {
-			if !yield(v.typ.Field(i), v.Field(i)) {
-				return
-			}
-		}
-	}
-}
-
 // funcValue makes a function from its number and the handle of its environment.
 func funcValue(t *rtype, number, env uint32) Value {
 	at := alloc(8)

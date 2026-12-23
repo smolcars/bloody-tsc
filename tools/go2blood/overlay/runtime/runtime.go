@@ -32,6 +32,13 @@ type Error interface {
 	RuntimeError()
 }
 
+// panicError is what recover gives for a panic of the runtime itself.
+type panicError string
+
+func (e panicError) Error() string { return string(e) }
+
+func (e panicError) RuntimeError() {}
+
 //blood:rt.processors
 func NumCPU() int
 

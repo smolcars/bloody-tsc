@@ -61,15 +61,17 @@ pub fn heap_used() -> u64 needs { rt.Go } { rt.heap_used() }
 /// Seconds and nanoseconds since 1970, and the clock that never goes back.
 @overflow(wrap)
 pub fn now() -> (i64, i32, i64) needs { rt.Go } {
-    let w = rt.wall_clock()
-    (w / 1000000000, (w % 1000000000).to_i32(), rt.monotonic())
+    let w = rt.go_wall_clock()
+    (w / 1000000000, (w % 1000000000).to_i32(), rt.go_monotonic())
 }
-/// Go's testing/synctest is not supported.
-pub fn no() -> bool { false }
-pub fn nano() -> i64 needs { rt.Go } { rt.monotonic() }
-pub fn sleep(ns: i64) needs { rt.Go } { rt.sleep(ns) }
+/// Whether a test runs in testing/synctest.
+pub fn in_bubble() -> bool needs { rt.Go } { rt.in_bubble() }
+pub fn bubble_run(f: rt.Func, done: rt.Ptr<u32>) needs { rt.Go } { rt.bubble_run(f, done.addr()) }
+pub fn bubble_wait() needs { rt.Go } { rt.bubble_wait() }
+pub fn nano() -> i64 needs { rt.Go } { rt.go_monotonic() }
+pub fn sleep(ns: i64) needs { rt.Go } { rt.go_sleep(ns) }
 /// Sleeps while the word is `seen`, but no longer than `ns` (0 is forever).
-pub fn wait_word(p: rt.Ptr<u32>, seen: u32, ns: i64) needs { rt.Go } { rt.rest_for(p.addr(), seen, ns.to_u64()) }
+pub fn wait_word(p: rt.Ptr<u32>, seen: u32, ns: i64) needs { rt.Go } { rt.go_rest_for(p.addr(), seen, ns.to_u64()) }
 pub fn wake_word(p: rt.Ptr<u32>) needs { rt.Go } { rt.wake(p.addr(), false) }
 /// Windows's TIME_ZONE_INFORMATION in units of two bytes, or nil.
 pub fn time_zone() -> rt.Slice<u16> needs { rt.Go } { rt.time_zone() }
