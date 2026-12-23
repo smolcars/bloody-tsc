@@ -1,0 +1,123 @@
+For the declarations of a file, and for their diagnostics with `--noEmit`, tsc goes through its whole tree three times before it
+starts. The binder now says if there is anything to find:
+- `module.exports = x`, which only a CommonJS module can have.
+- Assignments like `f.x = 1` that declare a property of a function.
+- Exports. They stand among the statements of the file or of a module, unless the program has an error.
+Nearly no file has one of the first two, or an export at a wrong place.
+
+diff --git a/internal/ast/ast.go b/internal/ast/ast.go
+index 753c755..d9ea107 100644
+--- a/internal/ast/ast.go
++++ b/internal/ast/ast.go
+@@ -2413,6 +2413,8 @@ type SourceFile struct {
+ 	bindOnce              sync.Once
+ 	bindDiagnostics       []*Diagnostic
+ 	SymbolCount           int
++	HasExpandos           bool // An assignment such as `f.x = 1` may declare a property of a function.
++	HasMisplacedExports   bool // An export assignment or specifier is not among the statements of the file or of a module.
+ 	PatternAmbientModules []*PatternAmbientModule
+ 	GlobalExports         SymbolTable
+ 
+@@ -2725,6 +2727,8 @@ func (node *SourceFile) copyFrom(other *SourceFile) {
+ 	node.LibReferenceDirectives = other.LibReferenceDirectives
+ 	node.CommonJSModuleIndicator = other.CommonJSModuleIndicator
+ 	node.ExternalModuleIndicator = other.ExternalModuleIndicator
++	node.HasExpandos = other.HasExpandos
++	node.HasMisplacedExports = other.HasMisplacedExports
+ 	node.Flags |= other.Flags
+ }
+ 
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index ee45585..4153f70 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -736,8 +736,10 @@ func (b *Binder) bind(node *ast.Node) bool {
+ 	case ast.KindImportClause:
+ 		b.bindImportClause(node)
+ 	case ast.KindExportDeclaration:
++		b.checkPlaceOfExport(node)
+ 		b.bindExportDeclaration(node)
+ 	case ast.KindExportAssignment:
++		b.checkPlaceOfExport(node)
+ 		b.bindExportAssignment(node)
+ 	case ast.KindSourceFile:
+ 		b.bindSourceFileIfExternalModule()
+@@ -884,6 +886,17 @@ func (b *Binder) bindExportDeclaration(node *ast.Node) {
+ 	}
+ }
+ 
++func (b *Binder) checkPlaceOfExport(node *ast.Node) {
++	for parent := node.Parent; parent.Kind != ast.KindSourceFile; parent = parent.Parent {
++		switch parent.Kind {
++		case ast.KindNamedExports, ast.KindExportDeclaration, ast.KindModuleBlock, ast.KindModuleDeclaration:
++		default:
++			b.file.HasMisplacedExports = true
++			return
++		}
++	}
++}
++
+ func (b *Binder) bindExportAssignment(node *ast.Node) {
+ 	container := b.container
+ 	if container.Symbol() == nil && ast.IsExportAssignment(node) {
+@@ -1099,6 +1112,7 @@ func (b *Binder) bindDeferredExpandoAssignment(node *ast.Node) {
+ 		symbol = b.lookupEntity(parent, b.container)
+ 	}
+ 	if symbol = getInitializerSymbol(symbol); symbol != nil {
++		b.file.HasExpandos = true
+ 		if ast.HasDynamicName(node) {
+ 			b.bindAnonymousDeclaration(node, ast.SymbolFlagsProperty|ast.SymbolFlagsAssignment, ast.InternalSymbolNameComputed)
+ 			b.addLateBoundAssignmentDeclarationToSymbol(node, symbol)
+diff --git a/internal/checker/emitresolver.go b/internal/checker/emitresolver.go
+index e4fad5c..4bb0ab5 100644
+--- a/internal/checker/emitresolver.go
++++ b/internal/checker/emitresolver.go
+@@ -43,6 +43,7 @@ type EmitResolver struct {
+ 	requestNodeBuilder      *NodeBuilder
+ 	isValueAliasDeclaration func(node *ast.Node) bool
+ 	aliasMarkingVisitor     func(node *ast.Node) bool
++	aliasesAnywhere         bool // for aliasMarkingVisitor
+ 	referenceResolver       binder.ReferenceResolver
+ }
+ 
+@@ -136,6 +137,7 @@ func (r *EmitResolver) PrecalculateDeclarationEmitVisibility(file *ast.SourceFil
+ 	// TODO: Does this even *have* to be an upfront walk? If it's not possible for a
+ 	// import a = a.b.c statement to chain into exposing a statement in a sibling scope,
+ 	// it could at least be pushed into scope entry -  then it wouldn't need to be recursive.
++	r.aliasesAnywhere = file.HasMisplacedExports
+ 	file.AsNode().ForEachChild(r.aliasMarkingVisitor)
+ }
+ 
+@@ -162,8 +164,11 @@ func (r *EmitResolver) aliasMarkingVisitorWorker(node *ast.Node) bool {
+ 		}
+ 	case ast.KindExportSpecifier:
+ 		r.markLinkedAliases(node.PropertyNameOrName())
++	case ast.KindExpressionStatement, ast.KindExportDeclaration, ast.KindNamedExports, ast.KindModuleDeclaration, ast.KindModuleBlock:
++		return node.ForEachChild(r.aliasMarkingVisitor)
+ 	}
+-	return node.ForEachChild(r.aliasMarkingVisitor)
++	// All that the visitor looks for is right in these nodes, unless an export has a wrong place.
++	return r.aliasesAnywhere && node.ForEachChild(r.aliasMarkingVisitor)
+ }
+ 
+ // Sets the isVisible link on statements the Identifier or ExportName node points at
+diff --git a/internal/transformers/declarations/transform.go b/internal/transformers/declarations/transform.go
+index ffc9ce6..f466fde 100644
+--- a/internal/transformers/declarations/transform.go
++++ b/internal/transformers/declarations/transform.go
+@@ -347,8 +347,13 @@ func (tx *DeclarationTransformer) transformSourceFile(node *ast.SourceFile) *ast
+ 		tx.cjsExportAssignmentName = nil
+ 		tx.cjsExportMembers = nil
+ 	}()
+-	tx.cjsExportAssignmentVisitor.VisitNode(node.AsNode()) // collect nested module.exports= assignments
+-	tx.expressionVisitor.VisitNode(node.AsNode())          // collect expando members (requires any export assignment be located in advance)
++	// Both visitors go through the whole tree, and most files have nothing for them.
++	if node.CommonJSModuleIndicator != nil {
++		tx.cjsExportAssignmentVisitor.VisitNode(node.AsNode()) // collect nested module.exports= assignments
++	}
++	if node.CommonJSModuleIndicator != nil || node.HasExpandos {
++		tx.expressionVisitor.VisitNode(node.AsNode()) // collect expando members (requires any export assignment be located in advance)
++	}
+ 	var combinedStatements *ast.StatementList
+ 	statements := tx.Visitor().VisitNodes(node.Statements)
+ 	combinedStatements = tx.transformAndReplaceLatePaintedStatements(statements)
