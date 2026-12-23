@@ -260,11 +260,19 @@ func (t *Translator) boxing(typ types.Type) boxing {
 	return boxCopy
 }
 
+func isMap(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Map)
+	return ok
+}
+
 // toIface wraps a value of a concrete type in an interface.
 func (t *Translator) toIface(typ types.Type, value string) string {
 	id := t.typeID(typ)
 	switch t.boxing(typ) {
 	case boxHandle:
+		if isMap(typ) {
+			return fmt.Sprintf("rt.Iface { t: %d, k: 4, d: %s.h.to_u64() }", id, paren(value))
+		}
 		return fmt.Sprintf("rt.Iface { t: %d, d: %s.h.to_u64() }", id, paren(value))
 	case boxBits:
 		u := typ.Underlying().(*types.Basic)

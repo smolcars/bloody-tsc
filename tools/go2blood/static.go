@@ -118,7 +118,7 @@ func (s *static) encode(at int64, typ types.Type, e ast.Expr, pkg *Package) bool
 			}
 			return s.constantValue(at+8, from, tv.Value, true)
 		}
-		return s.t.boxing(from) == boxHandle && s.encode(at+8, from, e, pkg)
+		return s.t.boxing(from) == boxHandle && !isMap(from) && s.encode(at+8, from, e, pkg)
 	}
 	if tv.Value != nil {
 		return s.constantValue(at, typ, tv.Value, false)

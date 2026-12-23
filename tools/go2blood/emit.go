@@ -519,12 +519,20 @@ func (t *Translator) emitStart() {
 	t.static.finish(t.file("gen", "data"), t.boxes)
 }
 
-// boxTable lists what the values that interfaces point to consist of, for the runtime: see box_part in
-// rt/value.blood. It gives the place of the table in the data.
+// boxTable lists what the values that interfaces point to consist of, and which types can't be compared, for the
+// runtime: see box_part in rt/value.blood. It gives the place of the table in the data.
 func (t *Translator) boxTable() int64 {
 	table := t.static.alloc(int64(len(t.typeList)+1) * 4)
+	t.static.put(table, 4, uint64(len(t.typeList)))
 	for i, typ := range t.typeList {
-		if t.boxing(typ) != boxCopy || !types.Comparable(typ) {
+		if !types.Comparable(typ) {
+			at := t.static.alloc(16)
+			t.static.put(at, 4, 0xffff_ffff)
+			t.static.relocs = append(t.static.relocs, reloc{at: table + int64(i+1)*4, kind: relHandle, target: at},
+				reloc{at: at + 8, kind: relText, text: typeString(typ)})
+			continue
+		}
+		if t.boxing(typ) != boxCopy {
 			continue
 		}
 		parts := t.boxParts(nil, typ, 0)
@@ -590,14 +598,6 @@ pub fn load_data() needs { rt.Go } {
         i += 1
     }
     rt.store<u64>(rt.ST_BOXES, BOXES)
-}
-
-/// Whether two interface values are equal.
-pub fn iface_eq(a: rt.Iface, b: rt.Iface) -> bool needs { rt.Go } {
-    if a.k == 3 && a.t == b.t && !rt.has_box_parts(a.t) {
-        rt.panic(rt.Str.of("runtime error: comparing uncomparable type ").concat(type_name(a.t)))
-    }
-    rt.iface_eq(a, b)
 }
 
 @cold

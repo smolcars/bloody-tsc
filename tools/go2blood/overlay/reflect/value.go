@@ -28,6 +28,7 @@ const (
 	boxString
 	boxFloat
 	boxCopy
+	boxMap
 )
 
 func (t *rtype) box() uint32 {
@@ -38,6 +39,8 @@ func (t *rtype) box() uint32 {
 		return boxFloat
 	case Complex64, Complex128, Array, Func, Interface, Slice, Struct:
 		return boxCopy
+	case Map:
+		return boxMap
 	}
 	return boxBits
 }

@@ -409,7 +409,7 @@ func (c *fn) elementAddr(e ast.Expr) (string, bool) {
 func (c *fn) compare(x, y string, typ types.Type, not bool) string {
 	switch typ.Underlying().(type) {
 	case *types.Interface:
-		text := "gen.iface_eq(" + x + ", " + y + ")"
+		text := "rt.iface_eq(" + x + ", " + y + ")"
 		if not {
 			return "!" + text
 		}
