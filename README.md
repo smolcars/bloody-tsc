@@ -5,12 +5,23 @@
 The TypeScript 7 compiler, ported to [Blood](https://github.com/anomalyco/blood). An experiment in how fast a type
 checker can get.
 
-**Status:** there is no `tsc` to run yet. See the [plan](docs/PLAN.md).
+**Status:** `tsc` works, `--watch` doesn't yet. See the [plan](docs/PLAN.md).
 
-- **Works:** the parser, type checker and output give the same results as the Go compiler on all 13,240 TypeScript
-  test files. Source maps aren't compared yet.
-- **Next:** files, processes and time in the runtime, then the `tsc` command and TypeScript's own test suite.
-- **Later:** popular projects, speed, binary size, then the language server.
+- **Tests:** all 139,974 of TypeScript's compiler tests pass on Linux, macOS and Windows. The same 1,729 are skipped as in
+  Go.
+- **Speed:** about the same as the Go compiler so far. Nothing is tuned yet, and memory is never freed.
+- **Next:** `--watch`, popular projects, then speed, memory and binary size. The language server comes last.
+
+## Try it
+
+You need [Blood](https://github.com/anomalyco/blood) 0.0.19 and Clang 16 or later.
+
+```sh
+blood build tsc.main --release --lto thin -o out/tsc
+out/tsc --version
+```
+
+## How it works
 
 It is a translation: `tools/go2blood` turns the pinned Go source into Blood, on top of a small runtime written by hand
 in `rt/`. How that works is in the [design](docs/DESIGN.md).
