@@ -207,6 +207,7 @@ func (c *fn) value(e ast.Expr, suffix bool) string {
 		if _, ok := c.typeOf(e.X).Underlying().(*types.Signature); ok {
 			return c.funcValue(e)
 		}
+		c.view(e.Index)
 		return c.load(c.place(e))
 	case *ast.IndexListExpr:
 		return c.funcValue(e)
@@ -289,6 +290,8 @@ func (c *fn) binary(e *ast.BinaryExpr) string {
 			}
 			return text
 		}
+		c.view(e.X)
+		c.view(e.Y)
 		return "rt.Str.cmp(" + c.expr(e.X) + ", " + c.expr(e.Y) + ") " + e.Op.String() + " 0"
 	}
 	// A constant takes the type of the other side.
@@ -368,6 +371,8 @@ func (c *fn) shift(op token.Token, x string, typ types.Type, y ast.Expr) string 
 func (c *fn) equal(e *ast.BinaryExpr) string {
 	not := e.Op == token.NEQ
 	x, y := e.X, e.Y
+	c.view(x)
+	c.view(y)
 	if c.isNil(x) {
 		x, y = y, x
 	}

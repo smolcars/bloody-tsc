@@ -5,8 +5,8 @@
 namespace rt
 
 // Error codes
-priv const NO_DATA: i64 = 232
-priv const PIPE_CONNECTED: i64 = 535
+priv const NO_DATA: u32 = 232
+priv const PIPE_CONNECTED: u32 = 535
 
 priv fn is_named_pipe(fd: i64) -> bool { fd > 2 && fd & 1 != 0 }
 
@@ -49,7 +49,19 @@ priv fn finish(handle: u64, at: u64, ok: i32, soon: bool) -> i64 needs { Go } {
     0
 }
 
-/// One read or write of a named pipe. A write isn't called off, because nobody could say how much of it was read.
+/// Calls off what others do with a named pipe at the moment. False if it isn't one.
+pub fn file_cancel(fd: i64) -> bool needs { Go } {
+    if std.os.target() is .Windows {
+        if is_named_pipe(fd) {
+            let _ = C.cancel_io(win_handle(fd), 0)
+            return true
+        }
+    }
+    false
+}
+
+/// One read or write of a named pipe. A write waits until it is done or `file_cancel` ends it: how much of it somebody has
+/// read is not known then.
 @overflow(wrap)
 priv fn pipe_transfer(fd: i64, at: u64, n: u64, writes: bool) -> i64 needs { Go } {
     if std.os.target() is .Windows {
@@ -145,8 +157,11 @@ priv fn win_pipe_accept(fd: i64) -> i64 needs { Go } {
         leave()
         let r = finish(h, o, C.connect_named_pipe(h, base() + o), true)
         enter()
-        // Somebody was faster than this call, and is perhaps gone again.
-        return if r >= 0 || r == win_code(PIPE_CONNECTED.to_u32()) || r == win_code(NO_DATA.to_u32()) { fd } else { r }
+        // Somebody was faster than this call.
+        if r >= 0 || r == win_code(PIPE_CONNECTED) { return fd }
+        if r != win_code(NO_DATA) { return r }
+        // And is gone again.
+        return if C.disconnect_named_pipe(h) != 0 { 0 - EAGAIN } else { win_error() }
     }
     0
 }

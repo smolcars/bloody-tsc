@@ -11,7 +11,7 @@ import (
 // reader reads messages into the same piece of memory.
 type reader struct {
 	r       *bufio.Reader
-	message []byte // With its header, as it came
+	message []byte // With its header, as it came. After the end, what came of the next one.
 	start   int    // Of the body
 }
 
@@ -25,10 +25,10 @@ func (r *reader) next() bool {
 	length := -1
 	for {
 		line, err := r.r.ReadSlice('\n')
+		r.message = append(r.message, line...)
 		if err != nil {
 			return false
 		}
-		r.message = append(r.message, line...)
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
 			break
@@ -45,7 +45,8 @@ func (r *reader) next() bool {
 	}
 	r.start = len(r.message)
 	r.message = slices.Grow(r.message, length)[:r.start+length]
-	_, err := io.ReadFull(r.r, r.message[r.start:])
+	n, err := io.ReadFull(r.r, r.message[r.start:])
+	r.message = r.message[:r.start+n]
 	return err == nil
 }
 
@@ -59,9 +60,42 @@ type message struct {
 // parse finds the parts of a message. It doesn't check that the rest is correct: whoever gets the message does.
 func parse(b []byte) message {
 	var m message
+	members(b, func(key []byte) (*[]byte, bool) {
+		switch string(key) {
+		case `"id"`:
+			return &m.id, true
+		case `"method"`:
+			return &m.method, true
+		case `"params"`:
+			return &m.params, true
+		case `"result"`:
+			return nil, m.id == nil // It can be long, and nobody looks at it.
+		}
+		return nil, true
+	})
+	m.method = bytes.Trim(m.method, `"`)
+	return m
+}
+
+// hasSettings reports whether the parameters of workspace/didChangeConfiguration have some: a server takes nothing but an
+// object. Editors that let it ask for them send null.
+func hasSettings(params []byte) bool {
+	var value []byte
+	members(params, func(key []byte) (*[]byte, bool) {
+		if string(key) == `"settings"` {
+			return &value, true
+		}
+		return nil, true
+	})
+	return len(value) > 0 && value[0] == '{'
+}
+
+// members goes through an object and asks for each key, which still has its quotes, where to put its value, if anywhere,
+// and whether to go on.
+func members(b []byte, want func(key []byte) (*[]byte, bool)) {
 	i := skipSpace(b, 0)
 	if i == len(b) || b[i] != '{' {
-		return m
+		return
 	}
 	for i++; ; {
 		i = skipSpace(b, i)
@@ -69,26 +103,22 @@ func parse(b []byte) message {
 			i = skipSpace(b, i+1)
 		}
 		if i >= len(b) || b[i] != '"' {
-			return m
+			return
 		}
 		end := skipValue(b, i)
 		key := b[i:end]
 		i = skipSpace(b, end)
 		if i >= len(b) || b[i] != ':' {
-			return m
+			return
+		}
+		to, more := want(key)
+		if !more {
+			return
 		}
 		i = skipSpace(b, i+1)
-		if m.id != nil && string(key) == `"result"` {
-			return m
-		}
 		end = skipValue(b, i)
-		switch string(key) {
-		case `"id"`:
-			m.id = b[i:end]
-		case `"method"`:
-			m.method = bytes.Trim(b[i:end], `"`)
-		case `"params"`:
-			m.params = b[i:end]
+		if to != nil {
+			*to = b[i:end]
 		}
 		i = end
 	}

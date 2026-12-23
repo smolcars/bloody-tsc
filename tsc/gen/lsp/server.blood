@@ -26,7 +26,7 @@ pub fn ServerPtr.Run(s: lsp.ServerPtr, ctx: rt.Iface) -> rt.Iface needs { rt.Go 
     // Don't run readLoop in the group, as it blocks on stdin read and cannot be cancelled.
     let readLoopErr = rt.Chan.make<rt.Iface>(1)
     g.Go(rt.Func.of(8, { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_), ctx); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 4, readLoopErr); new_env_ }))
-    rt.go(rt.Func.of(439, { let new_env_ = rt.alloc(12); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_), readLoopErr); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 4, s); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, ctx); new_env_ }))
+    rt.go(rt.Func.of(440, { let new_env_ = rt.alloc(12); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_), readLoopErr); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 4, s); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, ctx); new_env_ }))
     {
         let err = g.Wait()
         if !err.is_nil() && (!go.errors.Is(err, go.io.EOF.get())) && !gen.m_Err(ctx.get()).is_nil() {
@@ -111,7 +111,7 @@ pub fn ServerPtr.dispatchLoop(s: lsp.ServerPtr, ctx: rt.Iface) -> rt.Iface needs
     let (t1_, t2_) = go.context.WithCancelCause(ctx)
     ctx = t1_
     let lspExit = t2_
-    rt.defer_call(rt.Func.of(440, { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), lspExit); rt.store<rt.Iface>(rt.addr(new_env_) + 8, rt.Iface {}); new_env_ }))
+    rt.defer_call(rt.Func.of(441, { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), lspExit); rt.store<rt.Iface>(rt.addr(new_env_) + 8, rt.Iface {}); new_env_ }))
     while true {
         let (req, err) = s.requestQueue().Get(ctx)
         if !err.is_nil() {
@@ -130,14 +130,14 @@ pub fn ServerPtr.dispatchLoop(s: lsp.ServerPtr, ctx: rt.Iface) -> rt.Iface needs
             (go.sync.MutexPtr { h: s.h + 13 }).Unlock()
         }
         let handleError = rt.Func.of(2, { let new_env_ = rt.alloc(16); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); rt.store<rt.Func>(rt.addr(new_env_) + 8, lspExit); new_env_ })
-        let removeRequest = rt.Func.of(443, { let new_env_ = rt.alloc(12); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_), req); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, cancel); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 8, s); new_env_ })
+        let removeRequest = rt.Func.of(444, { let new_env_ = rt.alloc(12); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_), req); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, cancel); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 8, s); new_env_ })
         {
             let (doAsyncWork, err) = s.handleRequestOrNotification(requestCtx, req)
             if !err.is_nil() {
                 gen.call_error(handleError, err)
                 gen.call(removeRequest)
             } else if !doAsyncWork.is_nil() {
-                rt.go(rt.Func.of(444, { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), doAsyncWork); rt.store<rt.Func>(rt.addr(new_env_) + 8, handleError); rt.store<rt.Func>(rt.addr(new_env_) + 16, removeRequest); new_env_ }))
+                rt.go(rt.Func.of(445, { let new_env_ = rt.alloc(24); rt.store<rt.Func>(rt.addr(new_env_), doAsyncWork); rt.store<rt.Func>(rt.addr(new_env_) + 8, handleError); rt.store<rt.Func>(rt.addr(new_env_) + 16, removeRequest); new_env_ }))
             } else {
                 gen.call(removeRequest)
             }
@@ -198,9 +198,9 @@ pub fn ServerPtr_dispatchLoop_f3(env: u32) needs { rt.Go } {
     let s = rt.load<lsp.ServerPtr>(rt.addr(env) + 8)
     let mark_ = rt.defer_mark()
     if !req.ID().is_nil() {
-        rt.defer_call(rt.Func.of(441, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cancel.get()); new_env_ }))
+        rt.defer_call(rt.Func.of(442, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cancel.get()); new_env_ }))
         (go.sync.MutexPtr { h: s.h + 13 }).Lock()
-        rt.defer_call(rt.Func.of(442, (go.sync.MutexPtr { h: s.h + 13 }).h))
+        rt.defer_call(rt.Func.of(443, (go.sync.MutexPtr { h: s.h + 13 }).h))
         s.pendingClientRequests().delete(req.ID().get_())
     }
     rt.defer_end(mark_)
@@ -464,7 +464,7 @@ pub fn ServerPtr.cancelRequest(s: lsp.ServerPtr, rawID: lsp.lsproto.IntegerOrStr
     let mark_ = rt.defer_mark()
     let id = lsp.lsproto.NewID(rawID)
     (go.sync.MutexPtr { h: s.h + 13 }).Lock()
-    rt.defer_call(rt.Func.of(445, (go.sync.MutexPtr { h: s.h + 13 }).h))
+    rt.defer_call(rt.Func.of(446, (go.sync.MutexPtr { h: s.h + 13 }).h))
     {
         let (pendingReq, ok) = s.pendingClientRequests().get2(id.get_())
         if ok {
@@ -506,7 +506,7 @@ pub fn supportedCodeActionKinds() -> rt.Slice<rt.Str> needs { rt.Go } {
 pub fn ServerPtr.GetLocale(s: lsp.ServerPtr) -> locale.Locale needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.RWMutexPtr { h: s.h + 202 }).RLock()
-    rt.defer_call(rt.Func.of(451, (go.sync.RWMutexPtr { h: s.h + 202 }).h))
+    rt.defer_call(rt.Func.of(452, (go.sync.RWMutexPtr { h: s.h + 202 }).h))
     let ret_: locale.Locale = s.locale()
     rt.defer_end(mark_)
     return ret_
@@ -541,7 +541,7 @@ pub fn ServerPtr.handle(s: lsp.ServerPtr, ctx: rt.Iface, req: lsp.lsproto.Reques
                     if ok {
                         if !s.logger().IsTracing() {
                             let t1_ = go.time.Since(start)
-                            s.logger().Info(rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t1_.to_u64() }]))
+                            s.logger().Info(rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t1_.to_u64() }]))
                         }
                         let ret_: (rt.Func, rt.Iface) = (rt.Func {}, s.sendResult(req.ID(), resp))
                         rt.unframe(frame_)
@@ -551,10 +551,10 @@ pub fn ServerPtr.handle(s: lsp.ServerPtr, ctx: rt.Iface, req: lsp.lsproto.Reques
                 {
                     let (_, ok) = go.errors.AsType_userFacingRequestFailedError(err)
                     if !ok {
-                        s.logger().Error(rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_error_handling_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s_x3a20.v }, err]))
+                        s.logger().Error(rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_error_handling_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s_x3a20.v }, err]))
                     } else if !s.logger().IsTracing() {
                         let t2_ = go.time.Since(start)
-                        s.logger().Info(rt.slice_at<rt.Iface>(frame_.at + 24, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t2_.to_u64() }]))
+                        s.logger().Info(rt.slice_at<rt.Iface>(frame_.at + 24, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t2_.to_u64() }]))
                     }
                 }
                 let ret_: (rt.Func, rt.Iface) = (rt.Func {}, err)
@@ -568,14 +568,14 @@ pub fn ServerPtr.handle(s: lsp.ServerPtr, ctx: rt.Iface, req: lsp.lsproto.Reques
             }
             if !s.logger().IsTracing() {
                 let t5_ = go.time.Since(start)
-                s.logger().Info(rt.slice_at<rt.Iface>(frame_.at + 36, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t5_.to_u64() }]))
+                s.logger().Info(rt.slice_at<rt.Iface>(frame_.at + 36, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t5_.to_u64() }]))
             }
             let ret_: (rt.Func, rt.Iface) = (rt.Func {}, rt.Iface {})
             rt.unframe(frame_)
             return ret_
         }
     }
-    s.logger().Warn(rt.slice_at<rt.Iface>(frame_.at + 48, [rt.Iface { t: 9, k: 1, d: lit.s_unknown_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }]))
+    s.logger().Warn(rt.slice_at<rt.Iface>(frame_.at + 48, [rt.Iface { t: 9, k: 1, d: lit.s_unknown_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }]))
     if !req.ID().is_nil() {
         let ret_: (rt.Func, rt.Iface) = (rt.Func {}, s.sendError(req.ID(), rt.Iface { t: 385, d: (-32600i32).to_u64() }))
         rt.unframe(frame_)
@@ -601,28 +601,13 @@ pub fn ServerPtr_handle_f1(env: u32) -> rt.Iface needs { rt.Go } {
     let isRealError = !asyncWorkErr.is_nil() && (!isUserFacing)
     if isRealError {
         let t3_ = go.time.Since(start)
-        s.logger().Info(rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_error_handling_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t3_.to_u64() }]))
+        s.logger().Info(rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_error_handling_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t3_.to_u64() }]))
     } else if !s.logger().IsTracing() {
         let t4_ = go.time.Since(start)
-        s.logger().Info(rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t4_.to_u64() }]))
+        s.logger().Info(rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_handled_method__.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, rt.Iface { t: 9, k: 1, d: lit.s_x27.v }, rt.Iface { t: 9, k: 1, d: idStr.get().v }, rt.Iface { t: 9, k: 1, d: lit.s__in_.v }, rt.Iface { t: 70, d: t4_.to_u64() }]))
     }
     rt.unframe(frame_)
     return asyncWorkErr
-}
-
-// Go: server.go:1144
-// sendClientRequestFireAndForget sends a request to the client without waiting for a response.
-// The response, if any, will be silently ignored by the read loop since no pending channel is registered.
-// This means any error returned by the client will not be observed. Use only for requests where the
-// response value is not needed (e.g., the client always returns null).
-@overflow(wrap)
-pub fn ServerPtr.sendClientRequestFireAndForget_UnregistrationParamsPtr_Null(s: lsp.ServerPtr, info: lsp.lsproto.RequestInfo_UnregistrationParamsPtr_Null, params: lsp.lsproto.UnregistrationParamsPtr) -> rt.Iface needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    let id = jsonrpc.NewIDString(go.fmt.Sprintf(lit.s_ts_d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 25, d: (go.sync.atomic.Int32Ptr { h: s.h + 10 }).Add(1).to_u64() }])))
-    let req = info.NewRequestMessage(id, params)
-    let ret_: rt.Iface = s.send(req.Message())
-    rt.unframe(frame_)
-    return ret_
 }
 
 // Go: server.go:1252
@@ -637,11 +622,11 @@ pub fn contentMapperFallbackResponse(method: rt.Str, params: rt.Iface, err: rt.I
     }
     let t1_ = method
     if rt.Str.eq(t1_, lit.s_textDocument_diagnostic) {
-        return (rt.Iface { t: 409, k: 3, d: rt.Ptr.new<lsp.lsproto.RelatedFullDocumentDiagnosticReportOrUnchangedDocumentDiagnosticReport>(lsp.lsproto.RelatedFullDocumentDiagnosticReportOrUnchangedDocumentDiagnosticReport { FullDocumentDiagnosticReport: lsp.lsproto.RelatedFullDocumentDiagnosticReportPtr.new_(lsp.lsproto.RelatedFullDocumentDiagnosticReport { Items: rt.Slice.make<lsp.lsproto.DiagnosticPtr>(0, 0) }) }).h.to_u64() }, true)
+        return (rt.Iface { t: 410, k: 3, d: rt.Ptr.new<lsp.lsproto.RelatedFullDocumentDiagnosticReportOrUnchangedDocumentDiagnosticReport>(lsp.lsproto.RelatedFullDocumentDiagnosticReportOrUnchangedDocumentDiagnosticReport { FullDocumentDiagnosticReport: lsp.lsproto.RelatedFullDocumentDiagnosticReportPtr.new_(lsp.lsproto.RelatedFullDocumentDiagnosticReport { Items: rt.Slice.make<lsp.lsproto.DiagnosticPtr>(0, 0) }) }).h.to_u64() }, true)
     } else if rt.Str.eq(t1_, lit.s_completionItem_resolve) {
         return (params, true)
     } else if rt.Str.eq(t1_, lit.s_textDocument_hover) || rt.Str.eq(t1_, lit.s_textDocument_signatureHelp) || rt.Str.eq(t1_, lit.s_textDocument_definition) || rt.Str.eq(t1_, lit.s_textDocument_typeDefinition) || rt.Str.eq(t1_, lit.s_textDocument_implementation) || rt.Str.eq(t1_, lit.s_textDocument_references) || rt.Str.eq(t1_, lit.s_textDocument_documentHighlight) || rt.Str.eq(t1_, lit.s_textDocument_completion) || rt.Str.eq(t1_, lit.s_textDocument_rename) || rt.Str.eq(t1_, lit.s_textDocument_codeAction) || rt.Str.eq(t1_, lit.s_textDocument_semanticTokens_full) || rt.Str.eq(t1_, lit.s_textDocument_semanticTokens_range) || rt.Str.eq(t1_, lit.s_textDocument_documentSymbol) || rt.Str.eq(t1_, lit.s_textDocument_foldingRange) || rt.Str.eq(t1_, lit.s_textDocument_selectionRange) || rt.Str.eq(t1_, lit.s_textDocument_inlayHint) || rt.Str.eq(t1_, lit.s_textDocument_codeLens) || rt.Str.eq(t1_, lit.s_textDocument_formatting) || rt.Str.eq(t1_, lit.s_textDocument_rangeFormatting) || rt.Str.eq(t1_, lit.s_textDocument_onTypeFormatting) || rt.Str.eq(t1_, lit.s_textDocument_linkedEditingRange) || rt.Str.eq(t1_, lit.s_textDocument_prepareCallHierarchy) || rt.Str.eq(t1_, lit.s_textDocument_prepareRename) || rt.Str.eq(t1_, lit.s_callHierarchy_incomingCalls) || rt.Str.eq(t1_, lit.s_callHierarchy_outgoingCalls) {
-        return (rt.Iface { t: 410, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(lsp.lsproto.Null {}).h.to_u64() }, true)
+        return (rt.Iface { t: 411, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(lsp.lsproto.Null {}).h.to_u64() }, true)
     } else {
         return (rt.Iface {}, false)
     }
@@ -733,7 +718,7 @@ pub fn ServerPtr.handleInitialized(s: lsp.ServerPtr, ctx: rt.Iface, params: lsp.
         // fall back to watching files in-process.
         s.logger().Logf(lit.s_file_watching__using_builtin_in_process_, rt.Slice<rt.Iface> {})
         s.set_watchEnabled(true)
-        s.set_builtinWatcher(lsp.lspwatcher.New(s.fs(), rt.Func.of(1, s.h), rt.Iface { t: 413, d: s.logger().h.to_u64() }))
+        s.set_builtinWatcher(lsp.lspwatcher.New(s.fs(), rt.Func.of(1, s.h), rt.Iface { t: 414, d: s.logger().h.to_u64() }))
     } else {
         // The client cannot watch files and the builtin watcher backend lacks
         // efficient recursive watching, so file watching is disabled.
@@ -789,7 +774,7 @@ pub fn ServerPtr.handleInitialized(s: lsp.ServerPtr, ctx: rt.Iface, params: lsp.
     let t5_ = lsp.lsproto.WithClientCapabilities(s.backgroundCtx(), lsp.lsproto.ResolvedClientCapabilitiesPtr { h: s.h + 22 })
     let t6_ = s.contentMapperSpawner()
     let t7_ = s.contentMapperLogger()
-    s.set_session(project.NewSession({ let t8_ = project.SessionInitPtr { h: frame_.at }; t8_.set_(project.SessionInit { BackgroundCtx: t5_, Options: project.SessionOptionsPtr.new_(project.SessionOptions { CurrentDirectory: cwd, DefaultLibraryPath: s.defaultLibraryPath(), TypingsLocation: s.typingsLocation(), PositionEncoding: s.positionEncoding(), WatchEnabled: s.watchEnabled(), LoggingEnabled: true, TelemetryEnabled: enableTelemetry, DebounceDelay: 500000000, PushDiagnosticsEnabled: !disablePushDiagnostics, RunExternalCode: runExternalCode, InitialWorkspaceRoots: workspaceRoots, InitialWorkspaceFolders: workspaceFolders }), FS: s.fs(), Logger: rt.Iface { t: 413, d: s.logger().h.to_u64() }, Client: rt.Iface { t: 414, d: s.h.to_u64() }, NpmExecutor: rt.Iface { t: 414, d: s.h.to_u64() }, Spawner: t6_, ContentMapperLogger: t7_, ParseCache: s.parseCache() }); t8_ }))
+    s.set_session(project.NewSession({ let t8_ = project.SessionInitPtr { h: frame_.at }; t8_.set_(project.SessionInit { BackgroundCtx: t5_, Options: project.SessionOptionsPtr.new_(project.SessionOptions { CurrentDirectory: cwd, DefaultLibraryPath: s.defaultLibraryPath(), TypingsLocation: s.typingsLocation(), PositionEncoding: s.positionEncoding(), WatchEnabled: s.watchEnabled(), LoggingEnabled: true, TelemetryEnabled: enableTelemetry, DebounceDelay: 500000000, PushDiagnosticsEnabled: !disablePushDiagnostics, RunExternalCode: runExternalCode, InitialWorkspaceRoots: workspaceRoots, InitialWorkspaceFolders: workspaceFolders }), FS: s.fs(), Logger: rt.Iface { t: 414, d: s.logger().h.to_u64() }, Client: rt.Iface { t: 415, d: s.h.to_u64() }, NpmExecutor: rt.Iface { t: 415, d: s.h.to_u64() }, Spawner: t6_, ContentMapperLogger: t7_, ParseCache: s.parseCache() }); t8_ }))
     let (userPreferences, err) = s.RequestConfiguration(ctx)
     if !err.is_nil() {
         rt.unframe(frame_)
@@ -853,7 +838,7 @@ pub fn handlerMap_registerRequestHandler_NoParams_Null_f1(env: u32, s: lsp.Serve
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 410, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 411, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(resp).h.to_u64() }))
 }
 
 // Go: server.go:1883
@@ -1170,7 +1155,7 @@ pub fn handlerMap_registerNotificationHandler_SetLogVerbosityParamsPtr_f1(env: u
 pub fn ServerPtr.handleSetLogVerbosity(s: lsp.ServerPtr, p0_: rt.Iface, params: lsp.lsproto.SetLogVerbosityParamsPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(4)
     if !lsp.isValidLogVerbosity(params.Verbosity()) {
-        let ret_: rt.Iface = go.fmt.Errorf(lit.s__w__invalid_log_verbosity__d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 385, d: (-32602i32).to_u64() }, rt.Iface { t: 415, d: params.Verbosity().to_u64() }]))
+        let ret_: rt.Iface = go.fmt.Errorf(lit.s__w__invalid_log_verbosity__d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 385, d: (-32602i32).to_u64() }, rt.Iface { t: 416, d: params.Verbosity().to_u64() }]))
         rt.unframe(frame_)
         return ret_
     }
@@ -1208,7 +1193,7 @@ pub fn handlerMap_registerRequestHandler_RenameFilesParamsPtr_Workspac_6836888a_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 416, k: 3, d: rt.Ptr.new<lsp.lsproto.WorkspaceEditOrNull>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 417, k: 3, d: rt.Ptr.new<lsp.lsproto.WorkspaceEditOrNull>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2074
@@ -1246,7 +1231,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_d1f85f7a_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_d1f85f7a_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(458, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(462, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1260,7 +1245,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_d1f85f7a_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DocumentDiagnosticParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(457, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(461, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DocumentDiagnosticPar_8e829ad9(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1277,7 +1262,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_d1f85f7a_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 409, k: 3, d: rt.Ptr.new<lsp.lsproto.RelatedFullDocumentDiagnosticReportOrUnchangedDocumentDiagnosticReport>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 410, k: 3, d: rt.Ptr.new<lsp.lsproto.RelatedFullDocumentDiagnosticReportOrUnchangedDocumentDiagnosticReport>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1382,7 +1367,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_HoverP_60bb1d1a_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_HoverP_60bb1d1a_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(460, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(464, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1396,7 +1381,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_HoverP_60bb1d1a_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.HoverParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(459, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(463, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_HoverParamsPtr__Hover_26f2e563(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1413,7 +1398,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_HoverP_60bb1d1a_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 417, k: 3, d: rt.Ptr.new<lsp.lsproto.HoverOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 418, k: 3, d: rt.Ptr.new<lsp.lsproto.HoverOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1472,7 +1457,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Defini_7141552e_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Defini_7141552e_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(462, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(466, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1486,7 +1471,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Defini_7141552e_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DefinitionParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(461, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(465, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DefinitionParamsPtr___463d79f3(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1503,7 +1488,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Defini_7141552e_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 418, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationOrLocationsOrDefinitionLinksOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 419, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationOrLocationsOrDefinitionLinksOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1562,7 +1547,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TextDo_0e8c6838_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TextDo_0e8c6838_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(464, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(468, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1576,7 +1561,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TextDo_0e8c6838_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.TextDocumentPositionParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(463, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(467, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_TextDocumentPositionP_ad177e9d(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1593,7 +1578,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TextDo_0e8c6838_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 419, d: resp.h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 420, d: resp.h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1658,7 +1643,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TypeDe_ee860076_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TypeDe_ee860076_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(466, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(470, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1672,7 +1657,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TypeDe_ee860076_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.TypeDefinitionParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(465, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(469, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_TypeDefinitionParamsP_30c04ebb(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1689,7 +1674,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_TypeDe_ee860076_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 418, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationOrLocationsOrDefinitionLinksOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 419, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationOrLocationsOrDefinitionLinksOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1748,7 +1733,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Signat_e61114ac_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Signat_e61114ac_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(468, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(472, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1762,7 +1747,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Signat_e61114ac_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.SignatureHelpParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(467, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(471, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_SignatureHelpParamsPt_09eac5e3(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1779,7 +1764,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Signat_e61114ac_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 420, k: 3, d: rt.Ptr.new<lsp.lsproto.SignatureHelpOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 421, k: 3, d: rt.Ptr.new<lsp.lsproto.SignatureHelpOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1838,7 +1823,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_2808e3fa_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_2808e3fa_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(470, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(474, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1852,7 +1837,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_2808e3fa_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DocumentFormattingParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(469, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(473, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DocumentFormattingPar_68093921(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1869,7 +1854,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_2808e3fa_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 421, k: 3, d: rt.Ptr.new<lsp.lsproto.TextEditsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 422, k: 3, d: rt.Ptr.new<lsp.lsproto.TextEditsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -1928,7 +1913,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_1b99bcc1_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_1b99bcc1_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(472, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(476, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -1942,7 +1927,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_1b99bcc1_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DocumentRangeFormattingParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(471, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(475, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DocumentRangeFormatti_ba3912fe(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -1959,7 +1944,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_1b99bcc1_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 421, k: 3, d: rt.Ptr.new<lsp.lsproto.TextEditsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 422, k: 3, d: rt.Ptr.new<lsp.lsproto.TextEditsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2018,7 +2003,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_34f8451d_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_34f8451d_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(474, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(478, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2032,7 +2017,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_34f8451d_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DocumentOnTypeFormattingParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(473, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(477, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DocumentOnTypeFormatt_74980998(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2049,7 +2034,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_34f8451d_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 421, k: 3, d: rt.Ptr.new<lsp.lsproto.TextEditsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 422, k: 3, d: rt.Ptr.new<lsp.lsproto.TextEditsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2108,7 +2093,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_412ef07f_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_412ef07f_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(476, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(480, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2122,7 +2107,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_412ef07f_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DocumentSymbolParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(475, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(479, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DocumentSymbolParamsP_8f79995a(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2139,7 +2124,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_412ef07f_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 422, k: 3, d: rt.Ptr.new<lsp.lsproto.SymbolInformationsOrDocumentSymbolsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 423, k: 3, d: rt.Ptr.new<lsp.lsproto.SymbolInformationsOrDocumentSymbolsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2198,7 +2183,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_e06f6355_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_e06f6355_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(478, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(482, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2212,7 +2197,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_e06f6355_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.DocumentHighlightParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(477, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(481, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_DocumentHighlightPara_a7315146(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2229,7 +2214,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Docume_e06f6355_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 423, k: 3, d: rt.Ptr.new<lsp.lsproto.DocumentHighlightsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 424, k: 3, d: rt.Ptr.new<lsp.lsproto.DocumentHighlightsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2288,7 +2273,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_MultiD_226cdc41_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_MultiD_226cdc41_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(480, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(484, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2302,7 +2287,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_MultiD_226cdc41_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.MultiDocumentHighlightParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(479, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(483, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_MultiDocumentHighligh_7c4df9f6(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2319,7 +2304,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_MultiD_226cdc41_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 424, k: 3, d: rt.Ptr.new<lsp.lsproto.MultiDocumentHighlightsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 425, k: 3, d: rt.Ptr.new<lsp.lsproto.MultiDocumentHighlightsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2378,7 +2363,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Select_d5c05bad_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Select_d5c05bad_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(482, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(486, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2392,7 +2377,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Select_d5c05bad_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.SelectionRangeParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(481, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(485, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_SelectionRangeParamsP_6c088f88(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2409,7 +2394,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Select_d5c05bad_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 425, k: 3, d: rt.Ptr.new<lsp.lsproto.SelectionRangesOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 426, k: 3, d: rt.Ptr.new<lsp.lsproto.SelectionRangesOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2468,7 +2453,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_InlayH_1d04d9cb_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_InlayH_1d04d9cb_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(484, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(488, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2482,7 +2467,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_InlayH_1d04d9cb_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.InlayHintParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(483, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(487, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_InlayHintParamsPtr__I_8f01dea6(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2499,7 +2484,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_InlayH_1d04d9cb_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 426, k: 3, d: rt.Ptr.new<lsp.lsproto.InlayHintsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 427, k: 3, d: rt.Ptr.new<lsp.lsproto.InlayHintsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2558,7 +2543,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeLe_e2bd66e0_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeLe_e2bd66e0_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(486, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(490, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2572,7 +2557,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeLe_e2bd66e0_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.CodeLensParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(485, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(489, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_CodeLensParamsPtr__Co_f3946abd(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2589,7 +2574,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeLe_e2bd66e0_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 427, k: 3, d: rt.Ptr.new<lsp.lsproto.CodeLensesOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 428, k: 3, d: rt.Ptr.new<lsp.lsproto.CodeLensesOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2648,7 +2633,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeAc_a3286f67_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeAc_a3286f67_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(488, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(492, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2662,7 +2647,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeAc_a3286f67_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.CodeActionParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(487, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(491, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_CodeActionParamsPtr___5953230e(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2679,7 +2664,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CodeAc_a3286f67_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 428, k: 3, d: rt.Ptr.new<lsp.lsproto.CommandOrCodeActionArrayOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 429, k: 3, d: rt.Ptr.new<lsp.lsproto.CommandOrCodeActionArrayOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2738,7 +2723,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CallHi_ea5c7213_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CallHi_ea5c7213_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(490, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(494, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2752,7 +2737,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CallHi_ea5c7213_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.CallHierarchyPrepareParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(489, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(493, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_CallHierarchyPrepareP_35b6952c(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2769,7 +2754,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_CallHi_ea5c7213_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 429, k: 3, d: rt.Ptr.new<lsp.lsproto.CallHierarchyItemsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 430, k: 3, d: rt.Ptr.new<lsp.lsproto.CallHierarchyItemsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2828,7 +2813,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Foldin_c45546dd_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Foldin_c45546dd_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(492, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(496, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2842,7 +2827,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Foldin_c45546dd_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.FoldingRangeParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(491, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(495, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_FoldingRangeParamsPtr_1ec8cebe(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2859,7 +2844,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Foldin_c45546dd_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 430, k: 3, d: rt.Ptr.new<lsp.lsproto.FoldingRangesOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 431, k: 3, d: rt.Ptr.new<lsp.lsproto.FoldingRangesOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2918,7 +2903,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Prepar_0aaa65e2_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Prepar_0aaa65e2_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(494, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(498, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -2932,7 +2917,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Prepar_0aaa65e2_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.PrepareRenameParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(493, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(497, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_PrepareRenameParamsPt_84efa3c9(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -2949,7 +2934,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Prepar_0aaa65e2_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 431, k: 3, d: rt.Ptr.new<lsp.lsproto.RangeOrPrepareRenamePlaceholderOrPrepareRenameDefaultBehaviorOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 432, k: 3, d: rt.Ptr.new<lsp.lsproto.RangeOrPrepareRenamePlaceholderOrPrepareRenameDefaultBehaviorOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -2980,7 +2965,7 @@ pub fn ServerPtr.handlePrepareRename(s: lsp.ServerPtr, ctx: rt.Iface, languageSe
     let info = languageService.GetRenameInfo(ctx, rt.Str { v: 0 }, params.TextDocument_Uri(), params.Position())
     // newName
     if !info.CanRename {
-        return (lsp.lsproto.RangeOrPrepareRenamePlaceholderOrPrepareRenameDefaultBehaviorOrNull {}, rt.Iface { t: 411, k: 1, d: info.LocalizedErrorMessage.v })
+        return (lsp.lsproto.RangeOrPrepareRenamePlaceholderOrPrepareRenameDefaultBehaviorOrNull {}, rt.Iface { t: 412, k: 1, d: info.LocalizedErrorMessage.v })
     }
     return (lsp.lsproto.RangeOrPrepareRenamePlaceholderOrPrepareRenameDefaultBehaviorOrNull { PrepareRenamePlaceholder: lsp.lsproto.PrepareRenamePlaceholderPtr.new_(lsp.lsproto.PrepareRenamePlaceholder { Range: info.TriggerSpan, Placeholder: info.DisplayName }) }, rt.Iface {})
 }
@@ -3013,7 +2998,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Linked_7d64e579_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Linked_7d64e579_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(496, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(500, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -3027,7 +3012,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Linked_7d64e579_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.LinkedEditingRangeParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(495, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(499, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_LinkedEditingRangePar_23bc03e6(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -3044,7 +3029,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Linked_7d64e579_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 432, k: 3, d: rt.Ptr.new<lsp.lsproto.LinkedEditingRangesOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 433, k: 3, d: rt.Ptr.new<lsp.lsproto.LinkedEditingRangesOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3103,7 +3088,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_b39c65db_
 pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_b39c65db_f3(env: u32) -> rt.Iface needs { rt.Go } {
     let t4__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(498, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t4__res_out); new_env_ }))
+    rt.go(rt.Func.of(502, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t4__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t4__res_out.get()
 }
@@ -3119,7 +3104,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_b39c65db_
     let snapshot = rt.load<project.SnapshotPtr>(rt.addr(env) + 40)
     let info = rt.load<lsp.lsproto.RequestInfo_CompletionParamsPtr_CompletionItemsOrListOrNull>(rt.addr(env) + 48)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(497, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(501, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t7_, t8_) = gen.call_ServerPtr_Context_LanguageServicePtr_CompletionParamsPtr___08793f16(r#fn, s, ctx, languageService.get(), params)
     let resp = t7_
     let lsErr = t8_
@@ -3142,7 +3127,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_b39c65db_
         resp = t12_
         lsErr = t13_
         if go.errors.Is(lsErr, ls.ErrNeedsAutoImports.get()) {
-            gen.panic_value(rt.Iface { t: 407, k: 1, d: info.Method.concat(lit.s__returned_ErrNeedsAutoImports_even_after).v })
+            gen.panic_value(rt.Iface { t: 406, k: 1, d: info.Method.concat(lit.s__returned_ErrNeedsAutoImports_even_after).v })
         }
     }
     if !lsErr.is_nil() {
@@ -3155,7 +3140,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_b39c65db_
         rt.defer_end(mark_)
         return
     }
-    t4__res.set(s.sendResult(req.ID(), rt.Iface { t: 433, k: 3, d: rt.Ptr.new<lsp.lsproto.CompletionItemsOrListOrNull>(resp).h.to_u64() }))
+    t4__res.set(s.sendResult(req.ID(), rt.Iface { t: 434, k: 3, d: rt.Ptr.new<lsp.lsproto.CompletionItemsOrListOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3227,7 +3212,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_a4229231_
 pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_a4229231_f3(env: u32) -> rt.Iface needs { rt.Go } {
     let t4__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(500, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t4__res_out); new_env_ }))
+    rt.go(rt.Func.of(504, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t4__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t4__res_out.get()
 }
@@ -3243,7 +3228,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_a4229231_
     let snapshot = rt.load<project.SnapshotPtr>(rt.addr(env) + 40)
     let info = rt.load<lsp.lsproto.RequestInfo_CodeActionParamsPtr_CommandOrCodeActionArrayOrNull>(rt.addr(env) + 48)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(499, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(503, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t7_, t8_) = gen.call_ServerPtr_Context_LanguageServicePtr_CodeActionParamsPtr___5953230e(r#fn, s, ctx, languageService.get(), params)
     let resp = t7_
     let lsErr = t8_
@@ -3266,7 +3251,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_a4229231_
         resp = t12_
         lsErr = t13_
         if go.errors.Is(lsErr, ls.ErrNeedsAutoImports.get()) {
-            gen.panic_value(rt.Iface { t: 407, k: 1, d: info.Method.concat(lit.s__returned_ErrNeedsAutoImports_even_after).v })
+            gen.panic_value(rt.Iface { t: 406, k: 1, d: info.Method.concat(lit.s__returned_ErrNeedsAutoImports_even_after).v })
         }
     }
     if !lsErr.is_nil() {
@@ -3279,7 +3264,7 @@ pub fn handlerMap_registerLanguageServiceWithAutoImportsRequestHandler_a4229231_
         rt.defer_end(mark_)
         return
     }
-    t4__res.set(s.sendResult(req.ID(), rt.Iface { t: 428, k: 3, d: rt.Ptr.new<lsp.lsproto.CommandOrCodeActionArrayOrNull>(resp).h.to_u64() }))
+    t4__res.set(s.sendResult(req.ID(), rt.Iface { t: 429, k: 3, d: rt.Ptr.new<lsp.lsproto.CommandOrCodeActionArrayOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3345,7 +3330,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_VSOnAu_754c8e4c_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_VSOnAu_754c8e4c_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(502, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(506, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -3359,7 +3344,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_VSOnAu_754c8e4c_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.VSOnAutoInsertParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(501, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(505, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_VSOnAutoInsertParamsP_35b43173(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -3376,7 +3361,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_VSOnAu_754c8e4c_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 434, k: 3, d: rt.Ptr.new<lsp.lsproto.VSOnAutoInsertResponseItemOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 435, k: 3, d: rt.Ptr.new<lsp.lsproto.VSOnAutoInsertResponseItemOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3435,7 +3420,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_b2649d70_
 pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_b2649d70_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(504, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(508, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -3450,7 +3435,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_b2649d70_
     let params = rt.load<lsp.lsproto.ReferenceParamsPtr>(rt.addr(env) + 40)
     let orchestrator = rt.load<rt.Iface>(rt.addr(env) + 48)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(503, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(507, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_LanguageServicePtr_Context_ReferenceParamsPtr_CrossProject_8a00317c(r#fn, defaultLs, ctx, params, orchestrator)
     let resp = t9_
     let lsErr = t10_
@@ -3464,7 +3449,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_b2649d70_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 435, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 436, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3518,7 +3503,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_85fee8a0_
 pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_85fee8a0_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(506, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(510, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -3533,7 +3518,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_85fee8a0_
     let params = rt.load<lsp.lsproto.ReferenceParamsPtr>(rt.addr(env) + 40)
     let orchestrator = rt.load<rt.Iface>(rt.addr(env) + 48)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(505, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(509, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_LanguageServicePtr_Context_ReferenceParamsPtr_CrossProject_8f415d12(r#fn, defaultLs, ctx, params, orchestrator)
     let resp = t9_
     let lsErr = t10_
@@ -3547,7 +3532,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Referenc_85fee8a0_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 436, k: 3, d: rt.Ptr.new<lsp.lsproto.VSReferenceItemsOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 437, k: 3, d: rt.Ptr.new<lsp.lsproto.VSReferenceItemsOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3601,7 +3586,7 @@ pub fn handlerMap_registerRequestHandler_RenameParamsPtr_WorkspaceEditOrNull_f1(
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 416, k: 3, d: rt.Ptr.new<lsp.lsproto.WorkspaceEditOrNull>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 417, k: 3, d: rt.Ptr.new<lsp.lsproto.WorkspaceEditOrNull>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2037
@@ -3663,7 +3648,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Implemen_8e095054_
 pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Implemen_8e095054_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(508, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(512, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -3678,7 +3663,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Implemen_8e095054_
     let params = rt.load<lsp.lsproto.ImplementationParamsPtr>(rt.addr(env) + 40)
     let orchestrator = rt.load<rt.Iface>(rt.addr(env) + 48)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(507, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(511, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_LanguageServicePtr_Context_ImplementationParamsPtr_CrossPr_11da2fde(r#fn, defaultLs, ctx, params, orchestrator)
     let resp = t9_
     let lsErr = t10_
@@ -3692,7 +3677,7 @@ pub fn handlerMap_registerMultiProjectReferenceRequestHandler_Implemen_8e095054_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 418, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationOrLocationsOrDefinitionLinksOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 419, k: 3, d: rt.Ptr.new<lsp.lsproto.LocationOrLocationsOrDefinitionLinksOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -3746,7 +3731,7 @@ pub fn handlerMap_registerRequestHandler_CallHierarchyIncomingCallsPar_02ebf11e_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 437, k: 3, d: rt.Ptr.new<lsp.lsproto.CallHierarchyIncomingCallsOrNull>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 438, k: 3, d: rt.Ptr.new<lsp.lsproto.CallHierarchyIncomingCallsOrNull>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2374
@@ -3787,7 +3772,7 @@ pub fn handlerMap_registerRequestHandler_CallHierarchyOutgoingCallsPar_acddc7b6_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 438, k: 3, d: rt.Ptr.new<lsp.lsproto.CallHierarchyOutgoingCallsOrNull>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 439, k: 3, d: rt.Ptr.new<lsp.lsproto.CallHierarchyOutgoingCallsOrNull>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2386
@@ -3828,7 +3813,7 @@ pub fn handlerMap_registerRequestHandler_WorkspaceSymbolParamsPtr_Symb_28177c31_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 439, k: 3, d: rt.Ptr.new<lsp.lsproto.SymbolInformationsOrWorkspaceSymbolsOrNull>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 440, k: 3, d: rt.Ptr.new<lsp.lsproto.SymbolInformationsOrWorkspaceSymbolsOrNull>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2282
@@ -3871,7 +3856,7 @@ pub fn ServerPtr_handleWorkspaceSymbol_f1_run(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ServerPtr_handleWorkspaceSymbol_f1(env: u32, snapshot: project.SnapshotPtr, programs: rt.Slice<compiler.ProgramPtr>) needs { rt.Go } {
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(510, { let new_env_ = rt.alloc(32); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<project.SnapshotPtr>(rt.addr(new_env_) + 12, snapshot); rt.store<rt.Slice<compiler.ProgramPtr>>(rt.addr(new_env_) + 16, programs); new_env_ }))
+    rt.go(rt.Func.of(514, { let new_env_ = rt.alloc(32); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<project.SnapshotPtr>(rt.addr(new_env_) + 12, snapshot); rt.store<rt.Slice<compiler.ProgramPtr>>(rt.addr(new_env_) + 16, programs); new_env_ }))
     rt.catch_wait(catch_)
     return 
 }
@@ -3885,7 +3870,7 @@ pub fn ServerPtr_handleWorkspaceSymbol_f1_body(env: u32, snapshot: project.Snaps
     let resp = rt.load<lsp.lsproto.SymbolInformationsOrWorkspaceSymbolsOrNullPtr>(rt.addr(env) + 28)
     let lsErr = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 32)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(509, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, reqMsg); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(513, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, reqMsg); new_env_ })))
     let (t4_, t5_) = ls.ProvideWorkspaceSymbols(ctx, programs, snapshot.Converters(), snapshot.UserPreferences(), params.Query())
     resp.set_(t4_)
     lsErr.set(t5_)
@@ -3937,7 +3922,7 @@ pub fn handlerMap_registerRequestHandler_CompletionItemPtr_CompletionItemPtr_f1(
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 440, d: resp.h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 441, d: resp.h.to_u64() }))
 }
 
 // Go: server.go:2229
@@ -3960,7 +3945,7 @@ pub fn ServerPtr.handleCompletionItemResolve(s: lsp.ServerPtr, ctx: rt.Iface, pa
     let t1__res_out = rt.Ptr.new<lsp.lsproto.CompletionItemPtr>(lsp.lsproto.CompletionItemPtr {})
     let t2__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(512, { let new_env_ = rt.alloc(48); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 8, s); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); rt.store<lsp.lsproto.CompletionItemPtr>(rt.addr(new_env_) + 32, params); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 36, reqMsg); rt.store<rt.Ptr<lsp.lsproto.CompletionItemPtr>>(rt.addr(new_env_) + 40, t1__res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 44, t2__res_out); new_env_ }))
+    rt.go(rt.Func.of(516, { let new_env_ = rt.alloc(48); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 8, s); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); rt.store<lsp.lsproto.CompletionItemPtr>(rt.addr(new_env_) + 32, params); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 36, reqMsg); rt.store<rt.Ptr<lsp.lsproto.CompletionItemPtr>>(rt.addr(new_env_) + 40, t1__res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 44, t2__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return (t1__res_out.get(), t2__res_out.get())
 }
@@ -4011,7 +3996,7 @@ pub fn ServerPtr_handleCompletionItemResolve_body(s: lsp.ServerPtr, ctx: rt.Ifac
         rt.defer_end(mark_)
         return
     }
-    rt.defer_call(rt.recovering(rt.Func.of(511, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, reqMsg); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(515, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, reqMsg); new_env_ })))
     let (t15_, t16_) = languageService.ResolveCompletionItem(ctx, params, data, fileName)
     let t17_ = t15_
     let t18_ = t16_
@@ -4056,7 +4041,7 @@ pub fn handlerMap_registerRequestHandler_CodeLensPtr_CodeLensPtr_f1(env: u32, s:
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 441, d: resp.h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 442, d: resp.h.to_u64() }))
 }
 
 // Go: server.go:2342
@@ -4079,7 +4064,7 @@ pub fn ServerPtr.handleCodeLensResolve(s: lsp.ServerPtr, ctx: rt.Iface, codeLens
     let t1__res_out = rt.Ptr.new<lsp.lsproto.CodeLensPtr>(lsp.lsproto.CodeLensPtr {})
     let t2__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(514, { let new_env_ = rt.alloc(48); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 8, s); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); rt.store<lsp.lsproto.CodeLensPtr>(rt.addr(new_env_) + 32, codeLens); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 36, reqMsg); rt.store<rt.Ptr<lsp.lsproto.CodeLensPtr>>(rt.addr(new_env_) + 40, t1__res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 44, t2__res_out); new_env_ }))
+    rt.go(rt.Func.of(518, { let new_env_ = rt.alloc(48); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 8, s); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); rt.store<lsp.lsproto.CodeLensPtr>(rt.addr(new_env_) + 32, codeLens); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 36, reqMsg); rt.store<rt.Ptr<lsp.lsproto.CodeLensPtr>>(rt.addr(new_env_) + 40, t1__res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 44, t2__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return (t1__res_out.get(), t2__res_out.get())
 }
@@ -4111,7 +4096,7 @@ pub fn ServerPtr_handleCodeLensResolve_body(s: lsp.ServerPtr, ctx: rt.Iface, cod
         rt.defer_end(mark_)
         return
     }
-    rt.defer_call(rt.recovering(rt.Func.of(513, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, reqMsg); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(517, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, reqMsg); new_env_ })))
     let (t9_, t10_) = defaultLs.ResolveCodeLens(ctx, codeLens, s.initializationOptions().CodeLensShowLocationsCommandName(), orchestrator)
     let t11_ = t9_
     let t12_ = t10_
@@ -4156,7 +4141,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_7cfa2198_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_7cfa2198_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(516, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(520, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -4170,7 +4155,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_7cfa2198_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.SemanticTokensParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(515, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(519, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_SemanticTokensParamsP_82b21d43(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -4187,7 +4172,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_7cfa2198_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 442, k: 3, d: rt.Ptr.new<lsp.lsproto.SemanticTokensOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 443, k: 3, d: rt.Ptr.new<lsp.lsproto.SemanticTokensOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -4246,7 +4231,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_517c6793_
 pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_517c6793_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let t6__res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(518, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
+    rt.go(rt.Func.of(522, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, t6__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t6__res_out.get()
 }
@@ -4260,7 +4245,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_517c6793_
     let ls_ = rt.load<ls.LanguageServicePtr>(rt.addr(env) + 32)
     let params = rt.load<lsp.lsproto.SemanticTokensRangeParamsPtr>(rt.addr(env) + 36)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.recovering(rt.Func.of(517, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(521, { let new_env_ = rt.alloc(8); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 4, req); new_env_ })))
     let (t9_, t10_) = gen.call_ServerPtr_Context_LanguageServicePtr_SemanticTokensRangePa_63f98d84(r#fn, s, ctx, ls_, params)
     let resp = t9_
     let lsErr = t10_
@@ -4277,7 +4262,7 @@ pub fn handlerMap_registerLanguageServiceDocumentRequestHandler_Semant_517c6793_
         rt.defer_end(mark_)
         return
     }
-    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 442, k: 3, d: rt.Ptr.new<lsp.lsproto.SemanticTokensOrNull>(resp).h.to_u64() }))
+    t6__res.set(s.sendResult(req.ID(), rt.Iface { t: 443, k: 3, d: rt.Ptr.new<lsp.lsproto.SemanticTokensOrNull>(resp).h.to_u64() }))
     rt.defer_end(mark_)
     return
 }
@@ -4347,7 +4332,7 @@ pub fn handlerMap_registerRequestHandler_ProfileParamsPtr_ProfileResultPtr_f1(en
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 443, d: resp.h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 444, d: resp.h.to_u64() }))
 }
 
 // Go: server.go:2550
@@ -4410,7 +4395,7 @@ pub fn handlerMap_registerRequestHandler_ProfileParamsPtr_Null_f1(env: u32, s: l
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 410, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 411, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2568
@@ -4457,7 +4442,7 @@ pub fn handlerMap_registerRequestHandler_NoParams_ProfileResultPtr_f1(env: u32, 
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 443, d: resp.h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 444, d: resp.h.to_u64() }))
 }
 
 // Go: server.go:2577
@@ -4504,7 +4489,7 @@ pub fn handlerMap_registerRequestHandler_InitializeAPISessionParamsPtr_4aff5fcf_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 444, d: resp.h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 445, d: resp.h.to_u64() }))
 }
 
 // Go: server.go:2406
@@ -4513,7 +4498,7 @@ pub fn ServerPtr.handleInitializeAPISession(s: lsp.ServerPtr, ctx: rt.Iface, par
     let frame_ = rt.frame(2)
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: s.h + 217 }).Lock()
-    rt.defer_call(rt.Func.of(519, (go.sync.MutexPtr { h: s.h + 217 }).h))
+    rt.defer_call(rt.Func.of(523, (go.sync.MutexPtr { h: s.h + 217 }).h))
     if s.apiSessions().is_nil() {
         s.set_apiSessions(rt.Map.make<rt.Str, lsp.ApiSessionStatePtr>(0))
     }
@@ -4540,7 +4525,7 @@ pub fn ServerPtr.handleInitializeAPISession(s: lsp.ServerPtr, ctx: rt.Iface, par
     let t6_ = apiSession.ID()
     s.apiSessions().set(t6_, state)
     // Start accepting connections in the background
-    rt.go(rt.Func.of(526, { let new_env_ = rt.alloc(48); rt.store<lsp.ApiSessionStatePtr>(rt.addr(new_env_), state); rt.store<rt.Func>(rt.addr(new_env_) + 8, apiCancel); rt.store<api.SessionPtr>(rt.addr(new_env_) + 16, apiSession); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 20, s); rt.store<rt.Ptr<ipc.PipeTransportPtr>>(rt.addr(new_env_) + 24, transport); rt.store<rt.Iface>(rt.addr(new_env_) + 32, apiCtx); new_env_ }))
+    rt.go(rt.Func.of(530, { let new_env_ = rt.alloc(48); rt.store<lsp.ApiSessionStatePtr>(rt.addr(new_env_), state); rt.store<rt.Func>(rt.addr(new_env_) + 8, apiCancel); rt.store<api.SessionPtr>(rt.addr(new_env_) + 16, apiSession); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 20, s); rt.store<rt.Ptr<ipc.PipeTransportPtr>>(rt.addr(new_env_) + 24, transport); rt.store<rt.Iface>(rt.addr(new_env_) + 32, apiCtx); new_env_ }))
     let ret_: (lsp.lsproto.InitializeAPISessionResultPtr, rt.Iface) = (lsp.lsproto.InitializeAPISessionResultPtr.new_(lsp.lsproto.InitializeAPISessionResult { SessionId: apiSession.ID(), Pipe: transport.get().Path() }), rt.Iface {})
     rt.defer_end(mark_)
     rt.unframe(frame_)
@@ -4623,7 +4608,7 @@ pub fn ServerPtr_handleInitializeAPISession_f2_run(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ServerPtr_handleInitializeAPISession_f2(env: u32) needs { rt.Go } {
     let catch_ = rt.catch_new()
-    rt.go(rt.Func.of(525, { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); new_env_ }))
+    rt.go(rt.Func.of(529, { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); new_env_ }))
     rt.catch_wait(catch_)
     return 
 }
@@ -4638,9 +4623,9 @@ pub fn ServerPtr_handleInitializeAPISession_f2_body(env: u32) needs { rt.Go } {
     let transport = rt.load<rt.Ptr<ipc.PipeTransportPtr>>(rt.addr(env) + 24)
     let apiCtx = rt.load<rt.Iface>(rt.addr(env) + 32)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(520, state.done().h))
-    rt.defer_call(rt.Func.of(521, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), apiCancel); new_env_ }))
-    rt.defer_call(rt.Func.of(522, { let new_env_ = frame_.at; rt.store<api.SessionPtr>(rt.addr(new_env_), apiSession); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 4, s); new_env_ }))
+    rt.defer_call(rt.Func.of(524, state.done().h))
+    rt.defer_call(rt.Func.of(525, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), apiCancel); new_env_ }))
+    rt.defer_call(rt.Func.of(526, { let new_env_ = frame_.at; rt.store<api.SessionPtr>(rt.addr(new_env_), apiSession); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 4, s); new_env_ }))
     let (rwc, acceptErr) = transport.get().Accept()
     let _ = transport.get().Close()
     if !acceptErr.is_nil() {
@@ -4655,9 +4640,9 @@ pub fn ServerPtr_handleInitializeAPISession_f2_body(env: u32) needs { rt.Go } {
         rt.unframe(frame_)
         return
     }
-    rt.defer_call(rt.Func.of(523, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(rwc)); new_env_ }))
+    rt.defer_call(rt.Func.of(527, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(rwc)); new_env_ }))
     // Run the connection with panic recovery
-    rt.defer_call(rt.recovering(rt.Func.of(524, { let new_env_ = frame_.at + 5; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<api.SessionPtr>(rt.addr(new_env_) + 4, apiSession); rt.store<rt.Func>(rt.addr(new_env_) + 8, apiCancel); rt.store<rt.Iface>(rt.addr(new_env_) + 16, rwc); new_env_ })))
+    rt.defer_call(rt.recovering(rt.Func.of(528, { let new_env_ = frame_.at + 5; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<api.SessionPtr>(rt.addr(new_env_) + 4, apiSession); rt.store<rt.Func>(rt.addr(new_env_) + 8, apiCancel); rt.store<rt.Iface>(rt.addr(new_env_) + 16, rwc); new_env_ })))
     let conn = ipc.NewAsyncConn(rwc, rt.Iface { t: 308, d: apiSession.h.to_u64() })
     apiSession.SetConnection(rt.Iface { t: 254, d: conn.h.to_u64() })
     {
@@ -4699,7 +4684,7 @@ pub fn handlerMap_registerRequestHandler_ProjectInfoParamsPtr_ProjectI_9087e663_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 445, d: resp.h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 446, d: resp.h.to_u64() }))
 }
 
 // Go: server.go:2586
@@ -4745,7 +4730,7 @@ pub fn handlerMap_registerRequestHandler_SetContentMapperContributions_e4eabb06_
     if !gen.m_Err(ctx).is_nil() {
         return (rt.Func {}, gen.m_Err(ctx))
     }
-    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 410, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(resp).h.to_u64() }))
+    return (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 411, k: 3, d: rt.Ptr.new<lsp.lsproto.Null>(resp).h.to_u64() }))
 }
 
 // Go: server.go:2601
@@ -4958,7 +4943,7 @@ pub fn ServerPtr.generateAPIPipeName(s: lsp.ServerPtr) -> rt.Str needs { rt.Go }
 pub fn ServerPtr.removeAPISession(s: lsp.ServerPtr, id: rt.Str) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: s.h + 217 }).Lock()
-    rt.defer_call(rt.Func.of(529, (go.sync.MutexPtr { h: s.h + 217 }).h))
+    rt.defer_call(rt.Func.of(533, (go.sync.MutexPtr { h: s.h + 217 }).h))
     s.apiSessions().delete(id)
     rt.defer_end(mark_)
 }
@@ -4974,7 +4959,7 @@ pub fn ServerPtr_removeAPISession_go1(env: u32) needs { rt.Go } {
 pub fn ApiSessionStatePtr.attachConnection(s: lsp.ApiSessionStatePtr, connection: rt.Iface) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: s.h + 5 }).Lock()
-    rt.defer_call(rt.Func.of(530, (go.sync.MutexPtr { h: s.h + 5 }).h))
+    rt.defer_call(rt.Func.of(534, (go.sync.MutexPtr { h: s.h + 5 }).h))
     if s.stopped() {
         let _ = gen.m_Close_4(connection)
         rt.defer_end(mark_)
@@ -5000,12 +4985,12 @@ pub fn ServerPtr.recover(s: lsp.ServerPtr, req: lsp.lsproto.RequestMessagePtr) n
         let r = gen.recovered(direct_)
         if !r.is_nil() {
             let stack = go.runtime.debug.Stack()
-            s.logger().Errorf(lit.s_panic_handling_request__s___v__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 407, k: 1, d: req.Method().v }, r, rt.Iface { t: 9, k: 1, d: rt.Str.from_bytes(stack).v }]))
+            s.logger().Errorf(lit.s_panic_handling_request__s___v__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 406, k: 1, d: req.Method().v }, r, rt.Iface { t: 9, k: 1, d: rt.Str.from_bytes(stack).v }]))
             if !req.ID().is_nil() {
-                let t1_ = go.fmt.Errorf(lit.s__w__panic_handling_request__s___v, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 385, d: (-32603i32).to_u64() }, rt.Iface { t: 407, k: 1, d: req.Method().v }, r]))
+                let t1_ = go.fmt.Errorf(lit.s__w__panic_handling_request__s___v, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 385, d: (-32603i32).to_u64() }, rt.Iface { t: 406, k: 1, d: req.Method().v }, r]))
                 let _ = s.sendError(req.ID(), t1_)
             } else {
-                s.logger().Error(rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_unhandled_panic_in_notification.v }, rt.Iface { t: 407, k: 1, d: req.Method().v }, r]))
+                s.logger().Error(rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: lit.s_unhandled_panic_in_notification.v }, rt.Iface { t: 406, k: 1, d: req.Method().v }, r]))
             }
             if s.telemetryEnabled() {
                 let t2_ = lsp.lsproto.ErrorCode_String(lsp.lsproto.ErrorCodeInternalError)
@@ -5030,7 +5015,7 @@ pub fn ServerPtr.getLanguageServiceAndCrossProjectOrchestrator(s: lsp.ServerPtr,
     let (defaultProject, defaultLs, allProjects, err) = s.session().GetLanguageServiceAndProjectsForFile(ctx, uri)
     let orchestrator: rt.Iface = rt.Iface {}
     if err.is_nil() {
-        orchestrator = rt.Iface { t: 463, d: lsp.CrossProjectOrchestratorPtr.new_(lsp.CrossProjectOrchestrator { server: s, req: req, defaultProject: defaultProject, allProjects: allProjects }).h.to_u64() }
+        orchestrator = rt.Iface { t: 464, d: lsp.CrossProjectOrchestratorPtr.new_(lsp.CrossProjectOrchestrator { server: s, req: req, defaultProject: defaultProject, allProjects: allProjects }).h.to_u64() }
     }
     return (defaultLs, orchestrator, err)
 }
@@ -5287,7 +5272,7 @@ pub fn ServerPtr.contentMapperSpawner(s: lsp.ServerPtr) -> rt.Iface needs { rt.G
     if s.spawn().is_nil() {
         return rt.Iface {}
     }
-    return rt.Iface { t: 585, k: 3, d: rt.Ptr.new<rt.Func>(rt.Func.of(2, s.h)).h.to_u64() }
+    return rt.Iface { t: 586, k: 3, d: rt.Ptr.new<rt.Func>(rt.Func.of(2, s.h)).h.to_u64() }
 }
 
 // Go: line 2526
@@ -5401,7 +5386,7 @@ pub fn ServerPtr.sendClientRequest_RegistrationParamsPtr_Null(s: lsp.ServerPtr, 
     (go.sync.MutexPtr { h: s.h + 15 }).Lock()
     s.pendingServerRequests().set(id.get_(), responseChan)
     (go.sync.MutexPtr { h: s.h + 15 }).Unlock()
-    rt.defer_call(rt.Func.of(710, { let new_env_ = frame_.at + 2; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
+    rt.defer_call(rt.Func.of(714, { let new_env_ = frame_.at + 2; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
     {
         let err = s.send(req.Message())
         if !err.is_nil() {
@@ -5476,7 +5461,7 @@ pub fn ServerPtr_sendClientRequest_RegistrationParamsPtr_Null_f1(env: u32) needs
     let id = rt.load<jsonrpc.IDPtr>(rt.addr(env) + 4)
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: s.h + 15 }).Lock()
-    rt.defer_call(rt.Func.of(709, (go.sync.MutexPtr { h: s.h + 15 }).h))
+    rt.defer_call(rt.Func.of(713, (go.sync.MutexPtr { h: s.h + 15 }).h))
     {
         let (respChan, ok) = s.pendingServerRequests().get2(id.get_())
         if ok {
@@ -5500,7 +5485,7 @@ pub fn ServerPtr.sendClientRequest_ConfigurationParamsPtr_Slice_Iface(s: lsp.Ser
     (go.sync.MutexPtr { h: s.h + 15 }).Lock()
     s.pendingServerRequests().set(id.get_(), responseChan)
     (go.sync.MutexPtr { h: s.h + 15 }).Unlock()
-    rt.defer_call(rt.Func.of(714, { let new_env_ = frame_.at + 2; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
+    rt.defer_call(rt.Func.of(718, { let new_env_ = frame_.at + 2; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
     {
         let err = s.send(req.Message())
         if !err.is_nil() {
@@ -5575,7 +5560,7 @@ pub fn ServerPtr_sendClientRequest_ConfigurationParamsPtr_Slice_Iface_f1(env: u3
     let id = rt.load<jsonrpc.IDPtr>(rt.addr(env) + 4)
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: s.h + 15 }).Lock()
-    rt.defer_call(rt.Func.of(713, (go.sync.MutexPtr { h: s.h + 15 }).h))
+    rt.defer_call(rt.Func.of(717, (go.sync.MutexPtr { h: s.h + 15 }).h))
     {
         let (respChan, ok) = s.pendingServerRequests().get2(id.get_())
         if ok {
@@ -5653,7 +5638,7 @@ pub fn ServerPtr.RegisterContentMapperSelectors(s: lsp.ServerPtr, ctx: rt.Iface,
         return ret_
     }
     (go.sync.MutexPtr { h: s.h + 213 }).Lock()
-    rt.defer_call(rt.Func.of(792, (go.sync.MutexPtr { h: s.h + 213 }).h))
+    rt.defer_call(rt.Func.of(795, (go.sync.MutexPtr { h: s.h + 213 }).h))
     if s.contentMapperExtensionsRegistered() {
         let unregistrations = rt.slice_of<lsp.lsproto.UnregistrationPtr>([lsp.lsproto.UnregistrationPtr.new_(lsp.lsproto.Unregistration { Id: lit.s_content_mapper_did_open, Method: lit.s_textDocument_didOpen }),
 lsp.lsproto.UnregistrationPtr.new_(lsp.lsproto.Unregistration { Id: lit.s_content_mapper_did_change, Method: lit.s_textDocument_didChange }),
@@ -5681,7 +5666,7 @@ lsp.lsproto.UnregistrationPtr.new_(lsp.lsproto.Unregistration { Id: lit.s_conten
 lsp.lsproto.UnregistrationPtr.new_(lsp.lsproto.Unregistration { Id: lit.s_content_mapper_linked_editing, Method: lit.s_textDocument_linkedEditingRange }),
 lsp.lsproto.UnregistrationPtr.new_(lsp.lsproto.Unregistration { Id: lit.s_content_mapper_call_hierarchy, Method: lit.s_textDocument_prepareCallHierarchy }),
 lsp.lsproto.UnregistrationPtr.new_(lsp.lsproto.Unregistration { Id: lit.s_content_mapper_will_rename_files, Method: lit.s_workspace_willRenameFiles })])
-        unregistrations = go.slices.DeleteFunc_Slice_UnregistrationPtr_UnregistrationPtr_with1_2(unregistrations, rt.Func.of(2, s.h))
+        unregistrations = go.slices.DeleteFunc_Slice_UnregistrationPtr_UnregistrationPtr_with1_1(unregistrations, rt.Func.of(1, s.h))
         {
             let (_, err) = s.sendClientRequest_UnregistrationParamsPtr_Null(ctx, lsp.lsproto.ClientUnregisterCapabilityInfo.get_(), lsp.lsproto.UnregistrationParamsPtr.new_(lsp.lsproto.UnregistrationParams { Unregisterations: unregistrations }))
             if !err.is_nil() {
@@ -5752,7 +5737,7 @@ lsp.lsproto.RegistrationPtr.new_(lsp.lsproto.Registration { Id: lit.s_content_ma
 lsp.lsproto.RegistrationPtr.new_(lsp.lsproto.Registration { Id: lit.s_content_mapper_linked_editing, RegisterOptions: lsp.lsproto.RegisterOptionsPtr.new_(lsp.lsproto.RegisterOptions { TextDocumentLinkedEditingRange: lsp.lsproto.LinkedEditingRangeRegistrationOptionsPtr.new_(lsp.lsproto.LinkedEditingRangeRegistrationOptions { DocumentSelector: selector }) }) }),
 lsp.lsproto.RegistrationPtr.new_(lsp.lsproto.Registration { Id: lit.s_content_mapper_call_hierarchy, RegisterOptions: lsp.lsproto.RegisterOptionsPtr.new_(lsp.lsproto.RegisterOptions { TextDocumentPrepareCallHierarchy: lsp.lsproto.CallHierarchyRegistrationOptionsPtr.new_(lsp.lsproto.CallHierarchyRegistrationOptions { DocumentSelector: selector }) }) }),
 lsp.lsproto.RegistrationPtr.new_(lsp.lsproto.Registration { Id: lit.s_content_mapper_will_rename_files, RegisterOptions: lsp.lsproto.RegisterOptionsPtr.new_(lsp.lsproto.RegisterOptions { WorkspaceWillRenameFiles: lsp.lsproto.FileOperationRegistrationOptionsPtr.new_(lsp.lsproto.FileOperationRegistrationOptions { Filters: contentMapperFileRenameFilters }) }) })])
-    registrations = go.slices.DeleteFunc_Slice_RegistrationPtr_RegistrationPtr_with1_1(registrations, rt.Func.of(1, s.h))
+    registrations = go.slices.DeleteFunc_Slice_RegistrationPtr_RegistrationPtr_with1_2(registrations, rt.Func.of(2, s.h))
     {
         let (_, err) = s.sendClientRequest_RegistrationParamsPtr_Null(ctx, lsp.lsproto.ClientRegisterCapabilityInfo.get_(), lsp.lsproto.RegistrationParamsPtr.new_(lsp.lsproto.RegistrationParams { Registrations: registrations }))
         if !err.is_nil() {
@@ -5962,7 +5947,7 @@ pub fn LspWriterPtr.Write(w: lsp.LspWriterPtr, msg: lsp.lsproto.MessagePtr) -> r
 // Go: server.go:1512
 @overflow(wrap)
 pub fn CrossProjectOrchestratorPtr.GetDefaultProject(c: lsp.CrossProjectOrchestratorPtr) -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 449, d: c.defaultProject().h.to_u64() }
+    return rt.Iface { t: 450, d: c.defaultProject().h.to_u64() }
 }
 
 // Go: server.go:1516
@@ -5974,7 +5959,7 @@ pub fn CrossProjectOrchestratorPtr.GetAllProjectsForInitialRequest(c: lsp.CrossP
 // Go: server.go:1520
 @overflow(wrap)
 pub fn CrossProjectOrchestratorPtr.GetLanguageServiceForProjectWithFile(c: lsp.CrossProjectOrchestratorPtr, ctx: rt.Iface, p: rt.Iface, uri: rt.Str) -> ls.LanguageServicePtr needs { rt.Go } {
-    return c.server().session().GetLanguageServiceForProjectWithFile(ctx, project.ProjectPtr { h: gen.expect(p, 449).d.to_u32() }, uri)
+    return c.server().session().GetLanguageServiceForProjectWithFile(ctx, project.ProjectPtr { h: gen.expect(p, 450).d.to_u32() }, uri)
 }
 
 // Go: server.go:1524
@@ -5998,7 +5983,7 @@ pub fn CrossProjectOrchestratorPtr_GetProjectsLoadingProjectTree_f2(env: u32, sn
         let t2_: i64 = 0
         while t2_ < t1_.len() {
             let p = t1_.at(t2_)
-            if !gen.call_Project__bool(yield, rt.Iface { t: 449, d: p.h.to_u64() }) {
+            if !gen.call_Project__bool(yield, rt.Iface { t: 450, d: p.h.to_u64() }) {
                 return
             }
             t2_ += 1
@@ -6135,7 +6120,7 @@ pub fn ServerPtr.sendClientRequest_UnregistrationParamsPtr_Null(s: lsp.ServerPtr
     (go.sync.MutexPtr { h: s.h + 15 }).Lock()
     s.pendingServerRequests().set(id.get_(), responseChan)
     (go.sync.MutexPtr { h: s.h + 15 }).Unlock()
-    rt.defer_call(rt.Func.of(849, { let new_env_ = frame_.at + 2; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
+    rt.defer_call(rt.Func.of(852, { let new_env_ = frame_.at + 2; rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
     {
         let err = s.send(req.Message())
         if !err.is_nil() {
@@ -6210,7 +6195,7 @@ pub fn ServerPtr_sendClientRequest_UnregistrationParamsPtr_Null_f1(env: u32) nee
     let id = rt.load<jsonrpc.IDPtr>(rt.addr(env) + 4)
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: s.h + 15 }).Lock()
-    rt.defer_call(rt.Func.of(848, (go.sync.MutexPtr { h: s.h + 15 }).h))
+    rt.defer_call(rt.Func.of(851, (go.sync.MutexPtr { h: s.h + 15 }).h))
     {
         let (respChan, ok) = s.pendingServerRequests().get2(id.get_())
         if ok {

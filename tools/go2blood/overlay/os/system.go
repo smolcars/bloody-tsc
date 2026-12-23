@@ -23,6 +23,9 @@ func fileOpen(path string, flags int, mode uint32) int
 //blood:rt.native.file_close
 func fileClose(fd int) int
 
+//blood:rt.native.file_cancel
+func fileCancel(fd int) bool
+
 //blood:rt.native.file_read
 func fileRead(fd int, b []byte, wait bool) int
 
@@ -301,8 +304,12 @@ func (f *File) Close() error {
 	if fd == noFile {
 		return nil
 	}
+	f.users.Add(1) // The descriptor stays open meanwhile.
+	for f.users.Load() > 1 && fileCancel(int(fd)) {
+		time.Sleep(time.Millisecond)
+	}
 	f.unclosed.Store(fd + 1)
-	if f.users.Load() > 0 {
+	if f.users.Add(-1) > 0 {
 		return nil // The last user closes it.
 	}
 	return pathError("close", f.name, f.closeNow())

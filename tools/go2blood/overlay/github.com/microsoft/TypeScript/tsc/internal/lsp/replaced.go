@@ -35,7 +35,9 @@ var self = struct {
 
 	mu         sync.Mutex
 	documents  []document
-	registered []*lsproto.Unregistration
+	registered []*lsproto.Registration // With the editor, or while this server waits, to be
+	hidden     string                  // The token of a progress that the editor doesn't hear about
+	shown      string                  // The token of one that it waits for the end of
 	edits      int
 	limit      uint64
 }{number: serverNumber()}
@@ -76,21 +78,20 @@ func (s *Server) handleRequestOrNotification(ctx context.Context, req *lsproto.R
 	case front.MethodDocuments:
 		return nil, s.sendDocuments(ctx, req)
 	case front.MethodServe:
-		self.waiting.Store(false)
-		return nil, nil
+		return nil, s.serve()
 	case front.MethodRetire:
 		return nil, s.retire(req)
 	}
 	work, err := s.handle(ctx, req)
-	if req.ID == nil || err != nil || !strings.HasPrefix(string(req.Method), "textDocument/") {
+	if err != nil || !strings.HasPrefix(string(req.Method), "textDocument/") {
 		return work, err
 	}
 	if work == nil {
-		s.checkSize()
+		s.checkSize(req.ID != nil)
 		return nil, nil
 	}
 	return func() error {
-		defer s.checkSize()
+		defer s.checkSize(true)
 		return work()
 	}, nil
 }
@@ -122,6 +123,12 @@ func (s *Server) handleDidClose(ctx context.Context, params *lsproto.DidCloseTex
 }
 
 func (s *Server) sendDocuments(ctx context.Context, req *lsproto.RequestMessage) error {
+	if s.hasClients() {
+		if err := s.sendNow((&lsproto.RequestMessage{Method: front.MethodKeep}).Message()); err != nil {
+			return err
+		}
+		return s.sendResult(req.ID, true)
+	}
 	for _, d := range self.documents {
 		text, version, ok := s.session.OpenFile(ctx, d.uri)
 		if !ok {
@@ -137,42 +144,125 @@ func (s *Server) sendDocuments(ctx context.Context, req *lsproto.RequestMessage)
 	return s.sendResult(req.ID, true)
 }
 
+// serve is when the editor's messages start to come here. The editor hears about what this server has registered only
+// now: if it had ended before, nobody could have taken that back.
+func (s *Server) serve() error {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	self.waiting.Store(false)
+	if len(self.registered) == 0 {
+		return nil
+	}
+	return s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(s.nextID(), &lsproto.RegistrationParams{Registrations: self.registered}).Message())
+}
+
 // retire takes back what this server has registered with the editor. The next one has registered its own by now.
 func (s *Server) retire(req *lsproto.RequestMessage) error {
-	self.retired.Store(true)
 	self.mu.Lock()
-	registered := self.registered
-	self.mu.Unlock()
-	if len(registered) > 0 {
-		info := lsproto.ClientUnregisterCapabilityInfo
-		if err := s.sendClientRequestFireAndForget(info, &lsproto.UnregistrationParams{Unregisterations: registered}); err != nil {
+	defer self.mu.Unlock()
+	self.retired.Store(true)
+	if len(self.registered) > 0 {
+		params := &lsproto.UnregistrationParams{}
+		for _, r := range self.registered {
+			// A registration has its method only in its options.
+			var text struct {
+				Method string `json:"method"`
+			}
+			if data, err := json.Marshal(r); err == nil && json.Unmarshal(data, &text) == nil {
+				params.Unregisterations = append(params.Unregisterations, &lsproto.Unregistration{Id: r.Id, Method: text.Method})
+			}
+		}
+		if err := s.sendNow(lsproto.ClientUnregisterCapabilityInfo.NewRequestMessage(s.nextID(), params).Message()); err != nil {
+			return err
+		}
+	}
+	// This process may end before the work does that the editor shows.
+	if token := self.shown; token != "" {
+		self.hidden = token
+		err := s.sendNow(lsproto.ProgressInfo.NewNotificationMessage(&lsproto.ProgressParams{
+			Token: lsproto.IntegerOrString{String: &token},
+			Value: lsproto.WorkDoneProgressBeginOrReportOrEnd{End: &lsproto.WorkDoneProgressEnd{}},
+		}).Message())
+		if err != nil {
 			return err
 		}
 	}
 	return s.sendResult(req.ID, true)
 }
 
+func (s *Server) nextID() *jsonrpc.ID {
+	return jsonrpc.NewIDString("ts" + strconv.Itoa(int(s.clientSeq.Add(1))))
+}
+
 //overlay:was sendNow
 func (s *Server) send(msg *lsproto.Message) error {
-	if HasFront() && msg.Kind != jsonrpc.MessageKindResponse {
-		switch params := msg.AsRequest().Params.(type) {
-		case *lsproto.RegistrationParams:
-			if self.retired.Load() {
-				return errors.New("another server has taken over")
-			}
-			register(params)
-		case *lsproto.UnregistrationParams:
-			unregister(params)
-		case *lsproto.WorkDoneProgressCreateParams, *lsproto.ProgressParams:
-			if self.waiting.Load() {
-				return nil
-			}
+	if !HasFront() || msg.Kind == jsonrpc.MessageKindResponse {
+		return s.sendNow(msg)
+	}
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	req := msg.AsRequest()
+	waiting := self.waiting.Load()
+	switch params := req.Params.(type) {
+	case *lsproto.RegistrationParams:
+		if self.retired.Load() {
+			return errors.New("another server has taken over")
+		}
+		for _, r := range params.Registrations {
+			r.Id = ownID(r.Id)
+		}
+		self.registered = append(self.registered, params.Registrations...)
+		if waiting {
+			s.accept(req.ID)
+			return nil
+		}
+	case *lsproto.UnregistrationParams:
+		if self.retired.Load() {
+			return errors.New("another server has taken over")
+		}
+		for _, u := range params.Unregisterations {
+			u.Id = ownID(u.Id)
+			self.registered = slices.DeleteFunc(self.registered, func(r *lsproto.Registration) bool { return r.Id == u.Id })
+		}
+		if waiting {
+			s.accept(req.ID)
+			return nil
+		}
+	case *lsproto.WorkDoneProgressCreateParams:
+		params.Token = ownToken(params.Token)
+		if waiting || self.retired.Load() {
+			self.hidden = *params.Token.String
+			return nil
+		}
+	case *lsproto.ProgressParams:
+		params.Token = ownToken(params.Token)
+		if *params.Token.String == self.hidden {
+			return nil
+		}
+		self.shown = *params.Token.String
+		if params.Value.End != nil {
+			self.shown = ""
+		}
+	case *lsproto.PublishDiagnosticsParams:
+		if waiting {
+			return nil // The other server has said the same.
 		}
 	}
 	return s.sendNow(msg)
 }
 
-// ownID keeps the registrations of two servers apart.
+// accept answers a request to the editor, which doesn't get it.
+func (s *Server) accept(id *jsonrpc.ID) {
+	s.pendingServerRequestsMu.Lock()
+	defer s.pendingServerRequestsMu.Unlock()
+	if answer, ok := s.pendingServerRequests[*id]; ok {
+		answer <- &lsproto.ResponseMessage{ID: id, Result: json.Value("null")}
+		close(answer)
+		delete(s.pendingServerRequests, *id)
+	}
+}
+
+// ownID keeps what two servers register apart, and their progress.
 func ownID(id string) string {
 	if self.number > 0 {
 		id += "#" + strconv.Itoa(self.number)
@@ -180,41 +270,29 @@ func ownID(id string) string {
 	return id
 }
 
-func register(params *lsproto.RegistrationParams) {
-	self.mu.Lock()
-	defer self.mu.Unlock()
-	for _, r := range params.Registrations {
-		r.Id = ownID(r.Id)
-		var text struct {
-			Method string `json:"method"`
-		}
-		if data, err := json.Marshal(r); err == nil && json.Unmarshal(data, &text) == nil {
-			self.registered = append(self.registered, &lsproto.Unregistration{Id: r.Id, Method: text.Method})
-		}
-	}
+func ownToken(token lsproto.IntegerOrString) lsproto.IntegerOrString {
+	id := ownID(*token.String)
+	return lsproto.IntegerOrString{String: &id}
 }
 
-func unregister(params *lsproto.UnregistrationParams) {
-	if self.retired.Load() {
-		return // From retire
-	}
-	self.mu.Lock()
-	defer self.mu.Unlock()
-	for _, u := range params.Unregisterations {
-		u.Id = ownID(u.Id)
-		self.registered = slices.DeleteFunc(self.registered, func(r *lsproto.Unregistration) bool { return r.Id == u.Id })
-	}
-}
-
-// checkSize asks the front for another server if this one is too large.
-func (s *Server) checkSize() {
+// hasClients reports whether other programs use the API of this server. They are connected to this process.
+func (s *Server) hasClients() bool {
 	s.apiSessionsMu.Lock()
-	busy := len(s.apiSessions) > 0
-	s.apiSessionsMu.Unlock()
+	defer s.apiSessionsMu.Unlock()
+	return len(s.apiSessions) > 0
+}
+
+// checkSize asks the front for another server if this one is too large. The first answer to a request shows how much the
+// project needs.
+func (s *Server) checkSize(answered bool) {
+	busy := s.hasClients()
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	self.mu.Lock()
 	defer self.mu.Unlock()
+	if self.limit == 0 && !answered {
+		return
+	}
 	if self.limit == 0 {
 		self.limit = max(leastLimit, 2*m.HeapInuse)
 		if n, err := strconv.ParseUint(os.Getenv(limitName), 10, 64); err == nil {

@@ -127,7 +127,8 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 
 - **Goroutines** are run by threads that stay. At most GOMAXPROCS goroutines run at once. One that waits for a lock, a
   channel, a wait group or a timer lets another one start, so waiting never blocks the program. If the system refuses another
-  thread, a goroutine waits until one of the threads is free.
+  thread, the goroutine waits until one of the threads is free. If all of them wait, the program tries again for a minute, and then
+  ends as Go does.
 - An interface that holds a struct or an array points to a copy. The translator lists what each such type consists of
   (`gen.BOXES`), so that the runtime can compare and hash the copies: as keys of `map[any]` and `sync.Map`, and for `==`.
   The list also has the types that can't be compared: `==` and maps panic with their name, as in Go.
@@ -267,13 +268,18 @@ large (512 MB, or twice what it used after the first answer if that is more), th
    (`bloody/documents`), and the new one gets them as `textDocument/didOpen`. Meanwhile the old one still answers.
 2. Everything that the editor tells from now on, such as edits, goes to both.
 3. The new server gets the editor's last request for messages. When it has answered, it knows the project, and all further
-   requests go to it. The old one takes back what it has registered with the editor (`bloody/retire`), finishes its requests and ends.
+   requests go to it (`bloody/serve`). Only now does the editor hear what it has registered: before, it could have failed.
+   The old one takes back what it has registered (`bloody/retire`), finishes its requests and ends.
 
 The editor sees one server that never stops. The code is in the overlays: the package `lsp/front`, and `replaced.go` in `lsp`.
 
 - The front must not grow itself, so it uses its buffers again and only looks for the id, the method and the parameters of a message.
-- Each server has a million numbers for its own requests, and its number in the ids of what it registers.
-- A server with few edits is large because the project is: its limit grows instead. One with API clients is not replaced.
+- Each server has its own queue, so one that doesn't read can't stop the others.
+- Each server has a million numbers for its own requests, and its number in the ids of what it registers and of its progress.
+- A server with few edits is large because the project is: its limit grows instead.
+- A server with API clients is not replaced, because they are connected to its process. If one comes during a replacement, the
+  server says so (`bloody/keep`), and the new one ends.
+- If the new server crashes or hangs, the editor doesn't notice. The old one goes on and asks again later.
 - If a server crashes, the front ends with its status, and the editor starts it again as usual.
 - `BLOODY_TSC_SERVER_LIMIT` sets the limit in bytes, for `tools/ci/server.py`.
 

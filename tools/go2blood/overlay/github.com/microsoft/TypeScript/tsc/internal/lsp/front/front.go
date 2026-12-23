@@ -11,6 +11,7 @@ package front
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"io"
 	"os"
@@ -32,17 +33,12 @@ const (
 	MethodLarge     = "bloody/large"     // From a server: it wants to be replaced
 	MethodDocuments = "bloody/documents" // To it: send MethodDocument for each open file, and then the answer
 	MethodDocument  = "bloody/document"  // From it: the parameters of textDocument/didOpen
+	MethodKeep      = "bloody/keep"      // From it: it can't be replaced now
 	MethodServe     = "bloody/serve"     // To its successor: the editor listens to you now
 	MethodRetire    = "bloody/retire"    // To it: take back what you have registered
 
 	// A server that needs longer than this to get ready, or to finish its requests, never will.
 	patience = 5 * time.Minute
-
-	ownID    = `"bloody/`
-	replayID = ownID + `replay"`
-	warmID   = ownID + `warm"`
-	filesID  = ownID + `documents"`
-	retireID = ownID + `retire"`
 )
 
 // What a new server must hear, besides `initialize` and the open files. Only the last of each counts.
@@ -51,16 +47,65 @@ var settings = []string{"custom/setLogVerbosity", "custom/setContentMapperContri
 type server struct {
 	number int
 	cmd    *exec.Cmd
-	in     io.WriteCloser
-	done   chan struct{} // Closed when its last message has arrived.
-	since  time.Time     // When it became the next or the old one
+	since  time.Time // When it became the next or the old one
+	reader *reader
+
+	mu      sync.Mutex
+	pending []byte // What it still has to get
+	closed  bool   // Nothing more will come.
+	wake    chan struct{}
+	writing sync.WaitGroup
+}
+
+// write never waits. A server that doesn't read must not stop the others.
+func (s *server) write(raw []byte) {
+	s.mu.Lock()
+	if !s.closed {
+		s.pending = append(s.pending, raw...)
+	}
+	s.mu.Unlock()
+	s.signal()
+}
+
+// close closes the server's input when it has got everything. It then ends by itself.
+func (s *server) close() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.signal()
+}
+
+func (s *server) signal() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+// writeAll is the only one that waits for the server to read.
+func (s *server) writeAll(in io.WriteCloser) {
+	defer s.writing.Done()
+	defer in.Close()
+	var now []byte
+	for range s.wake {
+		s.mu.Lock()
+		now, s.pending = s.pending, now[:0]
+		closed := s.closed
+		s.mu.Unlock()
+		if _, err := in.Write(now); err != nil || closed {
+			return
+		}
+	}
 }
 
 type front struct {
 	args []string
+	own  string // How the ids of the front's own requests start
 
 	outMu sync.Mutex
 	out   io.Writer
+
+	last chan *server // Gets the current server when it has ended.
 
 	mu sync.Mutex // Of everything below, and the order of the messages to the servers.
 	// current gets the messages of the editor. next is getting ready. old only finishes its requests.
@@ -69,6 +114,7 @@ type front struct {
 	// asked: current is telling next which files are open. What comes in after the question is in missed.
 	asked      bool
 	missed     []byte
+	retiring   bool // old has not taken back yet what it has registered.
 	closing    bool
 	initialize []byte
 	settings   map[string][]byte // The parameters
@@ -77,56 +123,60 @@ type front struct {
 	warm    []byte
 	warming string // Its method
 
-	readers []*reader // For the next server
-	buffer  []byte    // For send
+	free   []*server // Have ended. The next ones use their memory.
+	buffer []byte    // For send
 }
 
 // Run is the language server for the editor. It reports the exit status of the last server, or false if none
 // could be started.
 func Run(ctx context.Context, args []string, in io.Reader, out io.Writer) (int, bool) {
-	f := &front{args: args, out: out, settings: map[string][]byte{}, requests: map[string]*server{}}
+	f := &front{
+		args: args, out: out, last: make(chan *server, 1), settings: map[string][]byte{}, requests: map[string]*server{},
+		own: `"bloody-` + strconv.FormatInt(time.Now().UnixNano(), 36) + "/",
+	}
+	f.mu.Lock()
 	first, err := f.start()
+	f.current = first
+	f.mu.Unlock()
 	if err != nil {
 		return 0, false
 	}
-	f.current = first
 	go func() {
 		f.readEditor(in)
 		f.end()
 	}()
-	for {
-		f.mu.Lock()
-		s := f.current
-		f.mu.Unlock()
-		select {
-		case <-ctx.Done():
-			f.end()
-			<-s.done
-			_ = s.cmd.Wait() // It may still write a profile.
-			return 1, true
-		case <-s.done:
-		}
-		f.mu.Lock()
-		last := s == f.current
-		f.mu.Unlock()
-		if last {
-			var status *exec.ExitError
-			if err := s.cmd.Wait(); errors.As(err, &status) {
-				return max(status.ExitCode(), 1), true
-			}
-			return 0, true
-		}
+	var last *server
+	select {
+	case last = <-f.last:
+	case <-ctx.Done():
+		f.end()
+		last = <-f.last // It may still write a profile.
+	}
+	err = last.cmd.Wait()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.kill(f.next)
+	f.kill(f.old)
+	var status *exec.ExitError
+	if errors.As(err, &status) {
+		return max(status.ExitCode(), 1), true
+	}
+	return 0, true
+}
+
+func (f *front) kill(s *server) {
+	if s != nil {
+		_ = s.cmd.Process.Kill()
 	}
 }
 
-// end closes the input of the servers, which then end by themselves.
 func (f *front) end() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.closing = true
 	for _, s := range []*server{f.current, f.next, f.old} {
 		if s != nil {
-			_ = s.in.Close()
+			s.close()
 		}
 	}
 }
@@ -136,21 +186,35 @@ func (f *front) start() (*server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &server{number: f.count % 2000, cmd: exec.Command(path, f.args...), done: make(chan struct{}), since: time.Now()}
+	number := f.count % 2000
 	f.count++
-	s.cmd.Env = append(os.Environ(), WorkerName+"="+strconv.Itoa(s.number))
-	s.cmd.Stderr = os.Stderr
-	if s.in, err = s.cmd.StdinPipe(); err != nil {
-		return nil, err
-	}
-	out, err := s.cmd.StdoutPipe()
+	cmd := exec.Command(path, f.args...)
+	cmd.Env = append(os.Environ(), WorkerName+"="+strconv.Itoa(number))
+	cmd.Stderr = os.Stderr
+	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
 	}
-	if err := s.cmd.Start(); err != nil {
+	out, err := cmd.StdoutPipe()
+	if err != nil {
 		return nil, err
 	}
-	go f.readServer(s, out)
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	var s *server
+	if n := len(f.free); n > 0 {
+		s = f.free[n-1]
+		f.free = f.free[:n-1]
+		s.pending, s.closed = s.pending[:0], false
+		s.reader.r.Reset(out)
+	} else {
+		s = &server{reader: newReader(out), wake: make(chan struct{}, 1)}
+	}
+	s.number, s.cmd, s.since = number, cmd, time.Now()
+	s.writing.Add(1)
+	go s.writeAll(in)
+	go f.readServer(s)
 	return s, nil
 }
 
@@ -162,6 +226,10 @@ func (f *front) readEditor(in io.Reader) {
 		f.fromEditor(r.message, m)
 		f.mu.Unlock()
 	}
+	// The server knows what to do about something that isn't a message.
+	f.mu.Lock()
+	f.current.write(r.message)
+	f.mu.Unlock()
 }
 
 func (f *front) fromEditor(raw []byte, m message) {
@@ -170,35 +238,38 @@ func (f *front) fromEditor(raw []byte, m message) {
 		n, _ := strconv.Atoi(strings.TrimPrefix(strings.Trim(string(m.id), `"`), "ts"))
 		for _, s := range []*server{f.current, f.next, f.old} {
 			if s != nil && s.number == n/RequestsPerServer {
-				_, _ = s.in.Write(raw)
+				s.write(raw)
 			}
 		}
 		return
 	}
 	method := string(m.method)
+	if m.id != nil {
+		f.requests[key(m.id)] = f.current
+	}
 	switch {
 	case m.id != nil && method != "initialize" && !contains(settings, method):
-		f.requests[string(m.id)] = f.current
 		if method == "textDocument/diagnostic" || strings.HasPrefix(method, "textDocument/") && f.warming != "textDocument/diagnostic" {
 			f.warming = method
 			f.warm = append(f.warm[:0], m.params...)
 		}
-		if method == "shutdown" {
+		switch method {
+		case "shutdown":
 			f.closing = true
+			f.abandon()
+		case "custom/initializeAPISession":
+			f.abandon() // The other program will be connected to this process.
 		}
-		_, _ = f.current.in.Write(raw)
+		f.current.write(raw)
 		return
 	case method == "$/cancelRequest" && f.old != nil:
-		_, _ = f.old.in.Write(raw)
+		f.old.write(raw)
 	case method == "initialize":
 		f.initialize = bytes.Clone(m.params)
-	case contains(settings, method) && string(m.params) != `{"settings":null}`:
-		f.settings[method] = bytes.Clone(m.params)
+	case contains(settings, method) && (method != "workspace/didChangeConfiguration" || hasSettings(m.params)):
+		f.settings[method] = append(f.settings[method][:0], m.params...)
 	}
-	if m.id != nil {
-		f.requests[string(m.id)] = f.current
-	}
-	_, _ = f.current.in.Write(raw)
+	f.current.write(raw)
 	// Everything that isn't a question may change what a server knows.
 	switch {
 	case method == "initialize" || method == "exit":
@@ -208,7 +279,7 @@ func (f *front) fromEditor(raw []byte, m message) {
 	case f.asked:
 		f.missed = append(f.missed, raw...)
 	default:
-		_, _ = f.next.in.Write(raw)
+		f.next.write(raw)
 	}
 }
 
@@ -221,75 +292,63 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// reader returns one that has been used before if there is one.
-func (f *front) reader(in io.Reader) *reader {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if len(f.readers) == 0 {
-		return newReader(in)
+// key is the id of a request. The answer can have another spelling of the same text.
+func key(id []byte) string {
+	if bytes.IndexByte(id, '\\') >= 0 {
+		if text, err := jsontext.AppendUnquote(nil, id); err == nil {
+			if quoted, err := jsontext.AppendQuote(nil, text); err == nil {
+				return string(quoted)
+			}
+		}
 	}
-	r := f.readers[len(f.readers)-1]
-	f.readers = f.readers[:len(f.readers)-1]
-	r.r.Reset(in)
-	return r
+	return string(id)
 }
 
-func (f *front) readServer(s *server, out io.Reader) {
-	defer close(s.done)
-	r := f.reader(out)
-	for r.next() {
-		m := parse(r.body())
-		if m.method == nil {
+func (f *front) readServer(s *server) {
+	for s.reader.next() {
+		m := parse(s.reader.body())
+		if m.method == nil && bytes.HasPrefix(m.id, []byte(f.own)) || bytes.HasPrefix(m.method, []byte("bloody/")) {
 			f.mu.Lock()
-			own := bytes.HasPrefix(m.id, []byte(ownID))
-			if own {
-				f.answered(s, string(m.id))
-			}
-			f.mu.Unlock()
-			if own {
-				continue
-			}
-		} else if bytes.HasPrefix(m.method, []byte("bloody/")) {
-			f.mu.Lock()
-			if s == f.current && !f.closing {
-				if string(m.method) == MethodLarge {
-					f.replace()
-				} else if f.next != nil {
-					f.send(f.next, "", "textDocument/didOpen", m.params)
-				}
-			}
+			f.fromServer(s, m)
 			f.mu.Unlock()
 			continue
 		}
-		f.toEditor(r.message)
 		if m.method == nil {
 			f.mu.Lock()
-			delete(f.requests, string(m.id))
+			delete(f.requests, key(m.id))
 			f.finish()
 			f.mu.Unlock()
 		}
+		f.toEditor(s.reader.message)
 	}
+	s.close()
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.readers = append(f.readers, r)
+	var unanswered []byte
 	switch s {
+	case f.current:
+		f.mu.Unlock()
+		f.last <- s
+		return
 	case f.next: // It could not do it. The current one asks again when it has grown further.
 		f.next = nil
 	case f.old:
-		delete(f.requests, retireID)
+		f.old, f.retiring = nil, false
 		// The editor would wait for these forever. -32802: the server cancelled the request.
 		for id, by := range f.requests {
 			if by == s {
 				answer := `{"jsonrpc":"2.0","id":` + id + `,"error":{"code":-32802,"message":"The language server ended."}}`
-				f.toEditor([]byte(header(len(answer)) + answer))
+				unanswered = append(append(unanswered, header(len(answer))...), answer...)
 				delete(f.requests, id)
 			}
 		}
-		f.old = nil
-	default:
-		return // Run waits for it.
 	}
-	go func() { _ = s.cmd.Wait() }()
+	f.mu.Unlock()
+	f.toEditor(unanswered)
+	s.writing.Wait()
+	_ = s.cmd.Wait()
+	f.mu.Lock()
+	f.free = append(f.free, s)
+	f.mu.Unlock()
 }
 
 func (f *front) toEditor(raw []byte) {
@@ -298,12 +357,56 @@ func (f *front) toEditor(raw []byte) {
 	_, _ = f.out.Write(raw)
 }
 
+// fromServer is for what a server says to the front, and not to the editor.
+func (f *front) fromServer(s *server, m message) {
+	if f.closing {
+		return
+	}
+	what := string(m.method)
+	if m.method == nil {
+		what = strings.Trim(string(m.id[len(f.own):]), `"`)
+	}
+	switch {
+	case what == MethodLarge && s == f.current:
+		f.replace()
+	case what == MethodKeep && s == f.current:
+		f.abandon()
+	case what == MethodDocument && s == f.current && f.next != nil:
+		f.send(f.next, "", "textDocument/didOpen", m.params)
+	case what == MethodDocuments && s == f.current: // These are all.
+		f.asked = false
+		if f.next != nil {
+			f.next.write(f.missed)
+			method, params := f.warming, f.warm
+			if method == "" {
+				method, params = MethodDocuments, nil // Any question will do.
+			}
+			f.send(f.next, warm, method, params)
+		}
+		f.missed = f.missed[:0]
+	case what == warm && s == f.next:
+		f.current, f.next, f.old, f.retiring = f.next, nil, f.current, true
+		f.old.since = time.Now()
+		f.send(f.current, "", MethodServe, nil)
+		f.send(f.old, MethodRetire, MethodRetire, nil)
+	case what == MethodRetire && s == f.old:
+		f.retiring = false
+		f.finish()
+	}
+}
+
+// The ids of requests that aren't called like their method.
+const (
+	warm   = "warm"
+	replay = "replay"
+)
+
 // replace starts the successor of the current server.
 func (f *front) replace() {
-	if f.asked || f.next != nil || f.old != nil || f.warming == "" {
+	if f.asked || f.next != nil || f.old != nil || f.initialize == nil {
 		for _, s := range []*server{f.next, f.old} {
 			if s != nil && time.Since(s.since) > patience {
-				_ = s.cmd.Process.Kill()
+				f.kill(s)
 			}
 		}
 		return
@@ -313,38 +416,19 @@ func (f *front) replace() {
 		return
 	}
 	f.next = next
-	f.send(next, replayID, "initialize", f.initialize)
+	f.send(next, replay, "initialize", f.initialize)
 	f.send(next, "", "initialized", []byte("{}"))
 	for _, method := range settings {
 		f.replay(method)
 	}
 	f.asked = true
-	f.send(f.current, filesID, MethodDocuments, null)
+	f.send(f.current, MethodDocuments, MethodDocuments, nil)
 }
 
-var null = []byte("null")
-
-// answered is what happens when a server has done what the front asked for.
-func (f *front) answered(s *server, id string) {
-	switch {
-	case f.closing:
-	case id == filesID && s == f.current:
-		f.asked = false
-		if f.next != nil {
-			_, _ = f.next.in.Write(f.missed)
-			f.send(f.next, warmID, f.warming, f.warm)
-		}
-		f.missed = f.missed[:0]
-	case id == warmID && s == f.next:
-		f.current, f.next, f.old = f.next, nil, f.current
-		f.old.since = time.Now()
-		f.send(f.current, "", MethodServe, null)
-		f.requests[retireID] = f.old
-		f.send(f.old, retireID, MethodRetire, null)
-	case id == retireID && s == f.old:
-		delete(f.requests, id)
-		f.finish()
-	}
+// abandon stops the replacement that is going on. The current server asks for another one later.
+func (f *front) abandon() {
+	f.kill(f.next)
+	f.next = nil
 }
 
 func (f *front) replay(method string) {
@@ -354,14 +438,14 @@ func (f *front) replay(method string) {
 	}
 	id := ""
 	if method == "custom/setContentMapperContributions" {
-		id = replayID
+		id = replay
 	}
 	f.send(f.next, id, method, params)
 }
 
 // finish ends the old server when it has nothing more to do.
 func (f *front) finish() {
-	if f.old == nil {
+	if f.old == nil || f.retiring {
 		return
 	}
 	for _, by := range f.requests {
@@ -369,18 +453,21 @@ func (f *front) finish() {
 			return
 		}
 	}
-	_ = f.old.in.Close()
+	f.old.close()
 }
 
 // send gives a server a message of the front. A request has an id, a notification has none.
 func (f *front) send(s *server, id, method string, params []byte) {
+	if len(params) == 0 {
+		params = []byte("null")
+	}
 	if id != "" {
-		id = `"id":` + id + `,`
+		id = `"id":` + f.own + id + `",`
 	}
 	start := `{"jsonrpc":"2.0",` + id + `"method":"` + method + `","params":`
 	b := append(f.buffer[:0], header(len(start)+len(params)+1)...)
 	b = append(append(append(b, start...), params...), '}')
-	_, _ = s.in.Write(b)
+	s.write(b)
 	f.buffer = b
 }
 

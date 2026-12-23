@@ -64,3 +64,23 @@ pub fn AppendQuote_Str(dst: rt.Slice<u8>, src: rt.Str) -> (rt.Slice<u8>, rt.Ifac
     rt.unframe(frame_)
     return ret_
 }
+
+// Go: quote.go:35
+// AppendUnquote appends the decoded interpretation of src as a
+// double-quoted JSON string literal to dst and returns the extended buffer.
+// The input src must be a JSON string without any surrounding whitespace.
+// Invalid UTF-8 bytes are replaced with the Unicode replacement character
+// and an error is returned at the end indicating the presence of invalid UTF-8.
+// Any trailing bytes after the JSON string literal results in an error.
+// The dst must not overlap with the src.
+@overflow(wrap)
+pub fn AppendUnquote_Slice_byte(dst: rt.Slice<u8>, src: rt.Slice<u8>) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
+    let dst = dst
+    let (t1_, t2_) = go.encoding.json.internal.jsonwire.AppendUnquote(dst, src)
+    dst = t1_
+    let err = t2_
+    if !err.is_nil() {
+        err = rt.Iface { t: 106, d: go.encoding.json.jsontext.SyntacticErrorPtr.new_(go.encoding.json.jsontext.SyntacticError { Err: err }).h.to_u64() }
+    }
+    return (dst, err)
+}

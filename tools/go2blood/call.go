@@ -11,7 +11,11 @@ import (
 func (c *fn) call(e *ast.CallExpr) string {
 	fun := ast.Unparen(e.Fun)
 	if c.info().Types[fun].IsType() {
-		return c.convert(c.typeOf(e), e.Args[0])
+		text := c.convert(c.typeOf(e), e.Args[0])
+		if bytes, ok := strings.CutPrefix(text, "rt.Str.from_bytes("); ok && c.views[e] {
+			return "rt.Str.unsafe_of(" + bytes
+		}
+		return text
 	}
 	if name := builtinName(c.info(), fun); name != "" {
 		if c.spreads(e) != nil && name != "print" && name != "println" {
@@ -521,6 +525,16 @@ func (c *fn) makeCall(e *ast.CallExpr) string {
 		return fmt.Sprintf("rt.Chan.make<%s>(%s)", c.t.typ(u.Elem()), size)
 	}
 	panic("make " + typ.String())
+}
+
+// view says that only the operation that is written now uses e. string(b) then needs no copy of b, as in Go.
+func (c *fn) view(e ast.Expr) {
+	if call, ok := ast.Unparen(e).(*ast.CallExpr); ok && len(call.Args) == 1 {
+		if c.views == nil {
+			c.views = map[ast.Expr]bool{}
+		}
+		c.views[call] = true
+	}
 }
 
 // convert writes T(x).

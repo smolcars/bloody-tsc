@@ -24,6 +24,17 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestSettings(t *testing.T) {
+	for params, want := range map[string]bool{
+		`{"settings":null}`: false, `{ "settings" : null }`: false, `null`: false, `{}`: false, ``: false, `{"settings":}`: false,
+		`{"settings":{}}`: true, `{"x":{"settings":null}, "settings": {"js/ts":{}}}`: true,
+	} {
+		if hasSettings([]byte(params)) != want {
+			t.Errorf("%s: %v", params, !want)
+		}
+	}
+}
+
 func TestReader(t *testing.T) {
 	first, second := "Content-Length: 2\r\nX: y\r\n\r\n{}", "content-length:4\r\n\r\nnull"
 	r := reader{r: bufio.NewReader(strings.NewReader(first + second + "Content-Length: 9\r\n\r\n{}"))}
@@ -35,7 +46,7 @@ func TestReader(t *testing.T) {
 	if string(r.body()) != "null" {
 		t.Errorf("%q", r.body())
 	}
-	if r.next() {
+	if r.next() || string(r.message) != "Content-Length: 9\r\n\r\n{}" {
 		t.Errorf("a cut off message: %q", r.message)
 	}
 }

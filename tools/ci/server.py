@@ -13,8 +13,10 @@ import tempfile
 import threading
 import time
 
-EDITS = 120
-LIMIT = 40_000_000  # Bytes: a server is too large after some twenty edits.
+SERVERS = 3
+LEAST = 100
+MOST = 3000
+LIMIT = 40_000_000  # Bytes: a server is too large after some twenty edits on Linux, and a hundred on Windows.
 
 
 class Editor:
@@ -73,6 +75,10 @@ class Editor:
             for r in params["unregisterations"]:
                 if self.registered.pop(r["id"], None) != r["method"]:
                     self.problems.append(f"was not registered: {r}")
+
+    def owners(self):
+        """The servers that have registered something, by the ends of the ids."""
+        return {number for _, _, number in (i.partition("#") for i in list(self.registered))}
 
     def tell(self, method, params):
         self.write({"method": method, "params": params})
@@ -141,7 +147,9 @@ def main():
         check_api(editor, folder)
         document = {"textDocument": {"uri": uri}}
         slowest = 0
-        for n in range(1, EDITS + 1):
+        for n in range(1, MOST + 1):
+            if n > LEAST and editor.servers >= SERVERS and len(editor.owners()) == 1:
+                break
             # The name gets one more digit, or another number: "n12" is wrong if one edit is lost or happens twice.
             old = len(f"n{n - 1}")
             editor.tell("textDocument/didChange", {
@@ -167,17 +175,16 @@ def main():
                 if codes != want:
                     sys.exit(f"edit {n}: messages {codes} instead of {want}")
             slowest = max(slowest, time.monotonic() - start)
-        deadline = time.monotonic() + 20
-        while len(set(editor.registered.values())) != len(editor.registered) and time.monotonic() < deadline:
-            time.sleep(0.1)  # The last server that was replaced may still be busy.
         editor.answer(editor.ask("shutdown", None))
         editor.tell("exit", None)
         status = editor.process.wait(timeout=20)
-        if editor.servers < 3:
+        if editor.servers < SERVERS:
             editor.problems.append(f"only {editor.servers} servers")
+        if len(editor.owners()) != 1:
+            editor.problems.append(f"registered by several servers: {editor.registered}")
         if editor.problems or status != 1:  # As with Go's tsc
             sys.exit("\n".join([*editor.problems, f"exit status {status}"]))
-        print(f"{EDITS} edits, {editor.servers} servers, the slowest edit took {slowest * 1000:.0f} ms")
+        print(f"{n - 1} edits, {editor.servers} servers, the slowest edit took {slowest * 1000:.0f} ms")
 
 
 main()

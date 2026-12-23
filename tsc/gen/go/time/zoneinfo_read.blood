@@ -98,7 +98,7 @@ pub fn LoadLocationFromTZData(name: rt.Str, data: rt.Slice<u8>) -> (go.time.Loca
     // 4-byte magic "TZif"
     {
         let magic = go.time.DataIOPtr.read(d, 4)
-        if !rt.Str.eq(rt.Str.from_bytes(magic), lit.s_TZif) {
+        if !rt.Str.eq(rt.Str.unsafe_of(magic), lit.s_TZif) {
             let ret_: (go.time.LocationPtr, rt.Iface) = (go.time.LocationPtr {}, go.time.errBadData.get())
             rt.unframe(frame_)
             return ret_
@@ -564,7 +564,7 @@ pub fn loadTzinfoFromZip(zipfile: rt.Str, name: rt.Str) -> (rt.Slice<u8>, rt.Ifa
             let off = go.time.get4(r#buf.from(42))
             let zname = r#buf.sub(46, 46i64 + namelen)
             r#buf = r#buf.from(((46i64 + namelen) + xlen) + fclen)
-            if !rt.Str.eq(rt.Str.from_bytes(zname), name) {
+            if !rt.Str.eq(rt.Str.unsafe_of(zname), name) {
                 i += 1
                 continue
             }
@@ -592,7 +592,7 @@ pub fn loadTzinfoFromZip(zipfile: rt.Str, name: rt.Str) -> (rt.Slice<u8>, rt.Ifa
             r#buf = { let t2_ = 30i64 + namelen; rt.Slice.make<u8>(t2_, t2_) }
             {
                 let err = go.time.preadn(fd, r#buf, off)
-                if !err.is_nil() || go.time.get4(r#buf) != 67324752 || go.time.get2(r#buf.from(8)) != meth || go.time.get2(r#buf.from(26)) != namelen || !rt.Str.eq(rt.Str.from_bytes(r#buf.sub(30, 30i64 + namelen)), name) {
+                if !err.is_nil() || go.time.get4(r#buf) != 67324752 || go.time.get2(r#buf.from(8)) != meth || go.time.get2(r#buf.from(26)) != namelen || !rt.Str.eq(rt.Str.unsafe_of(r#buf.sub(30, 30i64 + namelen)), name) {
                     let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, go.errors.New(lit.s_corrupt_zip_file_.concat(zipfile)))
                     rt.defer_end(mark_)
                     return ret_

@@ -273,7 +273,7 @@ pub fn makeStringArshaler_f2(env: u32, dec: go.encoding.json.jsontext.DecoderPtr
                     rt.unframe(frame_)
                     return ret_
                 }
-                if uo.Flags().Get(go.encoding.json.internal.jsonflags.StringifyWithLegacySemantics) && rt.Str.eq(rt.Str.from_bytes(val), lit.s_null) {
+                if uo.Flags().Get(go.encoding.json.internal.jsonflags.StringifyWithLegacySemantics) && rt.Str.eq(rt.Str.unsafe_of(val), lit.s_null) {
                     if !uo.Flags().Get(go.encoding.json.internal.jsonflags.MergeWithLegacySemantics) {
                         go.reflect.Value.SetString(va.Value, rt.Str { v: 0 })
                     }
@@ -387,7 +387,7 @@ pub fn makeIntArshaler_f3(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, v
                     // See https://go.dev/issue/75619
                     let (n, err) = go.strconv.ParseInt(rt.Str.from_bytes(val), 10, bits)
                     if !err.is_nil() {
-                        if rt.Str.eq(rt.Str.from_bytes(val), lit.s_null) {
+                        if rt.Str.eq(rt.Str.unsafe_of(val), lit.s_null) {
                             if !uo.Flags().Get(go.encoding.json.internal.jsonflags.MergeWithLegacySemantics) {
                                 go.reflect.Value.SetInt(va.Value, 0)
                             }
@@ -569,7 +569,7 @@ pub fn makeUintArshaler_f3(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                     // See https://go.dev/issue/75619
                     let (n, err) = go.strconv.ParseUint(rt.Str.from_bytes(val), 10, bits)
                     if !err.is_nil() {
-                        if rt.Str.eq(rt.Str.from_bytes(val), lit.s_null) {
+                        if rt.Str.eq(rt.Str.unsafe_of(val), lit.s_null) {
                             if !uo.Flags().Get(go.encoding.json.internal.jsonflags.MergeWithLegacySemantics) {
                                 go.reflect.Value.SetUint(va.Value, 0)
                             }
@@ -749,7 +749,7 @@ pub fn makeFloatArshaler_f3(env: u32, dec: go.encoding.json.jsontext.DecoderPtr,
             34 => {
                 val = go.encoding.json.internal.jsonwire.UnquoteMayCopy(val, go.encoding.json.internal.jsonwire.ValueFlags_IsVerbatim(flags.get()))
                 if allowNonFinite {
-                    let t1_ = rt.Str.from_bytes(val)
+                    let t1_ = rt.Str.unsafe_of(val)
                     if rt.Str.eq(t1_, lit.s_NaN) {
                         go.reflect.Value.SetFloat(va.Value, go.math.NaN())
                         let ret_: rt.Iface = rt.Iface {}
@@ -776,7 +776,7 @@ pub fn makeFloatArshaler_f3(env: u32, dec: go.encoding.json.jsontext.DecoderPtr,
                     // See https://go.dev/issue/75619
                     let (n, err) = go.strconv.ParseFloat(rt.Str.from_bytes(val), bits)
                     if !err.is_nil() {
-                        if rt.Str.eq(rt.Str.from_bytes(val), lit.s_null) {
+                        if rt.Str.eq(rt.Str.unsafe_of(val), lit.s_null) {
                             if !uo.Flags().Get(go.encoding.json.internal.jsonflags.MergeWithLegacySemantics) {
                                 go.reflect.Value.SetFloat(va.Value, 0.0)
                             }
@@ -1330,7 +1330,7 @@ pub fn makeStructArshaler_f3(env: u32, name: rt.Slice<u8>) -> bool needs { rt.Go
         let foldedFields = fields.lookupByFoldedName(name)
         if foldedFields.len() > 0 {
             {
-                let f = fields.byActualName().get(rt.Str.from_bytes(name))
+                let f = fields.byActualName().get(rt.Str.unsafe_of(name))
                 if !f.is_nil() {
                     return seenIdxs.insert(f.id().to_u64())
                 }
@@ -1610,7 +1610,7 @@ pub fn makeStructArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPtr
                     return err
                 }
                 let name = go.encoding.json.internal.jsonwire.UnquoteMayCopy(val, go.encoding.json.internal.jsonwire.ValueFlags_IsVerbatim(flags.get()))
-                let f = fields.byActualName().get(rt.Str.from_bytes(name))
+                let f = fields.byActualName().get(rt.Str.unsafe_of(name))
                 if f.is_nil() {
                     let numMatch: i64 = 0i64
                     {
@@ -2501,7 +2501,7 @@ pub fn makePointerArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPt
         // TODO: This does not correctly handle escaped nulls
         // (e.g., "\u006e\u0075\u006c\u006c"), but is good enough
         // for such an esoteric use case of the `string` option.
-        if rt.Str.eq(rt.Str.from_bytes((go.encoding.json.jsontext.DecodeBufferPtr { h: go.encoding.json.v2.export.get_().Decoder(dec).h + 9 }).PreviousTokenOrValue()), lit.s__null_) {
+        if rt.Str.eq(rt.Str.unsafe_of((go.encoding.json.jsontext.DecodeBufferPtr { h: go.encoding.json.v2.export.get_().Decoder(dec).h + 9 }).PreviousTokenOrValue()), lit.s__null_) {
             go.reflect.Value.SetZero(va.Value)
         }
     }

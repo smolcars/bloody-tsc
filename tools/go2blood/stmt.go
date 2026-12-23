@@ -481,6 +481,7 @@ func (c *fn) pair(e ast.Expr) (string, []types.Type) {
 	switch x := e.(type) {
 	case *ast.IndexExpr:
 		if m, ok := c.typeOf(x.X).Underlying().(*types.Map); ok {
+			c.view(x.Index)
 			return paren(c.expr(x.X)) + ".get2(" + c.slot(x.Index, m.Key()) + ")", from
 		}
 	case *ast.TypeAssertExpr:

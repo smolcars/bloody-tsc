@@ -36,7 +36,8 @@ type fn struct {
 	jumps    []*jump
 	busy     []string // names that the loops around the current statement use at their end
 	hoisted  map[ast.Expr]string
-	pinning  bool // set while pin looks for a place: indexes of local arrays get names
+	views    map[ast.Expr]bool // see view
+	pinning  bool              // set while pin looks for a place: indexes of local arrays get names
 
 	comments    []*ast.CommentGroup     // not yet written
 	catching    bool                    // see recover.go

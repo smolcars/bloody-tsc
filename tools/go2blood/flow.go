@@ -311,17 +311,20 @@ func (c *fn) switchStmt(s *ast.SwitchStmt, label string) {
 	typ := c.typeOf(s.Tag)
 	c.sequence(s.Tag)
 	basic, _ := typ.Underlying().(*types.Basic)
-	isInt := basic != nil && basic.Info()&types.IsInteger != 0 && c.constOf(s.Tag) == nil
+	constant := true
 	for _, cl := range clauses {
 		for _, e := range cl.(*ast.CaseClause).List {
-			isInt = isInt && c.constOf(e) != nil
+			constant = constant && c.constOf(e) != nil
 		}
 	}
-	if isInt {
+	if constant && basic != nil && basic.Info()&types.IsInteger != 0 && c.constOf(s.Tag) == nil {
 		tag := c.cond(s.Tag)
 		c.flush()
 		c.breakable(s, label, func() { c.matchInts(clauses, tag, typ) })
 		return
+	}
+	if constant {
+		c.view(s.Tag)
 	}
 	tag := c.once(c.to(s.Tag, types.Default(typ), true))
 	c.breakable(s, label, func() {
