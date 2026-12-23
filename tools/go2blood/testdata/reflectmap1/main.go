@@ -1,0 +1,76 @@
+// reflect on maps whose entries have all kinds of sizes and gaps.
+package main
+
+import (
+	"fmt"
+	"reflect"
+	"sort"
+)
+
+type pair struct {
+	a int8
+	b string
+}
+
+type wide struct {
+	a int8
+	b float64
+	c [3]int16
+}
+
+type number int16
+
+func show(m any, missing any) {
+	v := reflect.ValueOf(m)
+	var lines []string
+	for it := v.MapRange(); it.Next(); {
+		at := v.MapIndex(it.Key())
+		lines = append(lines, fmt.Sprintf("%v=%v", it.Key(), it.Value()))
+		if fmt.Sprint(at) != fmt.Sprint(it.Value()) {
+			fmt.Println("MapIndex", at, "but the walk says", it.Value())
+		}
+	}
+	sort.Strings(lines)
+	fmt.Println(v.Type(), v.Len(), len(v.MapKeys()), lines, v.MapIndex(reflect.ValueOf(missing)).IsValid())
+
+	// The same map again, made with reflect. Then half of it is deleted.
+	c := reflect.MakeMapWithSize(v.Type(), v.Len()/2)
+	for _, k := range v.MapKeys() {
+		c.SetMapIndex(k, v.MapIndex(k))
+	}
+	fmt.Println(reflect.DeepEqual(m, c.Interface()), c.Len())
+	for i, k := range c.MapKeys() {
+		if i%2 == 0 {
+			c.SetMapIndex(k, reflect.Value{})
+		} else {
+			c.SetMapIndex(k, reflect.Zero(v.Type().Elem()))
+		}
+	}
+	fmt.Println(c.Len(), v.Len())
+	c.Clear()
+	fmt.Println(c.Len(), c.MapIndex(reflect.ValueOf(missing)).IsValid())
+}
+
+func main() {
+	bytes := map[string]int8{}
+	numbers := map[number]wide{}
+	pairs := map[pair]bool{}
+	for i := range 40 {
+		name := fmt.Sprint("name", i)
+		bytes[name] = int8(i)
+		numbers[number(i*i)] = wide{a: int8(i), b: float64(i) / 4, c: [3]int16{1, 2, int16(i)}}
+		pairs[pair{int8(i % 3), name}] = i%2 == 0
+	}
+	delete(bytes, "name3")
+	delete(numbers, 4)
+	show(bytes, "name3")
+	show(numbers, number(4))
+	show(pairs, pair{1, "name3"})
+	show(map[bool][]string{true: {"a", "b"}, false: nil}, true)
+	show(map[any]uint16{"a": 1, 2: 2, 2.5: 3, pair{1, "x"}: 4}, 3)
+	show(map[[2]byte]string{{1, 2}: "abc", {}: ""}, [2]byte{1})
+	show(map[int64]struct{}{7: {}, 8: {}}, int64(9))
+	show(map[struct{}]int32{{}: 5}, struct{}{})
+	show(map[struct{}]struct{}{{}: {}}, struct{}{})
+	show(map[float32]*int{}, float32(1))
+}

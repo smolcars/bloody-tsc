@@ -67,6 +67,9 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 - **Embedded structs and fields whose address is taken** start at a multiple of 8, so that a handle can point to them.
 - **Captured or address-taken local variables** live in the heap when they can change after the capture. Others are copied.
 - **String literals and other constant data** are copied to the start of the heap at startup, so their addresses are constants.
+- **Maps** know little about the types of their entries at run time: most of [`rt/map.blood`](../rt/map.blood) is written once for
+  each type of keys, and gets the size of an entry as a number. A package variable that starts as a map with constants
+  has its entries in the constant data.
 - **Files of `//go:embed`**, such as TypeScript's library and its translated messages, stay packed in the program until they are
   read ([`pack.go`](../tools/go2blood/pack.go), [`rt/file.blood`](../rt/file.blood)). That saves 3 MB of the program and 2 ms of
   each start.

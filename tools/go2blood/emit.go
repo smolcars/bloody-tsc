@@ -121,6 +121,13 @@ func (t *Translator) packageVars() {
 				c = start()
 			}
 			count++
+			if m, ok := t.static.tables[init.Lhs[0]]; ok {
+				v := init.Lhs[0]
+				typ := v.Type().Underlying().(*types.Map)
+				t.needKey(typ.Key())
+				c.emit("%s", c.store(c.varPlace(v), fmt.Sprintf("%s { h: rt.map_of<%s>(gen.%s, %d, %d) }", t.typ(typ), t.typ(typ.Key()), m.name, m.count, m.size)))
+				continue
+			}
 			c.vars = c.analyze(init.Rhs)
 			c.hoisted = nil
 			c.sequence(init.Rhs)

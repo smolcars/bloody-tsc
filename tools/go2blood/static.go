@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/binary"
 	"fmt"
 	"go/ast"
@@ -9,6 +10,7 @@ import (
 	"go/types"
 	"maps"
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -51,10 +53,19 @@ type static struct {
 	points   map[*types.Var]int64
 	bss      int64
 	bssAt    map[*types.Var]int64
+	tables   map[*types.Var]table
+}
+
+// table has the entries of a map that a package variable starts with: see map_of in rt/map.blood.
+type table struct {
+	at    int64 // in data
+	name  string
+	count int
+	size  int64 // of an entry
 }
 
 func newStatic(t *Translator) *static {
-	return &static{t: t, textAt: map[string]int64{}, rawAt: map[string]int64{}, vars: map[*types.Var]int64{}, constant: map[*types.Var]bool{}, points: map[*types.Var]int64{}, bssAt: map[*types.Var]int64{}}
+	return &static{t: t, textAt: map[string]int64{}, rawAt: map[string]int64{}, vars: map[*types.Var]int64{}, constant: map[*types.Var]bool{}, points: map[*types.Var]int64{}, bssAt: map[*types.Var]int64{}, tables: map[*types.Var]table{}}
 }
 
 func (s *static) alloc(size int64) int64 {
@@ -64,14 +75,14 @@ func (s *static) alloc(size int64) int64 {
 }
 
 // variable tries to store the first value of a package variable in the data.
-func (s *static) variable(v *types.Var, init ast.Expr, pkg *Package) bool {
+func (s *static) variable(v *types.Var, init ast.Expr, pkg *Package) {
 	size, _ := s.t.sizeof(v.Type())
 	data, relocs := len(s.data), len(s.relocs)
 	at := s.alloc(size)
 	if !s.encode(at, v.Type(), init, pkg) {
-		s.data, s.relocs = s.data[:data], s.relocs[:relocs]
-		maps.DeleteFunc(s.rawAt, func(_ string, at int64) bool { return at >= int64(data) })
-		return false
+		s.undo(data, relocs)
+		s.table(v, init, pkg)
+		return
 	}
 	s.vars[v] = at
 	if isPointer(v.Type()) && !s.t.mutated[v] {
@@ -81,7 +92,39 @@ func (s *static) variable(v *types.Var, init ast.Expr, pkg *Package) bool {
 			}
 		}
 	}
-	return true
+}
+
+func (s *static) undo(data, relocs int) {
+	s.data, s.relocs = s.data[:data], s.relocs[:relocs]
+	maps.DeleteFunc(s.rawAt, func(_ string, at int64) bool { return at >= int64(data) })
+}
+
+// table tries to store the entries of the map that a package variable starts with. The map itself is made at the start.
+func (s *static) table(v *types.Var, init ast.Expr, pkg *Package) {
+	m, ok := v.Type().Underlying().(*types.Map)
+	if !ok {
+		return
+	}
+	lit, ok := ast.Unparen(init).(*ast.CompositeLit)
+	if !ok || len(lit.Elts) == 0 {
+		return
+	}
+	keySize, keyAlign := s.t.sizeof(m.Key())
+	elemSize, elemAlign := s.t.sizeof(m.Elem())
+	value := roundUp(keySize, elemAlign)
+	size := roundUp(value+elemSize, max(keyAlign, elemAlign))
+	data, relocs := len(s.data), len(s.relocs)
+	at := s.alloc(size * int64(len(lit.Elts)))
+	for i, x := range lit.Elts {
+		x := x.(*ast.KeyValueExpr)
+		to := at + int64(i)*size
+		// Only for constants Go has checked that they are different.
+		if pkg.Info.Types[x.Key].Value == nil || !s.encode(to, m.Key(), x.Key, pkg) || !s.element(to+value, m.Elem(), x.Value, pkg) {
+			s.undo(data, relocs)
+			return
+		}
+	}
+	s.tables[v] = table{at: at, name: fmt.Sprintf("MAP%d", len(s.tables)+1), count: len(lit.Elts), size: size}
 }
 
 func (s *static) zero(v *types.Var) {
@@ -209,16 +252,18 @@ func (s *static) pointer(at int64, elem types.Type, lit *ast.CompositeLit, pkg *
 	return s.composite(block, elem, lit, pkg)
 }
 
-func (s *static) composite(at int64, typ types.Type, e *ast.CompositeLit, pkg *Package) bool {
-	value := func(at int64, typ types.Type, x ast.Expr) bool {
-		if lit, ok := ast.Unparen(x).(*ast.CompositeLit); ok && lit.Type == nil {
-			if ptr, ok := typ.Underlying().(*types.Pointer); ok {
-				return s.pointer(at, ptr.Elem(), lit, pkg)
-			}
-			return s.composite(at, typ, lit, pkg)
+// element encodes a value in a composite literal, which can leave out the type of another one.
+func (s *static) element(at int64, typ types.Type, x ast.Expr, pkg *Package) bool {
+	if lit, ok := ast.Unparen(x).(*ast.CompositeLit); ok && lit.Type == nil {
+		if ptr, ok := typ.Underlying().(*types.Pointer); ok {
+			return s.pointer(at, ptr.Elem(), lit, pkg)
 		}
-		return s.encode(at, typ, x, pkg)
+		return s.composite(at, typ, lit, pkg)
 	}
+	return s.encode(at, typ, x, pkg)
+}
+
+func (s *static) composite(at int64, typ types.Type, e *ast.CompositeLit, pkg *Package) bool {
 	list := func(at int64, elem types.Type) bool {
 		size, _ := s.t.sizeof(elem)
 		i := int64(0)
@@ -227,7 +272,7 @@ func (s *static) composite(at int64, typ types.Type, e *ast.CompositeLit, pkg *P
 				i, _ = constant.Int64Val(constant.ToInt(pkg.Info.Types[kv.Key].Value))
 				x = kv.Value
 			}
-			if !value(at+i*size, elem, x) {
+			if !s.element(at+i*size, elem, x, pkg) {
 				return false
 			}
 			i++
@@ -248,7 +293,7 @@ func (s *static) composite(at int64, typ types.Type, e *ast.CompositeLit, pkg *P
 				in = s.t.layout(s.t.structOf(in.fields[i].typ))
 			}
 			f := in.fields[path[len(path)-1]]
-			if !value(to+f.off, f.typ, x) {
+			if !s.element(to+f.off, f.typ, x, pkg) {
 				return false
 			}
 		}
@@ -331,6 +376,9 @@ func (s *static) finish(f *File, boxes int64) {
 	}
 	s.writeText()
 	s.writeData()
+	for _, m := range slices.SortedFunc(maps.Values(s.tables), func(a, b table) int { return cmp.Compare(a.at, b.at) }) {
+		fmt.Fprintf(&f.body, "\n/// The entries of a map.\npub const %s: u64 = %d\n", m.name, s.dataAt()+m.at)
+	}
 	fmt.Fprintf(&f.body, "\n/// The table of what boxed values consist of: see box_part in rt/value.blood.\npub const BOXES: u64 = %d\n", s.dataAt()+boxes)
 	fmt.Fprintf(&f.body, "\n/// The bytes behind TEXT and DATA: their other parts, and the variables that start as zero.\npub const BSS: u64 = %d\n", s.bss)
 }

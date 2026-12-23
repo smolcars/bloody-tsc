@@ -834,7 +834,8 @@ func (v Value) Clear() {
 	case Slice:
 		zeroMemory(uintptr(load64(v.at)), uintptr(v.Len())*v.typ.elem.size)
 	case Map:
-		mapClear(v.typ.id, uint32(v.word()))
+		size, _ := v.typ.entry()
+		mapClear(v.typ.key.id, uint32(v.word()), size)
 	default:
 		v.bad("Clear")
 	}

@@ -21,7 +21,7 @@ pub fn Fprintf(w: rt.Iface, format_: rt.Str, a: rt.Slice<rt.Iface>) -> (i64, rt.
 // newPrinter allocates a new pp struct or grabs a cached one.
 @overflow(wrap)
 pub fn newPrinter() -> go.fmt.PpPtr needs { rt.Go } {
-    let p = go.fmt.PpPtr { h: gen.expect(go.fmt.ppFree.Get(), 15).d.to_u32() }
+    let p = go.fmt.PpPtr { h: gen.expect(go.fmt.ppFree.Get(), 16).d.to_u32() }
     p.set_panicking(false)
     p.set_erroring(false)
     p.set_wrapErrs(false)
@@ -275,7 +275,7 @@ pub fn PpPtr.free(p: go.fmt.PpPtr) needs { rt.Go } {
         p.set_wrappedErrs(rt.Slice<i64> {})
     }
     p.set_wrappedErrs(p.wrappedErrs().sub(0, 0))
-    go.fmt.ppFree.Put(rt.Iface { t: 15, d: p.h.to_u64() })
+    go.fmt.ppFree.Put(rt.Iface { t: 16, d: p.h.to_u64() })
 }
 
 // Go: print.go:107
@@ -320,75 +320,75 @@ pub fn PpPtr.printArg(p: go.fmt.PpPtr, arg: rt.Iface, verb: i32) needs { rt.Go }
                 let f = t1_.d != 0
                 p.fmtBool(arg, go.reflect.Value {}, f, verb)
             }
-            16 => {
+            17 => {
                 let f = std.f64.from_bits(t1_.d).to_f32()
                 p.fmtFloat(arg, go.reflect.Value {}, f.to_f64(), 32, verb)
             }
-            17 => {
+            18 => {
                 let f = std.f64.from_bits(t1_.d)
                 p.fmtFloat(arg, go.reflect.Value {}, f, 64, verb)
             }
-            18 => {
+            19 => {
                 let f = rt.load<rt.native.Complex>(t1_.d * 8)
                 p.fmtComplex(arg, go.reflect.Value {}, f, 64, verb)
             }
-            19 => {
+            20 => {
                 let f = rt.load<rt.native.Complex>(t1_.d * 8)
                 p.fmtComplex(arg, go.reflect.Value {}, f, 128, verb)
             }
-            20 => {
-                let f = t1_.d.to_i64()
-                p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), true, verb)
-            }
             21 => {
-                let f = t1_.d.to_i8()
+                let f = t1_.d.to_i64()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), true, verb)
             }
             22 => {
-                let f = t1_.d.to_i16()
+                let f = t1_.d.to_i8()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), true, verb)
             }
             23 => {
-                let f = t1_.d.to_i32()
+                let f = t1_.d.to_i16()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), true, verb)
             }
             24 => {
-                let f = t1_.d.to_i64()
+                let f = t1_.d.to_i32()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), true, verb)
             }
             25 => {
+                let f = t1_.d.to_i64()
+                p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), true, verb)
+            }
+            26 => {
                 let f = t1_.d
                 p.fmtInteger(arg, go.reflect.Value {}, f, false, verb)
             }
-            26 => {
+            27 => {
                 let f = t1_.d.to_u8()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), false, verb)
             }
-            27 => {
+            28 => {
                 let f = t1_.d.to_u16()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), false, verb)
             }
-            28 => {
+            29 => {
                 let f = t1_.d.to_u32()
                 p.fmtInteger(arg, go.reflect.Value {}, f.to_u64(), false, verb)
-            }
-            29 => {
-                let f = t1_.d
-                p.fmtInteger(arg, go.reflect.Value {}, f, false, verb)
             }
             30 => {
                 let f = t1_.d
                 p.fmtInteger(arg, go.reflect.Value {}, f, false, verb)
             }
-            7 => {
+            31 => {
+                let f = t1_.d
+                p.fmtInteger(arg, go.reflect.Value {}, f, false, verb)
+            }
+            8 => {
                 let f = rt.Str { v: t1_.d }
                 p.fmtString(arg, go.reflect.Value {}, f, verb)
             }
-            31 => {
+            32 => {
                 let f = rt.load<rt.Slice<u8>>(t1_.d * 8)
                 p.fmtBytes(f, verb, lit.s___byte)
             }
-            32 => {
+            33 => {
                 let f = rt.load<go.reflect.Value>(t1_.d * 8)
                 // Handle extractable values with special methods
                 // since printValue does not handle them at depth 0.
@@ -444,7 +444,7 @@ pub fn intFromArg(a: rt.Slice<rt.Iface>, argNum: i64) -> (i64, bool, i64) needs 
     let newArgNum: i64 = 0i64
     newArgNum = argNum
     if argNum < a.len() {
-        let (t2_, t3_) = { let t1_ = a.at(argNum); if t1_.t == 20 { (t1_.d.to_i64(), true) } else { (0i64, false) } }
+        let (t2_, t3_) = { let t1_ = a.at(argNum); if t1_.t == 21 { (t1_.d.to_i64(), true) } else { (0i64, false) } }
         num = t2_
         isInt = t3_
         // Almost always OK.
@@ -832,7 +832,7 @@ pub fn PpPtr.fmtBytes(p: go.fmt.PpPtr, v: rt.Slice<u8>, verb: i32, typeString: r
             (go.fmt.FmtPtr { h: p.h + 2 }).fmtQ(rt.Str.from_bytes(v))
         }
         _ => {
-            p.printValue(go.reflect.ValueOf(rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(v).h.to_u64() }), verb, 0)
+            p.printValue(go.reflect.ValueOf(rt.Iface { t: 32, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(v).h.to_u64() }), verb, 0)
         }
     }
 }
@@ -886,7 +886,7 @@ pub fn PpPtr_handleMethods_body(p: go.fmt.PpPtr, arg: rt.Iface, value: go.reflec
         if ok {
             handled_res.set(true)
             rt.defer_call(rt.recovering(rt.Func.of(4, { let new_env_ = rt.alloc(28); rt.store<go.fmt.PpPtr>(rt.addr(new_env_), p); rt.store<rt.Iface>(rt.addr(new_env_) + 8, arg); rt.store<i32>(rt.addr(new_env_) + 24, verb); new_env_ })))
-            gen.m_Format(formatter, rt.Iface { t: 15, d: p.h.to_u64() }, verb)
+            gen.m_Format(formatter, rt.Iface { t: 16, d: p.h.to_u64() }, verb)
             rt.defer_end(mark_)
             return
         }
@@ -1242,7 +1242,7 @@ pub fn PpPtr.catchPanic(p: go.fmt.PpPtr, arg: rt.Iface, verb: i32, method: rt.St
             // value will print itself nicely.
             if p.panicking() {
                 // Nested panics; the recursion in printArg cannot succeed.
-                gen.panic_value({ let v_ = err; if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
+                gen.panic_value({ let v_ = err; if v_.t == 0 { rt.Iface { t: 36, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
             }
             let oldFlags = p.fmt_fmtFlags()
             // For this output we want default behavior.

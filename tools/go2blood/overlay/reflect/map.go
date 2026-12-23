@@ -7,7 +7,23 @@ func MakeMapWithSize(t Type, n int) Value {
 		panic("reflect.MakeMapWithSize of non-map type")
 	}
 	r := t.common()
-	return Value{typ: r, flag: flagWord, at: uintptr(mapMake(r.id, n))}
+	size, _ := r.entry()
+	return Value{typ: r, flag: flagWord, at: uintptr(mapMake(size, n))}
+}
+
+// entry returns the size of an entry of a map type, and where its value begins: see Entry in rt/map.blood.
+func (t *rtype) entry() (size, value uintptr) {
+	value = roundUp(t.key.size, uintptr(t.elem.align))
+	return roundUp(value+t.elem.size, uintptr(max(t.key.align, t.elem.align))), value
+}
+
+func roundUp(n, align uintptr) uintptr { return (n + align - 1) &^ (align - 1) }
+
+// copyAt copies something out of a map, where it doesn't stay.
+func copyAt(from, size uintptr) uintptr {
+	at := alloc(size)
+	copyMemory(at, from, size)
+	return at
 }
 
 func (v Value) MapIndex(key Value) Value {
@@ -18,11 +34,12 @@ func (v Value) MapIndex(key Value) Value {
 	}
 	k := key
 	k.flag &^= flagReadOnly
-	at := mapFind(v.typ.id, m, k.assignTo(v.typ.key, "reflect.Value.MapIndex").inMemory())
+	size, value := v.typ.entry()
+	at := mapFind(v.typ.key.id, m, k.assignTo(v.typ.key, "reflect.Value.MapIndex").inMemory(), size, value)
 	if at == 0 {
 		return Value{}
 	}
-	return Value{typ: v.typ.elem, flag: (v.flag | key.flag) & flagReadOnly, at: at}
+	return Value{typ: v.typ.elem, flag: (v.flag | key.flag) & flagReadOnly, at: copyAt(at, v.typ.elem.size)}
 }
 
 // SetMapIndex sets an entry, or deletes it if elem is the zero Value.
@@ -33,14 +50,15 @@ func (v Value) SetMapIndex(key, elem Value) {
 	}
 	m := uint32(v.word())
 	k := key.assignTo(v.typ.key, "reflect.Value.SetMapIndex").inMemory()
+	size, value := v.typ.entry()
 	if elem.typ == nil {
 		if m != 0 {
-			mapDelete(v.typ.id, m, k)
+			mapDelete(v.typ.key.id, m, k, size)
 		}
 		return
 	}
 	elem = elem.assignTo(v.typ.elem, "reflect.Value.SetMapIndex")
-	elem.copyTo(mapPlace(v.typ.id, m, k))
+	elem.copyTo(mapPlace(v.typ.key.id, m, k, size, value))
 }
 
 func (v Value) MapKeys() []Value {
@@ -97,12 +115,14 @@ func (it *MapIter) check(what string) {
 
 func (it *MapIter) Key() Value {
 	it.check("MapIter.Key")
-	return Value{typ: it.m.typ.key, flag: it.m.flag & flagReadOnly, at: mapKey(it.m.typ.id, uint32(it.m.word()), it.entry)}
+	size, _ := it.m.typ.entry()
+	return Value{typ: it.m.typ.key, flag: it.m.flag & flagReadOnly, at: copyAt(mapEntry(uint32(it.m.word()), it.entry, size), it.m.typ.key.size)}
 }
 
 func (it *MapIter) Value() Value {
 	it.check("MapIter.Value")
-	return Value{typ: it.m.typ.elem, flag: it.m.flag & flagReadOnly, at: mapValue(it.m.typ.id, uint32(it.m.word()), it.entry)}
+	size, value := it.m.typ.entry()
+	return Value{typ: it.m.typ.elem, flag: it.m.flag & flagReadOnly, at: copyAt(mapEntry(uint32(it.m.word()), it.entry, size)+value, it.m.typ.elem.size)}
 }
 
 func (it *MapIter) Reset(v Value) {

@@ -467,47 +467,42 @@ func writeSignature(t *types.Signature, write func(types.Type) string) string {
 	return text + " (" + list(t.Results(), false) + ")"
 }
 
-// emitMaps writes the operations on maps that reflect calls with the number of the map type.
+// emitMaps writes the operations on maps that reflect calls with the number of the type of the keys.
 func (t *Translator) emitMaps() {
-	type kind struct {
-		text, key, elem string
-		ids             []string
-	}
-	byText := map[string]*kind{}
-	var order []*kind
-	for n, typ := range t.typeList {
+	byKey := map[string][]string{} // Types that are the same in Blood
+	var keys []string
+	seen := map[int]bool{}
+	for _, typ := range t.typeList {
 		m, ok := typ.Underlying().(*types.Map)
 		if !ok {
 			continue
 		}
-		text := t.typ(m)
-		k := byText[text]
-		if k == nil {
-			k = &kind{text: text, key: t.typ(m.Key()), elem: t.typ(m.Elem())}
-			byText[text] = k
-			order = append(order, k)
+		id := t.typeID(m.Key())
+		if seen[id] {
+			continue
 		}
-		k.ids = append(k.ids, fmt.Sprint(n+1))
+		seen[id] = true
+		key := t.typ(m.Key())
+		if byKey[key] == nil {
+			keys = append(keys, key)
+		}
+		byKey[key] = append(byKey[key], fmt.Sprint(id))
 	}
 	write := func(goName, head, zero, body string) {
 		if t.reach.Natives["reflect."+goName] == 0 {
 			return
 		}
 		f := t.file("gen", "reflect")
-		fmt.Fprintf(&f.body, "\n@overflow(wrap)\npub fn %s needs { rt.Go } {\n    match t {\n", head)
-		for _, k := range order {
-			text := strings.NewReplacer("MAP", k.text, "KEY", k.key, "ELEM", k.elem).Replace(body)
-			fmt.Fprintf(&f.body, "        %s => { %s }\n", strings.Join(k.ids, " | "), text)
+		fmt.Fprintf(&f.body, "\npub fn %s needs { rt.Go } {\n    match t {\n", head)
+		for _, key := range keys {
+			fmt.Fprintf(&f.body, "        %s => { %s }\n", strings.Join(byKey[key], " | "), strings.ReplaceAll(body, "KEY", key))
 		}
 		fmt.Fprintf(&f.body, "        _ => { %s }\n    }\n}\n", zero)
 	}
-	write("mapMake", "map_make(t: u32, hint: i64) -> u32", "0", "rt.Map.make<KEY, ELEM>(hint).h")
-	write("mapFind", "map_find(t: u32, m: u32, key: u64) -> u64", "0", "let x = MAP { h: m }; let (v, ok) = x.get2(rt.load<KEY>(key)); if ok { rt.Ptr.new<ELEM>(v).addr() } else { 0 }")
-	write("mapPlace", "map_place(t: u32, m: u32, key: u64) -> u64", "0", "let x = MAP { h: m }; x.place(rt.load<KEY>(key))")
-	write("mapDelete", "map_delete(t: u32, m: u32, key: u64)", "", "let x = MAP { h: m }; x.delete(rt.load<KEY>(key))")
-	write("mapKey", "map_key(t: u32, m: u32, entry: i64) -> u64", "0", "let x = MAP { h: m }; rt.Ptr.new<KEY>(x.key_at(entry)).addr()")
-	write("mapValue", "map_value(t: u32, m: u32, entry: i64) -> u64", "0", "let x = MAP { h: m }; rt.Ptr.new<ELEM>(x.value_at(entry)).addr()")
-	write("mapClear", "map_clear(t: u32, m: u32)", "", "let x = MAP { h: m }; x.clear()")
+	write("mapFind", "map_find(t: u32, m: u32, key: u64, size: u64, value: u64) -> u64", "0", "rt.map_lookup(m, rt.load<KEY>(key), size, value)")
+	write("mapPlace", "map_place(t: u32, m: u32, key: u64, size: u64, value: u64) -> u64", "0", "rt.map_place(m, rt.load<KEY>(key), size, value)")
+	write("mapDelete", "map_delete(t: u32, m: u32, key: u64, size: u64)", "", "rt.map_delete(m, rt.load<KEY>(key), size)")
+	write("mapClear", "map_clear(t: u32, m: u32, size: u64)", "", "rt.map_clear<KEY>(m, size)")
 }
 
 // emitCalls writes the function that calls a function value with arguments in memory. Each different call

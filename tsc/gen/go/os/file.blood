@@ -42,7 +42,7 @@ pub fn NewFile(fd: u64, name: rt.Str) -> go.os.FilePtr needs { rt.Go } {
 // [io/fs.ReadLinkFS].
 @overflow(wrap)
 pub fn DirFS(dir: rt.Str) -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 10, k: 1, d: dir.v }
+    return rt.Iface { t: 11, k: 1, d: dir.v }
 }
 
 // Go: file.go:722
@@ -109,7 +109,7 @@ pub fn Mkdir(name: rt.Str, perm: u32) -> rt.Iface needs { rt.Go } {
     let longName = go.os.fixLongPath(name)
     let e = go.os.ignoringEINTR_with0_1(rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), longName); rt.store<u32>(rt.addr(new_env_) + 8, perm); new_env_ }))
     if !e.is_nil() {
-        let ret_: rt.Iface = rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_mkdir, Path: name, Err: e }).h.to_u64() }
+        let ret_: rt.Iface = rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_mkdir, Path: name, Err: e }).h.to_u64() }
         rt.unframe(frame_)
         return ret_
     }
@@ -278,9 +278,9 @@ pub fn FilePtr.wrapErr(f: go.os.FilePtr, op: rt.Str, err: rt.Iface) -> rt.Iface 
     if rt.iface_eq(err, go.int.poll.ErrFileClosing.get()) {
         err = go.os.ErrClosed.get()
     } else if go.os.checkWrapErr.get() && go.errors.Is(err, go.int.poll.ErrFileClosing.get()) {
-        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_unexpected_error_wrapping_poll_ErrFileCl.concat(gen.m_Error(err)).v })
+        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_unexpected_error_wrapping_poll_ErrFileCl.concat(gen.m_Error(err)).v })
     }
-    return rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: op, Path: f.file().name(), Err: err }).h.to_u64() }
+    return rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: op, Path: f.file().name(), Err: err }).h.to_u64() }
 }
 
 // Go: file.go:809
@@ -288,14 +288,14 @@ pub fn FilePtr.wrapErr(f: go.os.FilePtr, op: rt.Str, err: rt.Iface) -> rt.Iface 
 pub fn dirFS_Stat(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.Go } {
     let (fullname, err) = go.os.dirFS_join(dir, name)
     if !err.is_nil() {
-        return (rt.Iface {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_stat, Path: name, Err: err }).h.to_u64() })
+        return (rt.Iface {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_stat, Path: name, Err: err }).h.to_u64() })
     }
     let (t1_, t2_) = go.os.Stat(fullname)
     let f = t1_
     err = t2_
     if !err.is_nil() {
         // See comment in dirFS.Open.
-        (go.io.fs.PathErrorPtr { h: gen.expect(err, 13).d.to_u32() }).set_Path(name)
+        (go.io.fs.PathErrorPtr { h: gen.expect(err, 14).d.to_u32() }).set_Path(name)
         return (rt.Iface {}, err)
     }
     return (f, rt.Iface {})
@@ -306,7 +306,7 @@ pub fn dirFS_Stat(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.
 pub fn dirFS_Open(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.Go } {
     let (fullname, err) = go.os.dirFS_join(dir, name)
     if !err.is_nil() {
-        return (rt.Iface {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_open, Path: name, Err: err }).h.to_u64() })
+        return (rt.Iface {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_open, Path: name, Err: err }).h.to_u64() })
     }
     let (t1_, t2_) = go.os.Open(fullname)
     let f = t1_
@@ -316,10 +316,10 @@ pub fn dirFS_Open(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.
         // while the name argument here is always slash separated.
         // dir.join will have mixed the two; undo that for
         // error reporting.
-        (go.io.fs.PathErrorPtr { h: gen.expect(err, 13).d.to_u32() }).set_Path(name)
+        (go.io.fs.PathErrorPtr { h: gen.expect(err, 14).d.to_u32() }).set_Path(name)
         return (rt.Iface {}, err)
     }
-    return (rt.Iface { t: 9, d: f.h.to_u64() }, rt.Iface {})
+    return (rt.Iface { t: 10, d: f.h.to_u64() }, rt.Iface {})
 }
 
 // Go: file.go:265
@@ -375,14 +375,14 @@ pub fn FilePtr.ReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs 
 pub fn dirFS_ReadDir(dir: rt.Str, name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
     let (fullname, err) = go.os.dirFS_join(dir, name)
     if !err.is_nil() {
-        return (rt.Slice<rt.Iface> {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdir, Path: name, Err: err }).h.to_u64() })
+        return (rt.Slice<rt.Iface> {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdir, Path: name, Err: err }).h.to_u64() })
     }
     let (t1_, t2_) = go.os.ReadDir(fullname)
     let entries = t1_
     err = t2_
     if !err.is_nil() {
         {
-            let (e, ok) = { if err.t == 13 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
+            let (e, ok) = { if err.t == 14 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
             if ok {
                 // See comment in dirFS.Open.
                 e.set_Path(name)
@@ -402,14 +402,14 @@ pub fn dirFS_ReadDir(dir: rt.Str, name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface
 pub fn dirFS_ReadFile(dir: rt.Str, name: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let (fullname, err) = go.os.dirFS_join(dir, name)
     if !err.is_nil() {
-        return (rt.Slice<u8> {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readfile, Path: name, Err: err }).h.to_u64() })
+        return (rt.Slice<u8> {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readfile, Path: name, Err: err }).h.to_u64() })
     }
     let (t1_, t2_) = go.os.ReadFile(fullname)
     let b = t1_
     err = t2_
     if !err.is_nil() {
         {
-            let (e, ok) = { if err.t == 13 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
+            let (e, ok) = { if err.t == 14 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
             if ok {
                 // See comment in dirFS.Open.
                 e.set_Path(name)
@@ -551,7 +551,7 @@ pub fn genericWriteTo(f: go.os.FilePtr, w: rt.Iface) -> (i64, rt.Iface) needs { 
 // It should never be called.
 @overflow(wrap)
 pub fn NoWriteTo.WriteTo(recv_: go.os.NoWriteTo, p0_: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_can_t_happen.v })
+    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_can_t_happen.v })
     (0i64, rt.Iface {})
 }
 
@@ -560,7 +560,7 @@ pub fn NoWriteTo.WriteTo(recv_: go.os.NoWriteTo, p0_: rt.Iface) -> (i64, rt.Ifac
 // It should never be called.
 @overflow(wrap)
 pub fn NoReadFrom.ReadFrom(recv_: go.os.NoReadFrom, p0_: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_can_t_happen.v })
+    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_can_t_happen.v })
     (0i64, rt.Iface {})
 }
 

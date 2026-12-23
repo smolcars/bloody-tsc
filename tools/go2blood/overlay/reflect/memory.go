@@ -65,29 +65,26 @@ func lock(at *uint32)
 //blood:rt.native.unlock
 func unlock(at *uint32)
 
-// Maps and calls need the Blood types, so the translator writes these: they choose by the number of
-// the map or function type. Keys, values, arguments and results are addresses.
-
-//blood:gen.map_make
-func mapMake(typ uint32, hint int) uint32
+// Maps and calls need Blood types, so the translator writes these: they choose by the number of the type of the keys, or of
+// the function. Keys, values, arguments and results are addresses. size is that of an entry, whose value begins at value.
 
 //blood:gen.map_find
-func mapFind(typ, m uint32, key uintptr) uintptr
+func mapFind(key, m uint32, at, size, value uintptr) uintptr
 
 //blood:gen.map_place
-func mapPlace(typ, m uint32, key uintptr) uintptr
+func mapPlace(key, m uint32, at, size, value uintptr) uintptr
 
 //blood:gen.map_delete
-func mapDelete(typ, m uint32, key uintptr)
-
-//blood:gen.map_key
-func mapKey(typ, m uint32, entry int) uintptr
-
-//blood:gen.map_value
-func mapValue(typ, m uint32, entry int) uintptr
+func mapDelete(key, m uint32, at, size uintptr)
 
 //blood:gen.map_clear
-func mapClear(typ, m uint32)
+func mapClear(key, m uint32, size uintptr)
+
+//blood:rt.map_make
+func mapMake(size uintptr, hint int) uint32
+
+//blood:rt.native.map_entry
+func mapEntry(m uint32, entry int, size uintptr) uintptr
 
 //blood:rt.native.map_len
 func mapLen(m uint32) int
