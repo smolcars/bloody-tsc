@@ -308,18 +308,18 @@ func (c *fn) addressOf(p place, pos token.Pos) string {
 		if p.path == "" {
 			return p.text
 		}
-		if !c.checkAligned(p.off, p.path, pos) {
+		if !c.checkAligned(p.off) {
 			return fmt.Sprintf("%s { h: rt.handle(rt.addr(%s.h) + %d) }", ptr, paren(p.text), p.off) // panics
 		}
 		return fmt.Sprintf("%s { h: %s.h + %d }", ptr, paren(p.text), p.off/8)
 	case inPtr:
 		return p.text
 	case inMemory:
-		c.checkAligned(p.off, "an element", pos)
+		c.checkAligned(p.off)
 		return fmt.Sprintf("%s { h: rt.handle(%s) }", ptr, plus(p.text, p.off))
 	case inSlice:
 		size, _ := c.t.sizeof(p.typ)
-		c.checkAligned(size, "an element of []"+p.typ.String(), pos)
+		c.checkAligned(size)
 		return fmt.Sprintf("%s { h: rt.handle(%s.addr(%s)) }", ptr, paren(p.text), p.index)
 	case isValue: // a value that has no place gets one: a method with a pointer receiver on a result
 		return c.boxed(p.text, p.typ)
@@ -327,9 +327,10 @@ func (c *fn) addressOf(p place, pos token.Pos) string {
 	panic(fmt.Sprintf("%s: address of a local variable", c.t.prog.Fset.Position(pos)))
 }
 
-func (c *fn) checkAligned(off int64, what string, pos token.Pos) bool {
+// checkAligned counts the addresses that a handle may not be able to hold. The runtime panics there.
+func (c *fn) checkAligned(off int64) bool {
 	if off%8 != 0 {
-		c.t.problem(pos, "the address of %s is not a multiple of 8", what)
+		c.t.unaligned++
 	}
 	return off%8 == 0
 }

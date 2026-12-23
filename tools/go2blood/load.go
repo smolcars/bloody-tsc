@@ -21,11 +21,11 @@ const modulePath = "github.com/microsoft/TypeScript/tsc"
 
 // Package is one type-checked Go package.
 type Package struct {
-	Path  string
-	Types *types.Package
-	Files []*ast.File
-	Info  *types.Info // nil for unsafe
-	Error error       // the first type error. It only matters if a reached function is near it
+	Path   string
+	Types  *types.Package
+	Files  []*ast.File
+	Info   *types.Info // nil for unsafe
+	Errors []error     // the type errors
 }
 
 // source is a package before it is parsed.
@@ -244,11 +244,7 @@ func load(o options, paths ...string) (*Program, error) {
 			Selections: map[*ast.SelectorExpr]*types.Selection{},
 			Instances:  map[*ast.Ident]types.Instance{},
 		}
-		conf.Error = func(err error) {
-			if pkg.Error == nil {
-				pkg.Error = err
-			}
-		}
+		conf.Error = func(err error) { pkg.Errors = append(pkg.Errors, err) }
 		tp, err := conf.Check(p.path, prog.Fset, pkg.Files, pkg.Info)
 		if err != nil && tp == nil {
 			return nil, fmt.Errorf("%s: %w", p.path, err)

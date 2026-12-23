@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"go/ast"
 	"go/types"
-	"os"
 	"sort"
 	"strings"
 )
@@ -283,10 +282,6 @@ func (r *Reach) fn(fn *types.Func, args []types.Type) {
 	f.Args = args[sig.RecvTypeParams().Len():]
 	if sig.Recv() != nil {
 		f.Recv = r.prog.apply(f.Subst, sig.Recv().Type())
-	}
-	if pkg.Error != nil {
-		fmt.Fprintf(os.Stderr, "%s has errors: %v\n", pkg.Path, pkg.Error)
-		pkg.Error = nil
 	}
 	r.Funcs[full] = f
 	r.FuncOrder = append(r.FuncOrder, f)

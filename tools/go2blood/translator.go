@@ -51,9 +51,10 @@ type Translator struct {
 	testOrder []*types.Interface
 	roots     map[string]bool // first parts of the namespaces
 
-	at       token.Pos // the statement that is translated now
-	inits    []string  // calls that set the package variables, in order
-	problems map[string]int
+	at        token.Pos // the statement that is translated now
+	inits     []string  // calls that set the package variables, in order
+	problems  map[string]int
+	unaligned int // how many places take an address that may not be a multiple of 8
 }
 
 // Sig is one function signature with the functions that are used as values of it.
@@ -106,7 +107,7 @@ func (t *Translator) file(ns, name string) *File {
 	return f
 }
 
-// problem records something that the translator can't do yet. The output gets a panic at that place.
+// problem records something that the translator can't do. The output is then not the same program.
 func (t *Translator) problem(pos token.Pos, format string, args ...any) {
 	what := fmt.Sprintf(format, args...)
 	if t.problems[what] == 0 && pos.IsValid() {

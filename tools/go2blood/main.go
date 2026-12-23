@@ -14,7 +14,7 @@ import (
 type options struct {
 	src, overlay, os, arch, roots, skip, out string
 	tests, leaveOut                          string
-	report                                   bool
+	report, lenient                          bool
 }
 
 // without is the set of the tests to leave out.
@@ -38,6 +38,7 @@ func main() {
 	flag.StringVar(&o.tests, "tests", "", "packages, separated by commas: write a program that runs their tests, instead of -roots")
 	flag.StringVar(&o.leaveOut, "without", "", "tests to leave out, separated by commas")
 	flag.BoolVar(&o.report, "report", false, "print what the roots reach")
+	flag.BoolVar(&o.lenient, "lenient", false, "succeed although parts of the program could not be translated")
 	flag.Parse()
 	if err := run(o); err != nil {
 		fmt.Fprintln(os.Stderr, "go2blood:", err)
@@ -88,22 +89,38 @@ func run(o options) error {
 		if err := t.run(o.out); err != nil {
 			return err
 		}
-		t.printProblems()
+		if n := t.printProblems(); n > 0 && !o.lenient {
+			return fmt.Errorf("%d problems", n)
+		}
 	}
 	round := func(d time.Duration) time.Duration { return d.Round(time.Millisecond) }
 	fmt.Fprintf(os.Stderr, "loaded in %v, reached in %v, translated in %v\n", round(loaded.Sub(start)), round(reached.Sub(loaded)), round(time.Since(reached)))
 	return nil
 }
 
-func (t *Translator) printProblems() {
-	list := []string{}
-	for p := range t.problems {
+// printProblems lists what makes the output differ from the Go program, and says how many such places there are.
+func (t *Translator) printProblems() int {
+	list, total := []string{}, 0
+	for p, n := range t.problems {
 		list = append(list, p)
+		total += n
 	}
 	sort.Strings(list)
 	for _, p := range list {
 		fmt.Fprintf(os.Stderr, "%4d  %s\n", t.problems[p], p)
 	}
+	for _, p := range t.prog.Order {
+		if t.reach.inits[p] {
+			for _, err := range p.Errors {
+				fmt.Fprintln(os.Stderr, "      type error:", err)
+			}
+			total += len(p.Errors)
+		}
+	}
+	if t.unaligned > 0 {
+		fmt.Fprintf(os.Stderr, "%4d  addresses may not be a multiple of 8: where one is not, the program panics\n", t.unaligned)
+	}
+	return total
 }
 
 func printReport(r *Reach) {
