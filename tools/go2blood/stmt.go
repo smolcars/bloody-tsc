@@ -995,7 +995,9 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 				break
 			}
 			byAddress := p.inHeap() && !isPointer(p.typ) && !types.IsInterface(p.typ)
-			if all || !c.atHand(f.X, p, byAddress) {
+			if types.IsInterface(p.typ) {
+				p = place{kind: isValue, text: keepText("gen.not_nil("+c.load(p)+")", p.typ), typ: p.typ}
+			} else if all || !c.atHand(f.X, p, byAddress) {
 				if byAddress {
 					typ := types.NewPointer(p.typ)
 					p = c.deref(keepText(c.addressOf(p, e.Pos()), typ), p.typ)

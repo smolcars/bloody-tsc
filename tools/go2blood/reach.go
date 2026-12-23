@@ -428,9 +428,7 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 			case "recover":
 				r.typ(r.prog.panicError())
 			case "panic":
-				if mayBeNil(r.prog.apply(s, info.TypeOf(n.Args[0]))) {
-					r.typ(r.prog.nilError())
-				}
+				r.panics(r.prog.apply(s, info.TypeOf(n.Args[0])))
 			}
 		case *ast.DeferStmt:
 			r.catches = r.catches || r.recovers(info, n.Call.Fun)

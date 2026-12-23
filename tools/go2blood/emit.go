@@ -622,9 +622,18 @@ pub fn bad_type(got: u32, want: u32) needs { rt.Go } {
     rt.panic(rt.Str.of("interface conversion: interface is ").concat(type_name(got)).concat(rt.Str.of(", not ")).concat(type_name(want)))
 }
 
-/// panic(v)
+/// The same for a type of interface.
 @cold
-pub fn panic_value(v: rt.Iface) needs { rt.Go } {
-    rt.panic_with(v, panic_text(v))
+pub fn bad_iface(got: u32, want: str) needs { rt.Go } {
+    let text = rt.Str.of("interface conversion: ")
+    if got == 0 { rt.panic(text.concat(rt.Str.of("interface is nil, not ")).concat(rt.Str.of(want))) }
+    rt.panic(text.concat(type_name(got)).concat(rt.Str.of(" is not ")).concat(rt.Str.of(want)).concat(rt.Str.of(": missing method")))
+}
+
+/// The receiver of a method that is called later.
+@inline(always)
+pub fn not_nil(i: rt.Iface) -> rt.Iface needs { rt.Go } {
+    if i.is_nil() { nil_call() }
+    i
 }
 `

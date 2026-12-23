@@ -7,24 +7,40 @@ import (
 	"strings"
 )
 
+// panicAsks are the interfaces that say what panic(v) prints: error and fmt.Stringer.
+var panicAsks = []*types.Interface{
+	types.Universe.Lookup("error").Type().Underlying().(*types.Interface),
+	types.NewInterfaceType([]*types.Func{types.NewFunc(token.NoPos, nil, "String", types.NewSignatureType(nil, nil, nil, nil,
+		types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.String])), false))}, nil).Complete(),
+}
+
+// panics reaches the methods that a panic with a value of this type can call.
+func (r *Reach) panics(typ types.Type) {
+	if mayBeNil(typ) {
+		r.typ(r.prog.nilError())
+	}
+	for _, i := range panicAsks {
+		if types.IsInterface(typ) || types.Implements(typ, i) {
+			r.ifaceMethod(i, i.Method(0))
+		}
+	}
+}
+
 // emitPanicText writes the function that says what panic(v) prints. Like Go it asks an error for its
 // message and other values for String. Numbers and booleans are printed, with their type if it has a
 // name. The rest is only the name of the type.
 func (t *Translator) emitPanicText() {
-	text := types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.String]))
-	stringer := types.NewInterfaceType([]*types.Func{
-		types.NewFunc(token.NoPos, nil, "String", types.NewSignatureType(nil, nil, nil, nil, text, false)),
-	}, nil).Complete()
-	asks := []*types.Interface{types.Universe.Lookup("error").Type().Underlying().(*types.Interface), stringer}
-
 	b := &strings.Builder{}
+	id := t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target("gen.panic_ask(f.env)")
+	fmt.Fprintf(b, "\n/// panic(v)\n@cold\npub fn panic_value(v: rt.Iface) needs { rt.Go } { rt.panic_asking(v, %d) }\n", id)
+	b.WriteString("pub fn panic_ask(p: u32) needs { rt.Go } { rt.panic_says(p, panic_text(rt.panic_of(p))) }\n")
 	b.WriteString("\npub fn panic_text(v: rt.Iface) -> rt.Str needs { rt.Go } {\n    match v.t {\n")
 types:
 	for n, typ := range t.typeList {
 		if types.IsInterface(typ) {
 			continue
 		}
-		for _, i := range asks {
+		for _, i := range panicAsks {
 			if m := i.Method(0); types.Implements(typ, i) && t.calls(typ, m) {
 				fmt.Fprintf(b, "        %d => gen.%s(v)\n", n+1, t.dispatch(i, m, m.Signature()).name)
 				continue types

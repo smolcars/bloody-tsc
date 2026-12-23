@@ -15,9 +15,11 @@ priv const LIST: u32 = 0x7fff_ffff
 /// A panic. `prev` is the one whose deferred calls it happened in, or 0. The runtime's own errors have no value.
 @repr(C)
 @derive(Copy)
-priv struct Panic { value: Iface, text: Str, prev: u32, recovered: u32 }
+priv struct Panic { value: Iface, text: Str, prev: u32, recovered: u32, asks: u32 = 0 }
+priv const AT_TEXT: u64 = 16
 priv const AT_PREV: u64 = 24
 priv const AT_RECOVERED: u64 = 28
+priv const AT_ASKS: u64 = 32
 
 /// What a function and the goroutine with its body share. The goroutine sleeps on `never`, which stays 0,
 /// after a panic.
@@ -125,17 +127,38 @@ pub fn catch_end() needs { Go } {
     wake(addr(c), true)
 }
 
-/// `panic(v)`: `text` is what the program prints if nobody recovers.
+/// For one of the runtime's own errors.
 @cold
 pub fn panic_with(v: Iface, text: Str) needs { Go } {
     throw(Ptr.new(Panic { value: v, text: text, prev: load<u32>(tb(TB_PANIC)), recovered: 0 }).h)
+}
+
+/// `panic(v)`: if nobody recovers, the function `asks` finds out what the program prints. It can run Go code.
+@cold
+pub fn panic_asking(v: Iface, asks: u32) needs { Go } {
+    throw(Ptr.new(Panic { value: v, text: Str {}, prev: load<u32>(tb(TB_PANIC)), recovered: 0, asks: asks }).h)
+}
+pub fn panic_of(p: u32) -> Iface needs { Go } { load<Iface>(addr(p)) }
+pub fn panic_says(p: u32, text: Str) needs { Go } { store<Str>(addr(p) + AT_TEXT, text) }
+
+priv fn ask(first: u32) needs { Go } {
+    let p = first
+    while p != 0 {
+        let asks = load<u32>(addr(p) + AT_ASKS)
+        store<u32>(addr(p) + AT_ASKS, 0)
+        if asks != 0 { C.call_func0(asks, p, Thread.block()) }
+        p = load<u32>(addr(p) + AT_PREV)
+    }
 }
 
 priv fn throw(p: u32) needs { Go } {
     store<u32>(tb(TB_PANIC), p)
     run_calls(0, p)
     let c = load<u32>(tb(TB_CATCH))
-    if c == 0 { die(chain(p, false)) }
+    if c == 0 {
+        ask(p)
+        die(chain(p, false))
+    }
     if load<u32>(addr(p) + AT_RECOVERED) == 0 { store<u32>(addr(c) + AT_PANIC, p) }
     catch_end()
     leave()

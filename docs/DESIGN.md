@@ -165,6 +165,8 @@ goroutine of its own and waits for it (`rt/recover.blood`):
 - A panic runs all of them on top of the stack where it happened, the newest first: those of the functions in between,
   then those of the function that waits. If one recovers, that function returns its results. If not, the panic goes on in
   its caller, or ends the program with the text of all panics that are not over.
+- The text of a panic comes from `Error()` or `String()` of its value. As in Go, they are called when it is clear that
+  nobody recovers.
 - The goroutine that panicked then sleeps forever.
 - `recover()` only works in the function that was deferred, not in one that it calls: a function with a `recover()` first
   asks the runtime for the panic that it was deferred for (`rt.direct`).

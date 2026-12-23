@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime"
 	"sync"
+	"unsafe"
 )
 
 // state is what the functions between a panic and its recover put back.
@@ -200,6 +201,7 @@ func kinds() {
 	zero := 0
 	var c chan int
 	var none error
+	var noBytes []byte
 	short := []int{1}
 	for _, f := range []func(){
 		func() {},
@@ -207,6 +209,11 @@ func kinds() {
 		func() { panic("runtime error: not really") },
 		func() { panic(nil) },
 		func() { panic(none) },
+		func() { defer panic(nil) },
+		func() { defer none.Error(); println("not here") },
+		func() { println(1/zero, func() int { println("before the division"); return 1 }()) },
+		func() { _ = unsafe.String(&noBytes[0], len(noBytes)) },
+		func() { _ = none.(error) },
 		func() { panic(errors.New("e")) },
 		func() { panic(code(3)) },
 		func() { zero = 1 / zero },

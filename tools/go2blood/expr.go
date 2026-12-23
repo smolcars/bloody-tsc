@@ -476,12 +476,9 @@ func (c *fn) typeAssert(e *ast.TypeAssertExpr) string {
 		return c.typeAssert2(e, tuple.At(0).Type())
 	}
 	x := c.expr(e.X)
-	if i, ok := target.Underlying().(*types.Interface); ok {
-		if i.NumMethods() == 0 {
-			return x
-		}
+	if types.IsInterface(target) {
 		name := c.tempName()
-		return fmt.Sprintf("{ let %s = %s; if !%s { gen.bad_type(%s.t, 0) }; %s }", name, x, c.typeTest(name, target), name, name)
+		return fmt.Sprintf("{ let %s = %s; if !%s { gen.bad_iface(%s.t, %q) }; %s }", name, x, c.typeTest(name, target), name, typeString(target), name)
 	}
 	return c.t.fromIface(target, fmt.Sprintf("gen.expect(%s, %d)", x, c.t.typeID(target)))
 }
