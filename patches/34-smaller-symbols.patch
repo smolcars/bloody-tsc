@@ -3,7 +3,7 @@ address less to read. The place that is left has the modifier flags of the decla
 asked: they were worked out again for each use of a property, with a walk through its declaration.
 
 diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
-index 13ac96d..c0d2c26 100644
+index 13ac96d..2282d40 100644
 --- a/internal/ast/symbol.go
 +++ b/internal/ast/symbol.go
 @@ -5,6 +5,7 @@ import (
@@ -62,7 +62,7 @@ index 13ac96d..c0d2c26 100644
  func (s *Symbol) Members() SymbolTable {
  	if s.data.extra == nil {
  		return nil
-@@ -70,12 +93,73 @@ func (s *Symbol) ExportSymbol() *Symbol {
+@@ -70,12 +93,68 @@ func (s *Symbol) ExportSymbol() *Symbol {
  	return s.data.extra.exportSymbol
  }
  
@@ -83,13 +83,8 @@ index 13ac96d..c0d2c26 100644
 +}
 +
 +func (s *Symbol) SetDeclarations(value []*Node) {
-+	if value == nil {
-+		s.data.declaration[0] = nil
-+		s.data.declarations = nil
-+	} else {
-+		// The only declaration stays, as the list that lies in it may be the new one, or the list of a clone.
-+		s.data.declarations = &value
-+	}
++	// The only declaration stays, as the list that lies in it may be the new one, or the list of a clone.
++	s.data.declarations = &value
 +	s.data.facts = 0
 +}
 +
@@ -143,10 +138,10 @@ index 13ac96d..c0d2c26 100644
  func (s *Symbol) ensureExtra(arena *SymbolExtraArena) *symbolExtra {
  	if s.data.extra == nil {
 diff --git a/internal/ast/symbol_test.go b/internal/ast/symbol_test.go
-index d43d726..ea5c4b1 100644
+index d43d726..7868928 100644
 --- a/internal/ast/symbol_test.go
 +++ b/internal/ast/symbol_test.go
-@@ -17,6 +17,25 @@ func TestSymbolFieldsArePrivate(t *testing.T) {
+@@ -17,6 +17,31 @@ func TestSymbolFieldsArePrivate(t *testing.T) {
  	}
  }
  
@@ -166,6 +161,12 @@ index d43d726..ea5c4b1 100644
 +	symbol.SetDeclarations(append(symbol.Declarations(), &ast.Node{}))
 +	assert.Equal(t, len(symbol.Declarations()), 2)
 +	assert.Equal(t, len(clone.Declarations()), 1)
++	assert.Assert(t, clone.Declarations()[0] == declaration)
++
++	symbol.SetDeclaration(declaration)
++	clone.SetDeclarations(symbol.Declarations())
++	symbol.SetDeclarations(nil)
++	assert.Assert(t, symbol.Declarations() == nil)
 +	assert.Assert(t, clone.Declarations()[0] == declaration)
 +}
 +

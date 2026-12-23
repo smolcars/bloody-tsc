@@ -109,10 +109,11 @@ func (s *static) table(v *types.Var, init ast.Expr, pkg *Package) {
 	if !ok || len(lit.Elts) == 0 {
 		return
 	}
-	keySize, keyAlign := s.t.sizeof(m.Key())
-	elemSize, elemAlign := s.t.sizeof(m.Elem())
+	keySize, _ := s.t.sizeof(m.Key())
+	elemSize, _ := s.t.sizeof(m.Elem())
+	elemAlign := s.t.naturalAlign(m.Elem())
 	value := roundUp(keySize, elemAlign)
-	size := roundUp(value+elemSize, max(keyAlign, elemAlign))
+	size := roundUp(value+elemSize, max(s.t.naturalAlign(m.Key()), elemAlign))
 	data, relocs := len(s.data), len(s.relocs)
 	at := s.alloc(size * int64(len(lit.Elts)))
 	for i, x := range lit.Elts {
@@ -190,13 +191,13 @@ func (s *static) encode(at int64, typ types.Type, e ast.Expr, pkg *Package) bool
 				return false
 			}
 		}
-		if _, ok := pkg.Info.Uses[id].(*types.Func); !ok {
+		if _, ok := pkg.Info.Uses[id].(*types.Func); !ok || s.t.reach.recovers(pkg.Info, e) {
 			return false
 		}
 		at0 := &fn{t: s.t, pkg: pkg, ns: "gen", vars: &varUse{}}
 		at0.top = at0
 		name, _ := at0.staticFunc(e)
-		sig := tv.Type.Underlying().(*types.Signature)
+		sig := typ.Underlying().(*types.Signature)
 		s.put(at, 4, uint64(s.t.sigOf(sig).target(name+"("+strings.Join(paramNames(sig.Params().Len()), ", ")+")")))
 		return true
 	}

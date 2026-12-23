@@ -333,6 +333,13 @@ func (t *Translator) findPointedAt(f *Func, body ast.Node) {
 			}
 		case *ast.IncDecStmt:
 			global(n.X)
+		case *ast.RangeStmt:
+			if n.Tok == token.ASSIGN {
+				global(n.Key)
+				if n.Value != nil {
+					global(n.Value)
+				}
+			}
 		case *ast.UnaryExpr:
 			if n.Op == token.AND {
 				mark(n.X)

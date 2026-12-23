@@ -20,6 +20,11 @@ type entry struct {
 
 type operation func(int) int
 
+// The address of its field is taken below, so a pointer must be able to point there.
+type narrow struct{ n byte }
+
+func same[T any](x T) T { return x }
+
 func double(n int) int { return n * 2 }
 func square(n int) int { return n * n }
 
@@ -36,7 +41,8 @@ var (
 		"":    {},
 	}
 	pointers   = map[uint8]*entry{1: {name: "p1"}, 2: {name: "p2", list: []string{"x"}}, 3: nil}
-	operations = map[string]operation{"double": double, "square": square}
+	operations = map[string]operation{"double": double, "square": square, "same": same}
+	narrows    = map[byte]narrow{1: {11}, 2: {22}, 3: {33}, 4: {44}, 5: {55}}
 	mixed      = map[any]string{1: "int", "1": "string", 1.5: "float", kind(1): "kind"}
 	later      = map[string]int{"length": len(three), "constant": 7} // Not all of it is constant.
 	none       = map[string]int{}
@@ -70,7 +76,11 @@ func main() {
 	println(one.short, one.name, len(one.list), entries["one"].list[0], entries["two"].next.name, entries["two"].list == nil, entries[""].name == "")
 	pointers[1].name = "changed"
 	println(pointers[1].name, pointers[2].list[0], pointers[3] == nil, len(pointers))
-	println(operations["double"](21), operations["square"](5))
+	println(operations["double"](21), operations["square"](5), operations["same"](3))
+	one8 := narrows[1]
+	p := &one8.n
+	*p++
+	println(one8.n, narrows[1].n, narrows[2].n, narrows[5].n, narrows[6].n)
 	println(mixed[1], mixed["1"], mixed[1.5], mixed[first], mixed[2] == "")
 	println(later["length"], later["constant"], len(none))
 	none["x"]++

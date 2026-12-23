@@ -33,9 +33,11 @@ func (t *Translator) writeFile(v *types.Var) {
 	data = append(data, make([]byte, roundUp(int64(len(data)), 8)-int64(len(data)))...)
 	name := t.globals[v]
 	name = name[strings.LastIndexByte(name, '.')+1:]
-	out := t.file(namespace(v.Pkg().Path()), "files")
-	fmt.Fprintf(&out.body, "\n@inline(never)\npub fn %s() -> rt.Str needs { rt.Go } { rt.file(%d, %s_file, %d, %v) }\nconst %s_file: [u64; %d] = [",
-		name, t.static.varHandle(v)*8, name, len(f.text), packed, name, len(data)/8)
+	ns := namespace(v.Pkg().Path())
+	words := t.names.get(ns, name+"_file", "file "+t.globals[v])
+	out := t.file(ns, "files")
+	fmt.Fprintf(&out.body, "\n@inline(never)\npub fn %s() -> rt.Str needs { rt.Go } { rt.file(%d, %s, %d, %v) }\nconst %s: [u64; %d] = [",
+		name, t.static.varHandle(v)*8, words, len(f.text), packed, words, len(data)/8)
 	for at := 0; at < len(data); at += 8 {
 		if at%64 == 0 {
 			out.body.WriteString("\n   ")
@@ -51,6 +53,7 @@ func pack(s []byte) []byte {
 		window = 1 << 16
 		tries  = 32
 		least  = 4
+		most   = 1024 // More would only take time.
 	)
 	// The longest copy for each place, among the last places with the same four bytes.
 	type copied struct{ n, back int32 }
@@ -60,12 +63,12 @@ func pack(s []byte) []byte {
 	for i := 0; i+least <= len(s); i++ {
 		h := binary.LittleEndian.Uint32(s[i:]) * 2654435761 >> 15
 		best := copied{}
-		for j, n := int(last[h])-1, 0; j >= 0 && i-j < window && n < tries; j, n = int(before[j])-1, n+1 {
+		for j, n := int(last[h])-1, 0; j >= 0 && i-j < window && n < tries && best.n < most; j, n = int(before[j])-1, n+1 {
 			if at := i + int(best.n); at >= len(s) || s[j+int(best.n)] != s[at] {
 				continue
 			}
 			k := 0
-			for i+k < len(s) && s[j+k] == s[i+k] {
+			for k < most && i+k < len(s) && s[j+k] == s[i+k] {
 				k++
 			}
 			if k > int(best.n) {

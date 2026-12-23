@@ -74,7 +74,8 @@ func (v Value) MapKeys() []Value {
 type MapIter struct {
 	m     Value
 	entry int
-	state uint8 // 0 not started, 1 at an entry, 2 at the end
+	key   uintptr // A copy, because the entry can move.
+	state uint8   // 0 not started, 1 at an entry, 2 at the end
 }
 
 func (v Value) MapRange() *MapIter {
@@ -97,11 +98,14 @@ func (it *MapIter) Next() bool {
 	default:
 		panic("MapIter.Next called on exhausted iterator")
 	}
-	it.state = 1
 	if it.entry < 0 {
 		it.state = 2
+		return false
 	}
-	return it.state == 1
+	it.state = 1
+	size, _ := it.m.typ.entry()
+	it.key = copyAt(mapEntry(m, it.entry, size), it.m.typ.key.size)
+	return true
 }
 
 func (it *MapIter) check(what string) {
@@ -115,14 +119,22 @@ func (it *MapIter) check(what string) {
 
 func (it *MapIter) Key() Value {
 	it.check("MapIter.Key")
-	size, _ := it.m.typ.entry()
-	return Value{typ: it.m.typ.key, flag: it.m.flag & flagReadOnly, at: copyAt(mapEntry(uint32(it.m.word()), it.entry, size), it.m.typ.key.size)}
+	return Value{typ: it.m.typ.key, flag: it.m.flag & flagReadOnly, at: it.key}
 }
 
 func (it *MapIter) Value() Value {
 	it.check("MapIter.Value")
+	m := uint32(it.m.word())
 	size, value := it.m.typ.entry()
-	return Value{typ: it.m.typ.elem, flag: it.m.flag & flagReadOnly, at: copyAt(mapEntry(uint32(it.m.word()), it.entry, size)+value, it.m.typ.elem.size)}
+	at := mapFind(it.m.typ.key.id, m, it.key, size, value)
+	if at == 0 { // The key is a NaN, or the entry was deleted.
+		// The high halves count how often the entries moved.
+		if mapFirst(m)>>32 != it.entry>>32 {
+			return Zero(it.m.typ.elem)
+		}
+		at = mapEntry(m, it.entry, size) + value
+	}
+	return Value{typ: it.m.typ.elem, flag: it.m.flag & flagReadOnly, at: copyAt(at, it.m.typ.elem.size)}
 }
 
 func (it *MapIter) Reset(v Value) {

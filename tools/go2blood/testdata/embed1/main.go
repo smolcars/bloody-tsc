@@ -9,6 +9,8 @@ import (
 //go:embed mixed.txt
 var mixed string
 
+var mixed_file = 4 // The name of nothing else
+
 //go:embed noise.txt
 var noise string
 
@@ -40,5 +42,5 @@ func main() {
 		show("short", short)
 		show("empty", empty)
 	}
-	println(short+empty == "abc", mixed[300:310])
+	println(short+empty == "abc", mixed[300:310], mixed_file)
 }

@@ -187,10 +187,10 @@ func (t *Translator) writeTypeTable() {
 	count := len(t.typeList)
 	for n, typ := range t.typeList {
 		r := record{s, entry, table + int64(n)*entry.size}
-		size, align := t.sizeof(typ)
+		size, _ := t.sizeof(typ)
 		r.text("str", typeString(typ))
 		r.number("size", uint64(size))
-		r.number("align", uint64(align))
+		r.number("align", uint64(t.naturalAlign(typ)))
 		r.number("id", uint64(n+1))
 		r.number("kind", uint64(kindOf(typ)))
 		flags := uint64(0)

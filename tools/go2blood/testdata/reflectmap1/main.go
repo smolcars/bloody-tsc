@@ -20,6 +20,9 @@ type wide struct {
 
 type number int16
 
+// The address of its field is taken in main.
+type narrow struct{ n byte }
+
 func show(m any, missing any) {
 	v := reflect.ValueOf(m)
 	var lines []string
@@ -51,7 +54,31 @@ func show(m any, missing any) {
 	fmt.Println(c.Len(), c.MapIndex(reflect.ValueOf(missing)).IsValid())
 }
 
+// changed looks at an entry again after the map has changed.
+func changed() {
+	m := map[int]int{1: 1, 2: 2, 3: 3, 4: 4}
+	it := reflect.ValueOf(m).MapRange()
+	it.Next()
+	first := int(it.Key().Int())
+	it.Next()
+	second := it.Key().Int()
+	delete(m, first)
+	m[5] = 5
+	m[int(second)] = 7
+	fmt.Println(it.Key().Int() == second, it.Value())
+	n := 0
+	for it.Next() {
+		n++
+	}
+	fmt.Println(n == 2 || n == 3) // Go may or may not show the new one.
+}
+
 func main() {
+	changed()
+	x := narrow{1}
+	p := &x.n
+	*p++
+	show(map[byte]narrow{1: {11}, 2: {22}, 3: {33}, 4: {44}, 5: {55}, 6: x}, byte(7))
 	bytes := map[string]int8{}
 	numbers := map[number]wide{}
 	pairs := map[pair]bool{}

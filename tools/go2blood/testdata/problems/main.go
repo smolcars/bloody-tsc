@@ -24,7 +24,10 @@ B:
 	println(2)
 }
 
+var handlers = map[string]func(){"named": named} // PROBLEM a function that recovers is used as a value
+
 func values() {
+	defer handlers["named"]()
 	f := func() { recover() } // PROBLEM a function that recovers is used as a value
 	defer f()
 	g := named // PROBLEM a function that recovers is used as a value
