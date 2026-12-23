@@ -201,6 +201,7 @@ def main():
         editor.reader.join(timeout=20)
         if editor.reader.is_alive():
             editor.problems.append("a server that is still there keeps the output open")
+        time.sleep(0.2)  # For what the editor does later
         if len(editor.owners) != owner + 1:
             editor.problems.append(f"only these servers have taken over: {editor.owners}")
         if editor.problems or status != 1:  # As with Go's tsc

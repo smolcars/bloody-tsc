@@ -271,7 +271,7 @@ large (512 MB, or twice what it used after the first answer if that is more), th
 3. The new server gets the editor's last request for messages. When it has answered, it knows the project, and all further
    requests go to it (`bloody/serve`). Only now does the editor hear what it has registered: before, it could have failed.
    When the editor has done that, the old one takes back what it has registered (`bloody/retire`), finishes its requests
-   and ends.
+   and ends. If the editor refuses, what the old one has registered stays.
 
 The editor sees one server that never stops. The code is in the overlays: the package `lsp/front`, and `replaced.go` in `lsp`.
 
@@ -318,7 +318,7 @@ before a thread sleeps.
 
 ## Size
 
-The download is 19 MB. Go's `tsc` has 43 MB and does the same. 13 MB are code, and 4.4 MB constants, such as the library
+The program is 20 MB. Go's `tsc` has 43 MB and does the same. 13 MB are code, and 4.4 MB constants, such as the library
 files (compressed), the messages and the tables of types. The language server and the API are 6 MB of it.
 
 What we tried and dropped (December 23, 2026):

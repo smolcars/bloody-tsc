@@ -53,10 +53,13 @@ func serve(number, how string) int {
 			time.Sleep(time.Minute)
 		case number == "0" && how == "hang at the end" && method == MethodRetire:
 			time.Sleep(time.Minute)
+		case how == "refuse" && method == MethodServe:
+			say(`{"id":` + string(m.id) + `,"error":{"code":-32603}}`)
+			continue
 		case how == "tell" && method == MethodServe:
 			time.Sleep(100 * time.Millisecond)
 			say(`{"method":"test/serves"}`)
-		case how == "tell" && method == MethodRetire:
+		case (how == "tell" || how == "refuse") && method == MethodRetire:
 			say(`{"method":"test/retires"}`)
 		case method == "":
 			say(`{"method":"test/answered by ` + number + `"}`)
@@ -199,6 +202,13 @@ func TestOrder(t *testing.T) {
 	e.tell(`test\/large`)
 	e.hear(`{"method":"test/serves"}`)
 	e.hear(`{"method":"test/retires"}`)
+	e.exit()
+}
+
+// If the editor refuses what the new server registers, what the old one has registered must stay.
+func TestRefused(t *testing.T) {
+	e := start(t, "refuse")
+	e.replaceUntil(3)
 	e.exit()
 }
 

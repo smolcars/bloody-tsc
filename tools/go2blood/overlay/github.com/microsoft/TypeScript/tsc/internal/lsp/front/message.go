@@ -65,6 +65,7 @@ type message struct {
 	id     []byte
 	method []byte // Without its quotes
 	params []byte
+	err    []byte
 }
 
 // parse finds the parts of a message. It doesn't check that the rest is correct: whoever gets the message does.
@@ -78,6 +79,8 @@ func parse(b []byte) message {
 			return &m.method, true
 		case `"params"`:
 			return &m.params, true
+		case `"error"`:
+			return &m.err, true
 		case `"result"`:
 			return nil, m.id == nil // It can be long, and nobody looks at it.
 		}

@@ -20,7 +20,7 @@ pub fn NewServer(opts: lsp.ServerOptionsPtr) -> lsp.ServerPtr needs { rt.Go } {
     return s
 }
 
-// Go: replaced.go:231
+// Go: replaced.go:240
 //overlay:was sendNow
 @overflow(wrap)
 pub fn ServerPtr.send(s: lsp.ServerPtr, msg: lsp.lsproto.MessagePtr) -> rt.Iface needs { rt.Go } {
@@ -130,14 +130,14 @@ pub fn ServerPtr_send_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: line 258
+// Go: line 267
 @overflow(wrap)
 pub fn ServerPtr_send_f2(env: u32, r: lsp.lsproto.RegistrationPtr) -> bool needs { rt.Go } {
     let u = lsp.lsproto.UnregistrationPtr { h: env }
     return rt.Str.eq(r.Id(), u.Id())
 }
 
-// Go: replaced.go:299
+// Go: replaced.go:308
 // ownID keeps what two servers register apart, and their progress.
 @overflow(wrap)
 pub fn ownID(id: rt.Str) -> rt.Str needs { rt.Go } {
@@ -148,7 +148,7 @@ pub fn ownID(id: rt.Str) -> rt.Str needs { rt.Go } {
     return id
 }
 
-// Go: replaced.go:288
+// Go: replaced.go:297
 // accept answers a request to the editor, which doesn't get it.
 @overflow(wrap)
 pub fn ServerPtr.accept(s: lsp.ServerPtr, id: jsonrpc.IDPtr) needs { rt.Go } {
@@ -172,7 +172,7 @@ pub fn ServerPtr_accept_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:306
+// Go: replaced.go:315
 @overflow(wrap)
 pub fn ownToken(token: lsp.lsproto.IntegerOrString) -> lsp.lsproto.IntegerOrString needs { rt.Go } {
     let id = rt.Ptr.new<rt.Str>(lsp.ownID(token.String.get()))
@@ -275,23 +275,27 @@ pub fn ServerPtr.serve(s: lsp.ServerPtr, ctx: rt.Iface, req: lsp.lsproto.Request
     (go.sync.MutexPtr { h: lsp.r#self.h + 3 }).Lock()
     rt.defer_call(rt.Func.of(454, (go.sync.MutexPtr { h: lsp.r#self.h + 3 }).h))
     (go.sync.atomic.BoolPtr { h: lsp.r#self.h + 1 }).Store(false)
-    if lsp.r#self.registered().len() > 0 {
-        let params = lsp.lsproto.RegistrationParamsPtr.new_(lsp.lsproto.RegistrationParams { Registrations: go.slices.Clone_Slice_RegistrationPtr_RegistrationPtr(lsp.r#self.registered()) })
-        // It's written later.
-        let id = s.nextID()
-        (go.sync.MutexPtr { h: s.h + 15 }).Lock()
-        s.pendingServerRequests().set(id.get_(), rt.Chan.make<lsp.lsproto.ResponseMessagePtr>(1))
-        (go.sync.MutexPtr { h: s.h + 15 }).Unlock()
-        {
-            let err = s.sendNow(lsp.lsproto.ClientRegisterCapabilityInfo.get_().NewRequestMessage(id, params).Message())
-            if !err.is_nil() {
-                let ret_: (rt.Func, rt.Iface) = (rt.Func {}, err)
-                rt.defer_end(mark_)
-                return ret_
-            }
+    if lsp.r#self.registered().len() == 0 {
+        let ret_: (rt.Func, rt.Iface) = (rt.Func {}, s.sendResult(req.ID(), rt.Iface { t: 7, d: gen.bool_bits(true) }))
+        rt.defer_end(mark_)
+        return ret_
+    }
+    let id = s.nextID()
+    let answer = rt.Chan.make<lsp.lsproto.ResponseMessagePtr>(1)
+    (go.sync.MutexPtr { h: s.h + 15 }).Lock()
+    s.pendingServerRequests().set(id.get_(), answer)
+    (go.sync.MutexPtr { h: s.h + 15 }).Unlock()
+    let params = lsp.lsproto.RegistrationParamsPtr.new_(lsp.lsproto.RegistrationParams { Registrations: go.slices.Clone_Slice_RegistrationPtr_RegistrationPtr(lsp.r#self.registered()) })
+    // It's written later.
+    {
+        let err = s.sendNow(lsp.lsproto.ClientRegisterCapabilityInfo.get_().NewRequestMessage(id, params).Message())
+        if !err.is_nil() {
+            let ret_: (rt.Func, rt.Iface) = (rt.Func {}, err)
+            rt.defer_end(mark_)
+            return ret_
         }
     }
-    let ret_: (rt.Func, rt.Iface) = (rt.Func.of(11, { let new_env_ = rt.alloc(28); rt.store<lsp.ServerPtr>(rt.addr(new_env_), s); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 24, req); new_env_ }), rt.Iface {})
+    let ret_: (rt.Func, rt.Iface) = (rt.Func.of(11, { let new_env_ = rt.alloc(28); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Chan<lsp.lsproto.ResponseMessagePtr>>(rt.addr(new_env_) + 16, answer); rt.store<lsp.ServerPtr>(rt.addr(new_env_) + 20, s); rt.store<lsp.lsproto.RequestMessagePtr>(rt.addr(new_env_) + 24, req); new_env_ }), rt.Iface {})
     rt.defer_end(mark_)
     return ret_
 }
@@ -302,17 +306,53 @@ pub fn ServerPtr_serve_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: line 164
+// Go: line 166
 @overflow(wrap)
 pub fn ServerPtr_serve_f2(env: u32) -> rt.Iface needs { rt.Go } {
-    let s = rt.load<lsp.ServerPtr>(rt.addr(env))
-    let ctx = rt.load<rt.Iface>(rt.addr(env) + 8)
+    let ctx = rt.load<rt.Iface>(rt.addr(env))
+    let answer = rt.load<rt.Chan<lsp.lsproto.ResponseMessagePtr>>(rt.addr(env) + 16)
+    let s = rt.load<lsp.ServerPtr>(rt.addr(env) + 20)
     let req = rt.load<lsp.lsproto.RequestMessagePtr>(rt.addr(env) + 24)
-    s.waitForEditor(ctx)
+    {
+        let t2_ = gen.m_Done(ctx)
+        let t3_ = answer
+        let t4_: i64 = -1
+        let t5_: (anon.S62, bool) = (anon.S62 {}, false)
+        let t6_: (lsp.lsproto.ResponseMessagePtr, bool) = (lsp.lsproto.ResponseMessagePtr {}, false)
+        let (t7_, t8_) = rt.select_order(2)
+        loop {
+            let seen_ = rt.chan_ticket()
+            for _ in 0..2 {
+                match t7_ {
+                    0 => { let (ready_, value_, ok_) = t2_.try_receive(); if ready_ { t5_ = (value_, ok_); t4_ = 0 } }
+                    1 => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t6_ = (value_, ok_); t4_ = 1 } }
+                    _ => {}
+                }
+                if t4_ >= 0 { break }
+                t7_ = (t7_ + t8_) % 2
+            }
+            if t4_ >= 0 { break }
+            rt.chan_wait(seen_)
+        }
+        match t4_ {
+            0 => {
+                return gen.m_Err(ctx)
+            }
+            1 => {
+                let (t9_, t10_) = t6_
+                let a = t9_
+                if !a.Error().is_nil() {
+                    return go.errors.New(lit.s_the_editor_refuses__.concat(a.Error().String()))
+                }
+            }
+            _ => {
+            }
+        }
+    }
     return s.sendResult(req.ID(), rt.Iface { t: 7, d: gen.bool_bits(true) })
 }
 
-// Go: replaced.go:184
+// Go: replaced.go:193
 // retire takes back what this server has registered with the editor. The next one has registered its own by now.
 @overflow(wrap)
 pub fn ServerPtr.retire(s: lsp.ServerPtr, ctx: rt.Iface, req: lsp.lsproto.RequestMessagePtr) -> (rt.Func, rt.Iface) needs { rt.Go } {
@@ -343,7 +383,7 @@ pub fn ServerPtr_retire_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: line 198
+// Go: line 207
 @overflow(wrap)
 pub fn ServerPtr_retire_f2(env: u32) -> rt.Iface needs { rt.Go } {
     let s = rt.load<lsp.ServerPtr>(rt.addr(env))
@@ -359,7 +399,7 @@ pub fn ServerPtr_retire_f2(env: u32) -> rt.Iface needs { rt.Go } {
     return s.sendResult(req.ID(), rt.Iface { t: 7, d: gen.bool_bits(true) })
 }
 
-// Go: replaced.go:320
+// Go: replaced.go:329
 // checkSize asks the front for another server if this one is too large. The first answer to a request shows how much the
 // project needs.
 @overflow(wrap)
@@ -404,7 +444,7 @@ pub fn ServerPtr_checkSize_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:312
+// Go: replaced.go:321
 // hasClients reports whether other programs use the API of this server. They are connected to this process.
 @overflow(wrap)
 pub fn ServerPtr.hasClients(s: lsp.ServerPtr) -> bool needs { rt.Go } {
@@ -422,7 +462,7 @@ pub fn ServerPtr_hasClients_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:171
+// Go: replaced.go:180
 // waitForEditor waits until the editor has answered everything. It may do later what it's asked.
 @overflow(wrap)
 pub fn ServerPtr.waitForEditor(s: lsp.ServerPtr, ctx: rt.Iface) needs { rt.Go } {
@@ -437,7 +477,7 @@ pub fn ServerPtr.waitForEditor(s: lsp.ServerPtr, ctx: rt.Iface) needs { rt.Go } 
     }
 }
 
-// Go: replaced.go:207
+// Go: replaced.go:216
 @overflow(wrap)
 pub fn ServerPtr.unregister(s: lsp.ServerPtr) -> rt.Iface needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -477,7 +517,7 @@ pub fn ServerPtr_unregister_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:226
+// Go: replaced.go:235
 @overflow(wrap)
 pub fn ServerPtr.nextID(s: lsp.ServerPtr) -> jsonrpc.IDPtr needs { rt.Go } {
     return jsonrpc.NewIDString(lit.s_ts.concat(go.strconv.Itoa((go.sync.atomic.Int32Ptr { h: s.h + 10 }).Add(1).to_i64())))

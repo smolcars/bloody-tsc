@@ -151,18 +151,27 @@ func (s *Server) serve(ctx context.Context, req *lsproto.RequestMessage) (func()
 	self.mu.Lock()
 	defer self.mu.Unlock()
 	self.waiting.Store(false)
-	if len(self.registered) > 0 {
-		params := &lsproto.RegistrationParams{Registrations: slices.Clone(self.registered)} // It's written later.
-		id := s.nextID()
-		s.pendingServerRequestsMu.Lock()
-		s.pendingServerRequests[*id] = make(chan *lsproto.ResponseMessage, 1)
-		s.pendingServerRequestsMu.Unlock()
-		if err := s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(id, params).Message()); err != nil {
-			return nil, err
-		}
+	if len(self.registered) == 0 {
+		return nil, s.sendResult(req.ID, true)
+	}
+	id := s.nextID()
+	answer := make(chan *lsproto.ResponseMessage, 1)
+	s.pendingServerRequestsMu.Lock()
+	s.pendingServerRequests[*id] = answer
+	s.pendingServerRequestsMu.Unlock()
+	params := &lsproto.RegistrationParams{Registrations: slices.Clone(self.registered)} // It's written later.
+	if err := s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(id, params).Message()); err != nil {
+		return nil, err
 	}
 	return func() error {
-		s.waitForEditor(ctx)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case a := <-answer:
+			if a.Error != nil {
+				return errors.New("the editor refuses: " + a.Error.String())
+			}
+		}
 		return s.sendResult(req.ID, true)
 	}, nil
 }

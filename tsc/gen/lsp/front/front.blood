@@ -322,7 +322,7 @@ pub fn key(id: rt.Slice<u8>) -> rt.Str needs { rt.Go } {
     return rt.Str.from_bytes(lsp.front.plain(id))
 }
 
-// Go: front.go:422
+// Go: front.go:423
 // abandon stops the replacement that is going on. The current server asks for another one later.
 @overflow(wrap)
 pub fn FrontPtr.abandon(f: lsp.front.FrontPtr) needs { rt.Go } {
@@ -347,7 +347,7 @@ pub fn contains(list: rt.Slice<rt.Str>, s: rt.Str) -> bool needs { rt.Go } {
     return false
 }
 
-// Go: front.go:427
+// Go: front.go:428
 @overflow(wrap)
 pub fn FrontPtr.replay(f: lsp.front.FrontPtr, method: rt.Str) needs { rt.Go } {
     let (params, ok) = f.settings().get2(method)
@@ -361,7 +361,7 @@ pub fn FrontPtr.replay(f: lsp.front.FrontPtr, method: rt.Str) needs { rt.Go } {
     f.send(lsp.front.FrontPtr.next(f), id, method, params)
 }
 
-// Go: front.go:453
+// Go: front.go:454
 // send gives a server a message of the front. A request has an id, a notification has none.
 @overflow(wrap)
 pub fn FrontPtr.send(f: lsp.front.FrontPtr, s: lsp.front.ServerPtr, id: rt.Str, method: rt.Str, params: rt.Slice<u8>) needs { rt.Go } {
@@ -380,7 +380,7 @@ pub fn FrontPtr.send(f: lsp.front.FrontPtr, s: lsp.front.ServerPtr, id: rt.Str, 
     f.set_buffer(b)
 }
 
-// Go: front.go:467
+// Go: front.go:468
 @overflow(wrap)
 pub fn header(length: i64) -> rt.Str needs { rt.Go } {
     return lit.s_Content_Length__.concat(go.strconv.Itoa(length)).concat(lit.s_x0d0a0d0a)
@@ -538,16 +538,17 @@ pub fn FrontPtr.fromServer(f: lsp.front.FrontPtr, s: lsp.front.ServerPtr, m: lsp
         let t7_ = go.time.Now()
         f.old().set_since(t7_)
         f.send(f.current(), lit.s_bloody_serve, lit.s_bloody_serve, rt.Slice<u8> {})
-    } else if rt.Str.eq(what, lit.s_bloody_serve) && s == f.current() && !f.old().is_nil() {
+    } else if rt.Str.eq(what, lit.s_bloody_serve) && s == f.current() && !f.old().is_nil() && m.err.is_nil() {
         // Now, so that there is always somebody who hears about files that change.
         f.send(f.old(), lit.s_bloody_retire, lit.s_bloody_retire, rt.Slice<u8> {})
-    } else if rt.Str.eq(what, lit.s_bloody_retire) && s == f.old() {
+    } else if (rt.Str.eq(what, lit.s_bloody_serve) || rt.Str.eq(what, lit.s_bloody_retire)) && !f.old().is_nil() {
+        // If the editor has refused what the current server registers, what the old one has registered stays.
         f.set_retiring(false)
         f.finish()
     }
 }
 
-// Go: front.go:440
+// Go: front.go:441
 // finish ends the old server when it has nothing more to do.
 @overflow(wrap)
 pub fn FrontPtr.finish(f: lsp.front.FrontPtr) needs { rt.Go } {
@@ -584,7 +585,7 @@ pub fn FrontPtr_toEditor_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: front.go:398
+// Go: front.go:399
 // replace starts the successor of the current server.
 @overflow(wrap)
 pub fn FrontPtr.replace(f: lsp.front.FrontPtr) needs { rt.Go } {

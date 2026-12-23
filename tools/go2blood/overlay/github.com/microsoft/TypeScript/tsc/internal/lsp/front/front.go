@@ -379,10 +379,11 @@ func (f *front) fromServer(s *server, m message) {
 		f.current, f.next, f.old, f.retiring = f.next, nil, f.current, true
 		f.old.since = time.Now()
 		f.send(f.current, MethodServe, MethodServe, nil)
-	case what == MethodServe && s == f.current && f.old != nil:
+	case what == MethodServe && s == f.current && f.old != nil && m.err == nil:
 		// Now, so that there is always somebody who hears about files that change.
 		f.send(f.old, MethodRetire, MethodRetire, nil)
-	case what == MethodRetire && s == f.old:
+	case (what == MethodServe || what == MethodRetire) && f.old != nil:
+		// If the editor has refused what the current server registers, what the old one has registered stays.
 		f.retiring = false
 		f.finish()
 	}
