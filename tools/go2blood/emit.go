@@ -430,6 +430,10 @@ func (t *Translator) keyParts(typ types.Type) int {
 		return int(u.Len()) * t.keyParts(u.Elem())
 	case *types.Interface:
 		return 2
+	case *types.Basic:
+		if isComplex(u) {
+			return 2
+		}
 	}
 	return 1
 }

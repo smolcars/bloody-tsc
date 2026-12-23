@@ -356,11 +356,10 @@ func (c *fn) shift(op token.Token, x string, typ types.Type, y ast.Expr) string 
 		fn = "rt.shr"
 	}
 	from := c.t.typ(c.typeOf(y))
-	count := convertNumber(c.expr(y), from, "u64")
 	if c.constOf(y) == nil && strings.HasPrefix(from, "i") {
-		count = "rt.shift_count(" + convertNumber(c.expr(y), from, "i64") + ")"
+		return fmt.Sprintf("%s<%s>(%s, rt.shift_count(%s))", fn, name, x, convertNumber(c.expr(y), from, "i64"))
 	}
-	return fmt.Sprintf("%s<%s>(%s, %s)", fn, name, x, count)
+	return fmt.Sprintf("%s<%s>(%s, %s)", fn, name, x, convertNumber(c.expr(y), from, "u64"))
 }
 
 func (c *fn) equal(e *ast.BinaryExpr) string {
@@ -429,9 +428,9 @@ func (c *fn) compare(x, y string, typ types.Type, not bool) string {
 			break
 		}
 		if typ.Underlying().(*types.Array).Len() == 0 {
-			return fmt.Sprint(!not)
+			return fmt.Sprintf("{ let _ = %s; let _ = %s; %t }", x, y, !not)
 		}
-		text := fmt.Sprintf("{ let x_ = %s; let y_ = %s; let same_ = true; for i_ in 0..x_.len() { if %s { same_ = false } }; same_ }",
+		text := fmt.Sprintf("{ let x_ = %s; let y_ = %s; let same_ = true; for i_ in 0..x_.len() { if %s { same_ = false; break } }; same_ }",
 			x, y, c.compare("x_[i_]", "y_[i_]", elem, true))
 		if not {
 			return "!(" + text + ")"

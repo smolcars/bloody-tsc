@@ -31,7 +31,7 @@ func (c *fn) call(e *ast.CallExpr) string {
 // caller writes runtime.Caller(0), which gives the place of this call. Tests find their files with it.
 func (c *fn) caller(fun ast.Expr, e *ast.CallExpr) string {
 	sel, ok := fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "Caller" || types.ExprString(e.Args[0]) != "0" {
+	if !ok || sel.Sel.Name != "Caller" || len(e.Args) != 1 || types.ExprString(e.Args[0]) != "0" {
 		return ""
 	}
 	if f, ok := c.info().Uses[sel.Sel].(*types.Func); !ok || f.Pkg().Path() != "runtime" {
@@ -323,7 +323,7 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 	case "recover":
 		return c.t.recovered()
 	case "print", "println":
-		return "rt.print(2, rt.Str.concat_all(rt.slice_of<rt.Str>([" + strings.Join(c.printed(e.Args, name == "println"), ", ") + "])))"
+		return c.printCall(e, name == "println")
 	case "Sizeof":
 		size, _ := c.t.sizeof(c.typeOf(e.Args[0]))
 		return fmt.Sprintf("%du64", size)
@@ -351,34 +351,46 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 	return "rt.panic(rt.Str {})"
 }
 
-// printed gives the text of each argument of print or println, as strings in Blood.
-func (c *fn) printed(args []ast.Expr, line bool) []string {
+// printCall writes print or println.
+func (c *fn) printCall(e *ast.CallExpr, line bool) string {
 	list := []string{}
-	for i, a := range args {
-		if i > 0 && line {
+	add := func(x string, typ types.Type) {
+		if len(list) > 0 && line {
 			list = append(list, `rt.Str.of(" ")`)
 		}
-		typ := types.Default(c.typeOf(a))
-		text := `rt.Str.of("(value)")`
-		if b, ok := typ.Underlying().(*types.Basic); ok {
-			x := paren(c.to(a, typ, true))
-			switch {
-			case b.Info()&types.IsString != 0:
-				text = x
-			case b.Info()&types.IsBoolean != 0:
-				text = "if " + x + ` { rt.Str.of("true") } else { rt.Str.of("false") }`
-			case c.t.typ(typ) == "i64":
-				text = "rt.Str.from_i64(" + x + ")"
-			case b.Info()&types.IsInteger != 0:
-				text = "rt.Str.from_i64(" + x + ".to_i64())"
-			}
+		b, _ := typ.Underlying().(*types.Basic)
+		switch {
+		case b != nil && b.Info()&types.IsString != 0:
+		case b != nil && b.Info()&types.IsBoolean != 0:
+			x = "if " + x + ` { rt.Str.of("true") } else { rt.Str.of("false") }`
+		case b != nil && b.Info()&types.IsInteger != 0 && b.Info()&types.IsUnsigned == 0:
+			x = "rt.Str.from_i64(" + convertNumber(x, c.t.typ(typ), "i64") + ")"
+		case b != nil && b.Info()&types.IsInteger != 0:
+			x = "{ let n_ = " + x + `; rt.Str.of("${n_}") }`
+		default:
+			c.t.problem(e.Pos(), "print of %s", typ)
+			x = `rt.Str.of("?")`
 		}
-		list = append(list, text)
+		list = append(list, x)
+	}
+	head := ""
+	if tuple := c.spreads(e); tuple != nil {
+		names := make([]string, tuple.Len())
+		for i := range names {
+			names[i] = c.tempName()
+			add(names[i], tuple.At(i).Type())
+		}
+		head = fmt.Sprintf("let (%s) = %s; ", strings.Join(names, ", "), c.value(e.Args[0], true))
+	} else {
+		for _, a := range e.Args {
+			typ := types.Default(c.typeOf(a))
+			add(paren(c.to(a, typ, true)), typ)
+		}
 	}
 	if line {
 		list = append(list, `rt.Str.of("\n")`)
 	}
-	return list
+	return "{ " + head + "rt.print(2, rt.Str.concat_all(rt.slice_of<rt.Str>([" + strings.Join(list, ", ") + "]))) }"
 }
 
 // firstByteOf gives b for &b[0].
