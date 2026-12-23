@@ -1,0 +1,302 @@
+Keys of types, aliases and relations are mixed word by word instead of being written to a buffer and hashed with
+xxh3 (the idea is from ts-rust). The key of two plain types is their ids, with no hash at all.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index e7f65be..a836397 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -17906,6 +17906,50 @@ func (k CacheHashKey) IsZero() bool {
+ 	return xxh3.Uint128(k) == xxh3.Uint128{}
+ }
+ 
++// Most keys have only ids and need no buffer: each word goes into both halves with one multiplication each. The
++// high bits of a word that starts a part say what it is, so two different keys never have the same words. (The idea
++// is from ts-rust.) A key with text is made by a keyBuilder.
++const (
++	keyWordTypes uint64 = (iota + 1) << 61
++	keyWordAlias
++	keyWordFlag
++	keyWordReference
++	keyWordType
++	keyWordOnlyTypes
++)
++
++func newKey() CacheHashKey {
++	return CacheHashKey{Hi: 0x243f6a8885a308d3, Lo: 0x13198a2e03707344}
++}
++
++func (k CacheHashKey) add(word uint64) CacheHashKey {
++	hi := (k.Hi ^ word) * 0xa4093822299f31d1
++	lo := (k.Lo ^ word) * 0x9e3779b97f4a7c15
++	return CacheHashKey{Hi: hi ^ hi>>29, Lo: lo ^ lo>>32}
++}
++
++func (k CacheHashKey) addTypes(types []*Type) CacheHashKey {
++	return k.add(keyWordTypes | uint64(len(types))).addTypeIds(types)
++}
++
++func (k CacheHashKey) addTypeIds(types []*Type) CacheHashKey {
++	n := len(types) &^ 1
++	for i := 0; i < n; i += 2 {
++		k = k.add(uint64(types[i].id)<<32 | uint64(types[i+1].id))
++	}
++	if n != len(types) {
++		k = k.add(uint64(types[n].id))
++	}
++	return k
++}
++
++func (k CacheHashKey) addAlias(alias *TypeAlias) CacheHashKey {
++	if alias == nil {
++		return k
++	}
++	return k.add(keyWordAlias | uint64(ast.GetSymbolId(alias.symbol))).addTypes(alias.typeArguments)
++}
++
+ type keyBuilder struct {
+ 	inlineLength   int
+ 	overflowBuffer []byte
+@@ -17987,49 +18031,38 @@ func (b *keyBuilder) writeTypes(types []*Type) {
+ 	}
+ }
+ 
+-func (b *keyBuilder) writeAlias(alias *TypeAlias) {
+-	if alias != nil {
+-		b.writeByte(1)
+-		b.writeSymbol(alias.symbol)
+-		b.writeTypes(alias.typeArguments)
+-	} else {
+-		b.writeByte(0)
+-	}
++// genericReferenceKey makes the key of two generic type references: see getRelationKey.
++type genericReferenceKey struct {
++	key               CacheHashKey
++	typeParameters    []*Type
++	ignoreConstraints bool
++	constrained       bool
+ }
+ 
+-func (b *keyBuilder) writeGenericTypeReferences(source *Type, target *Type, ignoreConstraints bool) bool {
+-	var constrained bool
+-	typeParameters := make([]*Type, 0, 8)
+-	var writeTypeReference func(*Type, int)
+-	writeTypeReference = func(ref *Type, depth int) {
+-		b.writeType(ref.Target())
+-		for _, t := range ref.AsTypeReference().resolvedTypeArguments {
+-			if t.flags&TypeFlagsTypeParameter != 0 {
+-				if ignoreConstraints || t.checker.getConstraintOfTypeParameter(t) == nil {
+-					index := slices.Index(typeParameters, t)
+-					if index < 0 {
+-						index = len(typeParameters)
+-						typeParameters = append(typeParameters, t)
+-					}
+-					b.writeByte('=')
+-					b.writeInt(index)
+-					continue
++func (b *genericReferenceKey) add(ref *Type, depth int) {
++	typeArguments := ref.AsTypeReference().resolvedTypeArguments
++	key := b.key.add(keyWordReference | uint64(len(typeArguments))<<32 | uint64(ref.Target().id))
++	for _, t := range typeArguments {
++		if t.flags&TypeFlagsTypeParameter != 0 {
++			if b.ignoreConstraints || t.checker.getConstraintOfTypeParameter(t) == nil {
++				index := slices.Index(b.typeParameters, t)
++				if index < 0 {
++					index = len(b.typeParameters)
++					b.typeParameters = append(b.typeParameters, t)
+ 				}
+-				constrained = true
+-			} else if depth < 4 && isTypeReferenceWithGenericArguments(t) {
+-				b.writeByte('<')
+-				writeTypeReference(t, depth+1)
+-				b.writeByte('>')
++				key = key.add(uint64(index))
+ 				continue
+ 			}
+-			b.writeByte('-')
+-			b.writeType(t)
++			b.constrained = true
++		} else if depth < 4 && isTypeReferenceWithGenericArguments(t) {
++			b.key = key
++			b.add(t, depth+1)
++			key = b.key
++			continue
+ 		}
++		key = key.add(keyWordType | uint64(t.id))
+ 	}
+-	writeTypeReference(source, 0)
+-	b.writeByte(',')
+-	writeTypeReference(target, 0)
+-	return constrained
++	b.key = key
+ }
+ 
+ func (b *keyBuilder) writeNodeId(id ast.NodeId) {
+@@ -18043,50 +18076,38 @@ func (b *keyBuilder) writeNode(node *ast.Node) {
+ }
+ 
+ func getTypeListKey(types []*Type) CacheHashKey {
+-	var b keyBuilder
+-	b.writeTypes(types)
+-	return b.hash()
++	// Not the key of an instantiation without an alias: a type alias has both in one map.
++	return newKey().add(keyWordOnlyTypes | uint64(len(types))).addTypeIds(types)
+ }
+ 
+ func getAliasKey(alias *TypeAlias) CacheHashKey {
+-	var b keyBuilder
+-	b.writeAlias(alias)
+-	return b.hash()
++	return newKey().addAlias(alias)
+ }
+ 
+ func getUnionKey(types []*Type, origin *Type, alias *TypeAlias) CacheHashKey {
+-	var b keyBuilder
++	key := newKey()
+ 	switch {
+ 	case origin == nil:
+-		b.writeTypes(types)
++		key = key.addTypes(types)
+ 	case origin.flags&TypeFlagsUnion != 0:
+-		b.writeByte('|')
+-		b.writeTypes(origin.Types())
++		key = key.add(keyWordFlag | '|').addTypes(origin.Types())
+ 	case origin.flags&TypeFlagsIntersection != 0:
+-		b.writeByte('&')
+-		b.writeTypes(origin.Types())
++		key = key.add(keyWordFlag | '&').addTypes(origin.Types())
+ 	case origin.flags&TypeFlagsIndex != 0:
+ 		// origin type id alone is insufficient, as `keyof x` may resolve to multiple WIP values while `x` is still resolving
+-		b.writeByte('#')
+-		b.writeType(origin)
+-		b.writeByte('|')
+-		b.writeTypes(types)
++		key = key.add(keyWordType | uint64(origin.id)).addTypes(types)
+ 	default:
+ 		panic("Unhandled case in getUnionKey")
+ 	}
+-	b.writeAlias(alias)
+-	return b.hash()
++	return key.addAlias(alias)
+ }
+ 
+ func getIntersectionKey(types []*Type, flags IntersectionFlags, alias *TypeAlias) CacheHashKey {
+-	var b keyBuilder
+-	b.writeTypes(types)
++	key := newKey().addTypes(types)
+ 	if flags&IntersectionFlagsNoConstraintReduction == 0 {
+-		b.writeAlias(alias)
+-	} else {
+-		b.writeByte('*')
++		return key.addAlias(alias)
+ 	}
+-	return b.hash()
++	return key.add(keyWordFlag | '*')
+ }
+ 
+ func getTupleKey(elementInfos []TupleElementInfo, readonly bool) CacheHashKey {
+@@ -18117,22 +18138,15 @@ func getTypeAliasInstantiationKey(typeArguments []*Type, alias *TypeAlias) Cache
+ }
+ 
+ func getTypeInstantiationKey(typeArguments []*Type, alias *TypeAlias, singleSignature bool) CacheHashKey {
+-	var b keyBuilder
+-	b.writeTypes(typeArguments)
+-	b.writeAlias(alias)
++	key := newKey().addTypes(typeArguments).addAlias(alias)
+ 	if singleSignature {
+-		b.writeByte('!')
++		return key.add(keyWordFlag | '!')
+ 	}
+-	return b.hash()
++	return key
+ }
+ 
+ func getIndexedAccessKey(objectType *Type, indexType *Type, accessFlags AccessFlags, alias *TypeAlias) CacheHashKey {
+-	var b keyBuilder
+-	b.writeType(objectType)
+-	b.writeType(indexType)
+-	b.writeUint32(uint32(accessFlags))
+-	b.writeAlias(alias)
+-	return b.hash()
++	return newKey().add(uint64(objectType.id)<<32 | uint64(indexType.id)).add(uint64(accessFlags)).addAlias(alias)
+ }
+ 
+ func getTemplateTypeKey(texts []string, types []*Type) CacheHashKey {
+@@ -18150,31 +18164,21 @@ func getTemplateTypeKey(texts []string, types []*Type) CacheHashKey {
+ }
+ 
+ func getConditionalTypeKey(typeArguments []*Type, alias *TypeAlias, forConstraint bool) CacheHashKey {
+-	var b keyBuilder
+-	b.writeTypes(typeArguments)
+-	b.writeAlias(alias)
+-	if forConstraint {
+-		b.writeByte('!')
+-	}
+-	return b.hash()
++	return getTypeInstantiationKey(typeArguments, alias, forConstraint)
+ }
+ 
+ func getRelationKey(source *Type, target *Type, intersectionState IntersectionState, isIdentity bool, ignoreConstraints bool) (CacheHashKey, bool) {
+ 	if isIdentity && source.id > target.id {
+ 		source, target = target, source
+ 	}
+-	var b keyBuilder
+-	var constrained bool
+ 	if isTypeReferenceWithGenericArguments(source) && isTypeReferenceWithGenericArguments(target) {
+-		b.writeByte('g')
+-		constrained = b.writeGenericTypeReferences(source, target, ignoreConstraints)
+-	} else {
+-		b.writeByte('s')
+-		b.writeType(source)
+-		b.writeType(target)
++		b := genericReferenceKey{key: newKey(), typeParameters: make([]*Type, 0, 8), ignoreConstraints: ignoreConstraints}
++		b.add(source, 0)
++		b.add(target, 0)
++		return b.key.add(uint64(intersectionState)), b.constrained
+ 	}
+-	b.writeUint32(uint32(intersectionState))
+-	return b.hash(), constrained
++	// The high half of a hashed key is never so small.
++	return CacheHashKey{Hi: uint64(intersectionState), Lo: uint64(source.id)<<32 | uint64(target.id)}, false
+ }
+ 
+ func getNodeListKey(nodes []*ast.Node) CacheHashKey {
+@@ -19849,23 +19853,17 @@ func (c *Checker) getMemberLayout(t *Type, baseTypes []*Type) *MemberLayout {
+ }
+ 
+ func (c *Checker) getMemberLayoutKey(t *Type, baseTypes []*Type) CacheHashKey {
+-	var b keyBuilder
+-	b.reserve(20 + 5*len(baseTypes))
+-	b.writeType(t)
+ 	// Late binding may add new declared members, so include the declared member count in the key
+-	b.writeInt(t.AsInterfaceType().declaredMembers.Len())
+-	b.writeInt(len(baseTypes))
++	key := newKey().add(uint64(t.id)).add(uint64(t.AsInterfaceType().declaredMembers.Len())).add(uint64(len(baseTypes)))
+ 	for _, baseType := range baseTypes {
+ 		if baseType.objectFlags&ObjectFlagsReference != 0 {
+ 			c.resolveStructuredTypeMembers(baseType)
+-			b.writeByte('+')
+-			b.writeUint32(baseType.AsTypeReference().lazy.layout.id)
++			key = key.add(keyWordReference | uint64(baseType.AsTypeReference().lazy.layout.id))
+ 		} else {
+-			b.writeByte('-')
+-			b.writeType(baseType)
++			key = key.add(keyWordType | uint64(baseType.id))
+ 		}
+ 	}
+-	return b.hash()
++	return key
+ }
+ 
+ func (c *Checker) createMemberLayout(t *Type, baseTypes []*Type) *MemberLayout {
+@@ -22998,10 +22996,7 @@ func getActiveMapperCacheKey(t *Type, alias *TypeAlias) CacheHashKey {
+ 	if alias == nil {
+ 		return CacheHashKey{Lo: uint64(t.id)}
+ 	}
+-	var b keyBuilder
+-	b.writeType(t)
+-	b.writeAlias(alias)
+-	return b.hash()
++	return newKey().add(uint64(t.id)).addAlias(alias)
+ }
+ 
+ func (c *Checker) getCircularTypeNames() []string {
