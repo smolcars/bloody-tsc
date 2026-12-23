@@ -1,0 +1,172 @@
+Directories that "include" walks are read ahead by up to 24 goroutines at a time. Go starts one for each directory. Each of them recovers from
+a panic of the host, and here that takes a second goroutine and thread, so TypeORM's 1,900 directories cost 40,000 switches between threads.
+Now a worker reads one directory after the other and recovers once.
+
+diff --git a/internal/vfs/vfsmatch/prefetch.go b/internal/vfs/vfsmatch/prefetch.go
+index a0c0bb6..69f51b2 100644
+--- a/internal/vfs/vfsmatch/prefetch.go
++++ b/internal/vfs/vfsmatch/prefetch.go
+@@ -3,8 +3,6 @@ package vfsmatch
+ import (
+ 	"sync"
+ 
+-	"github.com/microsoft/TypeScript/tsc/internal/core"
+-
+ 	"github.com/microsoft/TypeScript/tsc/internal/tspath"
+ 	"github.com/microsoft/TypeScript/tsc/internal/vfs"
+ )
+@@ -42,21 +40,17 @@ func prefetchDirectories(
+ 		host:             host,
+ 		directoryMatcher: directoryMatcher,
+ 		caseSensitivity:  caseSensitivity,
+-		wg:               core.NewWorkGroup(maxWorkers),
++		maxWorkers:       maxWorkers,
+ 		scheduled:        make(map[tspath.RootedDirectoryPath]struct{}, len(basePaths)),
+ 		results:          make(map[tspath.RootedDirectoryPath]prefetchedDirectory),
+ 	}
+-	items := make([]prefetchItem, 0, len(basePaths))
+ 	for _, basePath := range basePaths {
+-		if _, ok := p.scheduled[basePath]; !ok {
+-			p.scheduled[basePath] = struct{}{}
+-			items = append(items, prefetchItem{path: basePath, depth: depth})
+-		}
+-	}
+-	for _, item := range items {
+-		p.queue(item)
++		p.schedule(prefetchItem{path: basePath, depth: depth})
+ 	}
+-	p.wg.RunAndWait()
++	p.mu.Lock()
++	p.startWorkers(len(p.pending))
++	p.mu.Unlock()
++	p.wg.Wait()
+ 
+ 	if p.panicked {
+ 		panic(p.panicValue)
+@@ -75,60 +69,75 @@ type directoryPrefetcher struct {
+ 	host             vfs.FS
+ 	directoryMatcher *globMatcher
+ 	caseSensitivity  tspath.CaseSensitivity
+-	wg               core.WorkGroup
++	maxWorkers       int
++	wg               sync.WaitGroup
+ 
+ 	mu         sync.Mutex
++	workers    int
++	pending    []prefetchItem
+ 	scheduled  map[tspath.RootedDirectoryPath]struct{}
+ 	panicked   bool
+ 	panicValue any
+ 	results    map[tspath.RootedDirectoryPath]prefetchedDirectory
+ }
+ 
+-func (p *directoryPrefetcher) queue(item prefetchItem) {
+-	p.wg.Queue(func() { p.run(item) })
++// schedule makes the item pending unless its directory was scheduled before. The caller holds the lock.
++func (p *directoryPrefetcher) schedule(item prefetchItem) {
++	if _, ok := p.scheduled[item.path]; !ok {
++		p.scheduled[item.path] = struct{}{}
++		p.pending = append(p.pending, item)
++	}
+ }
+ 
+-func (p *directoryPrefetcher) run(item prefetchItem) {
+-	p.mu.Lock()
+-	stop := p.panicked
+-	p.mu.Unlock()
+-	if stop {
+-		return
++// startWorkers starts n workers, or as many as the limit allows. The caller holds the lock.
++func (p *directoryPrefetcher) startWorkers(n int) {
++	for range min(n, p.maxWorkers-p.workers) {
++		p.workers++
++		p.wg.Go(p.work)
+ 	}
++}
+ 
+-	dir, children, panicked, panicValue := p.fetch(item)
+-
+-	p.mu.Lock()
+-	if panicked {
+-		if !p.panicked {
+-			p.panicked = true
+-			p.panicValue = panicValue
++// work reads pending directories until there are none. Workers read many directories each, because a goroutine for
++// every directory costs more than reading it.
++func (p *directoryPrefetcher) work() {
++	defer func() {
++		r := recover()
++		p.mu.Lock()
++		defer p.mu.Unlock()
++		p.workers--
++		if r != nil && !p.panicked {
++			p.panicked, p.panicValue = true, r
+ 		}
+-		p.mu.Unlock()
+-		return
+-	}
+-	p.results[item.path] = dir
+-	unscheduled := children[:0]
+-	for _, child := range children {
+-		if _, ok := p.scheduled[child.path]; !ok {
+-			p.scheduled[child.path] = struct{}{}
+-			unscheduled = append(unscheduled, child)
++	}()
++	for {
++		item, ok := p.next()
++		if !ok {
++			return
+ 		}
++		dir, children := p.fetch(item)
++		p.mu.Lock()
++		p.results[item.path] = dir
++		for _, child := range children {
++			p.schedule(child)
++		}
++		p.startWorkers(len(p.pending) - 1) // This worker takes one.
++		p.mu.Unlock()
+ 	}
+-	p.mu.Unlock()
++}
+ 
+-	for _, child := range unscheduled {
+-		p.queue(child)
++func (p *directoryPrefetcher) next() (item prefetchItem, ok bool) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	if p.panicked || len(p.pending) == 0 {
++		return item, false
+ 	}
++	last := len(p.pending) - 1
++	item = p.pending[last]
++	p.pending = p.pending[:last]
++	return item, true
+ }
+ 
+-func (p *directoryPrefetcher) fetch(item prefetchItem) (dir prefetchedDirectory, children []prefetchItem, panicked bool, panicValue any) {
+-	defer func() {
+-		if r := recover(); r != nil {
+-			panicked, panicValue = true, r
+-		}
+-	}()
+-
++func (p *directoryPrefetcher) fetch(item prefetchItem) (dir prefetchedDirectory, children []prefetchItem) {
+ 	realPath := item.realPath
+ 	if realPath == "" {
+ 		realPath = tspath.RootedDirectoryPathFromPath(p.host.Realpath(item.path.AsPath()))
+@@ -140,7 +149,7 @@ func (p *directoryPrefetcher) fetch(item prefetchItem) (dir prefetchedDirectory,
+ 	if depth != UnlimitedDepth {
+ 		depth--
+ 		if depth == 0 {
+-			return dir, nil, false, nil
++			return dir, nil
+ 		}
+ 	}
+ 
+@@ -165,5 +174,5 @@ func (p *directoryPrefetcher) fetch(item prefetchItem) (dir prefetchedDirectory,
+ 		}
+ 		children = append(children, prefetchItem{path: childPath, realPath: childRealPath, depth: depth})
+ 	}
+-	return dir, children, false, nil
++	return dir, children
+ }

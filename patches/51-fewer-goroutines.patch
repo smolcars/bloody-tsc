@@ -1,0 +1,60 @@
+An import of a file that was loaded before needs no goroutine, unless another goroutine has it at the moment. That is so for three
+of four imports: 98,000 in VS Code.
+
+diff --git a/internal/compiler/filesparser.go b/internal/compiler/filesparser.go
+index c90ea94..33aa93f 100644
+--- a/internal/compiler/filesparser.go
++++ b/internal/compiler/filesparser.go
+@@ -316,12 +316,18 @@ func (w *filesParser) start(ctx context.Context, loader *fileLoader, tasks []*pa
+ 		if task.path == "" {
+ 			panic("parse task must have a path key: " + task.normalizedFilePath.AsString())
+ 		}
+-		candidate := getParseTaskData(task)
+-		data, loaded := w.taskDataByPath.LoadOrStore(task.path, candidate)
+-		if loaded {
+-			putParseTaskData(candidate)
++		data, loaded := w.taskDataByPath.Load(task.path)
++		if !loaded {
++			candidate := getParseTaskData(task)
++			data, loaded = w.taskDataByPath.LoadOrStore(task.path, candidate)
++			if loaded {
++				putParseTaskData(candidate)
++			}
+ 		}
+ 		task.data = data
++		if loaded && data.finish(task, depth) {
++			continue
++		}
+ 
+ 		w.wg.Queue(func() {
+ 			data.mu.Lock()
+@@ -386,6 +392,29 @@ func (w *filesParser) start(ctx context.Context, loader *fileLoader, tasks []*pa
+ 	}
+ }
+ 
++// finish does what start would do for a task whose file was loaded before, if there is nothing to load for it and nobody has
++// the data now. That is so for three of four imports, and they don't need a goroutine.
++func (data *parseTaskData) finish(task *parseTask, depth int) bool {
++	if !data.mu.TryLock() {
++		return false
++	}
++	defer data.mu.Unlock()
++	existingTask := data.tasks[task.normalizedFilePath]
++	if existingTask == nil || core.IfElse(task.increaseDepth, depth+1, depth) < data.lowestDepth {
++		return false
++	}
++	for _, taskByFileName := range data.tasks {
++		if !taskByFileName.loaded {
++			return false
++		}
++	}
++	task.loadedTask = existingTask
++	if data.packageId.Name == "" && task.packageId != nil {
++		data.packageId = *task.packageId
++	}
++	return true
++}
++
+ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader) processedFiles {
+ 	totalFileCount := int(loader.totalFileCount.Load())
+ 	libFileCount := int(loader.libFileCount.Load())

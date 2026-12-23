@@ -662,7 +662,7 @@ pub fn LazyValue_PackageNamesInfoPtr.value(p: LazyValue_PackageNamesInfoPtr) -> 
 @overflow(wrap)
 pub fn LazyValue_PackageNamesInfoPtr.set_value(p: LazyValue_PackageNamesInfoPtr, v: compiler.PackageNamesInfoPtr) needs { rt.Go } { rt.store<compiler.PackageNamesInfoPtr>(rt.addr(p.h), v) }
 
-// Go: program.go:2062
+// Go: program.go:2079
 @repr(C)
 @derive(Copy)
 pub struct EmitResult {
@@ -712,7 +712,7 @@ pub fn EmitResultPtr.SourceMaps(p: EmitResultPtr) -> rt.Slice<compiler.SourceMap
 @overflow(wrap)
 pub fn EmitResultPtr.set_SourceMaps(p: EmitResultPtr, v: rt.Slice<compiler.SourceMapEmitResultPtr>) needs { rt.Go } { rt.store<rt.Slice<compiler.SourceMapEmitResultPtr>>(rt.addr(p.h) + 40, v) }
 
-// Go: program.go:2055
+// Go: program.go:2072
 @repr(C)
 @derive(Copy)
 pub struct EmitOptions {
@@ -1090,10 +1090,10 @@ pub fn FileLoaderPtr.opts_Config(p: FileLoaderPtr) -> tsoptions.ParsedCommandLin
 pub fn FileLoaderPtr.host(p: FileLoaderPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 40) }
 @inline(always)
 @overflow(wrap)
-pub fn FileLoaderPtr.caseSensitivity(p: FileLoaderPtr) -> u8 needs { rt.Go } { rt.load<u8>(rt.addr(p.h) + 88) }
+pub fn FileLoaderPtr.defaultLibraryPath(p: FileLoaderPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 80) }
 @inline(always)
 @overflow(wrap)
-pub fn FileLoaderPtr.defaultLibraryPath(p: FileLoaderPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 80) }
+pub fn FileLoaderPtr.caseSensitivity(p: FileLoaderPtr) -> u8 needs { rt.Go } { rt.load<u8>(rt.addr(p.h) + 88) }
 @inline(always)
 @overflow(wrap)
 pub fn FileLoaderPtr.opts_SkipModuleResolution(p: FileLoaderPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 32) }
@@ -1191,11 +1191,13 @@ pub fn LibResolutionPtr.resolution(p: LibResolutionPtr) -> module.ResolvedModule
 @overflow(wrap)
 pub fn LibResolutionPtr.trace(p: LibResolutionPtr) -> rt.Slice<module.DiagAndArgs> needs { rt.Go } { rt.load<rt.Slice<module.DiagAndArgs>>(rt.addr(p.h) + 16) }
 
-// Go: filesparser.go:265
+// Go: filesparser.go:266
 @repr(C)
 @derive(Copy)
 pub struct FilesParser {
     wg: rt.Iface = rt.Iface {},
+    singleThreaded: bool = false,
+    pad0_: [u8; 7] = [0; 7],
     taskDataByPath: collections.SyncMap_PathKey_ParseTaskDataPtr = collections.SyncMap_PathKey_ParseTaskDataPtr {},
     maxDepth: i64 = 0,
 }
@@ -1211,18 +1213,21 @@ pub fn FilesParserPtr.get_(p: FilesParserPtr) -> compiler.FilesParser needs { rt
 pub fn FilesParserPtr.set_(p: FilesParserPtr, v: compiler.FilesParser) needs { rt.Go } { rt.store<compiler.FilesParser>(rt.addr(p.h), v) }
 @inline(always)
 pub fn FilesParserPtr.new_(v: compiler.FilesParser) -> FilesParserPtr needs { rt.Go } {
-    let p = FilesParserPtr { h: rt.alloc(40) }
+    let p = FilesParserPtr { h: rt.alloc(48) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
+pub fn FilesParserPtr.singleThreaded(p: FilesParserPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
 pub fn FilesParserPtr.wg(p: FilesParserPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn FilesParserPtr.maxDepth(p: FilesParserPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 32) }
+pub fn FilesParserPtr.maxDepth(p: FilesParserPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 40) }
 
-// Go: filesparser.go:291
+// Go: filesparser.go:293
 @repr(C)
 @derive(Copy)
 pub struct ParseTaskData {
@@ -1232,6 +1237,8 @@ pub struct ParseTaskData {
     lowestDepth: i64 = 0,
     startedSubTasks: bool = false,
     packageId: module.PackageId = module.PackageId {},
+    walkedAs: rt.Str = rt.Str {},
+    includeReasons: rt.Slice<compiler.FileIncludeReasonPtr> = rt.Slice<compiler.FileIncludeReasonPtr> {},
 }
 /// `*ParseTaskData`
 @repr(transparent)
@@ -1245,10 +1252,16 @@ pub fn ParseTaskDataPtr.get_(p: ParseTaskDataPtr) -> compiler.ParseTaskData need
 pub fn ParseTaskDataPtr.set_(p: ParseTaskDataPtr, v: compiler.ParseTaskData) needs { rt.Go } { rt.store<compiler.ParseTaskData>(rt.addr(p.h), v) }
 @inline(always)
 pub fn ParseTaskDataPtr.new_(v: compiler.ParseTaskData) -> ParseTaskDataPtr needs { rt.Go } {
-    let p = ParseTaskDataPtr { h: rt.alloc(64) }
+    let p = ParseTaskDataPtr { h: rt.alloc(88) }
     p.set_(v)
     p
 }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskDataPtr.walkedAs(p: ParseTaskDataPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 64) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskDataPtr.set_walkedAs(p: ParseTaskDataPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 64, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskDataPtr.packageId_Name(p: ParseTaskDataPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 32) }
@@ -1264,6 +1277,12 @@ pub fn ParseTaskDataPtr.lowestDepth(p: ParseTaskDataPtr) -> i64 needs { rt.Go } 
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskDataPtr.set_lowestDepth(p: ParseTaskDataPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskDataPtr.includeReasons(p: ParseTaskDataPtr) -> rt.Slice<compiler.FileIncludeReasonPtr> needs { rt.Go } { rt.load<rt.Slice<compiler.FileIncludeReasonPtr>>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskDataPtr.set_includeReasons(p: ParseTaskDataPtr, v: rt.Slice<compiler.FileIncludeReasonPtr>) needs { rt.Go } { rt.store<rt.Slice<compiler.FileIncludeReasonPtr>>(rt.addr(p.h) + 72, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskDataPtr.tasks(p: ParseTaskDataPtr) -> rt.Map<rt.Str, compiler.ParseTaskPtr> needs { rt.Go } { rt.load<rt.Map<rt.Str, compiler.ParseTaskPtr>>(rt.addr(p.h)) }
@@ -1294,6 +1313,8 @@ pub struct ParseTask {
     increaseDepth: bool = false,
     elideOnDepth: bool = false,
     loadedTask: compiler.ParseTaskPtr = compiler.ParseTaskPtr {},
+    data: compiler.ParseTaskDataPtr = compiler.ParseTaskDataPtr {},
+    pad0_: [u8; 4] = [0; 4],
     parseTaskResult: compiler.ParseTaskResultPtr = compiler.ParseTaskResultPtr {},
 }
 /// `*ParseTask`
@@ -1308,34 +1329,10 @@ pub fn ParseTaskPtr.get_(p: ParseTaskPtr) -> compiler.ParseTask needs { rt.Go } 
 pub fn ParseTaskPtr.set_(p: ParseTaskPtr, v: compiler.ParseTask) needs { rt.Go } { rt.store<compiler.ParseTask>(rt.addr(p.h), v) }
 @inline(always)
 pub fn ParseTaskPtr.new_(v: compiler.ParseTask) -> ParseTaskPtr needs { rt.Go } {
-    let p = ParseTaskPtr { h: rt.alloc(80) }
+    let p = ParseTaskPtr { h: rt.alloc(88) }
     p.set_(v)
     p
 }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.normalizedFilePath(p: ParseTaskPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.set_normalizedFilePath(p: ParseTaskPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h), v) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.path(p: ParseTaskPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.set_path(p: ParseTaskPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 8, v) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.failedLookup(p: ParseTaskPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 52) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.set_failedLookup(p: ParseTaskPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 52, v) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.parseTaskResult(p: ParseTaskPtr) -> compiler.ParseTaskResultPtr needs { rt.Go } { rt.load<compiler.ParseTaskResultPtr>(rt.addr(p.h) + 72) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskPtr.set_parseTaskResult(p: ParseTaskPtr, v: compiler.ParseTaskResultPtr) needs { rt.Go } { rt.store<compiler.ParseTaskResultPtr>(rt.addr(p.h) + 72, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskPtr.includeReason(p: ParseTaskPtr) -> compiler.FileIncludeReasonPtr needs { rt.Go } { rt.load<compiler.FileIncludeReasonPtr>(rt.addr(p.h) + 56) }
@@ -1356,16 +1353,40 @@ pub fn ParseTaskPtr.loadedTask(p: ParseTaskPtr) -> compiler.ParseTaskPtr needs {
 pub fn ParseTaskPtr.set_loadedTask(p: ParseTaskPtr, v: compiler.ParseTaskPtr) needs { rt.Go } { rt.store<compiler.ParseTaskPtr>(rt.addr(p.h) + 68, v) }
 @inline(always)
 @overflow(wrap)
+pub fn ParseTaskPtr.data(p: ParseTaskPtr) -> compiler.ParseTaskDataPtr needs { rt.Go } { rt.load<compiler.ParseTaskDataPtr>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.set_data(p: ParseTaskPtr, v: compiler.ParseTaskDataPtr) needs { rt.Go } { rt.store<compiler.ParseTaskDataPtr>(rt.addr(p.h) + 72, v) }
+@inline(always)
+@overflow(wrap)
 pub fn ParseTaskPtr.loaded(p: ParseTaskPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 48) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskPtr.set_loaded(p: ParseTaskPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 48, v) }
 @inline(always)
 @overflow(wrap)
+pub fn ParseTaskPtr.normalizedFilePath(p: ParseTaskPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.set_normalizedFilePath(p: ParseTaskPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h), v) }
+@inline(always)
+@overflow(wrap)
 pub fn ParseTaskPtr.file(p: ParseTaskPtr) -> ast.SourceFilePtr needs { rt.Go } { rt.load<ast.SourceFilePtr>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskPtr.set_file(p: ParseTaskPtr, v: ast.SourceFilePtr) needs { rt.Go } { rt.store<ast.SourceFilePtr>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.path(p: ParseTaskPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.set_path(p: ParseTaskPtr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 8, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.parseTaskResult(p: ParseTaskPtr) -> compiler.ParseTaskResultPtr needs { rt.Go } { rt.load<compiler.ParseTaskResultPtr>(rt.addr(p.h) + 80) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.set_parseTaskResult(p: ParseTaskPtr, v: compiler.ParseTaskResultPtr) needs { rt.Go } { rt.store<compiler.ParseTaskResultPtr>(rt.addr(p.h) + 80, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskPtr.subTasks(p: ParseTaskPtr) -> rt.Slice<compiler.ParseTaskPtr> needs { rt.Go } { rt.load<rt.Slice<compiler.ParseTaskPtr>>(rt.addr(p.h) + 32) }
@@ -1390,6 +1411,12 @@ pub fn ParseTaskPtr.startedSubTasks(p: ParseTaskPtr) -> bool needs { rt.Go } { r
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskPtr.set_startedSubTasks(p: ParseTaskPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 49, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.failedLookup(p: ParseTaskPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 52) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskPtr.set_failedLookup(p: ParseTaskPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 52, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskPtr.isContentMapperSupplemental(p: ParseTaskPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 51) }
@@ -1600,7 +1627,35 @@ pub fn ProjectReferenceParseTaskPtr.resolved(p: ProjectReferenceParseTaskPtr) ->
 @overflow(wrap)
 pub fn ProjectReferenceParseTaskPtr.set_resolved(p: ProjectReferenceParseTaskPtr, v: tsoptions.ParsedCommandLinePtr) needs { rt.Go } { rt.store<tsoptions.ParsedCommandLinePtr>(rt.addr(p.h) + 8, v) }
 
-// Go: filesparser.go:45
+// Go: fileloader.go:94
+@repr(C)
+@derive(Copy)
+pub struct DuplicateSourceFile {
+    ParseOptions: ast.SourceFileParseOptions = ast.SourceFileParseOptions {},
+    ContentMapperParseOptions: ast.SourceFileParseOptions = ast.SourceFileParseOptions {},
+    Hash: go.github_com.zeebo.xxh3.Uint128 = go.github_com.zeebo.xxh3.Uint128 {},
+    ScriptKind: i32 = 0,
+    ContentMapper: rt.Str = rt.Str {},
+    IsContentMapperFailureStub: bool = false,
+}
+/// `*DuplicateSourceFile`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct DuplicateSourceFilePtr { h: u32 = 0 }
+@inline(always)
+pub fn DuplicateSourceFilePtr.is_nil(p: DuplicateSourceFilePtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn DuplicateSourceFilePtr.get_(p: DuplicateSourceFilePtr) -> compiler.DuplicateSourceFile needs { rt.Go } { rt.load<compiler.DuplicateSourceFile>(rt.addr(p.h)) }
+@inline(always)
+pub fn DuplicateSourceFilePtr.set_(p: DuplicateSourceFilePtr, v: compiler.DuplicateSourceFile) needs { rt.Go } { rt.store<compiler.DuplicateSourceFile>(rt.addr(p.h), v) }
+@inline(always)
+pub fn DuplicateSourceFilePtr.new_(v: compiler.DuplicateSourceFile) -> DuplicateSourceFilePtr needs { rt.Go } {
+    let p = DuplicateSourceFilePtr { h: rt.alloc(88) }
+    p.set_(v)
+    p
+}
+
+// Go: filesparser.go:46
 @repr(C)
 @derive(Copy)
 pub struct ParseTaskResult {
@@ -1631,12 +1686,6 @@ pub fn ParseTaskResultPtr.new_(v: compiler.ParseTaskResult) -> ParseTaskResultPt
 }
 @inline(always)
 @overflow(wrap)
-pub fn ParseTaskResultPtr.processingDiagnostics(p: ParseTaskResultPtr) -> rt.Slice<compiler.ProcessingDiagnosticPtr> needs { rt.Go } { rt.load<rt.Slice<compiler.ProcessingDiagnosticPtr>>(rt.addr(p.h) + 72) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskResultPtr.set_processingDiagnostics(p: ParseTaskResultPtr, v: rt.Slice<compiler.ProcessingDiagnosticPtr>) needs { rt.Go } { rt.store<rt.Slice<compiler.ProcessingDiagnosticPtr>>(rt.addr(p.h) + 72, v) }
-@inline(always)
-@overflow(wrap)
 pub fn ParseTaskResultPtr.typeResolutionsTrace(p: ParseTaskResultPtr) -> rt.Slice<module.DiagAndArgs> needs { rt.Go } { rt.load<rt.Slice<module.DiagAndArgs>>(rt.addr(p.h) + 56) }
 @inline(always)
 @overflow(wrap)
@@ -1655,16 +1704,10 @@ pub fn ParseTaskResultPtr.typeResolutionsInFile(p: ParseTaskResultPtr) -> rt.Map
 pub fn ParseTaskResultPtr.set_typeResolutionsInFile(p: ParseTaskResultPtr, v: rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>) needs { rt.Go } { rt.store<rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>>(rt.addr(p.h) + 48, v) }
 @inline(always)
 @overflow(wrap)
-pub fn ParseTaskResultPtr.resolutionsInFile(p: ParseTaskResultPtr) -> rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr> needs { rt.Go } { rt.load<rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>(rt.addr(p.h) + 24) }
+pub fn ParseTaskResultPtr.processingDiagnostics(p: ParseTaskResultPtr) -> rt.Slice<compiler.ProcessingDiagnosticPtr> needs { rt.Go } { rt.load<rt.Slice<compiler.ProcessingDiagnosticPtr>>(rt.addr(p.h) + 72) }
 @inline(always)
 @overflow(wrap)
-pub fn ParseTaskResultPtr.set_resolutionsInFile(p: ParseTaskResultPtr, v: rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>) needs { rt.Go } { rt.store<rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>(rt.addr(p.h) + 24, v) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskResultPtr.metadata(p: ParseTaskResultPtr) -> ast.SourceFileMetaData needs { rt.Go } { rt.load<ast.SourceFileMetaData>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn ParseTaskResultPtr.set_metadata(p: ParseTaskResultPtr, v: ast.SourceFileMetaData) needs { rt.Go } { rt.store<ast.SourceFileMetaData>(rt.addr(p.h), v) }
+pub fn ParseTaskResultPtr.set_processingDiagnostics(p: ParseTaskResultPtr, v: rt.Slice<compiler.ProcessingDiagnosticPtr>) needs { rt.Go } { rt.store<rt.Slice<compiler.ProcessingDiagnosticPtr>>(rt.addr(p.h) + 72, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskResultPtr.jsxRuntimeImportSpecifier(p: ParseTaskResultPtr) -> compiler.JsxRuntimeImportSpecifierPtr needs { rt.Go } { rt.load<compiler.JsxRuntimeImportSpecifierPtr>(rt.addr(p.h) + 92) }
@@ -1679,10 +1722,50 @@ pub fn ParseTaskResultPtr.importHelpersImportSpecifier(p: ParseTaskResultPtr) ->
 pub fn ParseTaskResultPtr.set_importHelpersImportSpecifier(p: ParseTaskResultPtr, v: ast.NodePtr) needs { rt.Go } { rt.store<ast.NodePtr>(rt.addr(p.h) + 88, v) }
 @inline(always)
 @overflow(wrap)
+pub fn ParseTaskResultPtr.resolutionsInFile(p: ParseTaskResultPtr) -> rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr> needs { rt.Go } { rt.load<rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>(rt.addr(p.h) + 24) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskResultPtr.set_resolutionsInFile(p: ParseTaskResultPtr, v: rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>) needs { rt.Go } { rt.store<rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>(rt.addr(p.h) + 24, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskResultPtr.metadata(p: ParseTaskResultPtr) -> ast.SourceFileMetaData needs { rt.Go } { rt.load<ast.SourceFileMetaData>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn ParseTaskResultPtr.set_metadata(p: ParseTaskResultPtr, v: ast.SourceFileMetaData) needs { rt.Go } { rt.store<ast.SourceFileMetaData>(rt.addr(p.h), v) }
+@inline(always)
+@overflow(wrap)
 pub fn ParseTaskResultPtr.metadata_PackageJsonType(p: ParseTaskResultPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
 pub fn ParseTaskResultPtr.set_metadata_ImpliedNodeFormat(p: ParseTaskResultPtr, v: i32) needs { rt.Go } { rt.store<i32>(rt.addr(p.h) + 16, v) }
+
+// Go: filesparser.go:235
+@repr(C)
+@derive(Copy)
+pub struct ResolvedRef {
+    fileName: rt.Str = rt.Str {},
+    path: rt.Str = rt.Str {},
+    increaseDepth: bool = false,
+    elideOnDepth: bool = false,
+    includeReason: compiler.FileIncludeReasonPtr = compiler.FileIncludeReasonPtr {},
+    packageId: module.PackageIdPtr = module.PackageIdPtr {},
+}
+/// `*ResolvedRef`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct ResolvedRefPtr { h: u32 = 0 }
+@inline(always)
+pub fn ResolvedRefPtr.is_nil(p: ResolvedRefPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn ResolvedRefPtr.get_(p: ResolvedRefPtr) -> compiler.ResolvedRef needs { rt.Go } { rt.load<compiler.ResolvedRef>(rt.addr(p.h)) }
+@inline(always)
+pub fn ResolvedRefPtr.set_(p: ResolvedRefPtr, v: compiler.ResolvedRef) needs { rt.Go } { rt.store<compiler.ResolvedRef>(rt.addr(p.h), v) }
+@inline(always)
+pub fn ResolvedRefPtr.new_(v: compiler.ResolvedRef) -> ResolvedRefPtr needs { rt.Go } {
+    let p = ResolvedRefPtr { h: rt.alloc(32) }
+    p.set_(v)
+    p
+}
 
 // Go: fileloader.go:46
 @repr(C)
@@ -1713,62 +1796,6 @@ pub fn SourceFileFromReferenceDiagnosticPtr.message(p: SourceFileFromReferenceDi
 @inline(always)
 @overflow(wrap)
 pub fn SourceFileFromReferenceDiagnosticPtr.args(p: SourceFileFromReferenceDiagnosticPtr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 8) }
-
-// Go: fileloader.go:94
-@repr(C)
-@derive(Copy)
-pub struct DuplicateSourceFile {
-    ParseOptions: ast.SourceFileParseOptions = ast.SourceFileParseOptions {},
-    ContentMapperParseOptions: ast.SourceFileParseOptions = ast.SourceFileParseOptions {},
-    Hash: go.github_com.zeebo.xxh3.Uint128 = go.github_com.zeebo.xxh3.Uint128 {},
-    ScriptKind: i32 = 0,
-    ContentMapper: rt.Str = rt.Str {},
-    IsContentMapperFailureStub: bool = false,
-}
-/// `*DuplicateSourceFile`
-@repr(transparent)
-@derive(Copy, Eq)
-pub struct DuplicateSourceFilePtr { h: u32 = 0 }
-@inline(always)
-pub fn DuplicateSourceFilePtr.is_nil(p: DuplicateSourceFilePtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn DuplicateSourceFilePtr.get_(p: DuplicateSourceFilePtr) -> compiler.DuplicateSourceFile needs { rt.Go } { rt.load<compiler.DuplicateSourceFile>(rt.addr(p.h)) }
-@inline(always)
-pub fn DuplicateSourceFilePtr.set_(p: DuplicateSourceFilePtr, v: compiler.DuplicateSourceFile) needs { rt.Go } { rt.store<compiler.DuplicateSourceFile>(rt.addr(p.h), v) }
-@inline(always)
-pub fn DuplicateSourceFilePtr.new_(v: compiler.DuplicateSourceFile) -> DuplicateSourceFilePtr needs { rt.Go } {
-    let p = DuplicateSourceFilePtr { h: rt.alloc(88) }
-    p.set_(v)
-    p
-}
-
-// Go: filesparser.go:234
-@repr(C)
-@derive(Copy)
-pub struct ResolvedRef {
-    fileName: rt.Str = rt.Str {},
-    path: rt.Str = rt.Str {},
-    increaseDepth: bool = false,
-    elideOnDepth: bool = false,
-    includeReason: compiler.FileIncludeReasonPtr = compiler.FileIncludeReasonPtr {},
-    packageId: module.PackageIdPtr = module.PackageIdPtr {},
-}
-/// `*ResolvedRef`
-@repr(transparent)
-@derive(Copy, Eq)
-pub struct ResolvedRefPtr { h: u32 = 0 }
-@inline(always)
-pub fn ResolvedRefPtr.is_nil(p: ResolvedRefPtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn ResolvedRefPtr.get_(p: ResolvedRefPtr) -> compiler.ResolvedRef needs { rt.Go } { rt.load<compiler.ResolvedRef>(rt.addr(p.h)) }
-@inline(always)
-pub fn ResolvedRefPtr.set_(p: ResolvedRefPtr, v: compiler.ResolvedRef) needs { rt.Go } { rt.store<compiler.ResolvedRef>(rt.addr(p.h), v) }
-@inline(always)
-pub fn ResolvedRefPtr.new_(v: compiler.ResolvedRef) -> ResolvedRefPtr needs { rt.Go } {
-    let p = ResolvedRefPtr { h: rt.alloc(32) }
-    p.set_(v)
-    p
-}
 
 // Go: projectreferencedtsfakinghost.go:14
 @repr(C)
@@ -1874,7 +1901,7 @@ pub fn CompilerHost_Ptr.trace(p: CompilerHost_Ptr) -> rt.Func needs { rt.Go } { 
 @overflow(wrap)
 pub fn CompilerHost_Ptr.extendedConfigCache(p: CompilerHost_Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 24) }
 
-// Go: program.go:2045
+// Go: program.go:2062
 @repr(C)
 @derive(Copy)
 pub struct WriteFileData {
@@ -2073,7 +2100,7 @@ pub fn DeclarationMapSourcePtr.text(p: DeclarationMapSourcePtr) -> rt.Str needs 
 @overflow(wrap)
 pub fn DeclarationMapSourcePtr.lineMap(p: DeclarationMapSourcePtr) -> rt.Slice<i32> needs { rt.Go } { rt.load<rt.Slice<i32>>(rt.addr(p.h) + 16) }
 
-// Go: program.go:2069
+// Go: program.go:2086
 @repr(C)
 @derive(Copy)
 pub struct SourceMapEmitResult {

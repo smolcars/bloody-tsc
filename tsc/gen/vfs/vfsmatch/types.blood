@@ -214,15 +214,18 @@ pub fn GlobMatcherPtr.set_excludes(p: GlobMatcherPtr, v: rt.Slice<vfs.vfsmatch.G
 @overflow(wrap)
 pub fn GlobMatcherPtr.hadIncludes(p: GlobMatcherPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 32) }
 
-// Go: prefetch.go:74
+// Go: prefetch.go:68
 @repr(C)
 @derive(Copy)
 pub struct DirectoryPrefetcher {
     host: rt.Iface = rt.Iface {},
     directoryMatcher: vfs.vfsmatch.GlobMatcherPtr = vfs.vfsmatch.GlobMatcherPtr {},
     caseSensitivity: u8 = 0,
-    wg: rt.Iface = rt.Iface {},
+    maxWorkers: i64 = 0,
+    wg: go.sync.WaitGroup = go.sync.WaitGroup {},
     mu: go.sync.Mutex = go.sync.Mutex {},
+    workers: i64 = 0,
+    pending: rt.Slice<vfs.vfsmatch.PrefetchItem> = rt.Slice<vfs.vfsmatch.PrefetchItem> {},
     scheduled: rt.Map<rt.Str, anon.S140> = rt.Map<rt.Str, anon.S140> {},
     panicked: bool = false,
     panicValue: rt.Iface = rt.Iface {},
@@ -240,31 +243,43 @@ pub fn DirectoryPrefetcherPtr.get_(p: DirectoryPrefetcherPtr) -> vfs.vfsmatch.Di
 pub fn DirectoryPrefetcherPtr.set_(p: DirectoryPrefetcherPtr, v: vfs.vfsmatch.DirectoryPrefetcher) needs { rt.Go } { rt.store<vfs.vfsmatch.DirectoryPrefetcher>(rt.addr(p.h), v) }
 @inline(always)
 pub fn DirectoryPrefetcherPtr.new_(v: vfs.vfsmatch.DirectoryPrefetcher) -> DirectoryPrefetcherPtr needs { rt.Go } {
-    let p = DirectoryPrefetcherPtr { h: rt.alloc(80) }
+    let p = DirectoryPrefetcherPtr { h: rt.alloc(104) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.scheduled(p: DirectoryPrefetcherPtr) -> rt.Map<rt.Str, anon.S140> needs { rt.Go } { rt.load<rt.Map<rt.Str, anon.S140>>(rt.addr(p.h) + 48) }
+pub fn DirectoryPrefetcherPtr.pending(p: DirectoryPrefetcherPtr) -> rt.Slice<vfs.vfsmatch.PrefetchItem> needs { rt.Go } { rt.load<rt.Slice<vfs.vfsmatch.PrefetchItem>>(rt.addr(p.h) + 56) }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.wg(p: DirectoryPrefetcherPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 24) }
+pub fn DirectoryPrefetcherPtr.set_pending(p: DirectoryPrefetcherPtr, v: rt.Slice<vfs.vfsmatch.PrefetchItem>) needs { rt.Go } { rt.store<rt.Slice<vfs.vfsmatch.PrefetchItem>>(rt.addr(p.h) + 56, v) }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.panicked(p: DirectoryPrefetcherPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 52) }
+pub fn DirectoryPrefetcherPtr.panicked(p: DirectoryPrefetcherPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 76) }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.set_panicked(p: DirectoryPrefetcherPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 52, v) }
+pub fn DirectoryPrefetcherPtr.set_panicked(p: DirectoryPrefetcherPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 76, v) }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.panicValue(p: DirectoryPrefetcherPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 56) }
+pub fn DirectoryPrefetcherPtr.panicValue(p: DirectoryPrefetcherPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 80) }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.set_panicValue(p: DirectoryPrefetcherPtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 56, v) }
+pub fn DirectoryPrefetcherPtr.set_panicValue(p: DirectoryPrefetcherPtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 80, v) }
 @inline(always)
 @overflow(wrap)
-pub fn DirectoryPrefetcherPtr.results(p: DirectoryPrefetcherPtr) -> rt.Map<rt.Str, vfs.vfsmatch.PrefetchedDirectory> needs { rt.Go } { rt.load<rt.Map<rt.Str, vfs.vfsmatch.PrefetchedDirectory>>(rt.addr(p.h) + 72) }
+pub fn DirectoryPrefetcherPtr.results(p: DirectoryPrefetcherPtr) -> rt.Map<rt.Str, vfs.vfsmatch.PrefetchedDirectory> needs { rt.Go } { rt.load<rt.Map<rt.Str, vfs.vfsmatch.PrefetchedDirectory>>(rt.addr(p.h) + 96) }
+@inline(always)
+@overflow(wrap)
+pub fn DirectoryPrefetcherPtr.scheduled(p: DirectoryPrefetcherPtr) -> rt.Map<rt.Str, anon.S140> needs { rt.Go } { rt.load<rt.Map<rt.Str, anon.S140>>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn DirectoryPrefetcherPtr.maxWorkers(p: DirectoryPrefetcherPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 24) }
+@inline(always)
+@overflow(wrap)
+pub fn DirectoryPrefetcherPtr.workers(p: DirectoryPrefetcherPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 48) }
+@inline(always)
+@overflow(wrap)
+pub fn DirectoryPrefetcherPtr.set_workers(p: DirectoryPrefetcherPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 48, v) }
 @inline(always)
 @overflow(wrap)
 pub fn DirectoryPrefetcherPtr.host(p: DirectoryPrefetcherPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
@@ -275,7 +290,7 @@ pub fn DirectoryPrefetcherPtr.directoryMatcher(p: DirectoryPrefetcherPtr) -> vfs
 @overflow(wrap)
 pub fn DirectoryPrefetcherPtr.caseSensitivity(p: DirectoryPrefetcherPtr) -> u8 needs { rt.Go } { rt.load<u8>(rt.addr(p.h) + 20) }
 
-// Go: prefetch.go:12
+// Go: prefetch.go:10
 @repr(C)
 @derive(Copy)
 pub struct PrefetchedDirectory {
@@ -299,7 +314,7 @@ pub fn PrefetchedDirectoryPtr.new_(v: vfs.vfsmatch.PrefetchedDirectory) -> Prefe
     p
 }
 
-// Go: prefetch.go:67
+// Go: prefetch.go:61
 @repr(C)
 @derive(Copy)
 pub struct PrefetchItem {

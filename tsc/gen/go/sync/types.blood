@@ -131,13 +131,15 @@ pub fn WaitGroupPtr.new_(v: go.sync.WaitGroup) -> WaitGroupPtr needs { rt.Go } {
     p
 }
 
-// Go: sync.go:196
+// Go: sync.go:197
 @repr(C)
 @derive(Copy)
 pub struct Map {
     m: go.sync.RWMutex = go.sync.RWMutex {},
-    dict: rt.Map<rt.Iface, rt.Iface> = rt.Map<rt.Iface, rt.Iface> {},
+    dict: rt.Map<rt.Iface, go.sync.EntryPtr> = rt.Map<rt.Iface, go.sync.EntryPtr> {},
     pad0_: [u8; 4] = [0; 4],
+    r#copy: go.sync.atomic.Pointer_ReadOnly = go.sync.atomic.Pointer_ReadOnly {},
+    misses: go.sync.atomic.Uint32 = go.sync.atomic.Uint32 {},
 }
 /// `*Map`
 @repr(transparent)
@@ -151,13 +153,64 @@ pub fn MapPtr.get_(p: MapPtr) -> go.sync.Map needs { rt.Go } { rt.load<go.sync.M
 pub fn MapPtr.set_(p: MapPtr, v: go.sync.Map) needs { rt.Go } { rt.store<go.sync.Map>(rt.addr(p.h), v) }
 @inline(always)
 pub fn MapPtr.new_(v: go.sync.Map) -> MapPtr needs { rt.Go } {
-    let p = MapPtr { h: rt.alloc(16) }
+    let p = MapPtr { h: rt.alloc(32) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn MapPtr.dict(p: MapPtr) -> rt.Map<rt.Iface, rt.Iface> needs { rt.Go } { rt.load<rt.Map<rt.Iface, rt.Iface>>(rt.addr(p.h) + 8) }
+pub fn MapPtr.dict(p: MapPtr) -> rt.Map<rt.Iface, go.sync.EntryPtr> needs { rt.Go } { rt.load<rt.Map<rt.Iface, go.sync.EntryPtr>>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn MapPtr.set_dict(p: MapPtr, v: rt.Map<rt.Iface, rt.Iface>) needs { rt.Go } { rt.store<rt.Map<rt.Iface, rt.Iface>>(rt.addr(p.h) + 8, v) }
+pub fn MapPtr.set_dict(p: MapPtr, v: rt.Map<rt.Iface, go.sync.EntryPtr>) needs { rt.Go } { rt.store<rt.Map<rt.Iface, go.sync.EntryPtr>>(rt.addr(p.h) + 8, v) }
+
+// Go: sync.go:207
+@repr(C)
+@derive(Copy)
+pub struct ReadOnly {
+    dict: rt.Map<rt.Iface, go.sync.EntryPtr> = rt.Map<rt.Iface, go.sync.EntryPtr> {},
+    pad0_: [u8; 4] = [0; 4],
+    behind: go.sync.atomic.Bool = go.sync.atomic.Bool {},
+}
+/// `*ReadOnly`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct ReadOnlyPtr { h: u32 = 0 }
+@inline(always)
+pub fn ReadOnlyPtr.is_nil(p: ReadOnlyPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn ReadOnlyPtr.get_(p: ReadOnlyPtr) -> go.sync.ReadOnly needs { rt.Go } { rt.load<go.sync.ReadOnly>(rt.addr(p.h)) }
+@inline(always)
+pub fn ReadOnlyPtr.set_(p: ReadOnlyPtr, v: go.sync.ReadOnly) needs { rt.Go } { rt.store<go.sync.ReadOnly>(rt.addr(p.h), v) }
+@inline(always)
+pub fn ReadOnlyPtr.new_(v: go.sync.ReadOnly) -> ReadOnlyPtr needs { rt.Go } {
+    let p = ReadOnlyPtr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn ReadOnlyPtr.dict(p: ReadOnlyPtr) -> rt.Map<rt.Iface, go.sync.EntryPtr> needs { rt.Go } { rt.load<rt.Map<rt.Iface, go.sync.EntryPtr>>(rt.addr(p.h)) }
+
+// Go: sync.go:205
+@repr(C)
+@derive(Copy)
+pub struct Entry {
+    value: go.sync.atomic.Pointer_Iface = go.sync.atomic.Pointer_Iface {},
+}
+/// `*Entry`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct EntryPtr { h: u32 = 0 }
+@inline(always)
+pub fn EntryPtr.is_nil(p: EntryPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn EntryPtr.get_(p: EntryPtr) -> go.sync.Entry needs { rt.Go } { rt.load<go.sync.Entry>(rt.addr(p.h)) }
+@inline(always)
+pub fn EntryPtr.set_(p: EntryPtr, v: go.sync.Entry) needs { rt.Go } { rt.store<go.sync.Entry>(rt.addr(p.h), v) }
+@inline(always)
+pub fn EntryPtr.new_(v: go.sync.Entry) -> EntryPtr needs { rt.Go } {
+    let p = EntryPtr { h: rt.alloc(8) }
+    p.set_(v)
+    p
+}

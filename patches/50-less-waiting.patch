@@ -1,0 +1,578 @@
+What one thread did alone while all others waited, before the checkers start. The root files are looked up side by side. The list of
+files is made without a table lookup for each import, and its tables are filled side by side. The files are divided between the
+checkers while these are made. A module that exports thousands of names in one list finds its statements through a table.
+
+diff --git a/internal/ast/moduleinstance_test.go b/internal/ast/moduleinstance_test.go
+new file mode 100644
+index 0000000..8b466e5
+--- /dev/null
++++ b/internal/ast/moduleinstance_test.go
+@@ -0,0 +1,47 @@
++package ast_test
++
++import (
++	"fmt"
++	"strings"
++	"testing"
++
++	"github.com/microsoft/TypeScript/tsc/internal/ast"
++	"github.com/microsoft/TypeScript/tsc/internal/testutil/parsetestutil"
++	"gotest.tools/v3/assert"
++)
++
++// The names of a long export list are found through a table, which must give what a search gives for the first names.
++func TestModuleInstanceStateOfLongExportList(t *testing.T) {
++	t.Parallel()
++	const count = 30
++	for _, test := range []struct {
++		name, last string
++		want       ast.ModuleInstanceState
++	}{
++		{"types", "type Last = 1;", ast.ModuleInstanceStateNonInstantiated},
++		{"value", "let first, Last;", ast.ModuleInstanceStateInstantiated},
++		{"type and value", "type Last = 1; const Last = 1;", ast.ModuleInstanceStateInstantiated},
++		{"const enum", "const enum Last {}", ast.ModuleInstanceStateConstEnumOnly},
++		{"import alias", "import Last = other.T0;", ast.ModuleInstanceStateInstantiated},
++		{"nothing", "", ast.ModuleInstanceStateInstantiated},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			t.Parallel()
++			var types, names strings.Builder
++			for i := range count {
++				fmt.Fprintf(&types, "type T%d = %d;\n", i, i)
++				fmt.Fprintf(&names, "T%d, ", i)
++			}
++			for _, exported := range []string{"Last, " + names.String(), names.String() + "Last"} {
++				// All names in one module, and each in a module of its own
++				file := parsetestutil.ParseTypeScript(fmt.Sprintf("declare namespace N {\n export { %s };\n %s %s\n}", exported, types.String(), test.last), false)
++				assert.Equal(t, ast.GetModuleInstanceState(file.Statements.Nodes[0]), test.want)
++				file = parsetestutil.ParseTypeScript(fmt.Sprintf("%s %s\n%s", types.String(), test.last, strings.Repeat("declare namespace N { export { Last }; }\n", 20)), false)
++				var names ast.StatementNames
++				for _, module := range file.Statements.Nodes[len(file.Statements.Nodes)-20:] {
++					assert.Equal(t, ast.GetModuleInstanceStateWithNames(module, &names), test.want)
++				}
++			}
++		})
++	}
++}
+diff --git a/internal/ast/utilities.go b/internal/ast/utilities.go
+index 0a24812..01172fd 100644
+--- a/internal/ast/utilities.go
++++ b/internal/ast/utilities.go
+@@ -2439,10 +2439,15 @@ const (
+ )
+ 
+ func GetModuleInstanceState(node *Node) ModuleInstanceState {
+-	return getModuleInstanceState(node, nil, nil)
++	return GetModuleInstanceStateWithNames(node, &StatementNames{})
+ }
+ 
+-func getModuleInstanceState(node *Node, ancestors []*Node, visited map[NodeId]ModuleInstanceState) ModuleInstanceState {
++// GetModuleInstanceStateWithNames is GetModuleInstanceState for many modules of one file, which share the names.
++func GetModuleInstanceStateWithNames(node *Node, names *StatementNames) ModuleInstanceState {
++	return getModuleInstanceState(node, nil, &visitedModuleParts{states: make(map[NodeId]ModuleInstanceState), names: names})
++}
++
++func getModuleInstanceState(node *Node, ancestors []*Node, visited *visitedModuleParts) ModuleInstanceState {
+ 	module := node.AsModuleDeclaration()
+ 	if module.Body != nil {
+ 		return getModuleInstanceStateCached(module.Body, pushAncestor(ancestors, node), visited)
+@@ -2451,24 +2456,62 @@ func getModuleInstanceState(node *Node, ancestors []*Node, visited map[NodeId]Mo
+ 	}
+ }
+ 
+-func getModuleInstanceStateCached(node *Node, ancestors []*Node, visited map[NodeId]ModuleInstanceState) ModuleInstanceState {
+-	if visited == nil {
+-		visited = make(map[NodeId]ModuleInstanceState)
++// visitedModuleParts is what getModuleInstanceState keeps while it looks at one module.
++type visitedModuleParts struct {
++	states map[NodeId]ModuleInstanceState
++	names  *StatementNames
++}
++
++// StatementNames finds the statements of a block by the names that they declare.
++type StatementNames struct {
++	searches int
++	blocks   map[*Node]map[string][]*Node
++}
++
++// find returns the statements of a block that can have the name, in their order. A file can export thousands of names in one
++// list or from as many namespaces, so after a few searches in long blocks these get a table.
++func (n *StatementNames) find(block *Node, name string) []*Node {
++	statements := block.Statements()
++	if len(statements) <= 16 {
++		return statements
++	}
++	if n.searches < 8 {
++		n.searches++
++		return statements
+ 	}
++	names := n.blocks[block]
++	if names == nil {
++		names = make(map[string][]*Node, len(statements))
++		for _, statement := range statements {
++			forEachNameOfStatement(statement, func(name string) {
++				if found := names[name]; len(found) == 0 || found[len(found)-1] != statement {
++					names[name] = append(found, statement)
++				}
++			})
++		}
++		if n.blocks == nil {
++			n.blocks = make(map[*Node]map[string][]*Node)
++		}
++		n.blocks[block] = names
++	}
++	return names[name]
++}
++
++func getModuleInstanceStateCached(node *Node, ancestors []*Node, visited *visitedModuleParts) ModuleInstanceState {
+ 	nodeId := GetNodeId(node)
+-	if cached, ok := visited[nodeId]; ok {
++	if cached, ok := visited.states[nodeId]; ok {
+ 		if cached != ModuleInstanceStateUnknown {
+ 			return cached
+ 		}
+ 		return ModuleInstanceStateNonInstantiated
+ 	}
+-	visited[nodeId] = ModuleInstanceStateUnknown
++	visited.states[nodeId] = ModuleInstanceStateUnknown
+ 	result := getModuleInstanceStateWorker(node, ancestors, visited)
+-	visited[nodeId] = result
++	visited.states[nodeId] = result
+ 	return result
+ }
+ 
+-func getModuleInstanceStateWorker(node *Node, ancestors []*Node, visited map[NodeId]ModuleInstanceState) ModuleInstanceState {
++func getModuleInstanceStateWorker(node *Node, ancestors []*Node, visited *visitedModuleParts) ModuleInstanceState {
+ 	// A module is uninstantiated if it contains only
+ 	switch node.Kind {
+ 	case KindInterfaceDeclaration, KindTypeAliasDeclaration, KindJSTypeAliasDeclaration:
+@@ -2522,7 +2565,7 @@ func getModuleInstanceStateWorker(node *Node, ancestors []*Node, visited map[Nod
+ 	return ModuleInstanceStateInstantiated
+ }
+ 
+-func getModuleInstanceStateForAliasTarget(node *Node, ancestors []*Node, visited map[NodeId]ModuleInstanceState) ModuleInstanceState {
++func getModuleInstanceStateForAliasTarget(node *Node, ancestors []*Node, visited *visitedModuleParts) ModuleInstanceState {
+ 	name := node.PropertyNameOrName()
+ 	if name.Kind != KindIdentifier {
+ 		// Skip for invalid syntax like this: export { "x" }
+@@ -2532,7 +2575,7 @@ func getModuleInstanceStateForAliasTarget(node *Node, ancestors []*Node, visited
+ 		if IsBlock(p) || IsModuleBlock(p) || IsSourceFile(p) {
+ 			found := ModuleInstanceStateUnknown
+ 			statementsAncestors := pushAncestor(ancestors, p)
+-			for _, statement := range p.Statements() {
++			for _, statement := range visited.names.find(p, name.Text()) {
+ 				if NodeHasName(statement, name) {
+ 					state := getModuleInstanceStateCached(statement, statementsAncestors, visited)
+ 					if found == ModuleInstanceStateUnknown || state > found {
+@@ -2577,6 +2620,19 @@ func NodeHasName(statement *Node, id *Node) bool {
+ 	return false
+ }
+ 
++// forEachNameOfStatement calls f with each name for which NodeHasName is true.
++func forEachNameOfStatement(statement *Node, f func(name string)) {
++	if name := statement.Name(); name != nil {
++		if IsIdentifier(name) {
++			f(name.Text())
++		}
++	} else if IsVariableStatement(statement) {
++		for _, d := range statement.AsVariableStatement().DeclarationList.AsVariableDeclarationList().Declarations.Nodes {
++			forEachNameOfStatement(d, f)
++		}
++	}
++}
++
+ func IsInternalModuleImportEqualsDeclaration(node *Node) bool {
+ 	return IsImportEqualsDeclaration(node) && node.AsImportEqualsDeclaration().ModuleReference.Kind != KindExternalModuleReference
+ }
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index 8380b00..d4ecb7d 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -78,6 +78,7 @@ type Binder struct {
+ 	flowNodeArena           core.Arena[ast.FlowNode]
+ 	flowListArena           core.Arena[ast.FlowList]
+ 	expandoAssignments      []ExpandoAssignmentInfo
++	statementNames          ast.StatementNames
+ 
+ 	seenCommonJSModuleIndicator bool
+ }
+@@ -849,7 +850,7 @@ func (b *Binder) bindModuleDeclaration(node *ast.Node) {
+ }
+ 
+ func (b *Binder) declareModuleSymbol(node *ast.Node) ast.ModuleInstanceState {
+-	state := ast.GetModuleInstanceState(node)
++	state := ast.GetModuleInstanceStateWithNames(node, &b.statementNames)
+ 	instantiated := state != ast.ModuleInstanceStateNonInstantiated
+ 	b.declareSymbolAndAddToSymbolTable(node, core.IfElse(instantiated, ast.SymbolFlagsValueModule, ast.SymbolFlagsNamespaceModule), core.IfElse(instantiated, ast.SymbolFlagsValueModuleExcludes, ast.SymbolFlagsNamespaceModuleExcludes))
+ 	return state
+diff --git a/internal/compiler/checkerpool.go b/internal/compiler/checkerpool.go
+index 6f63f62..04440fd 100644
+--- a/internal/compiler/checkerpool.go
++++ b/internal/compiler/checkerpool.go
+@@ -394,43 +394,15 @@ func (p *checkerPool) createCheckers() {
+ 			})
+ 		}
+ 
+-		wg.RunAndWait()
+-
+ 		associations := p.associations
+ 		if associations == nil {
+ 			associations = make([]int, len(p.program.files))
+ 		}
+ 		if checkerCount > 1 && p.associations == nil {
+-			baseWeights := make([]int, len(p.program.files))
+-			importCounts := make([]int, len(p.program.files))
+-			isDeclarationFile := make([]bool, len(p.program.files))
+-			totalBaseWeight := 0
+-			declarationBaseWeight := 0
+-			for i, file := range p.program.files {
+-				baseWeight := getCheckerAssociationBaseWeight(file.NodeCount, len(file.Text()))
+-				totalBaseWeight += baseWeight
+-				if file.IsDeclarationFile {
+-					declarationBaseWeight += baseWeight
+-				}
+-				baseWeights[i] = baseWeight
+-				importCounts[i] = len(file.Imports())
+-				isDeclarationFile[i] = file.IsDeclarationFile
+-			}
+-			policy := getCheckerAssociationPolicy(totalBaseWeight, declarationBaseWeight, checkerCount)
+-			if policy.sourceFileWeightMultiplier != 1 {
+-				// Apply this before import normalization. The policy intentionally
+-				// increases both source-file work and the normalized import unit.
+-				for i, declaration := range isDeclarationFile {
+-					if !declaration {
+-						baseWeights[i] *= policy.sourceFileWeightMultiplier
+-					}
+-				}
+-			}
+-			fileWeights := getCheckerAssociationWeights(baseWeights, importCounts)
+-			adjacentFiles := p.getImportAdjacency()
+-			fileOrder := getCheckerAssociationOrder(fileWeights, isDeclarationFile, policy.prioritizeSourceFiles)
+-			associations = getCheckerAssociationsInOrder(fileWeights, adjacentFiles, fileOrder, checkerCount, policy.balancePenaltyMultiplier)
++			// While the checkers are made
++			wg.Queue(func() { associations = p.associate(checkerCount) })
+ 		}
++		wg.RunAndWait()
+ 		p.fileAssociations = make(map[*ast.SourceFile]*checker.Checker, len(p.program.files))
+ 		for i, file := range p.program.files {
+ 			p.fileAssociations[file] = p.checkers[associations[i]]
+@@ -438,6 +410,39 @@ func (p *checkerPool) createCheckers() {
+ 	})
+ }
+ 
++// associate returns the number of the checker for each file.
++func (p *checkerPool) associate(checkerCount int) []int {
++	baseWeights := make([]int, len(p.program.files))
++	importCounts := make([]int, len(p.program.files))
++	isDeclarationFile := make([]bool, len(p.program.files))
++	totalBaseWeight := 0
++	declarationBaseWeight := 0
++	for i, file := range p.program.files {
++		baseWeight := getCheckerAssociationBaseWeight(file.NodeCount, len(file.Text()))
++		totalBaseWeight += baseWeight
++		if file.IsDeclarationFile {
++			declarationBaseWeight += baseWeight
++		}
++		baseWeights[i] = baseWeight
++		importCounts[i] = len(file.Imports())
++		isDeclarationFile[i] = file.IsDeclarationFile
++	}
++	policy := getCheckerAssociationPolicy(totalBaseWeight, declarationBaseWeight, checkerCount)
++	if policy.sourceFileWeightMultiplier != 1 {
++		// Apply this before import normalization. The policy intentionally
++		// increases both source-file work and the normalized import unit.
++		for i, declaration := range isDeclarationFile {
++			if !declaration {
++				baseWeights[i] *= policy.sourceFileWeightMultiplier
++			}
++		}
++	}
++	fileWeights := getCheckerAssociationWeights(baseWeights, importCounts)
++	adjacentFiles := p.getImportAdjacency()
++	fileOrder := getCheckerAssociationOrder(fileWeights, isDeclarationFile, policy.prioritizeSourceFiles)
++	return getCheckerAssociationsInOrder(fileWeights, adjacentFiles, fileOrder, checkerCount, policy.balancePenaltyMultiplier)
++}
++
+ // getImportAdjacency returns an undirected import graph represented by file
+ // index. A directed import from A to B makes both files adjacent because either
+ // file can benefit from sharing checker caches with the other.
+diff --git a/internal/compiler/fileloader.go b/internal/compiler/fileloader.go
+index b7d99d1..ea842fa 100644
+--- a/internal/compiler/fileloader.go
++++ b/internal/compiler/fileloader.go
+@@ -185,8 +185,9 @@ func processAllProgramFiles(
+ 		defaultLibraryPath: opts.Host.DefaultLibraryPath(),
+ 		caseSensitivity:    opts.Host.FS().CaseSensitivity(),
+ 		filesParser: &filesParser{
+-			wg:       core.NewWorkGroup(core.WorkGroupConcurrency(singleThreaded)),
+-			maxDepth: maxNodeModuleJsDepth,
++			wg:             core.NewWorkGroup(core.WorkGroupConcurrency(singleThreaded)),
++			singleThreaded: singleThreaded,
++			maxDepth:       maxNodeModuleJsDepth,
+ 		},
+ 		rootTasks:           make([]*parseTask, 0, len(rootFiles)+len(compilerOptions.Lib)),
+ 		supportedExtensions: supportedExtensions,
+@@ -217,12 +218,7 @@ func processAllProgramFiles(
+ 	if opts.Tracing != nil {
+ 		defer opts.Tracing.Push(tracing.PhaseProgram, "processRootFiles", map[string]any{"count": len(rootFiles)}, false)()
+ 	}
+-	for index, rootFile := range rootFiles {
+-		if ctx.Err() != nil {
+-			break
+-		}
+-		loader.addRootFileTask(rootFile, opts.Config.RootFileNameForDiagnostic(index), nil, &FileIncludeReason{kind: fileIncludeKindRootFile, index: index})
+-	}
++	loader.addRootFileTasks(ctx, rootFiles)
+ 	if len(rootFiles) > 0 && compilerOptions.NoLib.IsFalseOrUnknown() {
+ 		if compilerOptions.Lib == nil {
+ 			name := tsoptions.GetDefaultLibFileName(compilerOptions)
+@@ -267,12 +263,29 @@ func (p *fileLoader) addRootTask(fileName tspath.RootedFilePath, libFile *LibFil
+ 	}
+ }
+ 
+-func (p *fileLoader) addRootFileTask(fileName tspath.RootedFilePath, referenceText string, libFile *LibFile, includeReason *FileIncludeReason) {
++// addRootFileTasks makes the tasks of the root files side by side, because it asks the file system for each of them.
++func (p *fileLoader) addRootFileTasks(ctx context.Context, rootFiles []tspath.RootedFilePath) {
++	const step = 64
++	tasks := make([]*parseTask, len(rootFiles))
++	wg := core.NewWorkGroup(core.WorkGroupConcurrency(p.filesParser.singleThreaded || len(rootFiles) <= step))
++	for start := 0; start < len(rootFiles); start += step {
++		wg.Queue(func() {
++			for index := start; index < min(start+step, len(rootFiles)) && ctx.Err() == nil; index++ {
++				tasks[index] = p.newRootFileTask(rootFiles[index], p.opts.Config.RootFileNameForDiagnostic(index), &FileIncludeReason{kind: fileIncludeKindRootFile, index: index})
++			}
++		})
++	}
++	wg.RunAndWait()
++	if ctx.Err() == nil {
++		p.rootTasks = append(p.rootTasks, tasks...)
++	}
++}
++
++func (p *fileLoader) newRootFileTask(fileName tspath.RootedFilePath, referenceText string, includeReason *FileIncludeReason) *parseTask {
+ 	resolvedFile, resolvedPath, diagnostic := p.getSourceFileFromReference(fileName, referenceText)
+ 	rootTask := &parseTask{
+ 		normalizedFilePath: resolvedFile,
+ 		path:               resolvedPath,
+-		libFile:            libFile,
+ 		includeReason:      includeReason,
+ 	}
+ 	if diagnostic != nil {
+@@ -289,7 +302,7 @@ func (p *fileLoader) addRootFileTask(fileName tspath.RootedFilePath, referenceTe
+ 			},
+ 		}}
+ 	}
+-	p.rootTasks = append(p.rootTasks, rootTask)
++	return rootTask
+ }
+ 
+ func (p *fileLoader) addAutomaticTypeDirectiveTasks() {
+diff --git a/internal/compiler/filesparser.go b/internal/compiler/filesparser.go
+index e3b8eab..c90ea94 100644
+--- a/internal/compiler/filesparser.go
++++ b/internal/compiler/filesparser.go
+@@ -35,6 +35,7 @@ type parseTask struct {
+ 	increaseDepth               bool
+ 	elideOnDepth                bool
+ 	loadedTask                  *parseTask
++	data                        *parseTaskData // of its path, once it was started
+ 
+ 	// Most tasks are duplicate references to an already-loaded file, so
+ 	// state produced by loading lives in a separately allocated record that
+@@ -264,6 +265,7 @@ func (t *parseTask) addSubTask(ref resolvedRef, libFile *LibFile) {
+ 
+ type filesParser struct {
+ 	wg             core.WorkGroup
++	singleThreaded bool
+ 	taskDataByPath collections.SyncMap[tspath.PathKey, *parseTaskData]
+ 	maxDepth       int
+ }
+@@ -295,6 +297,10 @@ type parseTaskData struct {
+ 	lowestDepth     int
+ 	startedSubTasks bool
+ 	packageId       module.PackageId
++
++	// For getProcessedFiles
++	walkedAs       tspath.RootedFilePath // The name of the task that was walked for this path
++	includeReasons []*FileIncludeReason
+ }
+ 
+ func (w *filesParser) parse(ctx context.Context, loader *fileLoader, tasks []*parseTask) {
+@@ -315,6 +321,7 @@ func (w *filesParser) start(ctx context.Context, loader *fileLoader, tasks []*pa
+ 		if loaded {
+ 			putParseTaskData(candidate)
+ 		}
++		task.data = data
+ 
+ 		w.wg.Queue(func() {
+ 			data.mu.Lock()
+@@ -419,7 +426,11 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 		packageIdToSourceFile = make(map[module.PackageId]*ast.SourceFile)
+ 	}
+ 
+-	var collectFiles func(tasks []*parseTask, seen map[*parseTaskData]tspath.RootedFilePath)
++	// Each file is in several maps by its path. They are filled at the end, side by side.
++	loadedTasks := make([]*parseTask, 0, totalFileCount)
++	includedTasks := make([]*parseTask, 0, totalFileCount)
++
++	var collectFiles func(tasks []*parseTask)
+ 	// recordedDuplicates tracks, per task data, the set of file-name casings that
+ 	// have already been recorded in duplicateSourceFiles. A file that is reached
+ 	// from multiple import sites is walked once per site, but each distinct casing
+@@ -428,7 +439,7 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 	// was acquired when the snapshot is disposed, leaving a dangling cache entry that
+ 	// panics the next time it is referenced.
+ 	var recordedDuplicates map[*parseTaskData]*collections.Set[tspath.RootedFilePath]
+-	collectFiles = func(tasks []*parseTask, seen map[*parseTaskData]tspath.RootedFilePath) {
++	collectFiles = func(tasks []*parseTask) {
+ 		for _, task := range tasks {
+ 			if ctx.Err() != nil {
+ 				return
+@@ -441,15 +452,15 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 				if task.loadedTask != nil {
+ 					task = task.loadedTask
+ 				}
+-				w.addIncludeReason(includeData, task, includeReason)
++				includedTasks = addIncludeReason(includedTasks, task, includeReason)
+ 			}
+-			data, _ := w.taskDataByPath.Load(task.path)
++			data := task.data
+ 			if !task.loaded {
+ 				continue
+ 			}
+ 
+ 			// ensure we only walk each task once
+-			if checkedName, ok := seen[data]; ok {
++			if checkedName := data.walkedAs; checkedName != "" {
+ 				if task.file != nil && checkedName != task.normalizedFilePath {
+ 					if recordedDuplicates == nil {
+ 						recordedDuplicates = make(map[*parseTaskData]*collections.Set[tspath.RootedFilePath])
+@@ -475,18 +486,18 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 					checkedAbsolutePath := checkedName.WithoutRoot()
+ 					inputAbsolutePath := task.normalizedFilePath.WithoutRoot()
+ 					if checkedAbsolutePath != inputAbsolutePath {
+-						includeData.addProcessingDiagnosticsForFileCasing(task.path, checkedName.AsString(), task.normalizedFilePath.AsString(), includeReason)
++						includeData.addProcessingDiagnosticsForFileCasing(task, checkedName.AsString(), task.normalizedFilePath.AsString(), includeReason)
+ 					}
+ 				}
+ 				continue
+ 			} else {
+-				seen[data] = task.normalizedFilePath
++				data.walkedAs = task.normalizedFilePath
+ 			}
+ 
+ 			if tasksSeenByNameIgnoreCase != nil {
+ 				pathLowerCase := task.path.CaseInsensitiveKey()
+ 				if taskByIgnoreCase, ok := tasksSeenByNameIgnoreCase[pathLowerCase]; ok {
+-					includeData.addProcessingDiagnosticsForFileCasing(taskByIgnoreCase.path, taskByIgnoreCase.normalizedFilePath.AsString(), task.normalizedFilePath.AsString(), includeReason)
++					includeData.addProcessingDiagnosticsForFileCasing(taskByIgnoreCase, taskByIgnoreCase.normalizedFilePath.AsString(), task.normalizedFilePath.AsString(), includeReason)
+ 				} else {
+ 					tasksSeenByNameIgnoreCase[pathLowerCase] = task
+ 				}
+@@ -536,7 +547,7 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 			}
+ 
+ 			if subTasks := task.subTasks; len(subTasks) > 0 {
+-				collectFiles(subTasks, seen)
++				collectFiles(subTasks)
+ 			}
+ 
+ 			// Exclude automatic type directive tasks from include reason processing,
+@@ -574,10 +585,7 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 			} else {
+ 				files = append(files, file)
+ 			}
+-			filesByPath[path] = file
+-			resolvedModules[path] = task.resolutionsInFile
+-			typeResolutionsInFile[path] = task.typeResolutionsInFile
+-			sourceFileMetaDatas[path] = task.metadata
++			loadedTasks = append(loadedTasks, task)
+ 
+ 			if task.jsxRuntimeImportSpecifier != nil {
+ 				if jsxRuntimeImportSpecifiers == nil {
+@@ -597,10 +605,28 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 		}
+ 	}
+ 
+-	collectFiles(loader.rootTasks, make(map[*parseTaskData]tspath.RootedFilePath, totalFileCount))
++	collectFiles(loader.rootTasks)
+ 	if ctx.Err() != nil {
+ 		return processedFiles{}
+ 	}
++	wg := core.NewWorkGroup(core.WorkGroupConcurrency(w.singleThreaded))
++	forLoadedTasks := func(f func(task *parseTask)) {
++		wg.Queue(func() {
++			for _, task := range loadedTasks {
++				f(task)
++			}
++		})
++	}
++	forLoadedTasks(func(task *parseTask) { filesByPath[task.path] = task.file })
++	forLoadedTasks(func(task *parseTask) { resolvedModules[task.path] = task.resolutionsInFile })
++	forLoadedTasks(func(task *parseTask) { typeResolutionsInFile[task.path] = task.typeResolutionsInFile })
++	forLoadedTasks(func(task *parseTask) { sourceFileMetaDatas[task.path] = task.metadata })
++	wg.Queue(func() {
++		for _, task := range includedTasks {
++			includeData.fileIncludeReasons[task.path] = task.data.includeReasons
++		}
++	})
++	wg.RunAndWait()
+ 	loader.sortLibs(libFiles)
+ 
+ 	allFiles := append(libFiles, files...)
+@@ -642,14 +668,16 @@ func (w *filesParser) getProcessedFiles(ctx context.Context, loader *fileLoader)
+ 	}
+ }
+ 
+-func (w *filesParser) addIncludeReason(includeProcessor *fileIncludeData, task *parseTask, reason *FileIncludeReason) {
++// addIncludeReason notes why the file of a task is in the program, and adds the first task of each file to included.
++func addIncludeReason(included []*parseTask, task *parseTask, reason *FileIncludeReason) []*parseTask {
+ 	if task.redirectedParseTask != nil {
+-		w.addIncludeReason(includeProcessor, task.redirectedParseTask, reason)
+-	} else if task.loaded {
+-		if existing, ok := includeProcessor.fileIncludeReasons[task.path]; ok {
+-			includeProcessor.fileIncludeReasons[task.path] = append(existing, reason)
+-		} else {
+-			includeProcessor.fileIncludeReasons[task.path] = []*FileIncludeReason{reason}
++		return addIncludeReason(included, task.redirectedParseTask, reason)
++	}
++	if task.loaded {
++		if len(task.data.includeReasons) == 0 {
++			included = append(included, task)
+ 		}
++		task.data.includeReasons = append(task.data.includeReasons, reason)
+ 	}
++	return included
+ }
+diff --git a/internal/compiler/includeprocessor.go b/internal/compiler/includeprocessor.go
+index b2fd0ab..ec9fcca 100644
+--- a/internal/compiler/includeprocessor.go
++++ b/internal/compiler/includeprocessor.go
+@@ -62,14 +62,14 @@ func (i *fileIncludeData) addProcessingDiagnostic(d ...*processingDiagnostic) {
+ 	i.processingDiagnostics = append(i.processingDiagnostics, d...)
+ }
+ 
+-func (i *fileIncludeData) addProcessingDiagnosticsForFileCasing(file tspath.PathKey, existingCasing string, currentCasing string, reason *FileIncludeReason) {
+-	if !reason.isReferencedFile() && slices.ContainsFunc(i.fileIncludeReasons[file], func(r *FileIncludeReason) bool {
++func (i *fileIncludeData) addProcessingDiagnosticsForFileCasing(task *parseTask, existingCasing string, currentCasing string, reason *FileIncludeReason) {
++	if !reason.isReferencedFile() && slices.ContainsFunc(task.data.includeReasons, func(r *FileIncludeReason) bool {
+ 		return r.isReferencedFile()
+ 	}) {
+ 		i.addProcessingDiagnostic(&processingDiagnostic{
+ 			kind: processingDiagnosticKindExplainingFileInclude,
+ 			explanation: &includeExplainingDiagnostic{
+-				file:             file,
++				file:             task.path,
+ 				diagnosticReason: reason,
+ 				message:          diagnostics.Already_included_file_name_0_differs_from_file_name_1_only_in_casing,
+ 				args:             []string{existingCasing, currentCasing},
+@@ -79,7 +79,7 @@ func (i *fileIncludeData) addProcessingDiagnosticsForFileCasing(file tspath.Path
+ 		i.addProcessingDiagnostic(&processingDiagnostic{
+ 			kind: processingDiagnosticKindExplainingFileInclude,
+ 			explanation: &includeExplainingDiagnostic{
+-				file:             file,
++				file:             task.path,
+ 				diagnosticReason: reason,
+ 				message:          diagnostics.File_name_0_differs_from_already_included_file_name_1_only_in_casing,
+ 				args:             []string{currentCasing, existingCasing},

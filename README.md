@@ -24,7 +24,7 @@ It does what `tsc` does and gives the same answers. We made it to find out how f
 | ✅ **`tsc`** | Checks types and writes `.js`, `.d.ts` and source maps. `--build` and `--watch` work too |
 | ✅ **Tests** | All 139,974 of TypeScript's own compiler tests pass on Linux, macOS and Windows. We skip only the 1,729 that TypeScript skips |
 | ✅ **Real projects** | Same messages and same files as `tsc` 7.1.2 for VS Code, Sentry, Playwright, TypeORM, Excalidraw, tRPC, T3 Code, TanStack Query and Effect |
-| 🚧 **Speed** | About 1.3 times as fast as `tsc`, but 3 times slower than tsc-rs, the fastest one we know. We are working on this now |
+| 🚧 **Speed** | More than twice as fast as `tsc`, but 1.7 times slower than tsc-rs, the fastest one we know |
 | ⏳ **Editor support** | None yet. It comes last |
 | ⏳ **Downloads** | None yet, and no npm package. You have to build it |
 
@@ -34,14 +34,14 @@ Seconds to check a project, lower is better:
 
 | Project | `tsc` 7.1.2 (Go) | **bloody-tsc** | [tsc-rs](https://github.com/pingdotgg/ts-rust) 0.9.0 (Rust) |
 |---|--:|--:|--:|
-| VS Code | 5.86 | **4.62** | 1.60 |
-| Excalidraw | 0.68 | **0.55** | 0.18 |
-| Playwright | 0.57 | **0.43** | 0.16 |
-| TypeORM | 0.48 | **0.38** | 0.13 |
-| TanStack Query | 0.25 | **0.18** | 0.07 |
-| *Memory for VS Code* | *4.6 GB* | ***3.7 GB*** | *2.4 GB* |
+| VS Code | 6.02 | **2.84** | 1.62 |
+| Excalidraw | 0.69 | **0.29** | 0.18 |
+| Playwright | 0.58 | **0.25** | 0.17 |
+| TypeORM | 0.50 | **0.22** | 0.13 |
+| TanStack Query | 0.25 | **0.11** | 0.07 |
+| *Memory for VS Code* | *4.6 GB* | ***3.1 GB*** | *2.4 GB* |
 
-<sub>Best of 3 runs on a Ryzen 9 7900X with Linux, December 22, 2026. tsc-rs follows a newer TypeScript, 7.2.0-dev.</sub>
+<sub>Best of 7 runs on a Ryzen 9 7900X with Linux, December 23, 2026. tsc-rs follows a newer TypeScript, 7.2.0-dev.</sub>
 
 ## Try it
 

@@ -1,0 +1,34 @@
+With "declaration", a check also makes the declarations of every file, for their errors. Go starts a goroutine for each file, and each of them
+waits for its checker again and again. A goroutine that waits is a thread that sleeps here, so TypeORM had 1,400 threads for this. Now each
+checker has one goroutine for its files, as when files are written, and TypeORM takes 30% less processor time.
+
+diff --git a/internal/compiler/program.go b/internal/compiler/program.go
+index cbb75fc..9340b02 100644
+--- a/internal/compiler/program.go
++++ b/internal/compiler/program.go
+@@ -1672,7 +1672,24 @@ func (p *Program) GetGlobalDiagnostics(ctx context.Context) []*ast.Diagnostic {
+ }
+ 
+ func (p *Program) GetDeclarationDiagnostics(ctx context.Context, sourceFile *ast.SourceFile) []*ast.Diagnostic {
+-	return p.collectDiagnostics(ctx, sourceFile, true /*concurrent*/, p.getDeclarationDiagnosticsForFile)
++	if sourceFile != nil || p.compilerCheckerPool == nil || p.SingleThreaded() {
++		return p.collectDiagnostics(ctx, sourceFile, true /*concurrent*/, p.getDeclarationDiagnosticsForFile)
++	}
++	// One task for each checker, in the same order as Emit: a task for each file would mostly wait for its checker.
++	diagnostics := make([][]*ast.Diagnostic, len(p.files))
++	wg := core.NewWorkGroup(0)
++	for _, group := range p.compilerCheckerPool.groupFilesByChecker(p.files) {
++		wg.Queue(func() {
++			for _, i := range slices.Backward(group) {
++				if ctx.Err() != nil {
++					return
++				}
++				diagnostics[i] = p.getDeclarationDiagnosticsForFile(ctx, p.files[i])
++			}
++		})
++	}
++	wg.RunAndWait()
++	return filterAndSortDiagnostics(slices.Concat(diagnostics...))
+ }
+ 
+ func FilterNoEmitSemanticDiagnostics(diagnostics []*ast.Diagnostic, options *core.CompilerOptions) []*ast.Diagnostic {

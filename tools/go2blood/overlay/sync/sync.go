@@ -192,28 +192,102 @@ func (p *Pool) Put(x any) {
 	}
 }
 
-// Map is a map with a lock. Range goes over a copy of the keys, so that it can call anything.
+// Map is a map with a lock, and a copy of it that is read without one: threads that take a lock only to read still wait for each
+// other, because they all write to it. The copy is made again after as many reads that needed the lock as the map has keys.
 type Map struct {
-	m    RWMutex
-	dict map[any]any
+	m      RWMutex
+	dict   map[any]*entry
+	copy   atomic.Pointer[readOnly]
+	misses atomic.Uint32
+}
+
+// An entry has nil if its key was deleted. It is written only by those who have the lock.
+type entry struct{ value atomic.Pointer[any] }
+
+type readOnly struct {
+	dict   map[any]*entry
+	behind atomic.Bool // The map has got a key since then.
 }
 
 func (m *Map) Load(key any) (value any, ok bool) {
+	if c := m.copy.Load(); c != nil {
+		if e := c.dict[key]; e != nil {
+			if v := e.value.Load(); v != nil {
+				return *v, true
+			}
+		}
+		if !c.behind.Load() {
+			return nil, false
+		}
+	}
 	m.m.RLock()
-	value, ok = m.dict[key]
+	e := m.dict[key]
+	size := len(m.dict)
 	m.m.RUnlock()
-	return value, ok
+	if int(m.misses.Add(1)) > size {
+		m.renew()
+	}
+	if e != nil {
+		if v := e.value.Load(); v != nil {
+			return *v, true
+		}
+	}
+	return nil, false
+}
+
+func (m *Map) renew() {
+	m.m.Lock()
+	defer m.m.Unlock()
+	if int(m.misses.Load()) <= len(m.dict) {
+		return
+	}
+	m.misses.Store(0)
+	c := &readOnly{dict: make(map[any]*entry, len(m.dict))}
+	for k, e := range m.dict {
+		c.dict[k] = e
+	}
+	m.copy.Store(c)
+}
+
+// get returns the value for those who have the lock.
+func (m *Map) get(key any) (value any, ok bool) {
+	if e := m.dict[key]; e != nil {
+		return *e.value.Load(), true
+	}
+	return nil, false
+}
+
+// set stores a value for those who have the lock.
+func (m *Map) set(key, value any) {
+	if e := m.dict[key]; e != nil {
+		e.value.Store(&value)
+		return
+	}
+	if m.dict == nil {
+		m.dict = map[any]*entry{}
+	}
+	e := &entry{}
+	e.value.Store(&value)
+	m.dict[key] = e
+	if c := m.copy.Load(); c != nil {
+		c.behind.Store(true)
+	}
+}
+
+// remove deletes a key for those who have the lock.
+func (m *Map) remove(key any) {
+	if e := m.dict[key]; e != nil {
+		e.value.Store(nil)
+		delete(m.dict, key)
+	}
 }
 
 func (m *Map) Store(key, value any) { m.Swap(key, value) }
 
 func (m *Map) Swap(key, value any) (previous any, loaded bool) {
 	m.m.Lock()
-	if m.dict == nil {
-		m.dict = map[any]any{}
-	}
-	previous, loaded = m.dict[key]
-	m.dict[key] = value
+	previous, loaded = m.get(key)
+	m.set(key, value)
 	m.m.Unlock()
 	return previous, loaded
 }
@@ -224,20 +298,17 @@ func (m *Map) LoadOrStore(key, value any) (actual any, loaded bool) {
 	}
 	m.m.Lock()
 	defer m.m.Unlock()
-	if actual, loaded = m.dict[key]; loaded {
+	if actual, loaded = m.get(key); loaded {
 		return actual, true
 	}
-	if m.dict == nil {
-		m.dict = map[any]any{}
-	}
-	m.dict[key] = value
+	m.set(key, value)
 	return value, false
 }
 
 func (m *Map) LoadAndDelete(key any) (value any, loaded bool) {
 	m.m.Lock()
-	value, loaded = m.dict[key]
-	delete(m.dict, key)
+	value, loaded = m.get(key)
+	m.remove(key)
 	m.m.Unlock()
 	return value, loaded
 }
@@ -247,32 +318,35 @@ func (m *Map) Delete(key any) { m.LoadAndDelete(key) }
 func (m *Map) CompareAndSwap(key, old, new any) (swapped bool) {
 	m.m.Lock()
 	defer m.m.Unlock()
-	if v, ok := m.dict[key]; !ok || v != old {
+	if v, ok := m.get(key); !ok || v != old {
 		return false
 	}
-	m.dict[key] = new
+	m.set(key, new)
 	return true
 }
 
 func (m *Map) CompareAndDelete(key, old any) (deleted bool) {
 	m.m.Lock()
 	defer m.m.Unlock()
-	if v, ok := m.dict[key]; !ok || v != old {
+	if v, ok := m.get(key); !ok || v != old {
 		return false
 	}
-	delete(m.dict, key)
+	m.remove(key)
 	return true
 }
 
+// Range goes over a copy of the keys, so that f can call anything.
 func (m *Map) Range(f func(key, value any) bool) {
 	m.m.RLock()
 	keys := make([]any, 0, len(m.dict))
-	for k := range m.dict {
+	entries := make([]*entry, 0, len(m.dict))
+	for k, e := range m.dict {
 		keys = append(keys, k)
+		entries = append(entries, e)
 	}
 	m.m.RUnlock()
-	for _, k := range keys {
-		if v, ok := m.Load(k); ok && !f(k, v) {
+	for i, e := range entries {
+		if v := e.value.Load(); v != nil && !f(keys[i], *v) {
 			break
 		}
 	}
@@ -280,6 +354,9 @@ func (m *Map) Range(f func(key, value any) bool) {
 
 func (m *Map) Clear() {
 	m.m.Lock()
+	defer m.m.Unlock()
+	for _, e := range m.dict {
+		e.value.Store(nil)
+	}
 	clear(m.dict)
-	m.m.Unlock()
 }

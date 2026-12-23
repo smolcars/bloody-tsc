@@ -81,26 +81,55 @@ pub fn RWMutexPtr.Unlock(rw: go.sync.RWMutexPtr) needs { rt.Go } {
     rt.native.rw_unlock(rt.Ptr<u32> { h: rw.h + 0 })
 }
 
-// Go: sync.go:201
+// Go: sync.go:212
 @overflow(wrap)
 pub fn MapPtr.Load(m: go.sync.MapPtr, key: rt.Iface) -> (rt.Iface, bool) needs { rt.Go } {
     let value: rt.Iface = rt.Iface {}
     let ok: bool = false
+    {
+        let c = (go.sync.atomic.Pointer_ReadOnlyPtr { h: m.h + 2 }).Load()
+        if !c.is_nil() {
+            {
+                let e = c.dict().get(key)
+                if !e.is_nil() {
+                    {
+                        let v = (go.sync.atomic.Pointer_IfacePtr { h: e.h + 0 }).Load()
+                        if !v.is_nil() {
+                            return (v.get(), true)
+                        }
+                    }
+                }
+            }
+            if !(go.sync.atomic.BoolPtr { h: c.h + 1 }).Load() {
+                return (rt.Iface {}, false)
+            }
+        }
+    }
     (go.sync.RWMutexPtr { h: m.h + 0 }).RLock()
-    let (t1_, t2_) = m.dict().get2(key)
-    value = t1_
-    ok = t2_
+    let e = m.dict().get(key)
+    let size = m.dict().len()
     (go.sync.RWMutexPtr { h: m.h + 0 }).RUnlock()
-    return (value, ok)
+    if (go.sync.atomic.Uint32Ptr { h: m.h + 3 }).Add(1).to_i64() > size {
+        m.renew()
+    }
+    if !e.is_nil() {
+        {
+            let v = (go.sync.atomic.Pointer_IfacePtr { h: e.h + 0 }).Load()
+            if !v.is_nil() {
+                return (v.get(), true)
+            }
+        }
+    }
+    return (rt.Iface {}, false)
 }
 
-// Go: sync.go:208
+// Go: sync.go:285
 @overflow(wrap)
 pub fn MapPtr.Store(m: go.sync.MapPtr, key: rt.Iface, value: rt.Iface) needs { rt.Go } {
     let _ = m.Swap(key, value)
 }
 
-// Go: sync.go:221
+// Go: sync.go:295
 @overflow(wrap)
 pub fn MapPtr.LoadOrStore(m: go.sync.MapPtr, key: rt.Iface, value: rt.Iface) -> (rt.Iface, bool) needs { rt.Go } {
     let mark_ = rt.defer_mark()
@@ -117,9 +146,9 @@ pub fn MapPtr.LoadOrStore(m: go.sync.MapPtr, key: rt.Iface, value: rt.Iface) -> 
         }
     }
     (go.sync.RWMutexPtr { h: m.h + 0 }).Lock()
-    rt.defer_call(rt.Func.of(55, (go.sync.RWMutexPtr { h: m.h + 0 }).h))
+    rt.defer_call(rt.Func.of(56, (go.sync.RWMutexPtr { h: m.h + 0 }).h))
     {
-        let (t4_, t5_) = m.dict().get2(key)
+        let (t4_, t5_) = go.sync.MapPtr.get(m, key)
         actual = t4_
         loaded = t5_
         if loaded {
@@ -128,11 +157,7 @@ pub fn MapPtr.LoadOrStore(m: go.sync.MapPtr, key: rt.Iface, value: rt.Iface) -> 
             return ret_
         }
     }
-    if m.dict().is_nil() {
-        m.set_dict({ let t6_ = rt.Map.make<rt.Iface, rt.Iface>(0)
-t6_ })
-    }
-    m.dict().set(key, value)
+    go.sync.MapPtr.set(m, key, value)
     let ret_: (rt.Iface, bool) = (value, false)
     rt.defer_end(mark_)
     return ret_
@@ -144,22 +169,92 @@ pub fn MapPtr_LoadOrStore_go1(env: u32) needs { rt.Go } {
     t3_.Unlock()
 }
 
-// Go: sync.go:210
+// Go: sync.go:253
+// get returns the value for those who have the lock.
+@overflow(wrap)
+pub fn MapPtr.get(m: go.sync.MapPtr, key: rt.Iface) -> (rt.Iface, bool) needs { rt.Go } {
+    let value: rt.Iface = rt.Iface {}
+    let ok: bool = false
+    {
+        let e = m.dict().get(key)
+        if !e.is_nil() {
+            return ((go.sync.atomic.Pointer_IfacePtr { h: e.h + 0 }).Load().get(), true)
+        }
+    }
+    return (rt.Iface {}, false)
+}
+
+// Go: sync.go:261
+// set stores a value for those who have the lock.
+@overflow(wrap)
+pub fn MapPtr.set(m: go.sync.MapPtr, key: rt.Iface, value: rt.Iface) needs { rt.Go } {
+    let value = rt.Ptr.new<rt.Iface>(value)
+    {
+        let e = m.dict().get(key)
+        if !e.is_nil() {
+            (go.sync.atomic.Pointer_IfacePtr { h: e.h + 0 }).Store(value)
+            return
+        }
+    }
+    if m.dict().is_nil() {
+        m.set_dict({ let t1_ = rt.Map.make<rt.Iface, go.sync.EntryPtr>(0)
+t1_ })
+    }
+    let e = go.sync.EntryPtr.new_(go.sync.Entry {})
+    (go.sync.atomic.Pointer_IfacePtr { h: e.h + 0 }).Store(value)
+    m.dict().set(key, e)
+    {
+        let c = (go.sync.atomic.Pointer_ReadOnlyPtr { h: m.h + 2 }).Load()
+        if !c.is_nil() {
+            (go.sync.atomic.BoolPtr { h: c.h + 1 }).Store(true)
+        }
+    }
+}
+
+// Go: sync.go:287
 @overflow(wrap)
 pub fn MapPtr.Swap(m: go.sync.MapPtr, key: rt.Iface, value: rt.Iface) -> (rt.Iface, bool) needs { rt.Go } {
     let previous: rt.Iface = rt.Iface {}
     let loaded: bool = false
     (go.sync.RWMutexPtr { h: m.h + 0 }).Lock()
-    if m.dict().is_nil() {
-        m.set_dict({ let t1_ = rt.Map.make<rt.Iface, rt.Iface>(0)
-t1_ })
-    }
-    let (t2_, t3_) = m.dict().get2(key)
-    previous = t2_
-    loaded = t3_
-    m.dict().set(key, value)
+    let (t1_, t2_) = go.sync.MapPtr.get(m, key)
+    previous = t1_
+    loaded = t2_
+    go.sync.MapPtr.set(m, key, value)
     (go.sync.RWMutexPtr { h: m.h + 0 }).Unlock()
     return (previous, loaded)
+}
+
+// Go: sync.go:238
+@overflow(wrap)
+pub fn MapPtr.renew(m: go.sync.MapPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.RWMutexPtr { h: m.h + 0 }).Lock()
+    rt.defer_call(rt.Func.of(57, (go.sync.RWMutexPtr { h: m.h + 0 }).h))
+    if (go.sync.atomic.Uint32Ptr { h: m.h + 3 }).Load().to_i64() <= m.dict().len() {
+        rt.defer_end(mark_)
+        return
+    }
+    (go.sync.atomic.Uint32Ptr { h: m.h + 3 }).Store(0)
+    let c = go.sync.ReadOnlyPtr.new_(go.sync.ReadOnly { dict: rt.Map.make<rt.Iface, go.sync.EntryPtr>(m.dict().len()) })
+    {
+        let t2_ = m.dict()
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let k = t2_.key_at(t3_)
+            let e = t2_.value_at(t3_)
+            c.dict().set(k, e)
+            t3_ = t2_.next(t3_)
+        }
+    }
+    (go.sync.atomic.Pointer_ReadOnlyPtr { h: m.h + 2 }).Store(c)
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn MapPtr_renew_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.RWMutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: sync.go:145
@@ -184,7 +279,7 @@ pub fn OnceValue_Map_Str_Slice_FeatureMapEntry_f1(env: u32) -> rt.Map<rt.Str, rt
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Slice<checker.FeatureMapEntry>>>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(125, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Slice<checker.FeatureMapEntry>>>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(127, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Slice<checker.FeatureMapEntry>>>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
 
@@ -210,7 +305,7 @@ pub fn OnceValue_Map_Str_bool_f1(env: u32) -> rt.Map<rt.Str, bool> needs { rt.Go
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Map<rt.Str, bool>>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(143, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, bool>>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(145, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, bool>>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
 
@@ -236,7 +331,7 @@ pub fn OnceValue_Map_Str_SymbolPtr_f1(env: u32) -> rt.Map<rt.Str, ast.SymbolPtr>
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Map<rt.Str, ast.SymbolPtr>>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(146, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, ast.SymbolPtr>>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(148, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, ast.SymbolPtr>>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
 
@@ -245,9 +340,9 @@ pub fn OnceValue_Map_Str_SymbolPtr_f1(env: u32) -> rt.Map<rt.Str, ast.SymbolPtr>
 pub fn OncePtr.doSlow(o: go.sync.OncePtr, f: rt.Func) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: o.h + 1 }).Lock()
-    rt.defer_call(rt.Func.of(148, (go.sync.MutexPtr { h: o.h + 1 }).h))
+    rt.defer_call(rt.Func.of(150, (go.sync.MutexPtr { h: o.h + 1 }).h))
     if !(go.sync.atomic.BoolPtr { h: o.h + 0 }).Load() {
-        rt.defer_call(rt.Func.of(149, (go.sync.atomic.BoolPtr { h: o.h + 0 }).h))
+        rt.defer_call(rt.Func.of(151, (go.sync.atomic.BoolPtr { h: o.h + 0 }).h))
         gen.call(f)
     }
     rt.defer_end(mark_)
@@ -287,7 +382,7 @@ pub fn OnceValue_Map_Key_Str_f1(env: u32) -> rt.Map<rt.Str, rt.Str> needs { rt.G
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(152, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(154, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
 
@@ -295,7 +390,7 @@ pub fn OnceValue_Map_Key_Str_f1(env: u32) -> rt.Map<rt.Str, rt.Str> needs { rt.G
 @overflow(wrap)
 pub fn OnceFunc(f: rt.Func) -> rt.Func needs { rt.Go } {
     let once = go.sync.OncePtr.new_(go.sync.Once {})
-    return rt.Func.of(156, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<go.sync.OncePtr>(rt.addr(new_env_) + 8, once); new_env_ })
+    return rt.Func.of(158, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<go.sync.OncePtr>(rt.addr(new_env_) + 8, once); new_env_ })
 }
 
 // Go: line 142
@@ -328,7 +423,7 @@ pub fn OnceValue_Map_Key_MessagePtr_f1(env: u32) -> rt.Map<rt.Str, diagnostics.M
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Map<rt.Str, diagnostics.MessagePtr>>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(157, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, diagnostics.MessagePtr>>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(159, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, diagnostics.MessagePtr>>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
 
@@ -354,7 +449,7 @@ pub fn OnceValue_Map_Str_int_f1(env: u32) -> rt.Map<rt.Str, i64> needs { rt.Go }
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Map<rt.Str, i64>>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(185, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, i64>>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(191, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Map<rt.Str, i64>>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
 
@@ -368,7 +463,7 @@ pub fn WaitGroupPtr.Wait(wg: go.sync.WaitGroupPtr) needs { rt.Go } {
 @overflow(wrap)
 pub fn WaitGroupPtr.Go(wg: go.sync.WaitGroupPtr, f: rt.Func) needs { rt.Go } {
     wg.Add(1)
-    rt.go(rt.Func.of(209, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<go.sync.WaitGroupPtr>(rt.addr(new_env_) + 8, wg); new_env_ }))
+    rt.go(rt.Func.of(215, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<go.sync.WaitGroupPtr>(rt.addr(new_env_) + 8, wg); new_env_ }))
 }
 
 // Go: line 89
@@ -414,6 +509,6 @@ pub fn OnceValue_Str_f1(env: u32) -> rt.Str needs { rt.Go } {
     let once = rt.load<go.sync.OncePtr>(rt.addr(env))
     let f = rt.load<rt.Func>(rt.addr(env) + 8)
     let result = rt.load<rt.Ptr<rt.Str>>(rt.addr(env) + 16)
-    once.Do(rt.Func.of(431, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 8, result); new_env_ }))
+    once.Do(rt.Func.of(440, { let new_env_ = rt.alloc(12); rt.store<rt.Func>(rt.addr(new_env_), f); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 8, result); new_env_ }))
     return result.get()
 }
