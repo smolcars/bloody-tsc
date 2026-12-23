@@ -7,6 +7,6 @@ import (
 )
 
 func runAPI(ctx context.Context, args []string) int {
-	fmt.Fprintln(os.Stderr, "The API server is not ported yet.")
+	fmt.Fprintln(os.Stderr, "The API server is not part of this program.")
 	return 1
 }

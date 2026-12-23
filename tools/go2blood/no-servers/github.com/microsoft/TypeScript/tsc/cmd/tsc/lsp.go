@@ -7,6 +7,6 @@ import (
 )
 
 func runLSP(ctx context.Context, args []string) int {
-	fmt.Fprintln(os.Stderr, "The language server is not ported yet.")
+	fmt.Fprintln(os.Stderr, "The language server is not part of this program.")
 	return 1
 }
