@@ -1103,8 +1103,8 @@ pub struct Checker {
     propertiesTypes: rt.Map<checker.PropertiesTypesKey, checker.TypePtr> = rt.Map<checker.PropertiesTypesKey, checker.TypePtr> {},
     diagnostics: ast.DiagnosticsCollection = ast.DiagnosticsCollection {},
     suggestionDiagnostics: ast.DiagnosticsCollection = ast.DiagnosticsCollection {},
-    symbolArena: core.Arena_Symbol = core.Arena_Symbol {},
-    symbolWithDataArena: core.Arena_SymbolWithData = core.Arena_SymbolWithData {},
+    symbolArena: core.Arena_SymbolWithLinks_ValueSymbolLinks = core.Arena_SymbolWithLinks_ValueSymbolLinks {},
+    symbolWithDataArena: core.Arena_SymbolWithLinksAndData_ValueSymbolLinks = core.Arena_SymbolWithLinksAndData_ValueSymbolLinks {},
     symbolExtraArena: ast.SymbolExtraArena = ast.SymbolExtraArena {},
     signatureArena: core.Arena_Signature = core.Arena_Signature {},
     signatureExtraArena: core.Arena_SignatureExtra = core.Arena_SignatureExtra {},
@@ -1144,7 +1144,7 @@ pub struct Checker {
     jsxElementLinks: core.LinkStore_NodePtr_JsxElementLinks = core.LinkStore_NodePtr_JsxElementLinks {},
     computedNameLinks: core.LinkStore_NodePtr_ComputedNameNodeLinks = core.LinkStore_NodePtr_ComputedNameNodeLinks {},
     symbolReferenceLinks: core.LinkStore_SymbolPtr_SymbolReferenceLinks = core.LinkStore_SymbolPtr_SymbolReferenceLinks {},
-    valueSymbolLinks: checker.SymbolLinkStore_ValueSymbolLinks = checker.SymbolLinkStore_ValueSymbolLinks {},
+    valueSymbolLinks: checker.ValueSymbolLinkStore = checker.ValueSymbolLinkStore {},
     mappedSymbolLinks: core.LinkStore_SymbolPtr_MappedSymbolLinks = core.LinkStore_SymbolPtr_MappedSymbolLinks {},
     deferredSymbolLinks: core.LinkStore_SymbolPtr_DeferredSymbolLinks = core.LinkStore_SymbolPtr_DeferredSymbolLinks {},
     aliasSymbolLinks: core.LinkStore_SymbolPtr_AliasSymbolLinks = core.LinkStore_SymbolPtr_AliasSymbolLinks {},
@@ -3222,6 +3222,56 @@ pub fn TypePtr.checker(p: TypePtr) -> checker.CheckerPtr needs { rt.Go } { rt.lo
 @overflow(wrap)
 pub fn TypePtr.set_checker(p: TypePtr, v: checker.CheckerPtr) needs { rt.Go } { rt.store<checker.CheckerPtr>(rt.addr(p.h) + 24, v) }
 
+// Go: types.go:190
+@repr(C)
+@derive(Copy)
+pub struct ValueSymbolLinks {
+    resolvedType: checker.TypePtr = checker.TypePtr {},
+    target: ast.SymbolPtr = ast.SymbolPtr {},
+    mapper: checker.TypeMapperPtr = checker.TypeMapperPtr {},
+    extra: checker.ValueSymbolExtraPtr = checker.ValueSymbolExtraPtr {},
+}
+/// `*ValueSymbolLinks`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct ValueSymbolLinksPtr { h: u32 = 0 }
+@inline(always)
+pub fn ValueSymbolLinksPtr.is_nil(p: ValueSymbolLinksPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn ValueSymbolLinksPtr.get_(p: ValueSymbolLinksPtr) -> checker.ValueSymbolLinks needs { rt.Go } { rt.load<checker.ValueSymbolLinks>(rt.addr(p.h)) }
+@inline(always)
+pub fn ValueSymbolLinksPtr.set_(p: ValueSymbolLinksPtr, v: checker.ValueSymbolLinks) needs { rt.Go } { rt.store<checker.ValueSymbolLinks>(rt.addr(p.h), v) }
+@inline(always)
+pub fn ValueSymbolLinksPtr.new_(v: checker.ValueSymbolLinks) -> ValueSymbolLinksPtr needs { rt.Go } {
+    let p = ValueSymbolLinksPtr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.resolvedType(p: ValueSymbolLinksPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.set_resolvedType(p: ValueSymbolLinksPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h), v) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.extra(p: ValueSymbolLinksPtr) -> checker.ValueSymbolExtraPtr needs { rt.Go } { rt.load<checker.ValueSymbolExtraPtr>(rt.addr(p.h) + 12) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.set_extra(p: ValueSymbolLinksPtr, v: checker.ValueSymbolExtraPtr) needs { rt.Go } { rt.store<checker.ValueSymbolExtraPtr>(rt.addr(p.h) + 12, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.target(p: ValueSymbolLinksPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 4) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.set_target(p: ValueSymbolLinksPtr, v: ast.SymbolPtr) needs { rt.Go } { rt.store<ast.SymbolPtr>(rt.addr(p.h) + 4, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.mapper(p: ValueSymbolLinksPtr) -> checker.TypeMapperPtr needs { rt.Go } { rt.load<checker.TypeMapperPtr>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.set_mapper(p: ValueSymbolLinksPtr, v: checker.TypeMapperPtr) needs { rt.Go } { rt.store<checker.TypeMapperPtr>(rt.addr(p.h) + 8, v) }
+
 // Go: types.go:1657
 @repr(C)
 @derive(Copy)
@@ -4848,55 +4898,28 @@ pub fn SymbolReferenceLinksPtr.referenceKinds(p: SymbolReferenceLinksPtr) -> u32
 @overflow(wrap)
 pub fn SymbolReferenceLinksPtr.set_referenceKinds(p: SymbolReferenceLinksPtr, v: u32) needs { rt.Go } { rt.store<u32>(rt.addr(p.h), v) }
 
-// Go: types.go:190
+// Go: links.go:114
 @repr(C)
 @derive(Copy)
-pub struct ValueSymbolLinks {
-    resolvedType: checker.TypePtr = checker.TypePtr {},
-    target: ast.SymbolPtr = ast.SymbolPtr {},
-    mapper: checker.TypeMapperPtr = checker.TypeMapperPtr {},
-    extra: checker.ValueSymbolExtraPtr = checker.ValueSymbolExtraPtr {},
+pub struct ValueSymbolLinkStore {
+    others: checker.SymbolLinkStore_ValueSymbolLinks = checker.SymbolLinkStore_ValueSymbolLinks {},
 }
-/// `*ValueSymbolLinks`
+/// `*ValueSymbolLinkStore`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct ValueSymbolLinksPtr { h: u32 = 0 }
+pub struct ValueSymbolLinkStorePtr { h: u32 = 0 }
 @inline(always)
-pub fn ValueSymbolLinksPtr.is_nil(p: ValueSymbolLinksPtr) -> bool { p.h == 0 }
+pub fn ValueSymbolLinkStorePtr.is_nil(p: ValueSymbolLinkStorePtr) -> bool { p.h == 0 }
 @inline(always)
-pub fn ValueSymbolLinksPtr.get_(p: ValueSymbolLinksPtr) -> checker.ValueSymbolLinks needs { rt.Go } { rt.load<checker.ValueSymbolLinks>(rt.addr(p.h)) }
+pub fn ValueSymbolLinkStorePtr.get_(p: ValueSymbolLinkStorePtr) -> checker.ValueSymbolLinkStore needs { rt.Go } { rt.load<checker.ValueSymbolLinkStore>(rt.addr(p.h)) }
 @inline(always)
-pub fn ValueSymbolLinksPtr.set_(p: ValueSymbolLinksPtr, v: checker.ValueSymbolLinks) needs { rt.Go } { rt.store<checker.ValueSymbolLinks>(rt.addr(p.h), v) }
+pub fn ValueSymbolLinkStorePtr.set_(p: ValueSymbolLinkStorePtr, v: checker.ValueSymbolLinkStore) needs { rt.Go } { rt.store<checker.ValueSymbolLinkStore>(rt.addr(p.h), v) }
 @inline(always)
-pub fn ValueSymbolLinksPtr.new_(v: checker.ValueSymbolLinks) -> ValueSymbolLinksPtr needs { rt.Go } {
-    let p = ValueSymbolLinksPtr { h: rt.alloc(16) }
+pub fn ValueSymbolLinkStorePtr.new_(v: checker.ValueSymbolLinkStore) -> ValueSymbolLinkStorePtr needs { rt.Go } {
+    let p = ValueSymbolLinkStorePtr { h: rt.alloc(32) }
     p.set_(v)
     p
 }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.resolvedType(p: ValueSymbolLinksPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.set_resolvedType(p: ValueSymbolLinksPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h), v) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.extra(p: ValueSymbolLinksPtr) -> checker.ValueSymbolExtraPtr needs { rt.Go } { rt.load<checker.ValueSymbolExtraPtr>(rt.addr(p.h) + 12) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.set_extra(p: ValueSymbolLinksPtr, v: checker.ValueSymbolExtraPtr) needs { rt.Go } { rt.store<checker.ValueSymbolExtraPtr>(rt.addr(p.h) + 12, v) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.target(p: ValueSymbolLinksPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 4) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.set_target(p: ValueSymbolLinksPtr, v: ast.SymbolPtr) needs { rt.Go } { rt.store<ast.SymbolPtr>(rt.addr(p.h) + 4, v) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.mapper(p: ValueSymbolLinksPtr) -> checker.TypeMapperPtr needs { rt.Go } { rt.load<checker.TypeMapperPtr>(rt.addr(p.h) + 8) }
-@inline(always)
-@overflow(wrap)
-pub fn ValueSymbolLinksPtr.set_mapper(p: ValueSymbolLinksPtr, v: checker.TypeMapperPtr) needs { rt.Go } { rt.store<checker.TypeMapperPtr>(rt.addr(p.h) + 8, v) }
 
 // Go: links.go:86
 @repr(C)

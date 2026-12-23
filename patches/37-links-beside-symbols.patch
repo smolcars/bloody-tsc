@@ -1,0 +1,152 @@
+A symbol that the checker makes, such as a property of an instantiated type, has what the checker knows about it (its type, target
+and mapper) beside it. Before, the id of the symbol led to a page with them. Everything about such a symbol now lies in 64 bytes.
+The ids are given at the same moments as before, because those of symbols reach the output.
+
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index f7cea62..199dd6b 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -6,6 +6,7 @@ import (
+ 	"slices"
+ 	"strings"
+ 	"sync/atomic"
++	"unsafe"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+ 	"github.com/microsoft/TypeScript/tsc/internal/debug"
+@@ -56,7 +57,7 @@ type SymbolExtraArena struct {
+ }
+ 
+ func (s *Symbol) Flags() SymbolFlags      { return s.flags }
+-func (s *Symbol) CheckFlags() CheckFlags  { return s.checkFlags }
++func (s *Symbol) CheckFlags() CheckFlags  { return s.checkFlags &^ checkFlagsLinks }
+ func (s *Symbol) Name() string            { return s.data.name }
+ func (s *Symbol) ValueDeclaration() *Node { return s.data.valueDeclaration }
+ func (s *Symbol) Parent() *Symbol         { return s.data.parent }
+@@ -94,7 +95,7 @@ func (s *Symbol) ExportSymbol() *Symbol {
+ }
+ 
+ func (s *Symbol) SetFlags(value SymbolFlags)     { s.flags = value }
+-func (s *Symbol) SetCheckFlags(value CheckFlags) { s.checkFlags = value }
++func (s *Symbol) SetCheckFlags(value CheckFlags) { s.checkFlags = value | s.checkFlags&checkFlagsLinks }
+ func (s *Symbol) SetName(value string)           { s.data.name = value }
+ func (s *Symbol) SetParent(value *Symbol)        { s.data.parent = value }
+ 
+@@ -200,6 +201,47 @@ func NewSymbol() *Symbol {
+ 	return (&SymbolWithData{}).Initialize()
+ }
+ 
++// Two of the checkFlags are only for this file: the symbol is a part of a SymbolWithLinks, and somebody asked for the links.
++const (
++	checkFlagsHasOwnLinks  CheckFlags = 1 << 30
++	checkFlagsUsesOwnLinks CheckFlags = 1 << 31
++	checkFlagsLinks                   = checkFlagsHasOwnLinks | checkFlagsUsesOwnLinks
++)
++
++// SymbolWithLinks is a symbol made by a checker. The links that this checker has for the symbol lie beside it.
++type SymbolWithLinks[L any] struct {
++	s     Symbol
++	links L
++}
++
++func (sl *SymbolWithLinks[L]) Initialize() *Symbol {
++	sl.s.checkFlags = checkFlagsHasOwnLinks
++	return &sl.s
++}
++
++// SymbolWithLinksAndData is a SymbolWithLinks with its own symbolData.
++type SymbolWithLinksAndData[L any] struct {
++	sl SymbolWithLinks[L]
++	d  symbolData
++}
++
++func (sd *SymbolWithLinksAndData[L]) Initialize() *Symbol {
++	sd.sl.s.data = &sd.d
++	return sd.sl.Initialize()
++}
++
++// HasOwnLinks tells if the symbol is a part of a SymbolWithLinks.
++func (s *Symbol) HasOwnLinks() bool { return s.checkFlags&checkFlagsHasOwnLinks != 0 }
++
++// UsesOwnLinks tells if OwnLinks was called for the symbol.
++func (s *Symbol) UsesOwnLinks() bool { return s.checkFlags&checkFlagsUsesOwnLinks != 0 }
++
++// OwnLinks returns the links of a symbol that has its own, which must be of type L.
++func OwnLinks[L any](s *Symbol) *L {
++	s.checkFlags |= checkFlagsUsesOwnLinks
++	return &(*SymbolWithLinks[L])(unsafe.Pointer(s)).links
++}
++
+ // Initializes a Symbol's data field with the data from another Symbol. This allows multiple
+ // symbols to share the same underlying symbolData.
+ func (s *Symbol) SetSymbolData(other *Symbol) {
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index ba2aa40..bb448a7 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -700,8 +700,8 @@ type Checker struct {
+ 	propertiesTypes                             map[PropertiesTypesKey]*Type
+ 	diagnostics                                 ast.DiagnosticsCollection
+ 	suggestionDiagnostics                       ast.DiagnosticsCollection
+-	symbolArena                                 core.Arena[ast.Symbol]
+-	symbolWithDataArena                         core.Arena[ast.SymbolWithData]
++	symbolArena                                 core.Arena[ast.SymbolWithLinks[ValueSymbolLinks]]
++	symbolWithDataArena                         core.Arena[ast.SymbolWithLinksAndData[ValueSymbolLinks]]
+ 	symbolExtraArena                            ast.SymbolExtraArena
+ 	signatureArena                              core.Arena[Signature]
+ 	signatureExtraArena                         core.Arena[signatureExtra]
+@@ -741,7 +741,7 @@ type Checker struct {
+ 	jsxElementLinks                             core.LinkStore[*ast.Node, JsxElementLinks]
+ 	computedNameLinks                           core.LinkStore[*ast.Node, ComputedNameNodeLinks]
+ 	symbolReferenceLinks                        core.LinkStore[*ast.Symbol, SymbolReferenceLinks]
+-	valueSymbolLinks                            symbolLinkStore[ValueSymbolLinks]
++	valueSymbolLinks                            valueSymbolLinkStore
+ 	mappedSymbolLinks                           core.LinkStore[*ast.Symbol, MappedSymbolLinks]
+ 	deferredSymbolLinks                         core.LinkStore[*ast.Symbol, DeferredSymbolLinks]
+ 	aliasSymbolLinks                            core.LinkStore[*ast.Symbol, AliasSymbolLinks]
+@@ -14481,7 +14481,7 @@ func (c *Checker) newSymbol(flags ast.SymbolFlags, name string) *ast.Symbol {
+ 
+ func (c *Checker) newSharedDataSymbol(symbol *ast.Symbol) *ast.Symbol {
+ 	c.SymbolCount++
+-	result := c.symbolArena.New()
++	result := c.symbolArena.New().Initialize()
+ 	result.SetFlags(symbol.Flags() | ast.SymbolFlagsTransient)
+ 	result.SetSymbolData(symbol)
+ 	return result
+diff --git a/internal/checker/links.go b/internal/checker/links.go
+index eb183ee..3a44464 100644
+--- a/internal/checker/links.go
++++ b/internal/checker/links.go
+@@ -108,3 +108,32 @@ func (s *symbolLinkStore[V]) TryGet(symbol *ast.Symbol) *V {
+ 	}
+ 	return s.links.TryGet(id)
+ }
++
++// valueSymbolLinkStore is a symbolLinkStore, but the symbols that the checker makes have their links beside them. They still get
++// an id at the same time as any other symbol.
++type valueSymbolLinkStore struct {
++	others symbolLinkStore[ValueSymbolLinks]
++}
++
++func (s *valueSymbolLinkStore) Get(symbol *ast.Symbol) *ValueSymbolLinks {
++	if symbol.HasOwnLinks() {
++		s.others.gen.GetSymbolId(symbol)
++		return ast.OwnLinks[ValueSymbolLinks](symbol)
++	}
++	return s.others.Get(symbol)
++}
++
++func (s *valueSymbolLinkStore) Has(symbol *ast.Symbol) bool {
++	return s.TryGet(symbol) != nil
++}
++
++func (s *valueSymbolLinkStore) TryGet(symbol *ast.Symbol) *ValueSymbolLinks {
++	if symbol.HasOwnLinks() {
++		s.others.gen.GetSymbolId(symbol)
++		if !symbol.UsesOwnLinks() {
++			return nil
++		}
++		return ast.OwnLinks[ValueSymbolLinks](symbol)
++	}
++	return s.others.TryGet(symbol)
++}
