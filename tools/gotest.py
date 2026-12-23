@@ -81,6 +81,7 @@ def main():
     def run(package, tests, name):
         """Runs tests in one process and returns what they print. The file is there to look at later."""
         path = out / package.replace("/", "-") / (name + ".txt")
+        start = time.time()
         with open(path, "wb") as f:
             q = subprocess.Popen([program, *tests], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package, "TSC_ROOT": str(a.src)},
                                  stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=os.name == "posix")
@@ -97,6 +98,7 @@ def main():
             elif q.poll() is None:
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(q.pid)], capture_output=True)
             q.wait()
+        slowest.append((time.time() - start, f"{package} {name}"))
         return path.read_text("utf-8", "replace")
 
     def printed(text, test):
@@ -108,6 +110,7 @@ def main():
 
     ours = {p: set() for p in a.packages}
     shown = {p: [] for p in a.packages}
+    slowest = []
 
     def take(package, tests, text):
         """Notes the verdicts and returns the tests that have none."""
@@ -164,6 +167,7 @@ def main():
             print("\n".join(shown[package][:80]))
         print(f"{package}: {count(ours[package])}: {'same' if same else note}")
     print(f"{len(a.packages)} packages, {len(a.packages) - bad} same as Go: " + ", ".join(f"{n} {v.lower()}" for v, n in total.items()) + f" in {time.time() - began:.0f} s")
+    print("Slowest processes: " + ", ".join(f"{name} {took:.1f} s" for took, name in sorted(slowest, reverse=True)[:5]))
     return 1 if bad else 0
 
 

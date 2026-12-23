@@ -142,7 +142,8 @@ priv fn next_moment() -> bool needs { Go } {
 }
 
 /// Returns when all goroutines wait. One that was woken a moment ago does not count as running yet. On
-/// Linux its thread does not sleep anymore, which is exact. Elsewhere only time can tell.
+/// Linux its thread does not sleep anymore, which is exact. Elsewhere only time can tell: 3 ms on macOS, and
+/// on Windows, where the shortest wait takes 1 to 16 ms, at least 5.
 @overflow(wrap)
 priv fn until_all_wait() needs { Go } {
     let word = addr(alloc(8))
@@ -150,7 +151,7 @@ priv fn until_all_wait() needs { Go } {
     lock(ST_SCHED)
     let seen = load<u32>(ST_SCHED + AT_ENTERED)
     unlock(ST_SCHED)
-    let enough = if std.os.target() is .Linux { 2 } else { 50 }
+    let enough = if std.os.target() is .Linux { 2 } else if std.os.target() is .Windows { 5 } else { 50 }
     while quiet < enough {
         wait_for(word, 0, 50000)
         lock(ST_SCHED)
