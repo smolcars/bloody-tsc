@@ -591,17 +591,20 @@ const support = `
 pub fn bool_bits(b: bool) -> u64 { if b { 1 } else { 0 } }
 
 /// Copies the first values of the package variables to the heap.
-@overflow(wrap)
 pub fn load_data() needs { rt.Go } {
     load_text()
-    let words: [u64] = DATA
+    load_words()
+    rt.store<u64>(rt.ST_BOXES, BOXES)
+}
+
+@overflow(wrap)
+fn store_words(at: u64, words: [u64]) needs { rt.Go } {
     let n = words.len()
     let i: u64 = 0
     while i < n {
-        rt.store<u64>(DATA_AT + i * 8, words[i])
+        rt.store<u64>(at + i * 8, words[i])
         i += 1
     }
-    rt.store<u64>(rt.ST_BOXES, BOXES)
 }
 
 @cold

@@ -49,7 +49,8 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   systems, in seconds and without their linkers.
 - **A closure can't be a local variable.** Write a function.
 - **A string constant of more than 8 MiB breaks the checker** (`inconsistent access input for 7:27783`), without a place in
-  the source. A file of more than 16 MiB breaks the build (`cannot resolve native inputs for app.main`), while `blood
-  check` accepts it. The translator writes string literals in parts of 4 MiB, each in its own file.
+  the source. So does an array constant of 470,000 numbers; 350,000 work. A file of more than 16 MiB breaks the build
+  (`cannot resolve native inputs for app.main`), while `blood check` accepts it. The translator writes string literals in
+  parts of 4 MiB and data in parts of 2 MiB, each in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.

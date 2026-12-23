@@ -330,24 +330,47 @@ func (s *static) finish(f *File, boxes int64) {
 		}
 	}
 	s.writeText()
-	words := roundUp(int64(len(s.data)), 8) / 8
-	fmt.Fprintf(&f.body, "\n/// The first values of package variables.\npub const DATA: [u64; %d] = [", max(words, 1))
-	for i := range words {
-		if i%8 == 0 {
-			f.body.WriteString("\n   ")
-		}
-		fmt.Fprintf(&f.body, " %d,", binary.LittleEndian.Uint64(s.data[i*8:]))
-	}
-	if words == 0 {
-		f.body.WriteString("0")
-	}
-	fmt.Fprintf(&f.body, "\n]\n\n/// The table of what boxed values consist of: see box_part in rt/value.blood.\npub const BOXES: u64 = %d\n", s.dataAt()+boxes)
-	fmt.Fprintf(&f.body, "\n/// Where DATA goes, and the bytes of the variables behind it that start as zero.\npub const DATA_AT: u64 = %d\npub const BSS: u64 = %d\n", s.dataAt(), s.bss)
+	s.writeData()
+	fmt.Fprintf(&f.body, "\n/// The table of what boxed values consist of: see box_part in rt/value.blood.\npub const BOXES: u64 = %d\n", s.dataAt()+boxes)
+	fmt.Fprintf(&f.body, "\n/// The bytes behind TEXT and DATA: their other parts, and the variables that start as zero.\npub const BSS: u64 = %d\n", s.bss)
 }
 
-// maxText is how much text one constant gets. Blood fails for one of more than 8 MiB, and for a file of
-// more than 16.
-const maxText = 4 << 20
+// How much one constant gets, in bytes of text and in words of data. Blood fails for a text of more than
+// 8 MiB, for 470,000 words (350,000 work), and for a file of more than 16 MiB.
+const (
+	maxText = 4 << 20
+	maxData = 1 << 18
+)
+
+// writeData writes the first values of the package variables, and load_words, which copies them to the heap.
+func (s *static) writeData() {
+	words := roundUp(int64(len(s.data)), 8) / 8
+	copies := ""
+	for i, at := 1, int64(0); i == 1 || at < words; i++ {
+		n := min(maxData, words-at)
+		name := "DATA"
+		if i > 1 {
+			name = fmt.Sprintf("DATA%d", i)
+			s.bss += n * 8 // For rt.boot, which only knows the length of the first part.
+		}
+		copies += fmt.Sprintf("    store_words(%d, %s)\n", s.dataAt()+at*8, name)
+		f := s.t.file("gen", strings.ToLower(name))
+		fmt.Fprintf(&f.body, "\n/// The first values of package variables.\npub const %s: [u64; %d] = [", name, max(n, 1))
+		for w := at; w < at+n; w++ {
+			if w%8 == 0 {
+				f.body.WriteString("\n   ")
+			}
+			fmt.Fprintf(&f.body, " %d,", binary.LittleEndian.Uint64(s.data[w*8:]))
+		}
+		if n == 0 {
+			f.body.WriteString("0")
+		}
+		f.body.WriteString("\n]\n")
+		at += n
+	}
+	f := s.t.file("gen", "data")
+	fmt.Fprintf(&f.body, "\npub fn load_words() needs { rt.Go } {\n%s}\n", copies)
+}
 
 // writeText writes the string literals. The runtime copies TEXT to the heap, and load_text what is left.
 func (s *static) writeText() {
