@@ -167,7 +167,12 @@ func (c *fn) arrayElement(p place, arr *types.Array, index ast.Expr) place {
 		if v := c.constOf(index); v != nil {
 			i = v.ExactString()
 		} else {
-			i = convertNumber(c.expr(index), c.t.typ(c.typeOf(index)), "u64")
+			i = fmt.Sprintf("rt.index(%s, %d)", c.index(index), arr.Len())
+		}
+		if c.pinning && !simple(i) {
+			name := c.tempName()
+			c.pre = append(c.pre, "let "+name+" = "+i)
+			i = name
 		}
 		if p.kind == inMap {
 			p = place{kind: isValue, text: c.load(p)}
@@ -335,24 +340,32 @@ func (c *fn) checkAligned(off int64) bool {
 	return off%8 == 0
 }
 
+// root is the variable that a text starts with: x of x.f[1].
+func root(text string) string {
+	if i := strings.IndexAny(text, ".["); i > 0 {
+		return text[:i]
+	}
+	return text
+}
+
 // simple says that a text can be written twice: a name, or a constant.
 func simple(text string) bool {
 	return !strings.ContainsAny(text, "({[ ")
 }
 
-// pin evaluates what a place needs once, so that it can be read and written. The variables in moved
-// change before the place is used.
-func (c *fn) pin(p place, moved ...ast.Expr) place {
-	changes := func(text string) bool {
-		return slices.ContainsFunc(moved, func(e ast.Expr) bool {
-			id, ok := ast.Unparen(e).(*ast.Ident)
-			if !ok {
-				return false
-			}
-			v, ok := c.info().ObjectOf(id).(*types.Var)
-			return ok && v.Name() != "_" && c.isNew(e) == nil && v.Parent() != v.Pkg().Scope() && c.lookup(v).name == text
-		})
+// pin finds the place of e and evaluates what it needs once, so that it can be read and written. The places
+// in moved change before this one is used.
+func (c *fn) pin(e ast.Expr, moved ...ast.Expr) place {
+	c.pinning = true
+	p := c.place(e)
+	c.pinning = false
+	var changed []string // local variables
+	for _, e := range moved {
+		if v := c.baseVar(e); v != nil && v.Name() != "_" && c.isNew(e) == nil && (v.Pkg() == nil || v.Parent() != v.Pkg().Scope()) {
+			changed = append(changed, c.lookup(v).name)
+		}
 	}
+	changes := func(text string) bool { return slices.Contains(changed, root(text)) }
 	once := func(text string) string {
 		if text == "" || simple(text) && !changes(text) {
 			return text

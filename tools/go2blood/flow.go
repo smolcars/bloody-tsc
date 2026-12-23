@@ -21,8 +21,12 @@ func (c *fn) keepNames(vars []*types.Var, uses ...ast.Node) (done func()) {
 		}
 		ast.Inspect(n, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
-				if v, ok := c.info().Uses[id].(*types.Var); ok && !v.IsField() && v.Pkg() != nil && v.Parent() != v.Pkg().Scope() {
-					c.busy = append(c.busy, c.lookup(v).name)
+				v, _ := c.info().Uses[id].(*types.Var)
+				for f := c; f != nil; f = f.parent { // a variable of a literal in there is not declared yet
+					if l := f.locals[v]; l != nil {
+						c.busy = append(c.busy, l.name)
+						break
+					}
 				}
 			}
 			return true
@@ -122,16 +126,8 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 		value = nil
 	}
 	j := &jump{stmt: s, label: label, isLoop: true, isBlood: true}
-	bind := func(e ast.Expr, text string, from types.Type) {
-		if e == nil {
-			return
-		}
-		if v := c.isNew(e); v != nil {
-			c.let(v, text, false)
-			return
-		}
-		p := c.place(e)
-		c.emit("%s", c.store(p, c.converted(text, from, p.typ)))
+	bind := func(k string, keyType types.Type, v string, valueType types.Type) {
+		c.storeAll([]ast.Expr{key, value}, []string{k, v}, []types.Type{keyType, valueType})
 	}
 	body := func(head string, start func()) {
 		c.enter(j)
@@ -175,8 +171,7 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 			}
 			body(fmt.Sprintf("while %s < %s.len() {", i, text), func() {
 				c.line("let (%s, %s) = %s.rune_at(%s)", r, width, text, i)
-				bind(key, i, types.Typ[types.Int])
-				bind(value, r, types.Typ[types.Rune])
+				bind(i, types.Typ[types.Int], r, types.Typ[types.Rune])
 			})
 			return
 		}
@@ -191,37 +186,36 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 		}
 		i := counter(types.Default(typ))
 		j.post = func() { c.line("%s += 1", i) }
-		body(fmt.Sprintf("while %s < %s {", i, n), func() { bind(key, i, types.Default(typ)) })
+		body(fmt.Sprintf("while %s < %s {", i, n), func() { bind(i, types.Default(typ), "", nil) })
 	case *types.Slice:
 		list := c.once(c.expr(s.X))
 		i := counter(types.Typ[types.Int])
 		j.post = func() { c.line("%s += 1", i) }
 		body(fmt.Sprintf("while %s < %s.len() {", i, list), func() {
-			bind(key, i, types.Typ[types.Int])
-			bind(value, list+".at("+i+")", u.Elem())
+			bind(i, types.Typ[types.Int], list+".at("+i+")", u.Elem())
 		})
 	case *types.Array:
 		var p place
-		if isPointer(c.typeOf(s.X)) {
+		if value == nil {
+			if c.calls(s.X) { // else only the length counts, which the type says
+				c.emit("let _ = %s", c.expr(s.X))
+			}
+		} else if isPointer(c.typeOf(s.X)) {
 			p = c.deref(c.once(c.expr(s.X)), typ)
-		} else if value != nil {
+		} else {
 			p = place{kind: inLocal, text: c.once(c.expr(s.X)), typ: typ}
-		} else if c.calls(s.X) {
-			c.emit("let _ = %s", c.expr(s.X))
 		}
 		i := counter(types.Typ[types.Int])
 		j.post = func() { c.line("%s += 1", i) }
 		body(fmt.Sprintf("while %s < %d {", i, u.Len()), func() {
-			bind(key, i, types.Typ[types.Int])
-			if value != nil {
-				if p.kind == inLocal {
-					bind(value, p.text+"["+i+".to_u64()]", u.Elem())
-				} else {
-					size, _ := c.t.sizeof(u.Elem())
-					at := place{kind: inMemory, text: fmt.Sprintf("%s + %s.to_u64() * %d", c.address(p), i, size), typ: u.Elem(), off: p.offset()}
-					bind(value, c.load(at), u.Elem())
-				}
+			elem := ""
+			if value != nil && p.kind == inLocal {
+				elem = p.text + "[" + i + ".to_u64()]"
+			} else if value != nil {
+				size, _ := c.t.sizeof(u.Elem())
+				elem = c.load(place{kind: inMemory, text: fmt.Sprintf("%s + %s.to_u64() * %d", c.address(p), i, size), typ: u.Elem(), off: p.offset()})
 			}
+			bind(i, types.Typ[types.Int], elem, u.Elem())
 		})
 	case *types.Map:
 		m := c.once(c.expr(s.X))
@@ -229,8 +223,7 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 		c.line("let %s = %s.first()", i, m)
 		j.post = func() { c.line("%s = %s.next(%s)", i, m, i) }
 		body(fmt.Sprintf("while %s >= 0 {", i), func() {
-			bind(key, m+".key_at("+i+")", u.Key())
-			bind(value, m+".value_at("+i+")", u.Elem())
+			bind(m+".key_at("+i+")", u.Key(), m+".value_at("+i+")", u.Elem())
 		})
 	case *types.Chan:
 		ch := c.once(c.expr(s.X))
@@ -238,7 +231,7 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 			v, ok := c.tempName(), c.tempName()
 			c.line("let (%s, %s) = %s.receive2()", v, ok, ch)
 			c.line("if !%s { break }", ok)
-			bind(key, v, u.Elem())
+			bind(v, u.Elem(), "", nil)
 		})
 	default:
 		panic(c.where(s) + ": range over " + typ.String())
@@ -592,8 +585,9 @@ func usesVar(info *types.Info, body []ast.Stmt, v *types.Var) bool {
 	return found
 }
 
-// selectStmt writes a select. Each case tries its channel; if none is ready and there is no default,
-// the thread waits for any channel to change.
+// selectStmt writes a select. Each case tries its channel, and another one is the first each time, so that
+// all of them get their turn. If none is ready and there is no default, the thread waits for any channel
+// to change.
 func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 	type ready struct {
 		clause *ast.CommClause
@@ -638,17 +632,39 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 			c.line("let %s: (%s, bool) = (%s, false)", received[i], c.t.typ(elem), c.t.zero(elem))
 		}
 	}
+	try := func(i int) string {
+		if r := cases[i]; r.value != "" {
+			return fmt.Sprintf("if %s.try_send(%s) { %s = %d }", r.ch, r.value, which, i)
+		}
+		return fmt.Sprintf("let (ready_, value_, ok_) = %s.try_receive(); if ready_ { %s = (value_, ok_); %s = %d }", cases[i].ch, received[i], which, i)
+	}
+	turn := c.tempName()
+	if len(cases) > 1 {
+		c.line("let %s = rt.select_first(%d)", turn, len(cases))
+	}
 	c.line("loop {")
 	c.depth++
 	c.line("let seen_ = rt.chan_ticket()")
-	for i, r := range cases {
-		if r.value != "" {
-			c.line("if %s.try_send(%s) { %s = %d; break }", r.ch, r.value, which, i)
-			continue
+	switch len(cases) {
+	case 0:
+	case 1:
+		c.line("%s", try(0))
+	default: // a full round ends where it began
+		c.line("for _ in 0..%d {", len(cases))
+		c.line("    match %s {", turn)
+		for i := range cases {
+			pat := strconv.Itoa(i)
+			if i == len(cases)-1 {
+				pat = "_"
+			}
+			c.line("        %s => { %s }", pat, try(i))
 		}
-		c.line("let (ready%d_, value%d_, ok%d_) = %s.try_receive()", i, i, i, r.ch)
-		c.line("if ready%d_ { %s = (value%d_, ok%d_); %s = %d; break }", i, received[i], i, i, which, i)
+		c.line("    }")
+		c.line("    if %s >= 0 { break }", which)
+		c.line("    %s = if %s == %d { 0 } else { %s + 1 }", turn, turn, len(cases)-1, turn)
+		c.line("}")
 	}
+	c.line("if %s >= 0 { break }", which)
 	if def != nil {
 		c.line("break")
 	} else {
@@ -665,16 +681,8 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 			if a, ok := r.clause.Comm.(*ast.AssignStmt); ok {
 				v, okName := c.tempName(), c.tempName()
 				c.line("let (%s, %s) = %s", v, okName, received[i])
-				for k, l := range a.Lhs {
-					text := []string{v, okName}[k]
-					if nv := c.isNew(l); nv != nil {
-						c.let(nv, text, false)
-					} else if !isBlankIdent(l) {
-						from := []types.Type{c.typeOf(commChan(a)).Underlying().(*types.Chan).Elem(), types.Typ[types.Bool]}[k]
-						p := c.place(l)
-						c.emit("%s", c.store(p, c.converted(text, from, p.typ)))
-					}
-				}
+				elem := c.typeOf(commChan(a)).Underlying().(*types.Chan).Elem()
+				c.storeAll(a.Lhs, []string{v, okName}, []types.Type{elem, types.Typ[types.Bool]})
 			}
 			c.stmts(r.clause.Body)
 			c.depth--

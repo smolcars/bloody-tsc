@@ -35,6 +35,7 @@ type fn struct {
 	jumps    []*jump
 	busy     []string // names that the loops around the current statement use at their end
 	hoisted  map[ast.Expr]string
+	pinning  bool // set while pin looks for a place: indexes of local arrays get names
 
 	comments    []*ast.CommentGroup // not yet written
 	catching    bool                // see recover.go
@@ -356,38 +357,41 @@ func endsWithReturn(list []ast.Stmt) bool {
 	return ok
 }
 
+// baseVar gives the variable that e is a part of: x for x.f[1]. It is nil if e is somewhere else in memory.
+func (c *fn) baseVar(e ast.Expr) *types.Var {
+	info := c.info()
+	for {
+		switch x := ast.Unparen(e).(type) {
+		case *ast.Ident:
+			v, _ := info.ObjectOf(x).(*types.Var)
+			return v
+		case *ast.SelectorExpr:
+			sel := info.Selections[x]
+			if sel == nil || sel.Kind() != types.FieldVal || sel.Indirect() {
+				return nil
+			}
+			if _, ptr := c.t.prog.apply(c.subst, info.TypeOf(x.X)).Underlying().(*types.Pointer); ptr {
+				return nil
+			}
+			e = x.X
+		case *ast.IndexExpr:
+			if _, ok := c.t.prog.apply(c.subst, info.TypeOf(x.X)).Underlying().(*types.Array); !ok {
+				return nil
+			}
+			e = x.X
+		default:
+			return nil
+		}
+	}
+}
+
 // analyze finds out which variables change, are captured, or have their address taken.
 func (c *fn) analyze(root ast.Node) *varUse {
 	u := &varUse{map[*types.Var]ast.Node{}, map[*types.Var]bool{}, map[*types.Var]bool{}, map[*types.Var]bool{}}
 	info := c.info()
 	var funcs []ast.Node
-	base := func(e ast.Expr) *types.Var {
-		for {
-			switch x := ast.Unparen(e).(type) {
-			case *ast.Ident:
-				v, _ := info.ObjectOf(x).(*types.Var)
-				return v
-			case *ast.SelectorExpr:
-				sel := info.Selections[x]
-				if sel == nil || sel.Kind() != types.FieldVal || sel.Indirect() {
-					return nil
-				}
-				if _, ptr := c.t.prog.apply(c.subst, info.TypeOf(x.X)).Underlying().(*types.Pointer); ptr {
-					return nil
-				}
-				e = x.X
-			case *ast.IndexExpr:
-				if _, ok := c.t.prog.apply(c.subst, info.TypeOf(x.X)).Underlying().(*types.Array); !ok {
-					return nil
-				}
-				e = x.X
-			default:
-				return nil
-			}
-		}
-	}
 	assign := func(e ast.Expr) {
-		if v := base(e); v != nil {
+		if v := c.baseVar(e); v != nil {
 			u.assigned[v] = true
 		}
 	}
@@ -442,19 +446,19 @@ func (c *fn) analyze(root ast.Node) *varUse {
 			assign(n.X)
 		case *ast.UnaryExpr:
 			if n.Op == token.AND {
-				if v := base(n.X); v != nil {
+				if v := c.baseVar(n.X); v != nil {
 					u.pointed[v] = true
 				}
 			}
 		case *ast.SliceExpr:
 			if _, ok := c.t.prog.apply(c.subst, info.TypeOf(n.X)).Underlying().(*types.Array); ok {
-				if v := base(n.X); v != nil {
+				if v := c.baseVar(n.X); v != nil {
 					u.pointed[v] = true
 				}
 			}
 		case *ast.SelectorExpr:
 			if c.pointerMethod(n) {
-				if v := base(n.X); v != nil {
+				if v := c.baseVar(n.X); v != nil {
 					u.pointed[v] = true
 				}
 			}

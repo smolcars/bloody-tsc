@@ -133,7 +133,7 @@ func (c *fn) stmt(s ast.Stmt, label string) {
 		c.assign(s)
 	case *ast.IncDecStmt:
 		c.sequenceStore([]ast.Expr{s.X}, nil)
-		p := c.pin(c.place(s.X))
+		p := c.pin(s.X)
 		op := token.ADD
 		if s.Tok == token.DEC {
 			op = token.SUB
@@ -319,7 +319,7 @@ func (c *fn) assignPairs(s *ast.AssignStmt) {
 	targets := make([]place, len(s.Lhs))
 	for i, l := range s.Lhs {
 		if c.isNew(l) == nil && !isBlankIdent(l) {
-			targets[i] = c.pin(c.place(l), s.Lhs...)
+			targets[i] = c.pin(l, s.Lhs[:i]...)
 		}
 	}
 	names := make([]string, len(s.Rhs))
@@ -386,7 +386,6 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 	direct := true
 	names := make([]string, len(lhs))
 	vars := make([]*types.Var, len(lhs))
-	targets := make([]place, len(lhs))
 	for i, l := range lhs {
 		vars[i] = c.isNew(l)
 		if vars[i] == nil && !isBlankIdent(l) {
@@ -406,19 +405,30 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 		}
 	}
 	c.emit("let (%s) = %s", strings.Join(names, ", "), text)
-	if direct {
-		return
+	if !direct {
+		c.storeAll(lhs, names, from)
 	}
+}
+
+// storeAll assigns finished values to several places at once. Some of lhs can be nil or new variables.
+func (c *fn) storeAll(lhs []ast.Expr, values []string, from []types.Type) {
+	lhs = slices.Clone(lhs)
 	for i, l := range lhs {
-		if vars[i] == nil && !isBlankIdent(l) {
-			targets[i] = c.pin(c.place(l), lhs...)
+		if l == nil {
+			lhs[i] = ast.NewIdent("_")
+		}
+	}
+	targets := make([]place, len(lhs))
+	for i, l := range lhs {
+		if c.isNew(l) == nil && !isBlankIdent(l) {
+			targets[i] = c.pin(l, lhs[:i]...)
 		}
 	}
 	for i, l := range lhs {
-		if v := vars[i]; v != nil {
-			c.let(v, c.converted(names[i], from[i], c.t.prog.apply(c.subst, v.Type())), false)
+		if v := c.isNew(l); v != nil {
+			c.let(v, c.converted(values[i], from[i], c.t.prog.apply(c.subst, v.Type())), false)
 		} else if !isBlankIdent(l) {
-			c.emit("%s", c.store(targets[i], c.converted(names[i], from[i], targets[i].typ)))
+			c.emit("%s", c.store(targets[i], c.converted(values[i], from[i], targets[i].typ)))
 		}
 	}
 }
@@ -460,7 +470,7 @@ var compoundOps = map[token.Token]token.Token{
 func (c *fn) compound(s *ast.AssignStmt) {
 	op := compoundOps[s.Tok]
 	c.sequence(s.Lhs[0], s.Rhs[0])
-	p := c.pin(c.place(s.Lhs[0]))
+	p := c.pin(s.Lhs[0])
 	if op == token.SHL || op == token.SHR {
 		c.emit("%s", c.store(p, c.shift(op, c.load(p), p.typ, s.Rhs[0])))
 		return

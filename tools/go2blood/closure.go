@@ -278,18 +278,11 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 // start declares the loop's variables as parameters of the literal.
 func (y *yield) start(in *fn) []string {
 	var params []string
-	exprs := []ast.Expr{y.stmt.Key, y.stmt.Value}
 	for i, typ := range y.params {
 		name := fmt.Sprintf("p%d_", i)
 		params = append(params, name+": "+in.t.typ(typ))
-		if e := exprs[i]; e != nil && !isBlankIdent(e) {
-			if v := in.isNew(e); v != nil {
-				in.let(v, name, false)
-			} else {
-				p := in.place(e)
-				in.emit("%s", in.store(p, in.converted(name, typ, p.typ)))
-			}
-		}
+		// Go's compiler stores one after the other, although the language wants both at once.
+		in.storeAll([]ast.Expr{[]ast.Expr{y.stmt.Key, y.stmt.Value}[i]}, []string{name}, []types.Type{typ})
 	}
 	return params
 }

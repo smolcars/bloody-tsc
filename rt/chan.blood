@@ -3,7 +3,7 @@
 /// The translator writes a `select`, and this file every plain send and receive, as a loop:
 ///
 ///     loop {
-///         let seen = rt.chan_ticket()
+///         let seen = rt.chan_ticket()        // a select then starts with the case `select_first`
 ///         if a.try_send(v) { .. break }
 ///         let (ready, value, ok) = b.try_receive()
 ///         if ready { .. break }
@@ -134,6 +134,14 @@ pub fn Chan.close<T>(c: Chan<T>) needs { Go } {
     }
     unlock(ST_CHAN)
     if twice { panic(Str.of("close of closed channel")) }
+}
+
+/// Which one of its `n` cases a `select` tries first.
+@overflow(wrap)
+pub fn select_first(n: i64) -> i64 needs { Go } {
+    let x = load<u32>(tb(TB_TURN)) * 1664525 + 1013904223
+    store<u32>(tb(TB_TURN), x)
+    (x >> 16).to_i64() * n >> 16
 }
 
 /// Starts a round of `try_` calls.
