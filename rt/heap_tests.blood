@@ -34,6 +34,22 @@ priv fn check_heap() needs { Go, std.test.Asserts } {
     recycle(r, 100)
     assert alloc_dirty(120) == r && alloc_dirty(120) != r
 
+    // A large block is used again in parts, for anything, and is zero then.
+    let block = alloc_dirty(0x400000)
+    for i in 0u64..0x80000 { store<u64>(addr(block) + i * 8, 1) }
+    recycle(block, 0x400000)
+    let part = alloc(0x180000)
+    assert part == block && load<u64>(addr(part)) == 0 && load<u64>(addr(part) + 0x17fff8) == 0
+    assert alloc_dirty(0x100000) == block + 0x40000
+    let inside: u32 = 0
+    for _ in 0u64..140000 {
+        let h = alloc(16)
+        if h >= block && h < block + 0x80000 { inside += 1 }
+        if load<u64>(addr(h)) != 0 || load<u64>(addr(h) + 8) != 0 { sum += 1 }
+        store<u64>(addr(h), 1)
+    }
+    assert inside == 65536 && sum == 0
+
     assert handle(4096) == 512 && addr(512) == 4096
     assert atomic_add_u32(addr(d), 3) == 10 && atomic_load_u64(addr(d)) == 10
     assert atomic_cas_u64(addr(d), 10, 11) && !atomic_cas_u64(addr(d), 10, 12) && atomic_swap_u32(addr(d), 1) == 11

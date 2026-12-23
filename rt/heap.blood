@@ -70,8 +70,9 @@ priv const TB_PENDING: u64 = 60
 /// Scratch space for number formatting and small C structs.
 pub const TB_TEMP: u64 = 64
 pub const TB_TEMP_BYTES: u64 = 512
-/// Free blocks of the hash tables, one list for each power of two.
+/// Free blocks of the hash tables, one list for each power of two below 2^FREE_CLASSES.
 priv const TB_FREE: u64 = 576
+priv const FREE_CLASSES: u64 = 36
 /// The buffer for paths and what the system returns: see os.blood.
 priv const TB_OS: u64 = 1016
 /// How many `try_` calls of this round there were: see chan.blood.
@@ -152,12 +153,41 @@ pub fn alloc(bytes: u64) -> u32 needs { Go } {
 @cold
 @overflow(wrap)
 priv fn alloc_slow(bytes: u64) -> u32 needs { Go } {
-    if bytes >= LARGE { return take(bytes) }
-    let h = take(CHUNK)
+    if bytes >= LARGE {
+        let h = reuse(size_class(bytes))
+        if h == 0 { return take(bytes) }
+        zero_mem(h.to_u64() * 8, bytes)
+        return h
+    }
+    // A smaller chunk is not for large objects: the end of a chunk that is too small for one is lost.
+    let chunk = LARGE
+    let h = if bytes <= LARGE / 16 { reuse(size_class(LARGE)) } else { 0 }
+    if h == 0 {
+        chunk = CHUNK
+        h = take(CHUNK)
+    } else {
+        zero_mem(h.to_u64() * 8, chunk)
+    }
     let next = h.to_u64() + ((bytes + 7) >> 3)
     store<u32>(tb(TB_NEXT), next.to_u32())
-    store<u32>(tb(TB_END), h + (CHUNK >> 3).to_u32())
+    store<u32>(tb(TB_END), h + (chunk >> 3).to_u32())
     h
+}
+
+/// A block of 2^k bytes that is, or was part of, one that was given back with `recycle`. 0 if there is none.
+@overflow(wrap)
+priv fn reuse(k: u64) -> u32 needs { Go } {
+    for j in k..FREE_CLASSES {
+        let list = tb(TB_FREE) + j * 4
+        let h = load<u32>(list)
+        if h != 0 {
+            store<u32>(list, load<u32>(h.to_u64() * 8))
+            // The upper half is free again, then that of the lower half, and so on.
+            for i in k..j { recycle(h + (1u64 << i >> 3).to_u32(), 1u64 << i) }
+            return h
+        }
+    }
+    0
 }
 
 /// Takes memory from the shared heap.
@@ -240,19 +270,23 @@ pub fn extend(end: u64, more: u64) -> bool needs { Go } {
     true
 }
 
-/// Memory that a hash table gave back with `recycle`, or new memory. It is not zeroed.
+/// Memory that was given back with `recycle`, or new memory. It is not zeroed.
 /// `bytes` is rounded up to a power of two.
 @overflow(wrap)
 pub fn alloc_dirty(bytes: u64) -> u32 needs { Go } {
     let k = size_class(bytes)
     let list = tb(TB_FREE) + k * 4
     let h = load<u32>(list)
-    if h == 0 { return alloc(1u64 << k) }
+    if h == 0 {
+        if 1u64 << k >= LARGE { h = reuse(k) }
+        return if h != 0 { h } else { alloc(1u64 << k) }
+    }
     store<u32>(list, load<u32>(h.to_u64() * 8))
     h
 }
 
-/// Gives back a block of `alloc_dirty(bytes)` that nothing points to anymore.
+/// Gives back a block of `alloc_dirty(bytes)` that nothing points to anymore. The thread uses it again: a
+/// large one for anything, a small one for `alloc_dirty`.
 @overflow(wrap)
 pub fn recycle(h: u32, bytes: u64) needs { Go } {
     let list = tb(TB_FREE) + size_class(bytes) * 4

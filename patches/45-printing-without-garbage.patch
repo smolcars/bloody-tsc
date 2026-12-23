@@ -1,0 +1,824 @@
+Our memory doesn't come back before the end, and half of what a build with declarations and source maps used was garbage of the
+printer. Now it uses these things again: the records for the comments and source maps of a node, the list of comments, and the
+buffers for the text and the source map. A source map becomes JSON without reflection. The names that an import may keep are
+found without a list for each. There is no iterator where no comment can start, and text without a line break is not searched
+for one.
+
+diff --git a/internal/ast/utilities.go b/internal/ast/utilities.go
+index 412c350..1294867 100644
+--- a/internal/ast/utilities.go
++++ b/internal/ast/utilities.go
+@@ -983,25 +983,6 @@ func FindAncestor(node *Node, callback func(*Node) bool) *Node {
+ 	return nil
+ }
+ 
+-func FindManyAncestors(node *Node, callbacks ...func(*Node) bool) []*Node {
+-	ancestors := make([]*Node, len(callbacks))
+-	found := 0
+-	for node != nil {
+-		for i, callback := range callbacks {
+-			if ancestors[i] == nil && callback(node) {
+-				ancestors[i] = node
+-				found++
+-				if found == len(callbacks) {
+-					return ancestors
+-				}
+-				break
+-			}
+-		}
+-		node = node.Parent
+-	}
+-	return ancestors
+-}
+-
+ // Walks up the parents of a node to find the ancestor that matches the kind
+ func FindAncestorKind(node *Node, kind Kind) *Node {
+ 	for node != nil {
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index d8ab347..2672c44 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -29637,14 +29637,20 @@ func (c *Checker) markLinkedReferences(location *ast.Node, hint ReferenceHint, p
+ 				!ast.IsAssignmentTarget(parent.Parent) {
+ 				return
+ 			}
+-			res := ast.FindManyAncestors(location, ast.IsMetaProperty, ast.IsDecorator, ast.IsForInOrOfStatement, ast.IsComputedPropertyName, ast.IsHeritageClause)
+-			metaProperty := res[0]
+-			decorator := res[1]
+-			forNode := res[2]
+-			computedName := res[3]
+-			heritageClause := res[4]
+-			if metaProperty != nil {
+-				return // identifiers in meta properties shouldn't be resolved, but are expressions, so must be filtered
++			var decorator, forNode, computedName, heritageClause *ast.Node // the closest ones
++			for node := location; node != nil; node = node.Parent {
++				switch node.Kind {
++				case ast.KindMetaProperty:
++					return // identifiers in meta properties shouldn't be resolved, but are expressions, so must be filtered
++				case ast.KindDecorator:
++					decorator = core.OrElse(decorator, node)
++				case ast.KindForInStatement, ast.KindForOfStatement:
++					forNode = core.OrElse(forNode, node)
++				case ast.KindComputedPropertyName:
++					computedName = core.OrElse(computedName, node)
++				case ast.KindHeritageClause:
++					heritageClause = core.OrElse(heritageClause, node)
++				}
+ 			}
+ 			if decorator != nil {
+ 				// Decorators on nodes that cannot be decorated (e.g. class expressions, static blocks,
+diff --git a/internal/compiler/emitter.go b/internal/compiler/emitter.go
+index d9b8dfe..25906ab 100644
+--- a/internal/compiler/emitter.go
++++ b/internal/compiler/emitter.go
+@@ -345,6 +345,7 @@ func (e *emitter) printSourceFile(emitContext *printer.EmitContext, jsFilePath t
+ 			e.getSourceMapDirectory(mapOptions, jsFilePath, sourceFile),
+ 			e.host.CaseSensitivity(),
+ 		)
++		defer sourceMapGenerator.Release()
+ 	}
+ 
+ 	printer_.Write(sourceFile.AsNode(), sourceFile, e.writer, sourceMapGenerator)
+diff --git a/internal/printer/printer.go b/internal/printer/printer.go
+index 529040a..cf0eee2 100644
+--- a/internal/printer/printer.go
++++ b/internal/printer/printer.go
+@@ -124,6 +124,7 @@ type Printer struct {
+ 	nextListElementPos                int
+ 	writer                            EmitTextWriter
+ 	ownWriter                         EmitTextWriter
++	comments                          []ast.CommentRange // of the position that is being emitted
+ 	writeKind                         WriteKind
+ 	sourceMapsDisabled                bool
+ 	sourceMapGenerator                *sourcemap.Generator
+@@ -141,8 +142,8 @@ type Printer struct {
+ 	inExtends                         bool // whether we are emitting the `extends` clause of a ConditionalTypeNode or InferTypeNode
+ 	nameGenerator                     NameGenerator
+ 	makeFileLevelOptimisticUniqueName func(string) string
+-	commentStateArena                 core.Arena[commentState]
+-	sourceMapStateArena               core.Arena[sourceMapState]
++	commentStates                     states[commentState]
++	sourceMapStates                   states[sourceMapState]
+ 	IdToSymbol                        map[*ast.IdentifierNode]*ast.Symbol
+ }
+ 
+@@ -151,6 +152,21 @@ type detachedCommentsInfo struct {
+ 	detachedCommentEndPos int
+ }
+ 
++// states are those that no node or token needs anymore: one is free again when the end of its node was printed, so a few are enough.
++type states[T any] []*T
++
++func (free *states[T]) take() *T {
++	last := len(*free) - 1
++	if last < 0 {
++		return new(T)
++	}
++	state := (*free)[last]
++	*free = (*free)[:last]
++	return state
++}
++
++func (free *states[T]) give(state *T) { *free = append(*free, state) }
++
+ type commentState struct {
+ 	emitFlags                   EmitFlags      // holds the emit flags for the current node
+ 	commentRange                core.TextRange // holds the comment range calculated for the current node
+@@ -5318,7 +5334,7 @@ func (p *Printer) emitCommentsBeforeNode(node *ast.Node) *commentState {
+ 		p.commentsDisabled = true
+ 	}
+ 
+-	c := p.commentStateArena.New()
++	c := p.commentStates.take()
+ 	*c = commentState{emitFlags, commentRange, containerPos, containerEnd, declarationListContainerEnd}
+ 	return c
+ }
+@@ -5333,6 +5349,7 @@ func (p *Printer) emitCommentsAfterNode(node *ast.Node, state *commentState) {
+ 	containerPos := state.containerPos
+ 	containerEnd := state.containerEnd
+ 	declarationListContainerEnd := state.declarationListContainerEnd
++	p.commentStates.give(state)
+ 
+ 	// Emit trailing comments
+ 	if emitFlags&EFNoNestedComments != 0 {
+@@ -5377,13 +5394,14 @@ func (p *Printer) emitCommentsBeforeToken(token ast.Kind, pos int, contextNode *
+ 		p.decreaseIndentIf(needsIndent)
+ 	}
+ 
+-	return p.commentStateArena.New(), pos
++	return p.commentStates.take(), pos
+ }
+ 
+ func (p *Printer) emitCommentsAfterToken(token ast.Kind, pos int, contextNode *ast.Node, state *commentState) {
+ 	if state == nil {
+ 		return
+ 	}
++	p.commentStates.give(state)
+ 
+ 	if contextNode.End() != pos {
+ 		isJsxExprContext := contextNode.Kind == ast.KindJsxExpression
+@@ -5569,12 +5587,10 @@ func (p *Printer) emitLeadingComments(pos int, elided bool) bool {
+ 		}
+ 	}
+ 
+-	var comments []ast.CommentRange
+-	for comment := range scanner.GetLeadingCommentRanges(p.emitContext.Factory.AsNodeFactory(), p.currentSourceFile.Text(), pos) {
+-		if p.shouldWriteComment(comment) && p.shouldEmitCommentIfTripleSlash(comment, tripleSlash) {
+-			comments = append(comments, comment)
+-		}
+-	}
++	p.comments = scanner.AppendLeadingCommentRanges(p.comments[:0], p.emitContext.Factory.AsNodeFactory(), p.currentSourceFile.Text(), pos)
++	comments := slices.DeleteFunc(p.comments, func(comment ast.CommentRange) bool {
++		return !p.shouldWriteComment(comment) || !p.shouldEmitCommentIfTripleSlash(comment, tripleSlash)
++	})
+ 
+ 	if len(comments) > 0 && p.shouldEmitNewLineBeforeLeadingCommentOfPosition(pos, comments[0].Pos()) {
+ 		p.writeLine()
+@@ -5619,12 +5635,8 @@ func (p *Printer) emitTrailingComments(pos int, commentSeparator commentSeparato
+ 		return
+ 	}
+ 
+-	var comments []ast.CommentRange
+-	for comment := range scanner.GetTrailingCommentRanges(p.emitContext.Factory.AsNodeFactory(), p.currentSourceFile.Text(), pos) {
+-		if p.shouldWriteComment(comment) {
+-			comments = append(comments, comment)
+-		}
+-	}
++	p.comments = scanner.AppendTrailingCommentRanges(p.comments[:0], p.emitContext.Factory.AsNodeFactory(), p.currentSourceFile.Text(), pos)
++	comments := slices.DeleteFunc(p.comments, func(comment ast.CommentRange) bool { return !p.shouldWriteComment(comment) })
+ 
+ 	// trailing comments are normally emitted as space/*trailing comment1*/space/*trailing comment2*/
+ 	p.emitComments(comments, commentSeparator)
+@@ -5638,10 +5650,8 @@ func (p *Printer) emitTrailingCommentsOfPosition(pos int, prefixSpace bool, forc
+ 		return
+ 	}
+ 
+-	var comments []ast.CommentRange
+-	for comment := range scanner.GetTrailingCommentRanges(p.emitContext.Factory.AsNodeFactory(), p.currentSourceFile.Text(), pos) {
+-		comments = append(comments, comment)
+-	}
++	p.comments = scanner.AppendTrailingCommentRanges(p.comments[:0], p.emitContext.Factory.AsNodeFactory(), p.currentSourceFile.Text(), pos)
++	comments := p.comments
+ 	if len(comments) == 0 {
+ 		return
+ 	}
+@@ -5958,7 +5968,7 @@ func (p *Printer) emitSourceMapsBeforeNode(node *ast.Node) *sourceMapState {
+ 		p.sourceMapsDisabled = true
+ 	}
+ 
+-	state := p.sourceMapStateArena.New()
++	state := p.sourceMapStates.take()
+ 	*state = sourceMapState{emitFlags, loc, false}
+ 	return state
+ }
+@@ -5970,6 +5980,7 @@ func (p *Printer) emitSourceMapsAfterNode(node *ast.Node, previousState *sourceM
+ 
+ 	emitFlags := previousState.emitFlags
+ 	loc := previousState.sourceMapRange
++	p.sourceMapStates.give(previousState)
+ 
+ 	if emitFlags&EFNoNestedSourceMaps != 0 {
+ 		p.sourceMapsDisabled = false
+@@ -5999,7 +6010,7 @@ func (p *Printer) emitSourceMapsBeforeToken(token ast.Kind, pos int, contextNode
+ 		p.emitSourcePos(p.sourceMapSource, pos)
+ 	}
+ 
+-	state := p.sourceMapStateArena.New()
++	state := p.sourceMapStates.take()
+ 	*state = sourceMapState{emitFlags, loc, hasLoc}
+ 	return state
+ }
+@@ -6012,6 +6023,7 @@ func (p *Printer) emitSourceMapsAfterToken(token ast.Kind, pos int, contextNode
+ 	emitFlags := previousState.emitFlags
+ 	loc := previousState.sourceMapRange
+ 	hasLoc := previousState.hasTokenSourceMapRange
++	p.sourceMapStates.give(previousState)
+ 	if emitFlags&EFNoTokenTrailingSourceMaps == 0 {
+ 		if hasLoc {
+ 			pos = loc.End()
+diff --git a/internal/printer/textwriter.go b/internal/printer/textwriter.go
+index e92ad3c..3bc6ccc 100644
+--- a/internal/printer/textwriter.go
++++ b/internal/printer/textwriter.go
+@@ -1,8 +1,10 @@
+ package printer
+ 
+ import (
++	"slices"
+ 	"strings"
+ 	"unicode/utf8"
++	"unsafe"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/ast"
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+@@ -14,7 +16,7 @@ var _ EmitTextWriter = &textWriter{}
+ type textWriter struct {
+ 	newLine                 string
+ 	indentSize              int
+-	builder                 strings.Builder
++	text                    []byte // used again after Clear, so String makes a copy
+ 	lastWritten             string
+ 	indent                  int
+ 	lineStart               bool
+@@ -24,11 +26,11 @@ type textWriter struct {
+ }
+ 
+ func (w *textWriter) Clear() {
+-	*w = textWriter{newLine: w.newLine, indentSize: w.indentSize, lineStart: true}
++	*w = textWriter{newLine: w.newLine, indentSize: w.indentSize, lineStart: true, text: w.text[:0]}
+ }
+ 
+ func (w *textWriter) Grow(n int) {
+-	w.builder.Grow(n)
++	w.text = slices.Grow(w.text, n)
+ }
+ 
+ func (w *textWriter) DecreaseIndent() {
+@@ -43,7 +45,8 @@ func (w *textWriter) GetColumn() core.UTF16Offset {
+ 	}
+ 	// Count UTF-16 code units from the last line start.
+ 	// For ASCII-only output (the common case), this equals the byte count.
+-	return core.UTF16Len(w.builder.String()[w.linePos:])
++	line := w.text[w.linePos:]
++	return core.UTF16Len(unsafe.String(unsafe.SliceData(line), len(line)))
+ }
+ 
+ func (w *textWriter) GetIndent() int {
+@@ -55,11 +58,11 @@ func (w *textWriter) GetLine() int {
+ }
+ 
+ func (w *textWriter) String() string {
+-	return w.builder.String()
++	return string(w.text)
+ }
+ 
+ func (w *textWriter) GetTextPos() int {
+-	return w.builder.Len()
++	return len(w.text)
+ }
+ 
+ func (w textWriter) HasTrailingComment() bool {
+@@ -67,7 +70,7 @@ func (w textWriter) HasTrailingComment() bool {
+ }
+ 
+ func (w *textWriter) HasTrailingWhitespace() bool {
+-	if w.builder.Len() == 0 {
++	if len(w.text) == 0 {
+ 		return false
+ 	}
+ 	ch, _ := utf8.DecodeLastRuneInString(w.lastWritten)
+@@ -87,7 +90,7 @@ func (w *textWriter) IsAtStartOfLine() bool {
+ 
+ func (w *textWriter) RawWrite(s string) {
+ 	if s != "" {
+-		w.builder.WriteString(s)
++		w.text = append(w.text, s...)
+ 		w.lastWritten = s
+ 		w.hasTrailingCommentState = false
+ 	}
+@@ -95,6 +98,10 @@ func (w *textWriter) RawWrite(s string) {
+ }
+ 
+ func (w *textWriter) updateLineCountAndPosFor(s string) {
++	if !mayHaveLineBreak(s) {
++		w.lineStart = false
++		return
++	}
+ 	var count int
+ 	var lastLineStart core.TextPos
+ 
+@@ -105,7 +112,7 @@ func (w *textWriter) updateLineCountAndPosFor(s string) {
+ 
+ 	if count > 1 {
+ 		w.lineCount += count - 1
+-		curLen := w.builder.Len()
++		curLen := len(w.text)
+ 		w.linePos = curLen - len(s) + int(lastLineStart)
+ 		w.lineStart = (w.linePos - curLen) == 0
+ 		return
+@@ -113,6 +120,16 @@ func (w *textWriter) updateLineCountAndPosFor(s string) {
+ 	w.lineStart = false
+ }
+ 
++// mayHaveLineBreak is false for nearly everything that is written. 0xE2 is the first byte of U+2028 and U+2029.
++func mayHaveLineBreak(s string) bool {
++	for i := range len(s) {
++		if b := s[i]; b == '\n' || b == '\r' || b == 0xE2 {
++			return true
++		}
++	}
++	return false
++}
++
+ const defaultIndentSize = 4
+ 
+ // GetDefaultIndentSize returns the default indent size (4 spaces) used when no specific indent size is configured.
+@@ -131,10 +148,12 @@ func getIndentString(indent int, indentSize int) string {
+ func (w *textWriter) writeText(s string) {
+ 	if s != "" {
+ 		if w.lineStart {
+-			w.builder.WriteString(getIndentString(w.indent, w.indentSize))
++			for range w.indent * w.indentSize {
++				w.text = append(w.text, ' ')
++			}
+ 			w.lineStart = false
+ 		}
+-		w.builder.WriteString(s)
++		w.text = append(w.text, s...)
+ 		w.lastWritten = s
+ 		w.updateLineCountAndPosFor(s)
+ 	}
+@@ -159,10 +178,10 @@ func (w *textWriter) WriteKeyword(text string) {
+ }
+ 
+ func (w *textWriter) writeLineRaw() {
+-	w.builder.WriteString(w.newLine)
++	w.text = append(w.text, w.newLine...)
+ 	w.lastWritten = w.newLine
+ 	w.lineCount++
+-	w.linePos = w.builder.Len()
++	w.linePos = len(w.text)
+ 	w.lineStart = true
+ 	w.hasTrailingCommentState = false
+ }
+diff --git a/internal/scanner/scanner.go b/internal/scanner/scanner.go
+index b432bf1..2d1f8f4 100644
+--- a/internal/scanner/scanner.go
++++ b/internal/scanner/scanner.go
+@@ -2949,6 +2949,44 @@ func ComputePositionOfLineAndUTF16Character(lineStarts []core.TextPos, line int,
+ 	return res
+ }
+ 
++func noCommentRanges(yield func(ast.CommentRange) bool) {}
++
++// mayStartComment is false at most positions: something else than a comment follows the spaces there.
++func mayStartComment(text string, pos int, trailing bool) bool {
++	if pos == 0 {
++		return true
++	}
++	for pos >= 0 && pos < len(text) {
++		switch b := text[pos]; {
++		case b == ' ' || b == '\t' || b == '\v' || b == '\f' || !trailing && (b == '\n' || b == '\r'):
++			pos++
++		default:
++			return b == '/' || b >= utf8.RuneSelf
++		}
++	}
++	return false
++}
++
++// AppendLeadingCommentRanges appends to list what GetLeadingCommentRanges yields.
++func AppendLeadingCommentRanges(list []ast.CommentRange, f *ast.NodeFactory, text string, pos int) []ast.CommentRange {
++	return appendCommentRanges(list, f, text, pos, false)
++}
++
++// AppendTrailingCommentRanges appends to list what GetTrailingCommentRanges yields.
++func AppendTrailingCommentRanges(list []ast.CommentRange, f *ast.NodeFactory, text string, pos int) []ast.CommentRange {
++	return appendCommentRanges(list, f, text, pos, true)
++}
++
++func appendCommentRanges(list []ast.CommentRange, f *ast.NodeFactory, text string, pos int, trailing bool) []ast.CommentRange {
++	if mayStartComment(text, pos, trailing) {
++		forEachCommentRange(f, text, pos, trailing, func(comment ast.CommentRange) bool {
++			list = append(list, comment)
++			return true
++		})
++	}
++	return list
++}
++
+ func GetLeadingCommentRanges(f *ast.NodeFactory, text string, pos int) iter.Seq[ast.CommentRange] {
+ 	return iterateCommentRanges(f, text, pos, false)
+ }
+@@ -2964,107 +3002,114 @@ line break. Multi-line comment ranges include the leading slash-asterisk and tra
+ asterisk-slash characters.
+ */
+ func iterateCommentRanges(f *ast.NodeFactory, text string, pos int, trailing bool) iter.Seq[ast.CommentRange] {
++	if !mayStartComment(text, pos, trailing) {
++		return noCommentRanges
++	}
+ 	return func(yield func(ast.CommentRange) bool) {
+-		var pendingPos int
+-		var pendingEnd int
+-		var pendingKind ast.Kind
+-		var pendingHasTrailingNewLine bool
+-		hasPendingCommentRange := false
+-		collecting := trailing
+-		if pos == 0 {
+-			collecting = true
+-			if isShebangTrivia(text, pos) {
+-				pos = scanShebangTrivia(text, pos)
+-			}
++		forEachCommentRange(f, text, pos, trailing, yield)
++	}
++}
++
++func forEachCommentRange(f *ast.NodeFactory, text string, pos int, trailing bool, yield func(ast.CommentRange) bool) {
++	var pendingPos int
++	var pendingEnd int
++	var pendingKind ast.Kind
++	var pendingHasTrailingNewLine bool
++	hasPendingCommentRange := false
++	collecting := trailing
++	if pos == 0 {
++		collecting = true
++		if isShebangTrivia(text, pos) {
++			pos = scanShebangTrivia(text, pos)
+ 		}
+-	scan:
+-		for pos >= 0 && pos < len(text) {
+-			ch, size := utf8.DecodeRuneInString(text[pos:])
+-			switch ch {
+-			case '\r':
+-				if pos+1 < len(text) && text[pos+1] == '\n' {
+-					pos++
+-				}
+-				fallthrough
+-			case '\n':
++	}
++scan:
++	for pos >= 0 && pos < len(text) {
++		ch, size := utf8.DecodeRuneInString(text[pos:])
++		switch ch {
++		case '\r':
++			if pos+1 < len(text) && text[pos+1] == '\n' {
+ 				pos++
+-				if trailing {
+-					break scan
+-				}
++			}
++			fallthrough
++		case '\n':
++			pos++
++			if trailing {
++				break scan
++			}
+ 
+-				collecting = true
+-				if hasPendingCommentRange {
+-					pendingHasTrailingNewLine = true
+-				}
++			collecting = true
++			if hasPendingCommentRange {
++				pendingHasTrailingNewLine = true
++			}
+ 
+-				continue
+-			case '\t', '\v', '\f', ' ':
+-				pos++
+-				continue
+-			case '/':
+-				var nextChar byte
+-				if pos+1 < len(text) {
+-					nextChar = text[pos+1]
++			continue
++		case '\t', '\v', '\f', ' ':
++			pos++
++			continue
++		case '/':
++			var nextChar byte
++			if pos+1 < len(text) {
++				nextChar = text[pos+1]
++			}
++			hasTrailingNewLine := false
++			if nextChar == '/' || nextChar == '*' {
++				var kind ast.Kind
++				if nextChar == '/' {
++					kind = ast.KindSingleLineCommentTrivia
++				} else {
++					kind = ast.KindMultiLineCommentTrivia
+ 				}
+-				hasTrailingNewLine := false
+-				if nextChar == '/' || nextChar == '*' {
+-					var kind ast.Kind
+-					if nextChar == '/' {
+-						kind = ast.KindSingleLineCommentTrivia
+-					} else {
+-						kind = ast.KindMultiLineCommentTrivia
+-					}
+ 
+-					startPos := pos
+-					pos += 2
+-					if nextChar == '/' {
+-						for pos < len(text) {
+-							c, s := utf8.DecodeRuneInString(text[pos:])
+-							if stringutil.IsLineBreak(c) {
+-								hasTrailingNewLine = true
+-								break
+-							}
+-							pos += s
++				startPos := pos
++				pos += 2
++				if nextChar == '/' {
++					for pos < len(text) {
++						c, s := utf8.DecodeRuneInString(text[pos:])
++						if stringutil.IsLineBreak(c) {
++							hasTrailingNewLine = true
++							break
+ 						}
++						pos += s
++					}
++				} else {
++					if i := strings.Index(text[pos:], "*/"); i >= 0 {
++						pos += i + 2
+ 					} else {
+-						if i := strings.Index(text[pos:], "*/"); i >= 0 {
+-							pos += i + 2
+-						} else {
+-							pos = len(text)
+-						}
++						pos = len(text)
+ 					}
++				}
+ 
+-					if collecting {
+-						if hasPendingCommentRange {
+-							if !yield(f.NewCommentRange(pendingKind, pendingPos, pendingEnd, pendingHasTrailingNewLine)) {
+-								return
+-							}
++				if collecting {
++					if hasPendingCommentRange {
++						if !yield(f.NewCommentRange(pendingKind, pendingPos, pendingEnd, pendingHasTrailingNewLine)) {
++							return
+ 						}
+-
+-						pendingPos = startPos
+-						pendingEnd = pos
+-						pendingKind = kind
+-						pendingHasTrailingNewLine = hasTrailingNewLine
+-						hasPendingCommentRange = true
+ 					}
+ 
+-					continue
++					pendingPos = startPos
++					pendingEnd = pos
++					pendingKind = kind
++					pendingHasTrailingNewLine = hasTrailingNewLine
++					hasPendingCommentRange = true
+ 				}
+-				break scan
+-			default:
+-				if ch > unicode.MaxASCII && stringutil.IsWhiteSpaceLike(ch) {
+-					if hasPendingCommentRange && stringutil.IsLineBreak(ch) {
+-						pendingHasTrailingNewLine = true
+-					}
+-					pos += size
+-					continue
++
++				continue
++			}
++			break scan
++		default:
++			if ch > unicode.MaxASCII && stringutil.IsWhiteSpaceLike(ch) {
++				if hasPendingCommentRange && stringutil.IsLineBreak(ch) {
++					pendingHasTrailingNewLine = true
+ 				}
+-				break scan
++				pos += size
++				continue
+ 			}
++			break scan
+ 		}
++	}
+ 
+-		if hasPendingCommentRange {
+-			yield(f.NewCommentRange(pendingKind, pendingPos, pendingEnd, pendingHasTrailingNewLine))
+-		}
++	if hasPendingCommentRange {
++		yield(f.NewCommentRange(pendingKind, pendingPos, pendingEnd, pendingHasTrailingNewLine))
+ 	}
+ }
+diff --git a/internal/sourcemap/generator.go b/internal/sourcemap/generator.go
+index c910750..08dbe13 100644
+--- a/internal/sourcemap/generator.go
++++ b/internal/sourcemap/generator.go
+@@ -2,12 +2,13 @@ package sourcemap
+ 
+ import (
+ 	"encoding/base64"
++	"encoding/json/jsontext"
+ 	"errors"
+ 	"slices"
+ 	"strings"
++	"sync"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+-	"github.com/microsoft/TypeScript/tsc/internal/json"
+ 	"github.com/microsoft/TypeScript/tsc/internal/tspath"
+ )
+ 
+@@ -34,7 +35,7 @@ type Generator struct {
+ 	sourcesContent            []*string
+ 	names                     []string
+ 	nameToNameIndexMap        map[string]NameIndex
+-	mappings                  strings.Builder
++	mappings                  []byte
+ 	lastGeneratedLine         int
+ 	lastGeneratedCharacter    core.UTF16Offset
+ 	lastSourceIndex           SourceIndex
+@@ -69,9 +70,29 @@ func NewGenerator(file string, sourceRoot string, sourcesDirectoryPath tspath.Ro
+ 		sourceRoot:           sourceRoot,
+ 		sourcesDirectoryPath: sourcesDirectoryPath,
+ 		caseSensitivity:      caseSensitivity,
++		mappings:             takeBuffer(),
+ 	}
+ }
+ 
++// Release lets the next generator use the memory of this one, which must not be used anymore.
++func (gen *Generator) Release() {
++	giveBuffer(gen.mappings)
++	gen.mappings = nil
++}
++
++var buffers sync.Pool
++
++func takeBuffer() []byte {
++	if b, ok := buffers.Get().(*[]byte); ok {
++		return (*b)[:0]
++	}
++	return nil
++}
++
++func giveBuffer(b []byte) {
++	buffers.Put(&b)
++}
++
+ func (gen *Generator) Sources() []string { return gen.rawSources }
+ 
+ // Adds a source to the source map
+@@ -148,8 +169,8 @@ func (gen *Generator) shouldCommitMapping() bool {
+ 		gen.lastNameIndex != gen.pendingNameIndex)
+ }
+ 
+-func (gen *Generator) appendMappingCharCode(charCode rune) {
+-	gen.mappings.WriteRune(charCode)
++func (gen *Generator) appendMappingCharCode(charCode byte) {
++	gen.mappings = append(gen.mappings, charCode)
+ }
+ 
+ func (gen *Generator) appendBase64VLQ(inValue int) {
+@@ -339,27 +360,64 @@ func (gen *Generator) RawSourceMap() *RawSourceMap {
+ 		SourceRoot:     gen.sourceRoot,
+ 		Sources:        sources,
+ 		Names:          names,
+-		Mappings:       gen.mappings.String(),
++		Mappings:       string(gen.mappings),
+ 		SourcesContent: slices.Clone(gen.sourcesContent),
+ 	}
+ }
+ 
+-func (gen *Generator) bytes() []byte {
+-	buf, err := json.Marshal(gen.RawSourceMap())
+-	if err != nil {
+-		panic(err.Error())
++// appendJSON appends what json.Marshal returns for RawSourceMap. Invalid UTF-8 becomes U+FFFD, so there are no errors.
++func (gen *Generator) appendJSON(b []byte) []byte {
++	gen.commitPendingMapping()
++	b = append(b, `{"version":3,"file":`...)
++	b, _ = jsontext.AppendQuote(b, gen.file)
++	if gen.sourceRoot != "" {
++		b = append(b, `,"sourceRoot":`...)
++		b, _ = jsontext.AppendQuote(b, gen.sourceRoot)
++	}
++	b = appendStrings(append(b, `,"sources":`...), gen.sources)
++	b = appendStrings(append(b, `,"names":`...), gen.names)
++	b = append(b, `,"mappings":"`...)
++	b = append(b, gen.mappings...)
++	b = append(b, '"')
++	if gen.sourcesContent != nil {
++		b = append(b, `,"sourcesContent":[`...)
++		for i, content := range gen.sourcesContent {
++			if i > 0 {
++				b = append(b, ',')
++			}
++			if content == nil {
++				b = append(b, "null"...)
++			} else {
++				b, _ = jsontext.AppendQuote(b, *content)
++			}
++		}
++		b = append(b, ']')
++	}
++	return append(b, '}')
++}
++
++func appendStrings(b []byte, list []string) []byte {
++	b = append(b, '[')
++	for i, s := range list {
++		if i > 0 {
++			b = append(b, ',')
++		}
++		b, _ = jsontext.AppendQuote(b, s)
+ 	}
+-	return buf
++	return append(b, ']')
+ }
+ 
+ // Gets the string representation of the source map
+ func (gen *Generator) String() string {
+-	return string(gen.bytes())
++	data := gen.appendJSON(takeBuffer())
++	defer giveBuffer(data)
++	return string(data)
+ }
+ 
+ func (gen *Generator) Base64DataURL() string {
+ 	const prefix = "data:application/json;base64,"
+-	data := gen.bytes()
++	data := gen.appendJSON(takeBuffer())
++	defer giveBuffer(data)
+ 	var sb strings.Builder
+ 	sb.Grow(len(prefix) + base64.StdEncoding.EncodedLen(len(data)))
+ 	sb.WriteString(prefix)
+@@ -369,14 +427,14 @@ func (gen *Generator) Base64DataURL() string {
+ 	return sb.String()
+ }
+ 
+-func base64FormatEncode(value int) rune {
++func base64FormatEncode(value int) byte {
+ 	switch {
+ 	case value >= 0 && value < 26:
+-		return 'A' + rune(value)
++		return 'A' + byte(value)
+ 	case value >= 26 && value < 52:
+-		return 'a' + rune(value) - 26
++		return 'a' + byte(value) - 26
+ 	case value >= 52 && value < 62:
+-		return '0' + rune(value) - 52
++		return '0' + byte(value) - 52
+ 	case value == 62:
+ 		return '+'
+ 	case value == 63:
+diff --git a/internal/sourcemap/json_test.go b/internal/sourcemap/json_test.go
+new file mode 100644
+index 0000000..3a2420c
+--- /dev/null
++++ b/internal/sourcemap/json_test.go
+@@ -0,0 +1,27 @@
++package sourcemap
++
++import (
++	"testing"
++
++	"github.com/microsoft/TypeScript/tsc/internal/json"
++)
++
++// The generator writes its JSON by itself. It is the same as what the json package writes.
++func TestGeneratorJSON(t *testing.T) {
++	t.Parallel()
++	odd := "a\x80b\"\\\n\u2028<é>\x01\x7f"
++	for _, gen := range []*Generator{
++		{file: "a.js"},
++		{file: odd, sourceRoot: odd, sources: []string{odd, "b"}, names: []string{"x", odd}},
++		{file: "a.js", sources: []string{"a", "b", "c"}, sourcesContent: []*string{&odd, nil, &odd}},
++	} {
++		gen.mappings = []byte(";;AACA,GACA")
++		want, err := json.Marshal(gen.RawSourceMap())
++		if err != nil {
++			t.Fatal(err)
++		}
++		if got := gen.String(); got != string(want) {
++			t.Errorf("got  %s\nwant %s", got, want)
++		}
++	}
++}

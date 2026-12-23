@@ -4,12 +4,14 @@ namespace tsoptions
 // Go: tsconfigparsing.go:563
 @overflow(wrap)
 pub fn convertMapToOptions_CompilerOptionsParserPtr(compilerOptions: collections.OrderedMap_Str_IfacePtr, result: tsoptions.CompilerOptionsParserPtr) -> tsoptions.CompilerOptionsParserPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
     // Values have already been validated and converted.
     {
         let t1_ = compilerOptions.Entries()
-        let t2_ = rt.Ptr.new<i64>(0)
+        let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
         gen.call_Func(t1_, rt.Func.of(3, result.h))
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -523,7 +525,7 @@ pub fn GetParsedCommandLineOfConfigFile(configFileName: rt.Str, options: core.Co
 // extraExtensions are additional file extensions (e.g. from content mappers) to treat as supported.
 @overflow(wrap)
 pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, basePath: rt.Str, options: core.CompilerOptionsPtr, host: rt.Iface, extraExtensions: rt.Slice<rt.Str>, mapperMatcher: contentmapper.FileMatcherPtr) -> (rt.Slice<rt.Str>, i64) needs { rt.Go } {
-    let frame_ = rt.frame(1)
+    let frame_ = rt.frame(6)
     // considering this is the current directory
     let keyMapper = rt.Func.of(4, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), host); new_env_ })
     // Literal file names (provided via the "files" array in tsconfig.json) are stored in a
@@ -619,20 +621,20 @@ pub fn getFileNamesFromConfigSpecs(configFileSpecs: tsoptions.ConfigFileSpecs, b
             }
         }
     }
-    let files = rt.Ptr.new<rt.Slice<rt.Str>>(rt.Slice.make<rt.Str>(0, (literalFileMap.Size() + wildcardFileMap.Size()) + wildCardJsonFileMap.Size()))
+    let files = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at + 1, rt.Slice.make<rt.Str>(0, (literalFileMap.Size() + wildcardFileMap.Size()) + wildCardJsonFileMap.Size()))
     {
         let t4_ = literalFileMap.Values()
-        let t5_ = rt.Ptr.new<i64>(0)
+        let t5_ = rt.Ptr.at<i64>(frame_.at + 3, 0)
         gen.call_Func_22(t4_, rt.Func.of(5, files.h))
     }
     {
         let t6_ = wildcardFileMap.Values()
-        let t7_ = rt.Ptr.new<i64>(0)
+        let t7_ = rt.Ptr.at<i64>(frame_.at + 4, 0)
         gen.call_Func_22(t6_, rt.Func.of(6, files.h))
     }
     {
         let t8_ = wildCardJsonFileMap.Values()
-        let t9_ = rt.Ptr.new<i64>(0)
+        let t9_ = rt.Ptr.at<i64>(frame_.at + 5, 0)
         gen.call_Func_22(t8_, rt.Func.of(7, files.h))
     }
     let t10_ = literalFileMap.Size()
@@ -1862,7 +1864,7 @@ pub fn getContentMapperExtensionSyntax(sourceFile: ast.SourceFilePtr, index: i64
     let node = tsoptions.getContentMapperSyntax(sourceFile, index, lit.s_extensions)
     if !node.is_nil() && ast.IsArrayLiteralExpression(node) {
         {
-            let element = core.Find_NodePtr_with197(node.Elements(), rt.Func.of(197, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), ext); new_env_ }))
+            let element = core.Find_NodePtr_with193(node.Elements(), rt.Func.of(193, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), ext); new_env_ }))
             if !element.is_nil() {
                 rt.unframe(frame_)
                 return element
@@ -2017,7 +2019,7 @@ pub fn GetCallbackForFindingPropertyAssignmentByValue_f1(env: u32, property: ast
     let frame_ = rt.frame(1)
     let value = rt.load<rt.Str>(rt.addr(env))
     if ast.IsArrayLiteralExpression(property.Initializer()) {
-        let ret_: ast.NodePtr = core.Find_NodePtr_with198(property.Initializer().Elements(), rt.Func.of(198, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), value); new_env_ }))
+        let ret_: ast.NodePtr = core.Find_NodePtr_with194(property.Initializer().Elements(), rt.Func.of(194, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), value); new_env_ }))
         rt.unframe(frame_)
         return ret_
     }
@@ -2439,7 +2441,7 @@ pub fn convertConfigFileToObject(sourceFile: ast.SourceFilePtr, jsonConversionNo
         // synthesizing a top-level array literal expression. There's a reasonable chance the first element of that
         // array is a well-formed configuration object, made into an array element by stray characters.
         if ast.IsArrayLiteralExpression(rootExpression) {
-            let firstObject = core.Find_NodePtr_with199(rootExpression.Elements(), rt.Func.of(199, 0))
+            let firstObject = core.Find_NodePtr_with195(rootExpression.Elements(), rt.Func.of(195, 0))
             if !firstObject.is_nil() {
                 let ret_: (rt.Iface, rt.Slice<ast.DiagnosticPtr>) = tsoptions.convertToJson(sourceFile, firstObject, true, jsonConversionNotifier)
                 rt.unframe(frame_)
@@ -2835,21 +2837,28 @@ pub fn convertTypeAcquisitionFromJsonWorker(jsonOptions: rt.Iface, basePath: rt.
 // Go: tsconfigparsing.go:571
 @overflow(wrap)
 pub fn convertOptionsFromJson_TypeAcquisitionParserPtr(optionsNameMap: rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>, jsonOptions: rt.Iface, basePath: rt.Str, result: tsoptions.TypeAcquisitionParserPtr) -> (tsoptions.TypeAcquisitionParserPtr, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
+    let frame_ = rt.frame(6)
     if jsonOptions.is_nil() {
-        return (result, rt.Slice<ast.DiagnosticPtr> {})
+        let ret_: (tsoptions.TypeAcquisitionParserPtr, rt.Slice<ast.DiagnosticPtr>) = (result, rt.Slice<ast.DiagnosticPtr> {})
+        rt.unframe(frame_)
+        return ret_
     }
     let (jsonMap, ok) = { if jsonOptions.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: jsonOptions.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
     if !ok {
         // !!! probably should be an error
-        return (result, rt.Slice<ast.DiagnosticPtr> {})
+        let ret_: (tsoptions.TypeAcquisitionParserPtr, rt.Slice<ast.DiagnosticPtr>) = (result, rt.Slice<ast.DiagnosticPtr> {})
+        rt.unframe(frame_)
+        return ret_
     }
-    let errors = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let errors = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     {
         let t1_ = jsonMap.Entries()
-        let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t1_, rt.Func.of(9, { let new_env_ = rt.alloc(24); rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionsNameMap); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); rt.store<tsoptions.TypeAcquisitionParserPtr>(rt.addr(new_env_) + 8, result); rt.store<rt.Str>(rt.addr(new_env_) + 16, basePath); new_env_ }))
+        let t2_ = rt.Ptr.at<i64>(frame_.at + 2, 0)
+        gen.call_Func(t1_, rt.Func.of(9, { let new_env_ = frame_.at + 3; rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionsNameMap); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); rt.store<tsoptions.TypeAcquisitionParserPtr>(rt.addr(new_env_) + 8, result); rt.store<rt.Str>(rt.addr(new_env_) + 16, basePath); new_env_ }))
     }
-    return (result, errors.get())
+    let ret_: (tsoptions.TypeAcquisitionParserPtr, rt.Slice<ast.DiagnosticPtr>) = (result, errors.get())
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 581
@@ -2889,21 +2898,28 @@ pub fn convertOptionsFromJson_TypeAcquisitionParserPtr_f1(env: u32, p0_: rt.Str,
 // Go: tsconfigparsing.go:571
 @overflow(wrap)
 pub fn convertOptionsFromJson_CompilerOptionsParserPtr(optionsNameMap: rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>, jsonOptions: rt.Iface, basePath: rt.Str, result: tsoptions.CompilerOptionsParserPtr) -> (tsoptions.CompilerOptionsParserPtr, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
+    let frame_ = rt.frame(6)
     if jsonOptions.is_nil() {
-        return (result, rt.Slice<ast.DiagnosticPtr> {})
+        let ret_: (tsoptions.CompilerOptionsParserPtr, rt.Slice<ast.DiagnosticPtr>) = (result, rt.Slice<ast.DiagnosticPtr> {})
+        rt.unframe(frame_)
+        return ret_
     }
     let (jsonMap, ok) = { if jsonOptions.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: jsonOptions.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
     if !ok {
         // !!! probably should be an error
-        return (result, rt.Slice<ast.DiagnosticPtr> {})
+        let ret_: (tsoptions.CompilerOptionsParserPtr, rt.Slice<ast.DiagnosticPtr>) = (result, rt.Slice<ast.DiagnosticPtr> {})
+        rt.unframe(frame_)
+        return ret_
     }
-    let errors = rt.Ptr.new<rt.Slice<ast.DiagnosticPtr>>(rt.Slice<ast.DiagnosticPtr> {})
+    let errors = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     {
         let t1_ = jsonMap.Entries()
-        let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t1_, rt.Func.of(10, { let new_env_ = rt.alloc(24); rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionsNameMap); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); rt.store<tsoptions.CompilerOptionsParserPtr>(rt.addr(new_env_) + 8, result); rt.store<rt.Str>(rt.addr(new_env_) + 16, basePath); new_env_ }))
+        let t2_ = rt.Ptr.at<i64>(frame_.at + 2, 0)
+        gen.call_Func(t1_, rt.Func.of(10, { let new_env_ = frame_.at + 3; rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionsNameMap); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); rt.store<tsoptions.CompilerOptionsParserPtr>(rt.addr(new_env_) + 8, result); rt.store<rt.Str>(rt.addr(new_env_) + 16, basePath); new_env_ }))
     }
-    return (result, errors.get())
+    let ret_: (tsoptions.CompilerOptionsParserPtr, rt.Slice<ast.DiagnosticPtr>) = (result, errors.get())
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 581
@@ -2943,12 +2959,14 @@ pub fn convertOptionsFromJson_CompilerOptionsParserPtr_f1(env: u32, p0_: rt.Str,
 // Go: tsconfigparsing.go:563
 @overflow(wrap)
 pub fn convertMapToOptions_BuildOptionsParserPtr(compilerOptions: collections.OrderedMap_Str_IfacePtr, result: tsoptions.BuildOptionsParserPtr) -> tsoptions.BuildOptionsParserPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
     // Values have already been validated and converted.
     {
         let t1_ = compilerOptions.Entries()
-        let t2_ = rt.Ptr.new<i64>(0)
+        let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
         gen.call_Func(t1_, rt.Func.of(14, result.h))
     }
+    rt.unframe(frame_)
     return result
 }
 

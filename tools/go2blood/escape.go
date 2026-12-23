@@ -107,6 +107,15 @@ func (c *fn) staysAt(pos token.Pos) bool {
 	return f != nil && f.made[fmt.Sprintf("%d:%d", p.Line, p.Column)]
 }
 
+// literalStays says the same of the environment of a literal. The body of a loop over a function is one too, and nothing
+// may call it after the loop. Go says that it leaves, because Go doesn't know what the function does with it.
+func (c *fn) literalStays(n ast.Node) bool {
+	if _, ok := n.(*ast.RangeStmt); ok {
+		return c.t.prog.stays != nil && c.framed
+	}
+	return c.staysAt(n.Pos())
+}
+
 // variableStays says the same of a variable that needs an address.
 func (c *fn) variableStays(v *types.Var) bool {
 	if c.t.prog.stays == nil || !c.framed || c.vars.implicit[v] || !v.Pos().IsValid() {
@@ -114,12 +123,13 @@ func (c *fn) variableStays(v *types.Var) bool {
 	}
 	p := c.t.prog.Fset.Position(v.Pos())
 	f := c.t.prog.stays.file(p.Filename)
-	if f == nil || f.moved[fmt.Sprintf("%d:%s", p.Line, v.Name())] {
+	// Only literals point to a variable whose address isn't taken, so it leaves with one of them.
+	if f == nil || c.vars.pointed[v] && f.moved[fmt.Sprintf("%d:%s", p.Line, v.Name())] {
 		return false
 	}
 	// Go may copy a variable into a literal where we share it. Then a literal that stays keeps it.
 	for _, lit := range c.vars.in[v] {
-		if !c.staysAt(lit.Pos()) {
+		if !c.literalStays(lit) {
 			return false
 		}
 	}

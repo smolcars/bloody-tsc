@@ -4,16 +4,20 @@ namespace tsoptions
 // Go: parsinghelpers.go:420
 @overflow(wrap)
 pub fn convertToOptionsWithAbsolutePaths(optionsBase: collections.OrderedMap_Str_IfacePtr, optionMap: rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>, cwd: rt.Str) -> collections.OrderedMap_Str_IfacePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
     // !!! convert to options with absolute paths was previously done with `CompilerOptions` object, but for ease of implementation, we do it pre-conversion.
     // !!! Revisit this choice if/when refactoring when conversion is done in tsconfig parsing
     if optionsBase.is_nil() {
-        return collections.OrderedMap_Str_IfacePtr {}
+        let ret_: collections.OrderedMap_Str_IfacePtr = collections.OrderedMap_Str_IfacePtr {}
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let t1_ = optionsBase.Entries()
-        let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t1_, rt.Func.of(2, { let new_env_ = rt.alloc(20); rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionMap); rt.store<rt.Str>(rt.addr(new_env_) + 8, cwd); rt.store<collections.OrderedMap_Str_IfacePtr>(rt.addr(new_env_) + 16, optionsBase); new_env_ }))
+        let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
+        gen.call_Func(t1_, rt.Func.of(2, { let new_env_ = frame_.at + 1; rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionMap); rt.store<rt.Str>(rt.addr(new_env_) + 8, cwd); rt.store<collections.OrderedMap_Str_IfacePtr>(rt.addr(new_env_) + 16, optionsBase); new_env_ }))
     }
+    rt.unframe(frame_)
     return optionsBase
 }
 
@@ -230,9 +234,11 @@ pub fn floatOrInt32ToFlag_NewLineKind(value: rt.Iface) -> i32 needs { rt.Go } {
 // Go: parsinghelpers.go:48
 @overflow(wrap)
 pub fn parseStringMap(value: rt.Iface) -> collections.OrderedMap_Str_Slice_StrPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
     {
         let (m, ok) = { if value.t == 50 { (collections.OrderedMap_Str_Slice_StrPtr { h: value.d.to_u32() }, true) } else { (collections.OrderedMap_Str_Slice_StrPtr {}, false) } }
         if ok {
+            rt.unframe(frame_)
             return m
         }
     }
@@ -242,13 +248,16 @@ pub fn parseStringMap(value: rt.Iface) -> collections.OrderedMap_Str_Slice_StrPt
             let result = collections.NewOrderedMapWithSizeHint_Str_Slice_Str(m.Size())
             {
                 let t1_ = m.Entries()
-                let t2_ = rt.Ptr.new<i64>(0)
+                let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
                 gen.call_Func(t1_, rt.Func.of(4, result.h))
             }
+            rt.unframe(frame_)
             return result
         }
     }
-    return collections.OrderedMap_Str_Slice_StrPtr {}
+    let ret_: collections.OrderedMap_Str_Slice_StrPtr = collections.OrderedMap_Str_Slice_StrPtr {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 54
@@ -398,9 +407,12 @@ pub fn ConvertOptionToAbsolutePath_f2(env: u32, item: rt.Iface) -> rt.Iface need
 // Go: parsinghelpers.go:396
 @overflow(wrap)
 pub fn mergeParsedCompilerOptions(targetOptions: tsoptions.ParsedCompilerOptionsPtr, sourceOptions: tsoptions.ParsedCompilerOptionsPtr, rawSource: rt.Iface) -> tsoptions.ParsedCompilerOptionsPtr needs { rt.Go } {
-    let targetOptions = rt.Ptr.new<tsoptions.ParsedCompilerOptionsPtr>(targetOptions)
+    let frame_ = rt.frame(2)
+    let targetOptions = rt.Ptr.at<tsoptions.ParsedCompilerOptionsPtr>(frame_.at, targetOptions)
     if sourceOptions.is_nil() {
-        return targetOptions.get()
+        let ret_: tsoptions.ParsedCompilerOptionsPtr = targetOptions.get()
+        rt.unframe(frame_)
+        return ret_
     }
     if targetOptions.get().is_nil() {
         targetOptions.set(tsoptions.ParsedCompilerOptionsPtr.new_(tsoptions.ParsedCompilerOptions { CompilerOptions: core.CompilerOptionsPtr.new_(core.CompilerOptions {}), unresolvedPaths: rt.Map.make<rt.Str, rt.Iface>(0) }))
@@ -417,7 +429,7 @@ pub fn mergeParsedCompilerOptions(targetOptions: tsoptions.ParsedCompilerOptions
                         if ok {
                             {
                                 let t1_ = compilerOptionsMap.Keys()
-                                let t2_ = rt.Ptr.new<i64>(0)
+                                let t2_ = rt.Ptr.at<i64>(frame_.at + 1, 0)
                                 gen.call_Func_3(t1_, rt.Func.of(18, targetOptions.h))
                             }
                         }
@@ -427,7 +439,9 @@ pub fn mergeParsedCompilerOptions(targetOptions: tsoptions.ParsedCompilerOptions
         }
     }
     go.maps.Copy_unresolvedCompilerOptionPaths_unresolvedCompilerOptionPath_7ee3e5e9(targetOptions.get().unresolvedPaths(), sourceOptions.unresolvedPaths())
-    return targetOptions.get()
+    let ret_: tsoptions.ParsedCompilerOptionsPtr = targetOptions.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 410
@@ -669,22 +683,29 @@ pub fn parseStringArrayStrict(value: rt.Iface) -> (rt.Slice<rt.Str>, bool) needs
 // Go: parsinghelpers.go:194
 @overflow(wrap)
 pub fn parseStringStringMapStrict(value: rt.Iface) -> (rt.Map<rt.Str, rt.Str>, bool) needs { rt.Go } {
+    let frame_ = rt.frame(3)
     let t1__res = rt.Ptr.new<rt.Map<rt.Str, rt.Str>>(rt.Map<rt.Str, rt.Str> {})
     let t2__res = rt.Ptr.new<bool>(false)
     let (object, ok) = { if value.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: value.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
     if !ok {
-        return (rt.Map<rt.Str, rt.Str> {}, false)
+        let ret_: (rt.Map<rt.Str, rt.Str>, bool) = (rt.Map<rt.Str, rt.Str> {}, false)
+        rt.unframe(frame_)
+        return ret_
     }
     let result = rt.Map.make<rt.Str, rt.Str>(object.Size())
     {
         let t3_ = object.Entries()
-        let t4_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t3_, rt.Func.of(7, { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_), t1__res); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, t2__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 8, t4_); rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(new_env_) + 12, result); new_env_ }))
+        let t4_ = rt.Ptr.at<i64>(frame_.at, 0)
+        gen.call_Func(t3_, rt.Func.of(7, { let new_env_ = frame_.at + 1; rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_), t1__res); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, t2__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 8, t4_); rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(new_env_) + 12, result); new_env_ }))
         if t4_.get() == 1 {
-            return (t1__res.get(), t2__res.get())
+            let ret_: (rt.Map<rt.Str, rt.Str>, bool) = (t1__res.get(), t2__res.get())
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return (result, true)
+    let ret_: (rt.Map<rt.Str, rt.Str>, bool) = (result, true)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 200
@@ -716,7 +737,9 @@ pub fn parseStringStringMapStrict_f1(env: u32, p0_: rt.Str, p1_: rt.Iface) -> bo
 // including when they are explicitly set to null in the raw configuration (if rawSource is provided).
 @overflow(wrap)
 pub fn mergeCompilerOptions(targetOptions: core.CompilerOptionsPtr, sourceOptions: core.CompilerOptionsPtr, rawSource: rt.Iface) -> core.CompilerOptionsPtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
     if sourceOptions.is_nil() {
+        rt.unframe(frame_)
         return targetOptions
     }
     // Collect explicitly null field names from raw JSON
@@ -734,7 +757,7 @@ pub fn mergeCompilerOptions(targetOptions: core.CompilerOptionsPtr, sourceOption
                             if ok {
                                 {
                                     let t1_ = compilerOptionsMap.Entries()
-                                    let t2_ = rt.Ptr.new<i64>(0)
+                                    let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
                                     gen.call_Func(t1_, rt.Func.of(8, explicitNullFields.h))
                                 }
                             }
@@ -745,6 +768,7 @@ pub fn mergeCompilerOptions(targetOptions: core.CompilerOptionsPtr, sourceOption
         }
     }
     tsoptions.mergeCompilerOptionFields(targetOptions, sourceOptions, explicitNullFields.get_())
+    rt.unframe(frame_)
     return targetOptions
 }
 

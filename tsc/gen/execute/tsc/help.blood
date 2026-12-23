@@ -388,7 +388,7 @@ pub fn getValueCandidate(sys: rt.Iface, locale_: locale.Locale, option: tsoption
 // Go: help.go:291
 @overflow(wrap)
 pub fn formatDefaultValue(defaultValue: rt.Iface, option: tsoptions.CommandLineOptionPtr) -> rt.Str needs { rt.Go } {
-    let frame_ = rt.frame(2)
+    let frame_ = rt.frame(8)
     if defaultValue.is_nil() || rt.iface_eq(defaultValue, rt.Iface { t: 44, d: 0u8.to_u64() }) {
         let ret_: rt.Str = lit.s_undefined
         rt.unframe(frame_)
@@ -396,17 +396,17 @@ pub fn formatDefaultValue(defaultValue: rt.Iface, option: tsoptions.CommandLineO
     }
     if rt.Str.eq(option.Kind(), lit.s_enum) {
         // e.g. ScriptTarget.ES2015 -> "es6/es2015"
-        let names = rt.Ptr.new<rt.Slice<rt.Str>>(rt.Slice<rt.Str> {})
+        let names = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, rt.Slice<rt.Str> {})
         {
             let t1_ = option.EnumMap().Entries()
-            let t2_ = rt.Ptr.new<i64>(0)
-            gen.call_Func(t1_, rt.Func.of(11, { let new_env_ = rt.alloc(20); rt.store<rt.Iface>(rt.addr(new_env_), defaultValue); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 16, names); new_env_ }))
+            let t2_ = rt.Ptr.at<i64>(frame_.at + 2, 0)
+            gen.call_Func(t1_, rt.Func.of(11, { let new_env_ = frame_.at + 3; rt.store<rt.Iface>(rt.addr(new_env_), defaultValue); rt.store<rt.Ptr<rt.Slice<rt.Str>>>(rt.addr(new_env_) + 16, names); new_env_ }))
         }
         let ret_: rt.Str = go.strings.Join(names.get(), lit.s_x2f)
         rt.unframe(frame_)
         return ret_
     }
-    let ret_: rt.Str = go.fmt.Sprintf(lit.s__v_2, rt.slice_at<rt.Iface>(frame_.at, [defaultValue]))
+    let ret_: rt.Str = go.fmt.Sprintf(lit.s__v_2, rt.slice_at<rt.Iface>(frame_.at + 6, [defaultValue]))
     rt.unframe(frame_)
     return ret_
 }
@@ -469,13 +469,20 @@ pub fn showAdditionalInfoOutput(valueCandidates: execute.tsc.ValueCandidatePtr, 
 // Go: help.go:362
 @overflow(wrap)
 pub fn getPossibleValues(option: tsoptions.CommandLineOptionPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(5)
     let t1_ = option.Kind()
     if rt.Str.eq(t1_, lit.s_string) || rt.Str.eq(t1_, lit.s_number) || rt.Str.eq(t1_, lit.s_boolean) {
-        return option.Kind()
+        let ret_: rt.Str = option.Kind()
+        rt.unframe(frame_)
+        return ret_
     } else if rt.Str.eq(t1_, lit.s_list) || rt.Str.eq(t1_, lit.s_listOrElement) {
-        return execute.tsc.getPossibleValues(option.Elements())
+        let ret_: rt.Str = execute.tsc.getPossibleValues(option.Elements())
+        rt.unframe(frame_)
+        return ret_
     } else if rt.Str.eq(t1_, lit.s_object) {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     } else {
         // Map<string, number | string>
         // Group synonyms: es6/es2015
@@ -484,16 +491,18 @@ pub fn getPossibleValues(option: tsoptions.CommandLineOptionPtr) -> rt.Str needs
         let deprecatedKeys = option.DeprecatedKeys()
         {
             let t2_ = enumMap.Entries()
-            let t3_ = rt.Ptr.new<i64>(0)
-            gen.call_Func(t2_, rt.Func.of(12, { let new_env_ = rt.alloc(8); rt.store<collections.Set_StrPtr>(rt.addr(new_env_), deprecatedKeys); rt.store<collections.OrderedMap_Iface_Slice_StrPtr>(rt.addr(new_env_) + 4, inverted); new_env_ }))
+            let t3_ = rt.Ptr.at<i64>(frame_.at, 0)
+            gen.call_Func(t2_, rt.Func.of(12, { let new_env_ = frame_.at + 1; rt.store<collections.Set_StrPtr>(rt.addr(new_env_), deprecatedKeys); rt.store<collections.OrderedMap_Iface_Slice_StrPtr>(rt.addr(new_env_) + 4, inverted); new_env_ }))
         }
-        let syns = rt.Ptr.new<rt.Slice<rt.Str>>(rt.Slice<rt.Str> {})
+        let syns = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at + 2, rt.Slice<rt.Str> {})
         {
             let t4_ = inverted.Values()
-            let t5_ = rt.Ptr.new<i64>(0)
+            let t5_ = rt.Ptr.at<i64>(frame_.at + 4, 0)
             gen.call_Func_24(t4_, rt.Func.of(2, syns.h))
         }
-        return go.strings.Join(syns.get(), lit.s_x2c20)
+        let ret_: rt.Str = go.strings.Join(syns.get(), lit.s_x2c20)
+        rt.unframe(frame_)
+        return ret_
     }
     (rt.Str {})
 }

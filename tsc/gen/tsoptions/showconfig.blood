@@ -98,11 +98,12 @@ pub fn ConvertToTSConfig(configParseResult: tsoptions.ParsedCommandLinePtr, conf
 // For example, when module: nodenext is set, moduleResolution: nodenext is implied.
 @overflow(wrap)
 pub fn addImpliedOptions(optionMap: collections.OrderedMap_Str_IfacePtr, options: core.CompilerOptionsPtr) needs { rt.Go } {
+    let frame_ = rt.frame(1)
     // Build the set of explicitly provided option JSON names (e.g., "module", "target").
     let provided = rt.Map.make<rt.Str, bool>(optionMap.Size())
     {
         let t1_ = optionMap.Keys()
-        let t2_ = rt.Ptr.new<i64>(0)
+        let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
         gen.call_Func_3(t1_, rt.Func.of(16, provided.h))
     }
     let defaultOpts = core.CompilerOptionsPtr.new_(core.CompilerOptions {})
@@ -146,6 +147,7 @@ pub fn addImpliedOptions(optionMap: collections.OrderedMap_Str_IfacePtr, options
             t4_ += 1
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: line 182
@@ -329,16 +331,21 @@ pub fn serializeCompilerOptionEnumList(values: rt.Slice<rt.Str>, enumMap: collec
 // searching the option's enum map.
 @overflow(wrap)
 pub fn getNameOfCompilerOptionValue(value: rt.Iface, enumMap: collections.OrderedMap_Str_IfacePtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(4)
     let t1__res = rt.Ptr.new<rt.Str>(rt.Str {})
     {
         let t2_ = enumMap.Entries()
-        let t3_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t2_, rt.Func.of(6, { let new_env_ = rt.alloc(24); rt.store<rt.Iface>(rt.addr(new_env_), value); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t3_); new_env_ }))
+        let t3_ = rt.Ptr.at<i64>(frame_.at, 0)
+        gen.call_Func(t2_, rt.Func.of(6, { let new_env_ = frame_.at + 1; rt.store<rt.Iface>(rt.addr(new_env_), value); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t3_); new_env_ }))
         if t3_.get() == 1 {
-            return t1__res.get()
+            let ret_: rt.Str = t1__res.get()
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return rt.Str { v: 0 }
+    let ret_: rt.Str = rt.Str { v: 0 }
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 146

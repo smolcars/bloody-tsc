@@ -22,7 +22,8 @@ Names stay as in Go, so upstream code and ours can be searched side by side.
 - The first 64 KiB are zero and read-only. So handle 0 is nil, reading through nil gives zeros, and writing through nil
   stops the program.
 - New memory is always zero. `rt.zero<T>()` is the zero value of any type.
-- Each thread allocates by moving a pointer in its own chunk. Nothing is freed one by one.
+- Each thread allocates by moving a pointer in its own chunk. Nothing is freed one by one, except by a map that grows: its
+  thread uses the old table again (`rt.recycle`), a large one for anything.
 - What Go keeps on its stack, we keep in a **frame**: a part of the thread's own stack area that a function takes at its
   start and gives back at its end (`rt/frame.blood`). Go's compiler decides what may go there: `tools/escapes.sh` asks it
   and writes `tools/go2blood/stays.txt`, which must be made again for a new version of TypeScript or Go. The overlay
@@ -143,7 +144,7 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 | `panic(..)` at the end of a function | `rt.panic(..)`, then a zero value is returned |
 | `recover()` | see below |
 | `x op= y` on a field | one load, one store |
-| `for x := range f` | the loop body becomes a function. A `return` in it sets the results of the function around it |
+| `for x := range f` | the loop body becomes a function. A `return` in it sets the results of the function around it. Go forbids calls of that function after the loop, so what it captures stays in the frame |
 
 ## The order in a statement
 

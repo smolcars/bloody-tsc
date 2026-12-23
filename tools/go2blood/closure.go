@@ -121,7 +121,7 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 	b.WriteString("}\n")
 	c.top.lifted = append(c.top.lifted, b.String())
 	room := ""
-	if len(environment.names) > 0 && !environment.handle && c.staysAt(node.Pos()) {
+	if len(environment.names) > 0 && !environment.handle && c.literalStays(node) {
 		room, _ = c.room(environment.size)
 	}
 	return name, environment.create(room)
@@ -210,7 +210,7 @@ func (c *fn) methodExpr(e *ast.SelectorExpr) string {
 }
 
 // yield is the body of a loop over a function. It becomes a literal that says if the loop goes on.
-// Why it stopped is in a heap variable: 0 it did not, 1 return, 2.. a branch out of the loop.
+// Why it stopped is in a variable: 0 it did not, 1 return, 2.. a branch out of the loop.
 type yield struct {
 	stmt     *ast.RangeStmt
 	outer    *fn
@@ -233,7 +233,7 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 	}
 	y.state = c.tempName()
 	y.stateVar = types.NewVar(token.NoPos, nil, y.state, types.Typ[types.Int])
-	c.locals[y.stateVar] = &local{name: y.state, typ: y.stateVar.Type(), boxed: true, stays: c.staysAt(s.Pos())}
+	c.locals[y.stateVar] = &local{name: y.state, typ: y.stateVar.Type(), boxed: true, stays: c.literalStays(s)}
 	c.line("let %s = %s", y.state, c.variable(c.locals[y.stateVar], "0"))
 	name, environment := c.liftBody(s, nil, s.Body, types.NewSignatureType(nil, nil, nil, yieldSig.Params(), types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.Bool])), false), y)
 	id := c.t.sigOf(yieldSig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env()"}, paramNames(len(y.params))...), ", ") + ")")

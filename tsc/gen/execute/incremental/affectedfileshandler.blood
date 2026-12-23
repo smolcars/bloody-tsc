@@ -47,7 +47,7 @@ pub fn collectAllAffectedFiles_f1(env: u32, file: rt.Str) -> bool needs { rt.Go 
     let wg = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env))
     let handler = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env) + 4)
     let result = rt.load<collections.SyncSet_SourceFilePtrPtr>(rt.addr(env) + 8)
-    gen.m_Queue(wg.get(), rt.Func.of(346, { let new_env_ = rt.alloc(20); rt.store<rt.Str>(rt.addr(new_env_), file); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, wg); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 12, handler); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 16, result); new_env_ }))
+    gen.m_Queue(wg.get(), rt.Func.of(347, { let new_env_ = rt.alloc(20); rt.store<rt.Str>(rt.addr(new_env_), file); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, wg); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 12, handler); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 16, result); new_env_ }))
     return true
 }
 
@@ -68,7 +68,7 @@ pub fn collectAllAffectedFiles_f3(env: u32, file: ast.SourceFilePtr) -> bool nee
     let wg = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 8)
     // remove the cached semantic diagnostics and handle dts emit and js emit if needed
     let dtsMayChange = handler.getDtsMayChange(file.PathKey(), emitKind)
-    gen.m_Queue(wg.get(), rt.Func.of(347, { let new_env_ = rt.alloc(12); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_), dtsMayChange); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 8, handler); new_env_ }))
+    gen.m_Queue(wg.get(), rt.Func.of(348, { let new_env_ = rt.alloc(12); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_), dtsMayChange); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 8, handler); new_env_ }))
     return true
 }
 
@@ -122,7 +122,7 @@ t1_ }
 // This is because even though js emit doesnt change, dts emit / type used can change resulting in need for dts emit and js change
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr.handleDtsMayChangeOfAffectedFile(h: execute.incremental.AffectedFilesHandlerPtr, dtsMayChange: rt.Map<rt.Str, u32>, affectedFile: ast.SourceFilePtr) needs { rt.Go } {
-    let frame_ = rt.frame(1)
+    let frame_ = rt.frame(11)
     h.removeSemanticDiagnosticsOf(affectedFile.PathKey())
     // If affected files is everything except default library, then nothing more to do
     if (go.sync.atomic.BoolPtr { h: h.h + 3 }).Load() {
@@ -153,15 +153,15 @@ pub fn AffectedFilesHandlerPtr.handleDtsMayChangeOfAffectedFile(h: execute.incre
     if core.Tristate_IsTrue(h.program().snapshot().options().IsolatedModules()) {
         let _ = h.forEachFileReferencedBy_with1(affectedFile, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); new_env_ }))
     }
-    let invalidateJsFiles = rt.Ptr.new<bool>(false)
-    let typeChecker = rt.Ptr.new<checker.CheckerPtr>(checker.CheckerPtr {})
-    let done = rt.Ptr.new<rt.Func>(rt.Func {})
+    let invalidateJsFiles = rt.Ptr.at<bool>(frame_.at + 1, false)
+    let typeChecker = rt.Ptr.at<checker.CheckerPtr>(frame_.at + 2, checker.CheckerPtr {})
+    let done = rt.Ptr.at<rt.Func>(frame_.at + 3, rt.Func {})
     // If exported const enum, we need to ensure that js files are emitted as well since the const enum value changed
     if !affectedFile.Symbol().is_nil() {
         {
             let t2_ = affectedFile.Symbol().Exports().All()
-            let t3_ = rt.Ptr.new<i64>(0)
-            gen.call_Func_4(t2_, rt.Func.of(26, { let new_env_ = rt.alloc(20); rt.store<rt.Ptr<bool>>(rt.addr(new_env_), invalidateJsFiles); rt.store<rt.Ptr<checker.CheckerPtr>>(rt.addr(new_env_) + 4, typeChecker); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 8, h); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 12, affectedFile); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 16, done); new_env_ }))
+            let t3_ = rt.Ptr.at<i64>(frame_.at + 4, 0)
+            gen.call_Func_4(t2_, rt.Func.of(26, { let new_env_ = frame_.at + 5; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), invalidateJsFiles); rt.store<rt.Ptr<checker.CheckerPtr>>(rt.addr(new_env_) + 4, typeChecker); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_) + 8, h); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 12, affectedFile); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 16, done); new_env_ }))
         }
     }
     if !done.get().is_nil() {
@@ -171,8 +171,8 @@ pub fn AffectedFilesHandlerPtr.handleDtsMayChangeOfAffectedFile(h: execute.incre
     {
         let t6_ = affectedFile.PathKey()
         let t7_ = (execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t6_)
-        let t8_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_18(t7_, rt.Func.of(9, { let new_env_ = rt.alloc(16); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, invalidateJsFiles); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t8_); new_env_ }))
+        let t8_ = rt.Ptr.at<i64>(frame_.at + 8, 0)
+        gen.call_Func_18(t7_, rt.Func.of(9, { let new_env_ = frame_.at + 9; rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, invalidateJsFiles); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t8_); new_env_ }))
         if t8_.get() == 1 {
             rt.unframe(frame_)
             return
@@ -230,7 +230,7 @@ pub fn AffectedFilesHandlerPtr_handleDtsMayChangeOfAffectedFile_f2(env: u32, p0_
         return true
     }
     if (aliased.Flags() & ast.SymbolFlagsConstEnum) != 0 {
-        if go.slices.ContainsFunc_Slice_NodePtr_NodePtr_with224(aliased.Declarations(), rt.Func.of(224, affectedFile.h)) {
+        if go.slices.ContainsFunc_Slice_NodePtr_NodePtr_with220(aliased.Declarations(), rt.Func.of(220, affectedFile.h)) {
             invalidateJsFiles.set(true)
             return false
         }
@@ -256,6 +256,7 @@ pub fn AffectedFilesHandlerPtr_handleDtsMayChangeOfAffectedFile_f5(env: u32, p0_
 // Go: line 262
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr_handleDtsMayChangeOfAffectedFile_f4(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(3)
     let h = rt.load<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(env))
     let dtsMayChange = rt.load<rt.Map<rt.Str, u32>>(rt.addr(env) + 4)
     let invalidateJsFiles = rt.load<rt.Ptr<bool>>(rt.addr(env) + 8)
@@ -263,19 +264,22 @@ pub fn AffectedFilesHandlerPtr_handleDtsMayChangeOfAffectedFile_f4(env: u32, p0_
     let fileReferencingChangedFile = p0_
     if h.handleDtsMayChangeOfGlobalScope(dtsMayChange, fileReferencingChangedFile, invalidateJsFiles.get()) {
         t8_.set(1)
+        rt.unframe(frame_)
         return false
     }
     // Since references of changed file = affected files - we would have already handled d.ts emit and semantic diagnostics
     // for those files. Now we need to handle files referencing those affected files to ensure correctness.
     {
         let t9_ = (execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(fileReferencingChangedFile)
-        let t10_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_18(t9_, rt.Func.of(8, { let new_env_ = rt.alloc(16); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, invalidateJsFiles); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t10_); new_env_ }))
+        let t10_ = rt.Ptr.at<i64>(frame_.at, 0)
+        gen.call_Func_18(t9_, rt.Func.of(8, { let new_env_ = frame_.at + 1; rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, invalidateJsFiles); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t10_); new_env_ }))
         if t10_.get() == 1 {
             t8_.set(1)
+            rt.unframe(frame_)
             return false
         }
     }
+    rt.unframe(frame_)
     return true
 }
 
@@ -342,7 +346,7 @@ pub fn AffectedFilesHandlerPtr.removeSemanticDiagnosticsOf(h: execute.incrementa
 // Go: affectedfileshandler.go:59
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr.removeDiagnosticsOfLibraryFiles(h: execute.incremental.AffectedFilesHandlerPtr) needs { rt.Go } {
-    (go.sync.OncePtr { h: h.h + 10 }).Do(rt.Func.of(348, h.h))
+    (go.sync.OncePtr { h: h.h + 10 }).Do(rt.Func.of(349, h.h))
 }
 
 // Go: line 60
@@ -369,13 +373,13 @@ pub fn AffectedFilesHandlerPtr.updateShapeSignature(h: execute.incremental.Affec
     let mark_ = rt.defer_mark()
     let update = execute.incremental.UpdatedSignaturePtr.new_(execute.incremental.UpdatedSignature {})
     (go.sync.MutexPtr { h: update.h + 0 }).Lock()
-    rt.defer_call(rt.Func.of(349, (go.sync.MutexPtr { h: update.h + 0 }).h))
+    rt.defer_call(rt.Func.of(350, (go.sync.MutexPtr { h: update.h + 0 }).h))
     {
         let (existing, ok) = (collections.SyncMap_PathKey_UpdatedSignaturePtrPtr { h: h.h + 4 }).LoadOrStore(file.PathKey(), update)
         if ok {
             // Ensure calculations for existing ones are complete before using the value
             (go.sync.MutexPtr { h: existing.h + 0 }).Lock()
-            rt.defer_call(rt.Func.of(350, (go.sync.MutexPtr { h: existing.h + 0 }).h))
+            rt.defer_call(rt.Func.of(351, (go.sync.MutexPtr { h: existing.h + 0 }).h))
             let ret_: bool = h.isChangedSignature(file.PathKey())
             rt.defer_end(mark_)
             return ret_
@@ -424,6 +428,7 @@ pub fn AffectedFilesHandlerPtr.isChangedSignature(h: execute.incremental.Affecte
 // Go: affectedfileshandler.go:154
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr.forEachFileReferencedBy(h: execute.incremental.AffectedFilesHandlerPtr, file: ast.SourceFilePtr, r#fn: rt.Func) -> rt.Map<rt.Str, ast.SourceFilePtr> needs { rt.Go } {
+    let frame_ = rt.frame(3)
     // Now we need to if each file in the referencedBy list has a shape change as well.
     // Because if so, its own referencedBy files need to be saved as well to make the
     // emitting result consistent with files on disk.
@@ -432,7 +437,7 @@ t1_ }
     // Start with the paths this file was referenced by
     seenFileNamesMap.set(file.PathKey(), file)
     let t2_ = file.PathKey()
-    let queue = rt.Ptr.new<rt.Slice<rt.Str>>(go.slices.Collect_PathKey((execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t2_)))
+    let queue = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, go.slices.Collect_PathKey((execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t2_)))
     while queue.get().len() > 0 {
         let currentPath = queue.get().at(queue.get().len() - 1)
         queue.set(queue.get().sub(0, queue.get().len() - 1))
@@ -443,19 +448,21 @@ t1_ }
                 seenFileNamesMap.set(currentPath, currentFile)
                 let (queueForFile, fastReturn) = gen.call_SourceFilePtr_PathKey__bool_bool(r#fn, currentFile, currentPath)
                 if fastReturn {
+                    rt.unframe(frame_)
                     return seenFileNamesMap
                 }
                 if queueForFile {
                     {
                         let t3_ = currentFile.PathKey()
                         let t4_ = (execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t3_)
-                        let t5_ = rt.Ptr.new<i64>(0)
+                        let t5_ = rt.Ptr.at<i64>(frame_.at + 2, 0)
                         gen.call_Func_18(t4_, rt.Func.of(11, queue.h))
                     }
                 }
             }
         }
     }
+    rt.unframe(frame_)
     return seenFileNamesMap
 }
 
@@ -521,16 +528,19 @@ pub fn AffectedFilesHandlerPtr.handleDtsMayChangeOf(h: execute.incremental.Affec
 // Go: affectedfileshandler.go:276
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr.handleDtsMayChangeOfFileAndReferences(h: execute.incremental.AffectedFilesHandlerPtr, dtsMayChange: rt.Map<rt.Str, u32>, filePath: rt.Str, invalidateJsFiles: bool) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(4)
     let t1__res = rt.Ptr.new<bool>(false)
     {
         let (existing, loaded) = (collections.SyncMap_PathKey_boolPtr { h: h.h + 12 }).LoadOrStore(filePath, invalidateJsFiles)
         if loaded && (existing || (!invalidateJsFiles)) {
+            rt.unframe(frame_)
             return false
         } else if loaded && invalidateJsFiles {
             (collections.SyncMap_PathKey_boolPtr { h: h.h + 12 }).Store(filePath, true)
         }
     }
     if h.handleDtsMayChangeOfGlobalScope(dtsMayChange, filePath, invalidateJsFiles) {
+        rt.unframe(frame_)
         return true
     }
     h.handleDtsMayChangeOf(dtsMayChange, filePath, invalidateJsFiles)
@@ -538,12 +548,15 @@ pub fn AffectedFilesHandlerPtr.handleDtsMayChangeOfFileAndReferences(h: execute.
     // any files that are referenced by it (directly or indirectly)
     {
         let t2_ = (execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(filePath)
-        let t3_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_18(t2_, rt.Func.of(12, { let new_env_ = rt.alloc(20); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<bool>(rt.addr(new_env_) + 8, invalidateJsFiles); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 16, t3_); new_env_ }))
+        let t3_ = rt.Ptr.at<i64>(frame_.at, 0)
+        gen.call_Func_18(t2_, rt.Func.of(12, { let new_env_ = frame_.at + 1; rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<rt.Map<rt.Str, u32>>(rt.addr(new_env_) + 4, dtsMayChange); rt.store<bool>(rt.addr(new_env_) + 8, invalidateJsFiles); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 16, t3_); new_env_ }))
         if t3_.get() == 1 {
-            return t1__res.get()
+            let ret_: bool = t1__res.get()
+            rt.unframe(frame_)
+            return ret_
         }
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -576,7 +589,7 @@ pub fn AffectedFilesHandlerPtr.computeDtsSignature(h: execute.incremental.Affect
     let mark_ = rt.defer_mark()
     let signature = rt.Ptr.new<rt.Str>(rt.Str {})
     let done = h.program().beginNestedEmit()
-    rt.defer_call(rt.Func.of(353, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), done); new_env_ }))
+    rt.defer_call(rt.Func.of(354, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), done); new_env_ }))
     let t2_ = core.SingleElementSlice_SourceFile(file)
     let _ = h.program().program().Emit(h.ctx(), compiler.EmitOptions { TargetSourceFiles: t2_, EmitOnly: compiler.EmitOnlyBuilderSignature, WriteFile: rt.Func.of(5, { let new_env_ = rt.alloc(12); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 8, signature); new_env_ }) })
     let ret_: rt.Str = signature.get()
@@ -606,12 +619,14 @@ pub fn AffectedFilesHandlerPtr_computeDtsSignature_f2(env: u32, fileName: rt.Str
 // Go: affectedfileshandler.go:140
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr.collectReferencingFiles(h: execute.incremental.AffectedFilesHandlerPtr, file: ast.SourceFilePtr, wg: rt.Iface, result: collections.SyncSet_SourceFilePtrPtr) needs { rt.Go } {
+    let frame_ = rt.frame(4)
     {
         let t1_ = file.PathKey()
         let t2_ = (execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t1_)
-        let t3_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_18(t2_, rt.Func.of(13, { let new_env_ = rt.alloc(24); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 4, result); rt.store<rt.Iface>(rt.addr(new_env_) + 8, wg); new_env_ }))
+        let t3_ = rt.Ptr.at<i64>(frame_.at, 0)
+        gen.call_Func_18(t2_, rt.Func.of(13, { let new_env_ = frame_.at + 1; rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 4, result); rt.store<rt.Iface>(rt.addr(new_env_) + 8, wg); new_env_ }))
     }
+    rt.unframe(frame_)
 }
 
 // Go: line 146
@@ -637,13 +652,14 @@ pub fn AffectedFilesHandlerPtr_collectReferencingFiles_f1(env: u32, p0_: rt.Str)
     if currentFile.is_nil() || (!result.AddIfAbsent(currentFile)) {
         return true
     }
-    gen.m_Queue(wg, rt.Func.of(357, { let new_env_ = rt.alloc(28); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, currentFile); rt.store<rt.Iface>(rt.addr(new_env_) + 8, wg); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 24, result); new_env_ }))
+    gen.m_Queue(wg, rt.Func.of(358, { let new_env_ = rt.alloc(28); rt.store<execute.incremental.AffectedFilesHandlerPtr>(rt.addr(new_env_), h); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, currentFile); rt.store<rt.Iface>(rt.addr(new_env_) + 8, wg); rt.store<collections.SyncSet_SourceFilePtrPtr>(rt.addr(new_env_) + 24, result); new_env_ }))
     return true
 }
 
 // Go: affectedfileshandler.go:154
 @overflow(wrap)
 pub fn AffectedFilesHandlerPtr.forEachFileReferencedBy_with1(h: execute.incremental.AffectedFilesHandlerPtr, file: ast.SourceFilePtr, r#fn: rt.Func) -> rt.Map<rt.Str, ast.SourceFilePtr> needs { rt.Go } {
+    let frame_ = rt.frame(3)
     // Now we need to if each file in the referencedBy list has a shape change as well.
     // Because if so, its own referencedBy files need to be saved as well to make the
     // emitting result consistent with files on disk.
@@ -652,7 +668,7 @@ t1_ }
     // Start with the paths this file was referenced by
     seenFileNamesMap.set(file.PathKey(), file)
     let t2_ = file.PathKey()
-    let queue = rt.Ptr.new<rt.Slice<rt.Str>>(go.slices.Collect_PathKey((execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t2_)))
+    let queue = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, go.slices.Collect_PathKey((execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t2_)))
     while queue.get().len() > 0 {
         let currentPath = queue.get().at(queue.get().len() - 1)
         queue.set(queue.get().sub(0, queue.get().len() - 1))
@@ -663,19 +679,21 @@ t1_ }
                 seenFileNamesMap.set(currentPath, currentFile)
                 let (queueForFile, fastReturn) = { let t3_: ast.SourceFilePtr = currentFile; let t4_: rt.Str = currentPath; execute.incremental.AffectedFilesHandlerPtr_handleDtsMayChangeOfAffectedFile_f1(r#fn.env(), t3_, t4_) }
                 if fastReturn {
+                    rt.unframe(frame_)
                     return seenFileNamesMap
                 }
                 if queueForFile {
                     {
                         let t5_ = currentFile.PathKey()
                         let t6_ = (execute.incremental.ReferenceMapPtr { h: h.program().snapshot().h + 3 }).getReferencedBy(t5_)
-                        let t7_ = rt.Ptr.new<i64>(0)
+                        let t7_ = rt.Ptr.at<i64>(frame_.at + 2, 0)
                         gen.call_Func_18(t6_, rt.Func.of(14, queue.h))
                     }
                 }
             }
         }
     }
+    rt.unframe(frame_)
     return seenFileNamesMap
 }
 
