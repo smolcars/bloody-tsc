@@ -1,0 +1,411 @@
+The parser asks the next bytes of the text before it scans a token ahead and goes back. A member of a type that is a name and a
+colon, a `const` that isn't followed by `enum`, and a token that is no modifier at all are the most frequent of these questions.
+The scanner finds the end of a comment with a search for its last character instead of a look at each one: a third of the
+scanner's work in a project with many declaration files. Names in ASCII and the text of JSDoc comments take one
+simple loop. The words `import` and `require` and the starts of lines are found with a search too.
+The order of the scanned tokens that the parser keeps, and with it the diagnostics and the counts, stay the same.
+
+diff --git a/internal/ast/utilities.go b/internal/ast/utilities.go
+index 0829385..d188a49 100644
+--- a/internal/ast/utilities.go
++++ b/internal/ast/utilities.go
+@@ -2812,31 +2812,12 @@ func nodeContainsPosition(node *Node, position int) bool {
+ 	return node.Kind >= KindFirstNode && node.Pos() <= position && (position < node.End() || position == node.End() && node.Kind == KindEndOfFile)
+ }
+ 
+-func findImportOrRequire(text string, start int) (index int, size int) {
+-	index = max(start, 0)
+-	n := len(text)
+-	for index < n {
+-		next := strings.IndexAny(text[index:], "ir")
+-		if next < 0 {
+-			break
+-		}
+-		index += next
+-
+-		var expected string
+-		if text[index] == 'i' {
+-			size = 6
+-			expected = "import"
+-		} else {
+-			size = 7
+-			expected = "require"
+-		}
+-		if index+size <= n && text[index:index+size] == expected {
+-			return index, size
+-		}
+-		index++
++// indexFrom returns the place of the next word in text, or the end of the text if there is none.
++func indexFrom(text string, word string, start int) int {
++	if i := strings.Index(text[start:], word); i >= 0 {
++		return start + i
+ 	}
+-
+-	return -1, 0
++	return len(text)
+ }
+ 
+ func ForEachDynamicImportOrRequireCall(
+@@ -2846,8 +2827,19 @@ func ForEachDynamicImportOrRequireCall(
+ 	cb func(node *Node, argument *Expression) bool,
+ ) bool {
+ 	isJavaScriptFile := IsInJSFile(file.AsNode())
+-	lastIndex, size := findImportOrRequire(file.Text(), 0)
+-	for lastIndex >= 0 {
++	text := file.Text()
++	nextImport := indexFrom(text, "import", 0)
++	nextRequire := indexFrom(text, "require", 0)
++	for {
++		lastIndex := min(nextImport, nextRequire)
++		if lastIndex == len(text) {
++			return false
++		}
++		if lastIndex == nextImport {
++			nextImport = indexFrom(text, "import", lastIndex+1)
++		} else {
++			nextRequire = indexFrom(text, "require", lastIndex+1)
++		}
+ 		node := GetNodeAtPosition(file, lastIndex, isJavaScriptFile && includeTypeSpaceImports)
+ 		if isJavaScriptFile && IsRequireCall(node, requireStringLiteralLikeArgument) {
+ 			if cb(node, node.Arguments()[0]) {
+@@ -2862,11 +2854,7 @@ func ForEachDynamicImportOrRequireCall(
+ 				return true
+ 			}
+ 		}
+-		// skip past import/require
+-		lastIndex += size
+-		lastIndex, size = findImportOrRequire(file.Text(), lastIndex)
+ 	}
+-	return false
+ }
+ 
+ // Returns true if the node is a CallExpression to the identifier 'require' with
+diff --git a/internal/core/core.go b/internal/core/core.go
+index c5f25d5..5e50675 100644
+--- a/internal/core/core.go
++++ b/internal/core/core.go
+@@ -445,7 +445,19 @@ type ECMALineStarts []TextPos
+ 
+ func ComputeECMALineStarts(text string) ECMALineStarts {
+ 	result := make([]TextPos, 0, strings.Count(text, "\n")+1)
+-	return slices.AppendSeq(result, ComputeECMALineStartsSeq(text))
++	if strings.IndexByte(text, '\r') >= 0 || strings.Contains(text, "\u2028") || strings.Contains(text, "\u2029") {
++		return slices.AppendSeq(result, ComputeECMALineStartsSeq(text))
++	}
++	// Every line ends with "\n".
++	lineStart := 0
++	for {
++		result = append(result, TextPos(lineStart))
++		length := strings.IndexByte(text[lineStart:], '\n')
++		if length < 0 {
++			return result
++		}
++		lineStart += length + 1
++	}
+ }
+ 
+ func ComputeECMALineStartsSeq(text string) iter.Seq[TextPos] {
+diff --git a/internal/parser/parser.go b/internal/parser/parser.go
+index cea0c61..fb985c0 100644
+--- a/internal/parser/parser.go
++++ b/internal/parser/parser.go
+@@ -893,13 +893,19 @@ func (p *Parser) isListElement(parsingContext ParsingContext, inErrorRecovery bo
+ 	case PCSwitchClauses:
+ 		return p.token == ast.KindCaseKeyword || p.token == ast.KindDefaultKeyword
+ 	case PCTypeMembers:
++		if p.token == ast.KindIdentifier {
++			// Most members are a name and one of these. No longer token begins with them.
++			if next, afterNext := p.scanner.PeekASCII(); next == ':' || next == '(' || next == '?' && afterNext == ':' {
++				return true
++			}
++		}
+ 		return p.lookAhead((*Parser).scanTypeMemberStart)
+ 	case PCClassMembers:
+ 		// We allow semicolons as class elements (as specified by ES6) as long as we're
+ 		// not in error recovery.  If we're in error recovery, we don't want an errant
+ 		// semicolon to be treated as a class member (since they're almost always used
+ 		// for statements.
+-		return p.lookAhead((*Parser).scanClassMemberStart) || p.token == ast.KindSemicolonToken && !inErrorRecovery
++		return p.token == ast.KindIdentifier || p.lookAhead((*Parser).scanClassMemberStart) || p.token == ast.KindSemicolonToken && !inErrorRecovery
+ 	case PCEnumMembers:
+ 		// Include open bracket computed properties. This technically also lets in indexers,
+ 		// which would be a candidate for improved error reporting.
+@@ -4008,6 +4014,13 @@ func (p *Parser) parseModifiers() *ast.ModifierList {
+ }
+ 
+ func (p *Parser) parseModifiersEx(allowDecorators bool, permitConstAsModifier bool, stopOnStartOfClassStaticBlock bool) *ast.ModifierList {
++	if !ast.IsModifierKind(p.token) && p.token != ast.KindAtToken {
++		return nil
++	}
++	return p.parseModifiersWorker(allowDecorators, permitConstAsModifier, stopOnStartOfClassStaticBlock)
++}
++
++func (p *Parser) parseModifiersWorker(allowDecorators bool, permitConstAsModifier bool, stopOnStartOfClassStaticBlock bool) *ast.ModifierList {
+ 	var hasLeadingModifier bool
+ 	var hasTrailingDecorator bool
+ 	var hasTrailingModifier bool
+@@ -4091,8 +4104,11 @@ func (p *Parser) tryParseModifier(hasSeenStaticModifier bool, permitConstAsModif
+ }
+ 
+ func (p *Parser) parseContextualModifier(t ast.Kind) bool {
++	if p.token != t {
++		return false
++	}
+ 	state := p.mark()
+-	if p.token == t && p.nextTokenCanFollowModifier() {
++	if p.nextTokenCanFollowModifier() {
+ 		return true
+ 	}
+ 	p.rewind(state)
+@@ -4100,8 +4116,17 @@ func (p *Parser) parseContextualModifier(t ast.Kind) bool {
+ }
+ 
+ func (p *Parser) parseAnyContextualModifier() bool {
++	if !ast.IsModifierKind(p.token) {
++		return false
++	}
++	if p.token == ast.KindConstKeyword {
++		// 'const' is only a modifier if followed by 'enum'. Most often a name follows it.
++		if next, _ := p.scanner.PeekASCII(); next != 0 && next != 'e' {
++			return false
++		}
++	}
+ 	state := p.mark()
+-	if ast.IsModifierKind(p.token) && p.nextTokenCanFollowModifier() {
++	if p.nextTokenCanFollowModifier() {
+ 		return true
+ 	}
+ 	p.rewind(state)
+@@ -6278,6 +6303,11 @@ func (p *Parser) isStartOfStatement() bool {
+ }
+ 
+ func (p *Parser) isStartOfDeclaration() bool {
++	switch p.token {
++	case ast.KindVarKeyword, ast.KindLetKeyword, ast.KindConstKeyword, ast.KindFunctionKeyword, ast.KindClassKeyword,
++		ast.KindEnumKeyword:
++		return true
++	}
+ 	return p.lookAhead((*Parser).scanStartOfDeclaration)
+ }
+ 
+diff --git a/internal/scanner/scanner.go b/internal/scanner/scanner.go
+index 3980021..f136a0c 100644
+--- a/internal/scanner/scanner.go
++++ b/internal/scanner/scanner.go
+@@ -342,6 +342,23 @@ func (s *Scanner) Rewind(state ScannerState) {
+ 	s.ScannerState = state
+ }
+ 
++// PeekASCII returns the first two bytes behind the current token, without the spaces before them. The first is 0 if it
++// doesn't say by itself how the next token begins: there is a line break, a slash (of a comment), a backslash, or a
++// character that isn't ASCII, or the text ends.
++func (s *Scanner) PeekASCII() (byte, byte) {
++	i := s.pos
++	for i < len(s.text) && s.text[i] == ' ' {
++		i++
++	}
++	if i+1 >= len(s.text) {
++		return 0, 0
++	}
++	if b := s.text[i]; b > ' ' && b < utf8.RuneSelf && b != '/' && b != '\\' {
++		return b, s.text[i+1]
++	}
++	return 0, 0
++}
++
+ func (s *Scanner) ResetPos(pos int) {
+ 	if pos < 0 {
+ 		panic("Cannot reset token state to negative position")
+@@ -679,16 +696,7 @@ func (s *Scanner) Scan() ast.Kind {
+ 			if s.charAt(1) == '/' {
+ 				s.pos += 2
+ 
+-				for {
+-					s.scanASCIIWhile(func(b byte) bool {
+-						return b != '\n' && b != '\r'
+-					})
+-					ch1, size := s.charAndSize()
+-					if size == 0 || stringutil.IsLineBreak(ch1) {
+-						break
+-					}
+-					s.pos += size
+-				}
++				s.pos += lineLength(s.text[s.pos:])
+ 
+ 				s.processCommentDirective(s.tokenStart, s.pos, false)
+ 
+@@ -703,30 +711,13 @@ func (s *Scanner) Scan() ast.Kind {
+ 				s.pos += 2
+ 				isJSDoc := s.char() == '*' && s.charAt(1) != '/'
+ 
+-				commentClosed := false
++				length, commentClosed := commentLength(s.text[s.pos:])
+ 				lastLineStart := s.tokenStart
+-				for {
+-					s.scanASCIIWhile(func(b byte) bool {
+-						return b != '*' && b != '\n' && b != '\r'
+-					})
+-					ch1, size := s.charAndSize()
+-					if size == 0 {
+-						break
+-					}
+-
+-					if ch1 == '*' && s.charAt(1) == '/' {
+-						s.pos += 2
+-						commentClosed = true
+-						break
+-					}
+-
+-					s.pos += size
+-
+-					if stringutil.IsLineBreak(ch1) {
+-						lastLineStart = s.pos
+-						s.tokenFlags |= ast.TokenFlagsPrecedingLineBreak
+-					}
++				if i := afterLastLineBreak(s.text[s.pos : s.pos+length]); i > 0 {
++					lastLineStart = s.pos + i
++					s.tokenFlags |= ast.TokenFlagsPrecedingLineBreak
+ 				}
++				s.pos += length
+ 
+ 				if isJSDoc {
+ 					s.tokenFlags |= ast.TokenFlagsPrecedingJSDocComment
+@@ -978,7 +969,7 @@ func (s *Scanner) Scan() ast.Kind {
+ 				s.token = ast.KindEndOfFile
+ 				break
+ 			}
+-			if s.scanIdentifier(0, identifierVariantStandard) {
++			if s.scanASCIIIdentifier() || s.scanIdentifier(0, identifierVariantStandard) {
+ 				s.token = GetIdentifierToken(s.tokenValue)
+ 				break
+ 			}
+@@ -1019,6 +1010,61 @@ func (s *Scanner) Scan() ast.Kind {
+ 	}
+ }
+ 
++// lineLength returns the length of the first line of the text, without its line break.
++func lineLength(text string) int {
++	if i := strings.IndexByte(text, '\n'); i >= 0 {
++		text = text[:i]
++	}
++	if i := strings.IndexByte(text, '\r'); i >= 0 {
++		text = text[:i]
++	}
++	// The line separators U+2028 and U+2029 are E2 80 A8 and E2 80 A9.
++	for from := 0; ; {
++		i := strings.IndexByte(text[from:], 0xE2)
++		if i < 0 {
++			return len(text)
++		}
++		from += i + 1
++		if isLineSeparator(text, from-1) {
++			return from - 1
++		}
++	}
++}
++
++// commentLength returns the length of a comment whose text begins after its opening characters, with the closing ones, and
++// if it is closed.
++func commentLength(text string) (int, bool) {
++	// Most lines of a long comment begin with an asterisk, so a slash is easier to find.
++	for from := 1; from < len(text); {
++		i := strings.IndexByte(text[from:], '/')
++		if i < 0 {
++			break
++		}
++		from += i + 1
++		if text[from-2] == '*' {
++			return from, true
++		}
++	}
++	return len(text), false
++}
++
++// afterLastLineBreak returns the index behind the last line break of the text, or 0.
++func afterLastLineBreak(text string) int {
++	for i := len(text) - 1; i >= 0; i-- {
++		switch b := text[i]; {
++		case b == '\n' || b == '\r':
++			return i + 1
++		case b == 0xE2 && isLineSeparator(text, i):
++			return i + 3
++		}
++	}
++	return 0
++}
++
++func isLineSeparator(text string, i int) bool {
++	return i+2 < len(text) && text[i] == 0xE2 && text[i+1] == 0x80 && (text[i+2] == 0xA8 || text[i+2] == 0xA9)
++}
++
+ func (s *Scanner) processCommentDirective(start int, end int, multiline bool) {
+ 	// Skip starting slashes and whitespace
+ 	pos := start
+@@ -1416,7 +1462,14 @@ func (s *Scanner) ScanJSDocCommentTextToken(inBackticks bool) ast.Kind {
+ 		return s.token
+ 	}
+ 	s.tokenStart = s.pos
+-	for ch, size := s.charAndSize(); s.pos < len(s.text) && !stringutil.IsLineBreak(ch) && ch != '`'; ch, size = s.charAndSize() {
++	for {
++		s.scanASCIIWhile(func(b byte) bool {
++			return !endsJSDocCommentText[b]
++		})
++		ch, size := s.charAndSize()
++		if s.pos >= len(s.text) || stringutil.IsLineBreak(ch) || ch == '`' {
++			break
++		}
+ 		if !inBackticks {
+ 			if ch == '{' {
+ 				break
+@@ -1465,6 +1518,9 @@ func (s *Scanner) ScanJSDocToken() ast.Kind {
+ 	s.pos += size
+ 	switch ch {
+ 	case '\t', '\v', '\f', ' ':
++		s.scanASCIIWhile(func(b byte) bool {
++			return b == ' '
++		})
+ 		for ch2, size2 := s.charAndSize(); size2 > 0 && stringutil.IsWhiteSpaceSingleLine(ch2); ch2, size2 = s.charAndSize() {
+ 			s.pos += size2
+ 		}
+@@ -1536,19 +1592,32 @@ func (s *Scanner) ScanJSDocToken() ast.Kind {
+ 	return s.token
+ }
+ 
++// scanASCIIIdentifier scans an identifier or a keyword that has only ASCII characters and no escapes. Otherwise it does nothing.
++func (s *Scanner) scanASCIIIdentifier() bool {
++	text := s.text[:s.end]
++	start := s.pos
++	i := start
++	// As unsigned numbers, because then this is also the test that text[i] needs.
++	for uint(i) < uint(len(text)) && isASCIIIdentifierPart[text[uint(i)]] {
++		i++
++	}
++	if i == start || stringutil.IsDigit(rune(text[start])) || i < len(text) && (text[i] >= utf8.RuneSelf || text[i] == '\\') {
++		return false
++	}
++	s.pos = i
++	s.tokenValue = text[start:i]
++	return true
++}
++
++// endsJSDocCommentText has the characters in ASCII that can end a part of a JSDoc comment's text.
++var endsJSDocCommentText = [256]bool{'\n': true, '\r': true, '`': true, '{': true, '@': true}
++
+ func (s *Scanner) scanIdentifier(prefixLength int, variant identifierVariant) bool {
+ 	start := s.pos
+ 	s.pos += prefixLength
+ 	identifierStart := s.pos
+-	ch := s.char()
+-	// Fast path for simple ASCII identifiers
+-	if variant != identifierVariantJSX && (stringutil.IsASCIILetter(ch) || ch == '_' || ch == '$') {
+-		s.pos++
+-		s.scanASCIIWhile(func(b byte) bool {
+-			return isASCIIIdentifierPart[b]
+-		})
+-		ch = s.char()
+-		if ch < utf8.RuneSelf && ch != '\\' {
++	if s.scanASCIIIdentifier() {
++		if ch := s.char(); variant != identifierVariantJSX || ch != '-' {
+ 			s.tokenValue = s.text[start:s.pos]
+ 			return true
+ 		}
