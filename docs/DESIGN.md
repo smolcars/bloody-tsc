@@ -216,6 +216,13 @@ What differs from Go:
 - Errors of writes to standard output are lost, except for a closed pipe.
 - A new program gets at most three files on Windows.
 
+### The end of a process
+
+Linux takes the memory of a process back page by page when it ends: 35 ms after a small project, 330 ms after VS Code, and
+whoever started tsc waits for that. So before the exit `rt/exit.blood` starts a child that shares the memory and ends after
+tsc, in the background. It is there for as long as the memory takes to give back. tsc doesn't do that with less than 16 MB, on
+Linux before 5.9, or where process 1 might not take note of the child's end (most containers).
+
 ### `--watch` starts again
 
 What a build puts into the heap stays there, about 170 MB for each rebuild of typeorm (500 files). So a tsc that watches

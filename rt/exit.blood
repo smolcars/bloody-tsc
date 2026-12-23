@@ -1,0 +1,64 @@
+/// The end of a process that holds much memory, on Linux.
+namespace rt
+
+/// Below this much memory it is not worth it.
+priv const OUTLIVE: u64 = 0x1000000
+priv const OUTLIVE_STACK: u64 = 0x4000
+/// Linux's number of the call `close_range`.
+priv const CLOSE_RANGE: i64 = 436
+
+/// Before the exit: starts a child that has the same memory and ends after us.
+///
+/// The kernel takes a process's memory back page by page when its last user ends, and whoever waits for the process
+/// waits for that too: 35 ms for 230 MB, 330 ms for 3 GB. With the child as the last user nobody waits. If something
+/// here fails, the exit takes as long as it would without it. The idea is from ts-rust. Valgrind doesn't know such a
+/// child and ends the program with an error.
+@overflow(wrap)
+priv fn leave_memory() needs { Go } {
+    if std.os.target() is .Linux {
+        if atomic_load_u64(ST_NEXT) * 8 < OUTLIVE || !orphans_are_reaped() { return }
+        // Linux older than 5.9 can't close all files at once. No file has this number.
+        if C.close_range(CLOSE_RANGE, 0xffff_ffff, 0xffff_ffff, 0) != 0 { return }
+        let at = base() + addr(alloc(OUTLIVE_STACK))
+        // No handler may run in the child: SIG_BLOCK for all signals.
+        let _ = C.memset(std.ffi.MutPtr.from_raw<u8>(at), 255, 128)
+        let _ = C.signal_mask(0, at, 0)
+        // O_CLOEXEC, then CLONE_VM.
+        let _ = try { C.pipe2(at, 0x80000)? } catch { std.os.Errno { .. } => return }
+        let _ = C.clone(C.outlive_address(), at + OUTLIVE_STACK, 0x100, std.ffi.Ptr.from_raw<u32>(at).read().to_u64())
+    }
+}
+
+/// The child. It closes all files but the end of the pipe, so whoever reads our output sees its end, and waits for our
+/// end: then nobody can write to the pipe anymore. It makes only system calls, because it has no thread of its own.
+@c_fn("rt_outlive")
+priv fn outlive(pipe: u64) -> u64 {
+    if std.os.target() is .Linux {
+        provide { std.Unsafe, C } {
+            let fd = pipe.to_u32()
+            let byte: [u8; 1] = [0]
+            if fd > 0 && C.close_range(CLOSE_RANGE, 0, fd - 1, 0) != 0 { return 0 }
+            if C.close_range(CLOSE_RANGE, fd + 1, 0xffff_ffff, 0) != 0 { return 0 }
+            let _ = C.read_early(fd.to_i32(), mut byte, 1)
+        }
+    }
+    0
+}
+
+/// Whether process 1 takes note of the end of a process whose parent is gone. In a container it is often a program that
+/// doesn't, and then something of each such process stays until the container ends. These programs do.
+priv fn orphans_are_reaped() -> bool needs { Early } {
+    if std.os.target() is .Linux {
+        let text: [u8; 32] = [0; 32]
+        let fd = C.open_early("/proc/1/comm\0", 0)
+        if fd < 0 { return false }
+        let n = C.read_early(fd, mut text, 32)
+        let _ = C.close_early(fd)
+        if n < 1 { return false }
+        // WSL adds the name of the distribution to "init".
+        for known in ["systemd\n", "init", "docker-init\n", "tini\n", "dumb-init\n", "catatonit\n", "pause\n", "bash\n", "sh\n"] {
+            if std.bytes.starts_with(text[0..n.to_u64()], known) { return true }
+        }
+    }
+    false
+}
