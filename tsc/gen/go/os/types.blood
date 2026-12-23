@@ -216,6 +216,99 @@ pub fn SyscallErrorPtr.Err(p: SyscallErrorPtr) -> rt.Iface needs { rt.Go } { rt.
 @overflow(wrap)
 pub fn SyscallErrorPtr.Syscall(p: SyscallErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
 
+// Go: process.go:46
+@repr(C)
+@derive(Copy)
+pub struct Process {
+    Pid: i64 = 0,
+    id: i64 = 0,
+    state: go.sync.atomic.Uint32 = go.sync.atomic.Uint32 {},
+}
+/// `*Process`
+@repr(C)
+@derive(Copy, Eq)
+pub struct ProcessPtr { h: u32 = 0 }
+@inline(always)
+pub fn ProcessPtr.is_nil(p: ProcessPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn ProcessPtr.get_(p: ProcessPtr) -> go.os.Process needs { rt.Go } { rt.load<go.os.Process>(rt.addr(p.h)) }
+@inline(always)
+pub fn ProcessPtr.set_(p: ProcessPtr, v: go.os.Process) needs { rt.Go } { rt.store<go.os.Process>(rt.addr(p.h), v) }
+@inline(always)
+pub fn ProcessPtr.new_(v: go.os.Process) -> ProcessPtr needs { rt.Go } {
+    let p = ProcessPtr { h: rt.alloc(24) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn ProcessPtr.Pid(p: ProcessPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn ProcessPtr.id(p: ProcessPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
+
+// Go: process.go:170
+@repr(C)
+@derive(Copy)
+pub struct ProcessState {
+    pid: i64 = 0,
+    status: i64 = 0,
+}
+/// `*ProcessState`
+@repr(C)
+@derive(Copy, Eq)
+pub struct ProcessStatePtr { h: u32 = 0 }
+@inline(always)
+pub fn ProcessStatePtr.is_nil(p: ProcessStatePtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn ProcessStatePtr.get_(p: ProcessStatePtr) -> go.os.ProcessState needs { rt.Go } { rt.load<go.os.ProcessState>(rt.addr(p.h)) }
+@inline(always)
+pub fn ProcessStatePtr.set_(p: ProcessStatePtr, v: go.os.ProcessState) needs { rt.Go } { rt.store<go.os.ProcessState>(rt.addr(p.h), v) }
+@inline(always)
+pub fn ProcessStatePtr.new_(v: go.os.ProcessState) -> ProcessStatePtr needs { rt.Go } {
+    let p = ProcessStatePtr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn ProcessStatePtr.status(p: ProcessStatePtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
+
+// Go: process.go:39
+@repr(C)
+@derive(Copy)
+pub struct ProcAttr {
+    Dir: rt.Str = rt.Str {},
+    Env: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
+    Files: rt.Slice<go.os.FilePtr> = rt.Slice<go.os.FilePtr> {},
+    Sys: go.syscall.SysProcAttrPtr = go.syscall.SysProcAttrPtr {},
+}
+/// `*ProcAttr`
+@repr(C)
+@derive(Copy, Eq)
+pub struct ProcAttrPtr { h: u32 = 0 }
+@inline(always)
+pub fn ProcAttrPtr.is_nil(p: ProcAttrPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn ProcAttrPtr.get_(p: ProcAttrPtr) -> go.os.ProcAttr needs { rt.Go } { rt.load<go.os.ProcAttr>(rt.addr(p.h)) }
+@inline(always)
+pub fn ProcAttrPtr.set_(p: ProcAttrPtr, v: go.os.ProcAttr) needs { rt.Go } { rt.store<go.os.ProcAttr>(rt.addr(p.h), v) }
+@inline(always)
+pub fn ProcAttrPtr.new_(v: go.os.ProcAttr) -> ProcAttrPtr needs { rt.Go } {
+    let p = ProcAttrPtr { h: rt.alloc(48) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn ProcAttrPtr.Dir(p: ProcAttrPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn ProcAttrPtr.Env(p: ProcAttrPtr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn ProcAttrPtr.Files(p: ProcAttrPtr) -> rt.Slice<go.os.FilePtr> needs { rt.Go } { rt.load<rt.Slice<go.os.FilePtr>>(rt.addr(p.h) + 24) }
+
 // Go: file.go:103
 @repr(C)
 @derive(Copy)
@@ -253,99 +346,6 @@ pub fn LinkErrorPtr.Old(p: LinkErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.
 @inline(always)
 @overflow(wrap)
 pub fn LinkErrorPtr.New(p: LinkErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 16) }
-
-// Go: process.go:34
-@repr(C)
-@derive(Copy)
-pub struct ProcAttr {
-    Dir: rt.Str = rt.Str {},
-    Env: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
-    Files: rt.Slice<go.os.FilePtr> = rt.Slice<go.os.FilePtr> {},
-    Sys: go.syscall.SysProcAttrPtr = go.syscall.SysProcAttrPtr {},
-}
-/// `*ProcAttr`
-@repr(C)
-@derive(Copy, Eq)
-pub struct ProcAttrPtr { h: u32 = 0 }
-@inline(always)
-pub fn ProcAttrPtr.is_nil(p: ProcAttrPtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn ProcAttrPtr.get_(p: ProcAttrPtr) -> go.os.ProcAttr needs { rt.Go } { rt.load<go.os.ProcAttr>(rt.addr(p.h)) }
-@inline(always)
-pub fn ProcAttrPtr.set_(p: ProcAttrPtr, v: go.os.ProcAttr) needs { rt.Go } { rt.store<go.os.ProcAttr>(rt.addr(p.h), v) }
-@inline(always)
-pub fn ProcAttrPtr.new_(v: go.os.ProcAttr) -> ProcAttrPtr needs { rt.Go } {
-    let p = ProcAttrPtr { h: rt.alloc(48) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn ProcAttrPtr.Dir(p: ProcAttrPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn ProcAttrPtr.Env(p: ProcAttrPtr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 8) }
-@inline(always)
-@overflow(wrap)
-pub fn ProcAttrPtr.Files(p: ProcAttrPtr) -> rt.Slice<go.os.FilePtr> needs { rt.Go } { rt.load<rt.Slice<go.os.FilePtr>>(rt.addr(p.h) + 24) }
-
-// Go: process.go:41
-@repr(C)
-@derive(Copy)
-pub struct Process {
-    Pid: i64 = 0,
-    id: i64 = 0,
-    state: go.sync.atomic.Uint32 = go.sync.atomic.Uint32 {},
-}
-/// `*Process`
-@repr(C)
-@derive(Copy, Eq)
-pub struct ProcessPtr { h: u32 = 0 }
-@inline(always)
-pub fn ProcessPtr.is_nil(p: ProcessPtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn ProcessPtr.get_(p: ProcessPtr) -> go.os.Process needs { rt.Go } { rt.load<go.os.Process>(rt.addr(p.h)) }
-@inline(always)
-pub fn ProcessPtr.set_(p: ProcessPtr, v: go.os.Process) needs { rt.Go } { rt.store<go.os.Process>(rt.addr(p.h), v) }
-@inline(always)
-pub fn ProcessPtr.new_(v: go.os.Process) -> ProcessPtr needs { rt.Go } {
-    let p = ProcessPtr { h: rt.alloc(24) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn ProcessPtr.Pid(p: ProcessPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn ProcessPtr.id(p: ProcessPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
-
-// Go: process.go:164
-@repr(C)
-@derive(Copy)
-pub struct ProcessState {
-    pid: i64 = 0,
-    status: i64 = 0,
-}
-/// `*ProcessState`
-@repr(C)
-@derive(Copy, Eq)
-pub struct ProcessStatePtr { h: u32 = 0 }
-@inline(always)
-pub fn ProcessStatePtr.is_nil(p: ProcessStatePtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn ProcessStatePtr.get_(p: ProcessStatePtr) -> go.os.ProcessState needs { rt.Go } { rt.load<go.os.ProcessState>(rt.addr(p.h)) }
-@inline(always)
-pub fn ProcessStatePtr.set_(p: ProcessStatePtr, v: go.os.ProcessState) needs { rt.Go } { rt.store<go.os.ProcessState>(rt.addr(p.h), v) }
-@inline(always)
-pub fn ProcessStatePtr.new_(v: go.os.ProcessState) -> ProcessStatePtr needs { rt.Go } {
-    let p = ProcessStatePtr { h: rt.alloc(16) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn ProcessStatePtr.status(p: ProcessStatePtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
 
 // Go: info.go:257
 @repr(C)

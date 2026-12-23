@@ -127,17 +127,56 @@ pub fn Seek(fd: i64, offset: i64, whence: i64) -> (i64, rt.Iface) needs { rt.Go 
     return (n, err)
 }
 
-// Go: syscall.go:201
+// Go: syscall.go:355
 @overflow(wrap)
-pub fn Mkdir(path: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
-    let (_, err) = go.syscall.check(rt.native.make_dir(path, mode))
-    return err
+pub fn Environ() -> rt.Slice<rt.Str> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    go.syscall.envLock.RLock()
+    rt.defer_call(rt.Func { id: 233, env: go.syscall.envLock.h })
+    return rt.Slice.make<rt.Str>(0, go.syscall.envs.get().len()).push_all(go.syscall.envs.get())
+}
+
+@overflow(wrap)
+pub fn Environ_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.RWMutexPtr { h: env }
+    t1_.RUnlock()
 }
 
 // Go: syscall.go:252
 @overflow(wrap)
 pub fn Kill(pid: i64, sig: i64) -> rt.Iface needs { rt.Go } {
     let (_, err) = go.syscall.check(rt.native.process_signal(pid, sig))
+    return err
+}
+
+// Go: syscall.go:336
+@overflow(wrap)
+pub fn Unsetenv(key: rt.Str) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    go.syscall.envLock.Lock()
+    rt.defer_call(rt.Func { id: 234, env: go.syscall.envLock.h })
+    while key.len() > 0 {
+        let (i, _) = go.syscall.find(key)
+        if i < 0 {
+            break
+        }
+        go.syscall.envs.set(go.syscall.envs.get().sub(0, i).push_all(go.syscall.envs.get().from(i + 1)))
+    }
+    return rt.Iface {}
+}
+
+@overflow(wrap)
+pub fn Unsetenv_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.RWMutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: syscall.go:201
+@overflow(wrap)
+pub fn Mkdir(path: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
+    let (_, err) = go.syscall.check(rt.native.make_dir(path, mode))
     return err
 }
 
@@ -209,22 +248,6 @@ pub fn Signal_String(s: i64) -> rt.Str needs { rt.Go } {
         return rt.load<rt.Str>(rt.addr(go.syscall.signals.h) + rt.index(s, 32) * 8)
     }
     return lit.s_signal_.concat(go.strconv.Itoa(s))
-}
-
-// Go: syscall.go:355
-@overflow(wrap)
-pub fn Environ() -> rt.Slice<rt.Str> needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
-    go.syscall.envLock.RLock()
-    rt.defer_call(rt.Func { id: 328, env: go.syscall.envLock.h })
-    return rt.Slice.make<rt.Str>(0, go.syscall.envs.get().len()).push_all(go.syscall.envs.get())
-}
-
-@overflow(wrap)
-pub fn Environ_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.RWMutexPtr { h: env }
-    t1_.RUnlock()
 }
 
 // Go: syscall.go:158

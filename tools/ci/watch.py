@@ -97,8 +97,10 @@ class Watch:
                 print(f"{self.name}: {name}: WRONG, wanted {errors}, exit status {self.process.poll()}\n{self.text[before:].decode()}", flush=True)
                 break
             time.sleep(0.01)
-        # Nothing more may come that changes the result.
+        # Nothing more may come that changes the result. A build that started in the meantime has to end first.
         time.sleep(0.3)
+        while not self.failed and self.messages() is None and time.time() - start < 15 and self.process.poll() is None:
+            time.sleep(0.01)
         if not self.failed and self.messages() != errors:
             self.failed = True
             print(f"{self.name}: {name}: WRONG later\n{self.text[before:].decode()}", flush=True)

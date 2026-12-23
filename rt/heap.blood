@@ -36,6 +36,8 @@ priv const ST_DATA_END: u64 = 0x10088
 /// How many processors there are, and Linux's number of the futex call (`u32` each).
 pub const ST_PROCESSORS: u64 = 0x10090
 priv const ST_FUTEX: u64 = 0x10094
+/// The end of the part of the heap for which `more_huge` has decided about huge pages.
+priv const ST_HUGE: u64 = 0x100a0
 /// The address of the table that says what boxed values consist of: see `box_part`.
 pub const ST_BOXES: u64 = 0x10098
 /// The state of the scheduler, see thread.blood, and the lock of all channels.
@@ -89,13 +91,12 @@ priv const TB_BYTES: u64 = 1024
 
 /// A thread takes this much from the shared heap at a time.
 priv const CHUNK: u64 = 0x100000
-/// Whether to ask Linux for pages of 2 MiB. They make fresh memory five times cheaper for one thread
-/// (55 instead of 280 ms for 1 GiB), but 24 threads that allocate at once are up to four times
-/// slower, because the kernel then has to make room for such pages. So this is off until the real
-/// compiler shows that it pays.
-priv const HUGE_PAGES: bool = false
-/// The size of a huge page.
+/// Linux is asked for pages of 2 MiB (HUGE) for each further HUGE_STEP of the heap that comes into use. They
+/// make a run 15 % faster. But when little memory is free in blocks of that size, the kernel first has to move
+/// other memory, which costs more than it saves. So below HUGE_FREE we go on with pages of 4 KiB.
 priv const HUGE: u64 = 0x200000
+priv const HUGE_STEP: u64 = 0x10000000
+priv const HUGE_FREE: u64 = 0x10000000
 /// Objects of this size or more come straight from the shared heap.
 priv const LARGE: u64 = 0x10000
 
@@ -166,7 +167,61 @@ priv fn take(bytes: u64) -> u32 needs { Early } {
     let at = atomic_add_u64(ST_NEXT, units) - units
     if bytes > HEAP_BYTES || at + units > (HEAP_BYTES - HEAP_SLACK) >> 3 { fatal("fatal error: out of memory\n") }
     if std.os.target() is .Windows { commit(at * 8, units * 8, 4) }
+    if std.os.target() is .Linux && (at + units) * 8 > atomic_load_u64(ST_HUGE) { more_huge((at + units) * 8) }
     at.to_u32()
+}
+
+/// Asks for huge pages up to `end` at least, if enough of them are free.
+@cold
+@overflow(wrap)
+priv fn more_huge(end: u64) needs { Early } {
+    loop {
+        let from = atomic_load_u64(ST_HUGE)
+        if from >= end { return }
+        if atomic_cas_u64(ST_HUGE, from, from + HUGE_STEP) && free_huge() >= HUGE_FREE {
+            // The first 2 MiB hold the pages that nobody may write. MADV_HUGEPAGE.
+            let start = if from == 0 { HUGE } else { from }
+            let _ = C.madvise(base() + start, from + HUGE_STEP - start, 14)
+        }
+    }
+}
+
+/// How many bytes are free in blocks of 2 MiB or more, or a lot if Linux doesn't say. A line of the file is
+///
+///     Node 0, zone   Normal   1733   7507   2605  10127  15550   9056   4626   2647   1366    379     57
+///
+/// with the number of free blocks of 4 KiB, 8 KiB and so on.
+@overflow(wrap)
+priv fn free_huge() -> u64 needs { Early } {
+    let text: [u8; 4096] = [0; 4096]
+    let fd = C.open_early("/proc/buddyinfo\0", 0)
+    if fd < 0 { return HEAP_BYTES }
+    let n = C.read_early(fd, mut text, 4096)
+    let _ = C.close_early(fd)
+    if n < 0 { return HEAP_BYTES }
+    count_huge(text[0..n.to_u64()])
+}
+
+@overflow(wrap)
+priv fn count_huge(text: [u8]) -> u64 {
+    let total: u64 = 0
+    let word: u64 = 0
+    let column: u64 = 0
+    let inside = false
+    for b in text {
+        if b > ' ' {
+            if !inside { word = 0 }
+            inside = true
+            word = word * 10 + (b - '0').to_u64()
+        } else {
+            if inside { column += 1 }
+            // Four words come before the numbers, so this is the 10th number or a later one.
+            if inside && column > 13 { total += word << (column - 14 + 21) }
+            inside = false
+            if b == '\n' { column = 0 }
+        }
+    }
+    total
 }
 
 /// Grows the block that ends at `end` to `more` further bytes, if it is the last one in the thread's
@@ -266,7 +321,6 @@ priv fn reserve() needs { Early } {
         commit(0, NIL_BYTES, 2)
         return
     }
-    if std.os.target() is .Linux && HUGE_PAGES { let _ = C.madvise(base() + HUGE, HEAP_BYTES - HUGE, 14) }
     if C.mprotect(base(), NIL_BYTES, 1) != 0 { fatal("fatal error: mprotect failed\n") }
 }
 

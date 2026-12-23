@@ -71,6 +71,47 @@ pub fn Getwd() -> (rt.Str, rt.Iface) needs { rt.Go } {
     return (dir, go.os.NewSyscallError(lit.s_getwd, err))
 }
 
+// Go: system.go:474
+@overflow(wrap)
+pub fn Executable() -> (rt.Str, rt.Iface) needs { rt.Go } {
+    let e = rt.Ptr.new<i64>(0i64)
+    let path = rt.native.executable(e)
+    if e.get() < 0 {
+        if go.os.windows.get() {
+            return (rt.Str { v: 0 }, go.os.failed(e.get()))
+        }
+        return (rt.Str { v: 0 }, go.os.pathError(lit.s_readlink, lit.s__proc_self_exe, e.get()))
+    }
+    if !rt.Str.eq(path, rt.Str { v: 0 }) && (!go.int.filepathlite.IsAbs(path)) {
+        // On macOS it can be relative to the directory where the program started.
+        let (dir, err) = go.os.Getwd()
+        if !err.is_nil() {
+            return (path, err)
+        }
+        path = go.int.filepathlite.Clean(dir.concat(lit.s_x2f).concat(path))
+    }
+    return (path, rt.Iface {})
+}
+
+// Go: system.go:88
+// failed makes an error of a result, or nil.
+@overflow(wrap)
+pub fn failed(r: i64) -> rt.Iface needs { rt.Go } {
+    if r < 0 {
+        return rt.Iface { t: 12, d: (-r).to_u64() }
+    }
+    return rt.Iface {}
+}
+
+// Go: system.go:159
+@overflow(wrap)
+pub fn FilePtr.fd(f: go.os.FilePtr) -> u64 needs { rt.Go } {
+    if f.is_nil() {
+        return 18446744073709551615u64
+    }
+    return (go.sync.atomic.Int64Ptr { h: f.file().h + 0 }).Load().to_u64()
+}
+
 // Go: system.go:279
 @overflow(wrap)
 pub fn FilePtr.Close(f: go.os.FilePtr) -> rt.Iface needs { rt.Go } {
@@ -157,38 +198,6 @@ pub fn Remove(name: rt.Str) -> rt.Iface needs { rt.Go } {
 @overflow(wrap)
 pub fn chmod(name: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
     return go.os.pathError(lit.s_chmod, name, rt.native.set_mode(name, go.os.syscallMode(mode)))
-}
-
-// Go: system.go:474
-@overflow(wrap)
-pub fn Executable() -> (rt.Str, rt.Iface) needs { rt.Go } {
-    let e = rt.Ptr.new<i64>(0i64)
-    let path = rt.native.executable(e)
-    if e.get() < 0 {
-        if go.os.windows.get() {
-            return (rt.Str { v: 0 }, go.os.failed(e.get()))
-        }
-        return (rt.Str { v: 0 }, go.os.pathError(lit.s_readlink, lit.s__proc_self_exe, e.get()))
-    }
-    if !rt.Str.eq(path, rt.Str { v: 0 }) && (!go.int.filepathlite.IsAbs(path)) {
-        // On macOS it can be relative to the directory where the program started.
-        let (dir, err) = go.os.Getwd()
-        if !err.is_nil() {
-            return (path, err)
-        }
-        path = go.int.filepathlite.Clean(dir.concat(lit.s_x2f).concat(path))
-    }
-    return (path, rt.Iface {})
-}
-
-// Go: system.go:88
-// failed makes an error of a result, or nil.
-@overflow(wrap)
-pub fn failed(r: i64) -> rt.Iface needs { rt.Go } {
-    if r < 0 {
-        return rt.Iface { t: 12, d: (-r).to_u64() }
-    }
-    return rt.Iface {}
 }
 
 // Go: system.go:422
@@ -285,15 +294,6 @@ pub fn removeAll(path: rt.Str) -> rt.Iface needs { rt.Go } {
     return go.os.pathError(op, path, e.get())
 }
 
-// Go: system.go:159
-@overflow(wrap)
-pub fn FilePtr.fd(f: go.os.FilePtr) -> u64 needs { rt.Go } {
-    if f.is_nil() {
-        return 18446744073709551615u64
-    }
-    return (go.sync.atomic.Int64Ptr { h: f.file().h + 0 }).Load().to_u64()
-}
-
 // Go: system.go:340
 @overflow(wrap)
 pub fn Pipe() -> (go.os.FilePtr, go.os.FilePtr, rt.Iface) needs { rt.Go } {
@@ -336,7 +336,7 @@ pub fn FilePtr.read(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs 
     if !err.is_nil() {
         return (0i64, err)
     }
-    rt.defer_call(rt.Func { id: 417, env: f.h })
+    rt.defer_call(rt.Func { id: 420, env: f.h })
     if b.len() == 0 {
         return (0i64, rt.Iface {})
     }
@@ -391,7 +391,7 @@ pub fn FilePtr.write(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs
     if !err.is_nil() {
         return (0i64, err)
     }
-    rt.defer_call(rt.Func { id: 425, env: f.h })
+    rt.defer_call(rt.Func { id: 428, env: f.h })
     if fd == 1 || fd == 2 {
         rt.native.print(fd, b)
         return (b.len(), rt.Iface {})
@@ -422,7 +422,7 @@ pub fn FilePtr.writePipe(f: go.os.FilePtr, fd: i64, b: rt.Slice<u8>) -> (i64, rt
     let n: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     (go.sync.MutexPtr { h: f.file().h + 6 }).Lock()
-    rt.defer_call(rt.Func { id: 426, env: (go.sync.MutexPtr { h: f.file().h + 6 }).h })
+    rt.defer_call(rt.Func { id: 429, env: (go.sync.MutexPtr { h: f.file().h + 6 }).h })
     while n < b.len() {
         if (go.sync.atomic.Int64Ptr { h: f.file().h + 0 }).Load() < 0 {
             return (n, go.int.poll.ErrFileClosing.get())
