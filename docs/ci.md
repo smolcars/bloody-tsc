@@ -33,6 +33,28 @@ A run that has started finishes. Of the pushes that wait for it, only the newest
 `tools/ci/blood.sha256` pins the Blood version and the hash of each archive. `tools/ci/install-blood.sh` reads it
 and installs into `~/blood-toolchain`. Changing either file starts a new cache.
 
+## Release
+
+`.github/workflows/release.yml` builds the programs that people download. To publish a version, tag a commit of `main` for
+which CI is green:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+It takes about ten minutes:
+
+1. **Learn what runs often**, on Linux: `tools/pgo.sh --learn` checks three real projects with a program that counts what
+   it executes. The profile is cached until the compiler changes.
+2. **Build**, on each system: `tools/ci/release.sh` builds with that profile and packs the program with the licenses. The same
+   small tests as in CI run on the result.
+3. **Publish**, only for a tag: a GitHub release with the three archives and their SHA-256 hashes.
+
+`gh workflow run release.yml` does the first two steps only. The archives are then artifacts of the run.
+
+The profile of one system fits the others, because Blood gives the same names to functions everywhere, as long as each build
+starts in a folder without `.blood`. Text is the only form of a profile that every version of LLVM reads: Apple's is older.
+
 ## Linux needs lld
 
 GNU ld can't link Blood's debug objects ("TLS definition ... mismatches non-TLS reference"), so `blood test`,

@@ -247,6 +247,37 @@ What a user can notice, compared with Go:
   waiting for the next change.
 - `BLOODY_TSC_WATCH_LIMIT` (bytes) sets another limit. It is for tests, and tsc then says on standard error when it starts again.
 
+## Speed
+
+Seconds of processor time for one check on one thread, on a Ryzen 9 7900X (December 23, 2026):
+
+| Project | `tsc` 7.1.2 | bloody-tsc | tsc-rs 0.9.0 |
+|---|--:|--:|--:|
+| T3 Code web | 5.76 | 2.28 | 2.46 |
+| Effect | 5.22 | 2.15 | 2.16 |
+| VS Code | 24.51 | 9.53 | 5.94 |
+| Sentry | 17.17 | 6.50 | 4.07 |
+| Excalidraw | 2.10 | 0.79 | 0.51 |
+
+We are as fast as tsc-rs where most of the work is making types from generic ones, and 1.6 times slower in the other
+projects. What keeps us from its speed there:
+
+- **It does less.** tsc-rs has a long list of small shortcuts. We took those that paid off here: each
+  [patch](../patches) says what it changes and where the idea is from. A plain build of ours executes 1.4 times as many
+  instructions.
+- **Memory.** We need 1.25 times as much for VS Code and 1.6 times for Sentry, because nothing is given back before the end. More
+  memory means more waiting for it. No single user of memory is above 5 %.
+- **Waiting for hash tables.** The slots of the large tables (relations and instantiations) are not in the processor's cache.
+  On Sentry that is about 4 % of the time. A table with smaller entries gained less than 1 %.
+- **Threads.** A goroutine that waits is a sleeping thread, which costs more than in Go. So no more of them may wait than
+  needed: patches 50 to 53.
+
+With all threads, the time is that of the slowest of four checkers. Go divides the files between them, and with other
+parts the counts of types would not be Go's.
+
+What we tried and dropped: a flag for types in a branch of a conditional type, small entries in the relation table, spinning longer
+before a thread sleeps.
+
 ## Type information
 
 `reflect` (an overlay) reads one table, `reflect.types`, which the translator writes as constant data
