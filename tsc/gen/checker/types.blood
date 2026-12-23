@@ -320,6 +320,32 @@ pub fn TypePtr.Flags(t: checker.TypePtr) -> u32 needs { rt.Go } {
     return t.flags()
 }
 
+// Go: types.go:1158
+@overflow(wrap)
+pub fn StructuredTypePtr.getMember(t: checker.StructuredTypePtr, name: rt.Str) -> ast.SymbolPtr needs { rt.Go } {
+    if !t.members().is_nil() {
+        return t.members().Get(name)
+    }
+    let lazy = t.getLazyState()
+    if lazy.is_nil() {
+        return ast.SymbolPtr {}
+    }
+    let index = lazy.layout().members().Find(name)
+    if index < 0 {
+        return ast.SymbolPtr {}
+    }
+    return t.getPropertyAt(index)
+}
+
+// Go: types.go:1755
+@overflow(wrap)
+pub fn SignaturePtr.ThisParameter(s: checker.SignaturePtr) -> ast.SymbolPtr needs { rt.Go } {
+    if s.extra().is_nil() {
+        return ast.SymbolPtr {}
+    }
+    return s.extra().thisParameter()
+}
+
 // Go: types.go:995
 @overflow(wrap)
 pub fn TypePtr.TargetTupleType(t: checker.TypePtr) -> checker.TupleTypePtr needs { rt.Go } {
@@ -356,21 +382,23 @@ pub fn TypePtr.AsStructuredType(t: checker.TypePtr) -> checker.StructuredTypePtr
     return checker.StructuredTypePtr {}
 }
 
-// Go: types.go:1158
+// Go: types.go:893
 @overflow(wrap)
-pub fn StructuredTypePtr.getMember(t: checker.StructuredTypePtr, name: rt.Str) -> ast.SymbolPtr needs { rt.Go } {
-    if !t.members().is_nil() {
-        return t.members().Get(name)
+pub fn TypePtr.AsConstrainedType(t: checker.TypePtr) -> checker.ConstrainedTypePtr needs { rt.Go } {
+    if t.kind() >= checker.typeKindTypeParameter && t.kind() <= checker.typeKindIntersection {
+        // SAFETY: Types of these kinds are structs that embed ConstrainedType at offset zero.
+        return checker.ConstrainedTypePtr { h: (rt.Ptr<u8> { h: t.h }).h }
     }
-    let lazy = t.getLazyState()
-    if lazy.is_nil() {
-        return ast.SymbolPtr {}
+    return checker.ConstrainedTypePtr {}
+}
+
+// Go: types.go:197
+@overflow(wrap)
+pub fn ValueSymbolLinksPtr.getWriteType(links: checker.ValueSymbolLinksPtr) -> checker.TypePtr needs { rt.Go } {
+    if links.extra().is_nil() {
+        return checker.TypePtr {}
     }
-    let index = lazy.layout().members().Find(name)
-    if index < 0 {
-        return ast.SymbolPtr {}
-    }
-    return t.getPropertyAt(index)
+    return links.extra().writeType()
 }
 
 // Go: types.go:1238
@@ -407,13 +435,10 @@ pub fn StructuredTypePtr.getPropertyAt(t: checker.StructuredTypePtr, index: i64)
     return member
 }
 
-// Go: types.go:197
+// Go: types.go:1142
 @overflow(wrap)
-pub fn ValueSymbolLinksPtr.getWriteType(links: checker.ValueSymbolLinksPtr) -> checker.TypePtr needs { rt.Go } {
-    if links.extra().is_nil() {
-        return checker.TypePtr {}
-    }
-    return links.extra().writeType()
+pub fn StructuredTypePtr.AsStructuredType(t: checker.StructuredTypePtr) -> checker.StructuredTypePtr needs { rt.Go } {
+    return t
 }
 
 // Go: types.go:228
@@ -426,22 +451,6 @@ pub fn ValueSymbolLinksPtr.setNameType(links: checker.ValueSymbolLinksPtr, c: ch
         links.set_extra((core.Arena_ValueSymbolExtraPtr { h: c.h + 126 }).New())
     }
     links.extra().set_nameType(typ)
-}
-
-// Go: types.go:893
-@overflow(wrap)
-pub fn TypePtr.AsConstrainedType(t: checker.TypePtr) -> checker.ConstrainedTypePtr needs { rt.Go } {
-    if t.kind() >= checker.typeKindTypeParameter && t.kind() <= checker.typeKindIntersection {
-        // SAFETY: Types of these kinds are structs that embed ConstrainedType at offset zero.
-        return checker.ConstrainedTypePtr { h: (rt.Ptr<u8> { h: t.h }).h }
-    }
-    return checker.ConstrainedTypePtr {}
-}
-
-// Go: types.go:1142
-@overflow(wrap)
-pub fn StructuredTypePtr.AsStructuredType(t: checker.StructuredTypePtr) -> checker.StructuredTypePtr needs { rt.Go } {
-    return t
 }
 
 // Go: types.go:1370
@@ -507,15 +516,6 @@ pub fn TypePtr.Mapper(t: checker.TypePtr) -> checker.TypeMapperPtr needs { rt.Go
     (checker.TypeMapperPtr {})
 }
 
-// Go: types.go:1252
-@overflow(wrap)
-pub fn StructuredTypePtr.getIndexInfos(t: checker.StructuredTypePtr) -> rt.Slice<checker.IndexInfoPtr> needs { rt.Go } {
-    if t.extra().is_nil() {
-        return rt.Slice<checker.IndexInfoPtr> {}
-    }
-    return t.extra().indexInfos()
-}
-
 // Go: types.go:941
 @overflow(wrap)
 pub fn TypePtr.Distributed(t: checker.TypePtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } {
@@ -573,6 +573,15 @@ pub fn StructuredTypePtr.ConstructSignatures(t: checker.StructuredTypePtr) -> rt
     return go.slices.Clip_Slice_SignaturePtr_SignaturePtr(t.extra().signatures().from(t.extra().callSignatureCount().to_i64()))
 }
 
+// Go: types.go:1252
+@overflow(wrap)
+pub fn StructuredTypePtr.getIndexInfos(t: checker.StructuredTypePtr) -> rt.Slice<checker.IndexInfoPtr> needs { rt.Go } {
+    if t.extra().is_nil() {
+        return rt.Slice<checker.IndexInfoPtr> {}
+    }
+    return t.extra().indexInfos()
+}
+
 // Go: types.go:238
 @overflow(wrap)
 pub fn ValueSymbolLinksPtr.setContainingType(links: checker.ValueSymbolLinksPtr, c: checker.CheckerPtr, typ: checker.TypePtr) needs { rt.Go } {
@@ -625,15 +634,6 @@ pub fn StructuredTypePtr.getMemberTable(t: checker.StructuredTypePtr) -> ast.Sym
 @overflow(wrap)
 pub fn TypePtr.Symbol(t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
     return t.symbol()
-}
-
-// Go: types.go:1755
-@overflow(wrap)
-pub fn SignaturePtr.ThisParameter(s: checker.SignaturePtr) -> ast.SymbolPtr needs { rt.Go } {
-    if s.extra().is_nil() {
-        return ast.SymbolPtr {}
-    }
-    return s.extra().thisParameter()
 }
 
 // Go: types.go:839
@@ -776,15 +776,6 @@ pub fn StructuredTypePtr.getMembers(t: checker.StructuredTypePtr) -> ast.SymbolM
     return t.members()
 }
 
-// Go: types.go:1259
-@overflow(wrap)
-pub fn StructuredTypePtr.ensureExtra(t: checker.StructuredTypePtr) -> checker.StructuredTypeExtraPtr needs { rt.Go } {
-    if t.extra().is_nil() {
-        t.set_extra((core.Arena_StructuredTypeExtraPtr { h: t.checker().h + 126 }).New())
-    }
-    return t.extra()
-}
-
 // Go: types.go:1685
 @overflow(wrap)
 pub fn SignaturePtr.setThisParameter(s: checker.SignaturePtr, c: checker.CheckerPtr, parameter: ast.SymbolPtr) needs { rt.Go } {
@@ -797,6 +788,15 @@ pub fn SignaturePtr.setThisParameter(s: checker.SignaturePtr, c: checker.Checker
 @overflow(wrap)
 pub fn TypePtr.TargetInterfaceType(t: checker.TypePtr) -> checker.InterfaceTypePtr needs { rt.Go } {
     return t.AsTypeReference().target().AsInterfaceType()
+}
+
+// Go: types.go:1259
+@overflow(wrap)
+pub fn StructuredTypePtr.ensureExtra(t: checker.StructuredTypePtr) -> checker.StructuredTypeExtraPtr needs { rt.Go } {
+    if t.extra().is_nil() {
+        t.set_extra((core.Arena_StructuredTypeExtraPtr { h: t.checker().h + 126 }).New())
+    }
+    return t.extra()
 }
 
 // Go: types.go:822
@@ -982,12 +982,6 @@ pub fn LanguageFeatureMinimumTargetMapPtr.new_(v: checker.LanguageFeatureMinimum
 }
 @inline(always)
 @overflow(wrap)
-pub fn LanguageFeatureMinimumTargetMapPtr.ClassAndClassElementDecorators(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 72) }
-@inline(always)
-@overflow(wrap)
-pub fn LanguageFeatureMinimumTargetMapPtr.PrivateNamesAndClassStaticBlocks(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 56) }
-@inline(always)
-@overflow(wrap)
 pub fn LanguageFeatureMinimumTargetMapPtr.AsyncGenerators(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 12) }
 @inline(always)
 @overflow(wrap)
@@ -995,6 +989,12 @@ pub fn LanguageFeatureMinimumTargetMapPtr.AsyncFunctions(p: LanguageFeatureMinim
 @inline(always)
 @overflow(wrap)
 pub fn LanguageFeatureMinimumTargetMapPtr.ForAwaitOf(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn LanguageFeatureMinimumTargetMapPtr.ClassAndClassElementDecorators(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn LanguageFeatureMinimumTargetMapPtr.PrivateNamesAndClassStaticBlocks(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 56) }
 @inline(always)
 @overflow(wrap)
 pub fn LanguageFeatureMinimumTargetMapPtr.ObjectSpreadRest(p: LanguageFeatureMinimumTargetMapPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 20) }
@@ -2851,6 +2851,18 @@ pub fn CheckerPtr.varianceTypeParameter(p: CheckerPtr) -> checker.TypePtr needs 
 pub fn CheckerPtr.set_varianceTypeParameter(p: CheckerPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 532, v) }
 @inline(always)
 @overflow(wrap)
+pub fn CheckerPtr.deferredGlobalImportMetaExpressionType(p: CheckerPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 1960) }
+@inline(always)
+@overflow(wrap)
+pub fn CheckerPtr.set_deferredGlobalImportMetaExpressionType(p: CheckerPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 1960, v) }
+@inline(always)
+@overflow(wrap)
+pub fn CheckerPtr.flowInvocationCount(p: CheckerPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 2160) }
+@inline(always)
+@overflow(wrap)
+pub fn CheckerPtr.set_flowInvocationCount(p: CheckerPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 2160, v) }
+@inline(always)
+@overflow(wrap)
 pub fn CheckerPtr.recentIntersections(p: CheckerPtr) -> rt.Slice<checker.RecentIntersection> needs { rt.Go } { rt.load<rt.Slice<checker.RecentIntersection>>(rt.addr(p.h) + 816) }
 @inline(always)
 @overflow(wrap)
@@ -2968,12 +2980,6 @@ pub fn CheckerPtr.longPropertyLists(p: CheckerPtr) -> rt.Map<checker.TypePtr, ch
 pub fn CheckerPtr.set_longPropertyLists(p: CheckerPtr, v: rt.Map<checker.TypePtr, checker.LongPropertyListPtr>) needs { rt.Go } { rt.store<rt.Map<checker.TypePtr, checker.LongPropertyListPtr>>(rt.addr(p.h) + 856, v) }
 @inline(always)
 @overflow(wrap)
-pub fn CheckerPtr.flowInvocationCount(p: CheckerPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 2160) }
-@inline(always)
-@overflow(wrap)
-pub fn CheckerPtr.set_flowInvocationCount(p: CheckerPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 2160, v) }
-@inline(always)
-@overflow(wrap)
 pub fn CheckerPtr.lastGetCombinedModifierFlagsNode(p: CheckerPtr) -> ast.NodePtr needs { rt.Go } { rt.load<ast.NodePtr>(rt.addr(p.h) + 2068) }
 @inline(always)
 @overflow(wrap)
@@ -2990,12 +2996,6 @@ pub fn CheckerPtr.wasCanceled(p: CheckerPtr) -> bool needs { rt.Go } { rt.load<b
 @inline(always)
 @overflow(wrap)
 pub fn CheckerPtr.set_wasCanceled(p: CheckerPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 561, v) }
-@inline(always)
-@overflow(wrap)
-pub fn CheckerPtr.awaitedTypeStack(p: CheckerPtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } { rt.load<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 2240) }
-@inline(always)
-@overflow(wrap)
-pub fn CheckerPtr.set_awaitedTypeStack(p: CheckerPtr, v: rt.Slice<checker.TypePtr>) needs { rt.Go } { rt.store<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 2240, v) }
 @inline(always)
 @overflow(wrap)
 pub fn CheckerPtr.contextualBindingPatterns(p: CheckerPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h) + 1968) }
@@ -3034,6 +3034,12 @@ pub fn CheckerPtr.inlineLevel(p: CheckerPtr) -> i64 needs { rt.Go } { rt.load<i6
 pub fn CheckerPtr.set_inlineLevel(p: CheckerPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 512, v) }
 @inline(always)
 @overflow(wrap)
+pub fn CheckerPtr.awaitedTypeStack(p: CheckerPtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } { rt.load<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 2240) }
+@inline(always)
+@overflow(wrap)
+pub fn CheckerPtr.set_awaitedTypeStack(p: CheckerPtr, v: rt.Slice<checker.TypePtr>) needs { rt.Go } { rt.store<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 2240, v) }
+@inline(always)
+@overflow(wrap)
 pub fn CheckerPtr.deferredDiagnosticCallbacks(p: CheckerPtr) -> rt.Slice<rt.Func> needs { rt.Go } { rt.load<rt.Slice<rt.Func>>(rt.addr(p.h) + 2960) }
 @inline(always)
 @overflow(wrap)
@@ -3056,12 +3062,6 @@ pub fn CheckerPtr.varianceStack(p: CheckerPtr) -> rt.Slice<checker.VarianceStack
 @inline(always)
 @overflow(wrap)
 pub fn CheckerPtr.set_varianceStack(p: CheckerPtr, v: rt.Slice<checker.VarianceStackEntry>) needs { rt.Go } { rt.store<rt.Slice<checker.VarianceStackEntry>>(rt.addr(p.h) + 2024, v) }
-@inline(always)
-@overflow(wrap)
-pub fn CheckerPtr.deferredGlobalImportMetaExpressionType(p: CheckerPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 1960) }
-@inline(always)
-@overflow(wrap)
-pub fn CheckerPtr.set_deferredGlobalImportMetaExpressionType(p: CheckerPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 1960, v) }
 @inline(always)
 @overflow(wrap)
 pub fn CheckerPtr.apparentArgumentCount(p: CheckerPtr) -> rt.Ptr<i64> needs { rt.Go } { rt.load<rt.Ptr<i64>>(rt.addr(p.h) + 2056) }
@@ -3401,16 +3401,16 @@ pub fn SignatureExtraPtr.isolatedSignatureType(p: SignatureExtraPtr) -> checker.
 pub fn SignatureExtraPtr.set_isolatedSignatureType(p: SignatureExtraPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 24, v) }
 @inline(always)
 @overflow(wrap)
-pub fn SignatureExtraPtr.composite(p: SignatureExtraPtr) -> checker.CompositeSignaturePtr needs { rt.Go } { rt.load<checker.CompositeSignaturePtr>(rt.addr(p.h) + 28) }
-@inline(always)
-@overflow(wrap)
-pub fn SignatureExtraPtr.set_composite(p: SignatureExtraPtr, v: checker.CompositeSignaturePtr) needs { rt.Go } { rt.store<checker.CompositeSignaturePtr>(rt.addr(p.h) + 28, v) }
-@inline(always)
-@overflow(wrap)
 pub fn SignatureExtraPtr.thisParameter(p: SignatureExtraPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
 pub fn SignatureExtraPtr.set_thisParameter(p: SignatureExtraPtr, v: ast.SymbolPtr) needs { rt.Go } { rt.store<ast.SymbolPtr>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn SignatureExtraPtr.composite(p: SignatureExtraPtr) -> checker.CompositeSignaturePtr needs { rt.Go } { rt.load<checker.CompositeSignaturePtr>(rt.addr(p.h) + 28) }
+@inline(always)
+@overflow(wrap)
+pub fn SignatureExtraPtr.set_composite(p: SignatureExtraPtr, v: checker.CompositeSignaturePtr) needs { rt.Go } { rt.store<checker.CompositeSignaturePtr>(rt.addr(p.h) + 28, v) }
 @inline(always)
 @overflow(wrap)
 pub fn SignatureExtraPtr.resolvedTypePredicate(p: SignatureExtraPtr) -> checker.TypePredicatePtr needs { rt.Go } { rt.load<checker.TypePredicatePtr>(rt.addr(p.h) + 20) }
@@ -3447,6 +3447,18 @@ pub fn IndexInfoPtr.new_(v: checker.IndexInfo) -> IndexInfoPtr needs { rt.Go } {
 }
 @inline(always)
 @overflow(wrap)
+pub fn IndexInfoPtr.indexSymbol(p: IndexInfoPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn IndexInfoPtr.set_indexSymbol(p: IndexInfoPtr, v: ast.SymbolPtr) needs { rt.Go } { rt.store<ast.SymbolPtr>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn IndexInfoPtr.declaration(p: IndexInfoPtr) -> ast.NodePtr needs { rt.Go } { rt.load<ast.NodePtr>(rt.addr(p.h) + 12) }
+@inline(always)
+@overflow(wrap)
+pub fn IndexInfoPtr.set_declaration(p: IndexInfoPtr, v: ast.NodePtr) needs { rt.Go } { rt.store<ast.NodePtr>(rt.addr(p.h) + 12, v) }
+@inline(always)
+@overflow(wrap)
 pub fn IndexInfoPtr.keyType(p: IndexInfoPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
@@ -3465,22 +3477,10 @@ pub fn IndexInfoPtr.isReadonly(p: IndexInfoPtr) -> bool needs { rt.Go } { rt.loa
 pub fn IndexInfoPtr.set_isReadonly(p: IndexInfoPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 8, v) }
 @inline(always)
 @overflow(wrap)
-pub fn IndexInfoPtr.declaration(p: IndexInfoPtr) -> ast.NodePtr needs { rt.Go } { rt.load<ast.NodePtr>(rt.addr(p.h) + 12) }
-@inline(always)
-@overflow(wrap)
-pub fn IndexInfoPtr.set_declaration(p: IndexInfoPtr, v: ast.NodePtr) needs { rt.Go } { rt.store<ast.NodePtr>(rt.addr(p.h) + 12, v) }
-@inline(always)
-@overflow(wrap)
 pub fn IndexInfoPtr.components(p: IndexInfoPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h) + 24) }
 @inline(always)
 @overflow(wrap)
 pub fn IndexInfoPtr.set_components(p: IndexInfoPtr, v: rt.Slice<ast.NodePtr>) needs { rt.Go } { rt.store<rt.Slice<ast.NodePtr>>(rt.addr(p.h) + 24, v) }
-@inline(always)
-@overflow(wrap)
-pub fn IndexInfoPtr.indexSymbol(p: IndexInfoPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 16) }
-@inline(always)
-@overflow(wrap)
-pub fn IndexInfoPtr.set_indexSymbol(p: IndexInfoPtr, v: ast.SymbolPtr) needs { rt.Go } { rt.store<ast.SymbolPtr>(rt.addr(p.h) + 16, v) }
 
 // Go: types.go:1084
 @repr(C)
@@ -3794,22 +3794,10 @@ pub fn MappedTypePtr.declaration(p: MappedTypePtr) -> ast.MappedTypeNodePtr need
 pub fn MappedTypePtr.set_declaration(p: MappedTypePtr, v: ast.MappedTypeNodePtr) needs { rt.Go } { rt.store<ast.MappedTypeNodePtr>(rt.addr(p.h) + 80, v) }
 @inline(always)
 @overflow(wrap)
-pub fn MappedTypePtr.typeParameter(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 84) }
+pub fn MappedTypePtr.resolvedApparentType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 104) }
 @inline(always)
 @overflow(wrap)
-pub fn MappedTypePtr.set_typeParameter(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 84, v) }
-@inline(always)
-@overflow(wrap)
-pub fn MappedTypePtr.constraintType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 88) }
-@inline(always)
-@overflow(wrap)
-pub fn MappedTypePtr.set_constraintType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 88, v) }
-@inline(always)
-@overflow(wrap)
-pub fn MappedTypePtr.nameType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 92) }
-@inline(always)
-@overflow(wrap)
-pub fn MappedTypePtr.set_nameType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 92, v) }
+pub fn MappedTypePtr.set_resolvedApparentType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 104, v) }
 @inline(always)
 @overflow(wrap)
 pub fn MappedTypePtr.mapper(p: MappedTypePtr) -> checker.TypeMapperPtr needs { rt.Go } { rt.load<checker.TypeMapperPtr>(rt.addr(p.h) + 68) }
@@ -3821,16 +3809,28 @@ pub fn MappedTypePtr.modifiersType(p: MappedTypePtr) -> checker.TypePtr needs { 
 pub fn MappedTypePtr.set_modifiersType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 100, v) }
 @inline(always)
 @overflow(wrap)
+pub fn MappedTypePtr.constraintType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn MappedTypePtr.set_constraintType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 88, v) }
+@inline(always)
+@overflow(wrap)
+pub fn MappedTypePtr.typeParameter(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 84) }
+@inline(always)
+@overflow(wrap)
+pub fn MappedTypePtr.set_typeParameter(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 84, v) }
+@inline(always)
+@overflow(wrap)
+pub fn MappedTypePtr.nameType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 92) }
+@inline(always)
+@overflow(wrap)
+pub fn MappedTypePtr.set_nameType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 92, v) }
+@inline(always)
+@overflow(wrap)
 pub fn MappedTypePtr.templateType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 96) }
 @inline(always)
 @overflow(wrap)
 pub fn MappedTypePtr.set_templateType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 96, v) }
-@inline(always)
-@overflow(wrap)
-pub fn MappedTypePtr.resolvedApparentType(p: MappedTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 104) }
-@inline(always)
-@overflow(wrap)
-pub fn MappedTypePtr.set_resolvedApparentType(p: MappedTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 104, v) }
 @inline(always)
 @overflow(wrap)
 pub fn MappedTypePtr.containsError(p: MappedTypePtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 108) }
@@ -3937,16 +3937,16 @@ pub fn IntersectionTypePtr.types(p: IntersectionTypePtr) -> rt.Slice<checker.Typ
 pub fn IntersectionTypePtr.set_types(p: IntersectionTypePtr, v: rt.Slice<checker.TypePtr>) needs { rt.Go } { rt.store<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 64, v) }
 @inline(always)
 @overflow(wrap)
-pub fn IntersectionTypePtr.uniqueLiteralFilledInstantiation(p: IntersectionTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 116) }
-@inline(always)
-@overflow(wrap)
-pub fn IntersectionTypePtr.set_uniqueLiteralFilledInstantiation(p: IntersectionTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 116, v) }
-@inline(always)
-@overflow(wrap)
 pub fn IntersectionTypePtr.resolvedApparentType(p: IntersectionTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 112) }
 @inline(always)
 @overflow(wrap)
 pub fn IntersectionTypePtr.set_resolvedApparentType(p: IntersectionTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 112, v) }
+@inline(always)
+@overflow(wrap)
+pub fn IntersectionTypePtr.uniqueLiteralFilledInstantiation(p: IntersectionTypePtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 116) }
+@inline(always)
+@overflow(wrap)
+pub fn IntersectionTypePtr.set_uniqueLiteralFilledInstantiation(p: IntersectionTypePtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 116, v) }
 
 // Go: types.go:1513
 @repr(C)
@@ -4009,16 +4009,16 @@ pub fn TypeParameterPtr.isThisType(p: TypeParameterPtr) -> bool needs { rt.Go } 
 pub fn TypeParameterPtr.set_isThisType(p: TypeParameterPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 52, v) }
 @inline(always)
 @overflow(wrap)
-pub fn TypeParameterPtr.distributedType(p: TypeParameterPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 60) }
-@inline(always)
-@overflow(wrap)
-pub fn TypeParameterPtr.set_distributedType(p: TypeParameterPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 60, v) }
-@inline(always)
-@overflow(wrap)
 pub fn TypeParameterPtr.resolvedDefaultType(p: TypeParameterPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 56) }
 @inline(always)
 @overflow(wrap)
 pub fn TypeParameterPtr.set_resolvedDefaultType(p: TypeParameterPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 56, v) }
+@inline(always)
+@overflow(wrap)
+pub fn TypeParameterPtr.distributedType(p: TypeParameterPtr) -> checker.TypePtr needs { rt.Go } { rt.load<checker.TypePtr>(rt.addr(p.h) + 60) }
+@inline(always)
+@overflow(wrap)
+pub fn TypeParameterPtr.set_distributedType(p: TypeParameterPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 60, v) }
 @inline(always)
 @overflow(wrap)
 pub fn TypeParameterPtr.symbol(p: TypeParameterPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 16) }
@@ -4287,16 +4287,16 @@ pub fn LazyStatePtr.new_(v: checker.LazyState) -> LazyStatePtr needs { rt.Go } {
 }
 @inline(always)
 @overflow(wrap)
-pub fn LazyStatePtr.propertiesResolved(p: LazyStatePtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 24) }
-@inline(always)
-@overflow(wrap)
-pub fn LazyStatePtr.set_propertiesResolved(p: LazyStatePtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 24, v) }
-@inline(always)
-@overflow(wrap)
 pub fn LazyStatePtr.layout(p: LazyStatePtr) -> checker.MemberLayoutPtr needs { rt.Go } { rt.load<checker.MemberLayoutPtr>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
 pub fn LazyStatePtr.set_layout(p: LazyStatePtr, v: checker.MemberLayoutPtr) needs { rt.Go } { rt.store<checker.MemberLayoutPtr>(rt.addr(p.h), v) }
+@inline(always)
+@overflow(wrap)
+pub fn LazyStatePtr.propertiesResolved(p: LazyStatePtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 24) }
+@inline(always)
+@overflow(wrap)
+pub fn LazyStatePtr.set_propertiesResolved(p: LazyStatePtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 24, v) }
 @inline(always)
 @overflow(wrap)
 pub fn LazyStatePtr.mapper(p: LazyStatePtr) -> checker.TypeMapperPtr needs { rt.Go } { rt.load<checker.TypeMapperPtr>(rt.addr(p.h) + 4) }
@@ -4804,6 +4804,12 @@ pub fn JsxElementLinksPtr.new_(v: checker.JsxElementLinks) -> JsxElementLinksPtr
 }
 @inline(always)
 @overflow(wrap)
+pub fn JsxElementLinksPtr.jsxFlags(p: JsxElementLinksPtr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn JsxElementLinksPtr.set_jsxFlags(p: JsxElementLinksPtr, v: u32) needs { rt.Go } { rt.store<u32>(rt.addr(p.h), v) }
+@inline(always)
+@overflow(wrap)
 pub fn JsxElementLinksPtr.jsxNamespace(p: JsxElementLinksPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
@@ -4814,12 +4820,6 @@ pub fn JsxElementLinksPtr.resolvedJsxElementAttributesType(p: JsxElementLinksPtr
 @inline(always)
 @overflow(wrap)
 pub fn JsxElementLinksPtr.set_resolvedJsxElementAttributesType(p: JsxElementLinksPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 4, v) }
-@inline(always)
-@overflow(wrap)
-pub fn JsxElementLinksPtr.jsxFlags(p: JsxElementLinksPtr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn JsxElementLinksPtr.set_jsxFlags(p: JsxElementLinksPtr, v: u32) needs { rt.Go } { rt.store<u32>(rt.addr(p.h), v) }
 @inline(always)
 @overflow(wrap)
 pub fn JsxElementLinksPtr.jsxImplicitImportContainer(p: JsxElementLinksPtr) -> ast.SymbolPtr needs { rt.Go } { rt.load<ast.SymbolPtr>(rt.addr(p.h) + 12) }
@@ -5805,6 +5805,12 @@ pub fn SourceFileLinksPtr.localJsxFactory(p: SourceFileLinksPtr) -> ast.NodePtr 
 pub fn SourceFileLinksPtr.set_localJsxFactory(p: SourceFileLinksPtr, v: ast.NodePtr) needs { rt.Go } { rt.store<ast.NodePtr>(rt.addr(p.h) + 72, v) }
 @inline(always)
 @overflow(wrap)
+pub fn SourceFileLinksPtr.typeChecked(p: SourceFileLinksPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn SourceFileLinksPtr.set_typeChecked(p: SourceFileLinksPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h), v) }
+@inline(always)
+@overflow(wrap)
 pub fn SourceFileLinksPtr.requestedExternalEmitHelpers(p: SourceFileLinksPtr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
@@ -5815,12 +5821,6 @@ pub fn SourceFileLinksPtr.externalHelpersModule(p: SourceFileLinksPtr) -> ast.Sy
 @inline(always)
 @overflow(wrap)
 pub fn SourceFileLinksPtr.set_externalHelpersModule(p: SourceFileLinksPtr, v: ast.SymbolPtr) needs { rt.Go } { rt.store<ast.SymbolPtr>(rt.addr(p.h) + 4, v) }
-@inline(always)
-@overflow(wrap)
-pub fn SourceFileLinksPtr.typeChecked(p: SourceFileLinksPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn SourceFileLinksPtr.set_typeChecked(p: SourceFileLinksPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h), v) }
 @inline(always)
 @overflow(wrap)
 pub fn SourceFileLinksPtr.identifierCheckNodes(p: SourceFileLinksPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h) + 40) }
@@ -6412,16 +6412,16 @@ pub fn StructuredTypePtr.new_(v: checker.StructuredType) -> StructuredTypePtr ne
 }
 @inline(always)
 @overflow(wrap)
-pub fn StructuredTypePtr.properties(p: StructuredTypePtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } { rt.load<rt.Slice<ast.SymbolPtr>>(rt.addr(p.h) + 48) }
-@inline(always)
-@overflow(wrap)
-pub fn StructuredTypePtr.set_properties(p: StructuredTypePtr, v: rt.Slice<ast.SymbolPtr>) needs { rt.Go } { rt.store<rt.Slice<ast.SymbolPtr>>(rt.addr(p.h) + 48, v) }
-@inline(always)
-@overflow(wrap)
 pub fn StructuredTypePtr.members(p: StructuredTypePtr) -> ast.SymbolMapPtr needs { rt.Go } { rt.load<ast.SymbolMapPtr>(rt.addr(p.h) + 40) }
 @inline(always)
 @overflow(wrap)
 pub fn StructuredTypePtr.set_members(p: StructuredTypePtr, v: ast.SymbolMapPtr) needs { rt.Go } { rt.store<ast.SymbolMapPtr>(rt.addr(p.h) + 40, v) }
+@inline(always)
+@overflow(wrap)
+pub fn StructuredTypePtr.properties(p: StructuredTypePtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } { rt.load<rt.Slice<ast.SymbolPtr>>(rt.addr(p.h) + 48) }
+@inline(always)
+@overflow(wrap)
+pub fn StructuredTypePtr.set_properties(p: StructuredTypePtr, v: rt.Slice<ast.SymbolPtr>) needs { rt.Go } { rt.store<rt.Slice<ast.SymbolPtr>>(rt.addr(p.h) + 48, v) }
 @inline(always)
 @overflow(wrap)
 pub fn StructuredTypePtr.objectFlags(p: StructuredTypePtr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h) + 4) }
@@ -8300,7 +8300,7 @@ pub fn OrderedSet_TypePtrPtr.valuesByKey(p: OrderedSet_TypePtrPtr) -> rt.Map<che
 @overflow(wrap)
 pub fn OrderedSet_TypePtrPtr.set_valuesByKey(p: OrderedSet_TypePtrPtr, v: rt.Map<checker.TypePtr, anon.S140>) needs { rt.Go } { rt.store<rt.Map<checker.TypePtr, anon.S140>>(rt.addr(p.h), v) }
 
-// Go: checker.go:26902
+// Go: checker.go:26898
 @repr(C)
 @derive(Copy)
 pub struct RecentUnion {
@@ -8509,13 +8509,13 @@ pub fn ConditionalRootPtr.trueType(p: ConditionalRootPtr) -> checker.TypePtr nee
 pub fn ConditionalRootPtr.set_trueType(p: ConditionalRootPtr, v: checker.TypePtr) needs { rt.Go } { rt.store<checker.TypePtr>(rt.addr(p.h) + 56, v) }
 @inline(always)
 @overflow(wrap)
-pub fn ConditionalRootPtr.outerTypeParameters(p: ConditionalRootPtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } { rt.load<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 32) }
-@inline(always)
-@overflow(wrap)
 pub fn ConditionalRootPtr.instantiations(p: ConditionalRootPtr) -> rt.Map<checker.CacheHashKey, checker.TypePtr> needs { rt.Go } { rt.load<rt.Map<checker.CacheHashKey, checker.TypePtr>>(rt.addr(p.h) + 48) }
 @inline(always)
 @overflow(wrap)
 pub fn ConditionalRootPtr.set_instantiations(p: ConditionalRootPtr, v: rt.Map<checker.CacheHashKey, checker.TypePtr>) needs { rt.Go } { rt.store<rt.Map<checker.CacheHashKey, checker.TypePtr>>(rt.addr(p.h) + 48, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ConditionalRootPtr.outerTypeParameters(p: ConditionalRootPtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } { rt.load<rt.Slice<checker.TypePtr>>(rt.addr(p.h) + 32) }
 @inline(always)
 @overflow(wrap)
 pub fn ConditionalRootPtr.alias(p: ConditionalRootPtr) -> checker.TypeAliasPtr needs { rt.Go } { rt.load<checker.TypeAliasPtr>(rt.addr(p.h) + 52) }
@@ -8736,7 +8736,7 @@ pub fn MergedTypeMapperPtr.set_m2(p: MergedTypeMapperPtr, v: checker.TypeMapperP
 @overflow(wrap)
 pub fn MergedTypeMapperPtr.set_kind(p: MergedTypeMapperPtr, v: u8) needs { rt.Go } { rt.store<u8>(rt.addr(p.h), v) }
 
-// Go: checker.go:28818
+// Go: checker.go:28814
 @repr(C)
 @derive(Copy)
 pub struct BaseConstraintFrame {
@@ -8883,7 +8883,7 @@ pub fn SerializedTypeEntryPtr.addedLength(p: SerializedTypeEntryPtr) -> i64 need
 @overflow(wrap)
 pub fn SerializedTypeEntryPtr.node(p: SerializedTypeEntryPtr) -> ast.NodePtr needs { rt.Go } { rt.load<ast.NodePtr>(rt.addr(p.h)) }
 
-// Go: checker.go:27348
+// Go: checker.go:27344
 @repr(C)
 @derive(Copy)
 pub struct RecentIntersection {
@@ -9199,7 +9199,7 @@ pub fn WideningContextPtr.childContexts(p: WideningContextPtr) -> rt.Map<rt.Str,
 @overflow(wrap)
 pub fn WideningContextPtr.set_childContexts(p: WideningContextPtr, v: rt.Map<rt.Str, checker.WideningContextPtr>) needs { rt.Go } { rt.store<rt.Map<rt.Str, checker.WideningContextPtr>>(rt.addr(p.h) + 48, v) }
 
-// Go: checker.go:24515
+// Go: checker.go:24511
 @repr(C)
 @derive(Copy)
 pub struct TupleNormalizer {
@@ -9638,7 +9638,7 @@ pub fn TypeDiscriminatorPtr.c(p: TypeDiscriminatorPtr) -> checker.CheckerPtr nee
 @overflow(wrap)
 pub fn TypeDiscriminatorPtr.isRelatedTo(p: TypeDiscriminatorPtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 24) }
 
-// Go: checker.go:32159
+// Go: checker.go:32155
 @repr(C)
 @derive(Copy)
 pub struct ObjectLiteralDiscriminator {
@@ -10269,30 +10269,6 @@ pub fn JsxElaborationElementPtr.new_(v: checker.JsxElaborationElement) -> JsxEla
     p
 }
 
-// Go: utilities.go:1440
-@repr(C)
-@derive(Copy)
-pub struct FeatureMapEntry {
-    lib: rt.Str = rt.Str {},
-    props: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
-}
-/// `*FeatureMapEntry`
-@repr(transparent)
-@derive(Copy, Eq)
-pub struct FeatureMapEntryPtr { h: u32 = 0 }
-@inline(always)
-pub fn FeatureMapEntryPtr.is_nil(p: FeatureMapEntryPtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn FeatureMapEntryPtr.get_(p: FeatureMapEntryPtr) -> checker.FeatureMapEntry needs { rt.Go } { rt.load<checker.FeatureMapEntry>(rt.addr(p.h)) }
-@inline(always)
-pub fn FeatureMapEntryPtr.set_(p: FeatureMapEntryPtr, v: checker.FeatureMapEntry) needs { rt.Go } { rt.store<checker.FeatureMapEntry>(rt.addr(p.h), v) }
-@inline(always)
-pub fn FeatureMapEntryPtr.new_(v: checker.FeatureMapEntry) -> FeatureMapEntryPtr needs { rt.Go } {
-    let p = FeatureMapEntryPtr { h: rt.alloc(24) }
-    p.set_(v)
-    p
-}
-
 // Go: checker.go:5201
 @repr(C)
 @derive(Copy)
@@ -10338,6 +10314,30 @@ pub fn MemberInfoPtr.set_(p: MemberInfoPtr, v: checker.MemberInfo) needs { rt.Go
 @inline(always)
 pub fn MemberInfoPtr.new_(v: checker.MemberInfo) -> MemberInfoPtr needs { rt.Go } {
     let p = MemberInfoPtr { h: rt.alloc(32) }
+    p.set_(v)
+    p
+}
+
+// Go: utilities.go:1440
+@repr(C)
+@derive(Copy)
+pub struct FeatureMapEntry {
+    lib: rt.Str = rt.Str {},
+    props: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
+}
+/// `*FeatureMapEntry`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct FeatureMapEntryPtr { h: u32 = 0 }
+@inline(always)
+pub fn FeatureMapEntryPtr.is_nil(p: FeatureMapEntryPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn FeatureMapEntryPtr.get_(p: FeatureMapEntryPtr) -> checker.FeatureMapEntry needs { rt.Go } { rt.load<checker.FeatureMapEntry>(rt.addr(p.h)) }
+@inline(always)
+pub fn FeatureMapEntryPtr.set_(p: FeatureMapEntryPtr, v: checker.FeatureMapEntry) needs { rt.Go } { rt.store<checker.FeatureMapEntry>(rt.addr(p.h), v) }
+@inline(always)
+pub fn FeatureMapEntryPtr.new_(v: checker.FeatureMapEntry) -> FeatureMapEntryPtr needs { rt.Go } {
+    let p = FeatureMapEntryPtr { h: rt.alloc(24) }
     p.set_(v)
     p
 }

@@ -608,6 +608,29 @@ pub fn IndexFunc_Slice_TypePtr_TypePtr(s: rt.Slice<checker.TypePtr>, f: rt.Func)
     return -1i64
 }
 
+// Go: slices.go:422
+// Grow increases the slice's capacity, if necessary, to guarantee space for
+// another n elements. After Grow(n), at least n elements can be appended
+// to the slice without another allocation. If n is negative or too large to
+// allocate the memory, Grow panics.
+// The result preserves the nilness of s.
+@overflow(wrap)
+pub fn Grow_Slice_Ptr_Arr64_DeclaredTypeLinksPtr_Ptr_Arr64_DeclaredTypeLinksPtr(s: rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>>, n: i64) -> rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>> needs { rt.Go } {
+    let s = s
+    let n = n
+    if n < 0 {
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_cannot_be_negative.v })
+    }
+    {
+        n -= s.cap() - s.len()
+        if n > 0 {
+            // This expression allocates only once (see test).
+            s = s.sub(0, s.cap()).push_zeros(n).sub(0, s.len())
+        }
+    }
+    return s
+}
+
 // Go: slices.go:514
 // Repeat returns a new slice that repeats the provided slice the given number of times.
 // The result has length and capacity (len(x) * count).
@@ -638,29 +661,6 @@ pub fn Repeat_Slice_TypePtr_TypePtr(x: rt.Slice<checker.TypePtr>, count: i64) ->
 @overflow(wrap)
 pub fn Clip_Slice_TypePtr_TypePtr(s: rt.Slice<checker.TypePtr>) -> rt.Slice<checker.TypePtr> needs { rt.Go } {
     return s.sub3(0, s.len(), s.len())
-}
-
-// Go: slices.go:422
-// Grow increases the slice's capacity, if necessary, to guarantee space for
-// another n elements. After Grow(n), at least n elements can be appended
-// to the slice without another allocation. If n is negative or too large to
-// allocate the memory, Grow panics.
-// The result preserves the nilness of s.
-@overflow(wrap)
-pub fn Grow_Slice_Ptr_Arr64_DeclaredTypeLinksPtr_Ptr_Arr64_DeclaredTypeLinksPtr(s: rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>>, n: i64) -> rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>> needs { rt.Go } {
-    let s = s
-    let n = n
-    if n < 0 {
-        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_cannot_be_negative.v })
-    }
-    {
-        n -= s.cap() - s.len()
-        if n > 0 {
-            // This expression allocates only once (see test).
-            s = s.sub(0, s.cap()).push_zeros(n).sub(0, s.len())
-        }
-    }
-    return s
 }
 
 // Go: slices.go:355
@@ -1018,29 +1018,6 @@ pub fn Grow_Slice_Ptr_Arr64_VarianceLinksPtr_Ptr_Arr64_VarianceLinksPtr(s: rt.Sl
     return s
 }
 
-// Go: slices.go:422
-// Grow increases the slice's capacity, if necessary, to guarantee space for
-// another n elements. After Grow(n), at least n elements can be appended
-// to the slice without another allocation. If n is negative or too large to
-// allocate the memory, Grow panics.
-// The result preserves the nilness of s.
-@overflow(wrap)
-pub fn Grow_Slice_Ptr_Arr64_SymbolFlags_Ptr_Arr64_SymbolFlags(s: rt.Slice<rt.Ptr<[u32; 64]>>, n: i64) -> rt.Slice<rt.Ptr<[u32; 64]>> needs { rt.Go } {
-    let s = s
-    let n = n
-    if n < 0 {
-        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_cannot_be_negative.v })
-    }
-    {
-        n -= s.cap() - s.len()
-        if n > 0 {
-            // This expression allocates only once (see test).
-            s = s.sub(0, s.cap()).push_zeros(n).sub(0, s.len())
-        }
-    }
-    return s
-}
-
 // Go: slices.go:491
 // Concat returns a new slice concatenating the passed in slices.
 // If the concatenation is empty, the result is nil.
@@ -1224,48 +1201,6 @@ pub fn Reverse_Slice_SignaturePtr_SignaturePtr(s: rt.Slice<checker.SignaturePtr>
     }
 }
 
-// Go: slices.go:435
-// Clip removes unused capacity from the slice, returning s[:len(s):len(s)].
-// The result preserves the nilness of s.
-@overflow(wrap)
-pub fn Clip_Slice_IndexInfoPtr_IndexInfoPtr(s: rt.Slice<checker.IndexInfoPtr>) -> rt.Slice<checker.IndexInfoPtr> needs { rt.Go } {
-    return s.sub3(0, s.len(), s.len())
-}
-
-// Go: slices.go:491
-// Concat returns a new slice concatenating the passed in slices.
-// If the concatenation is empty, the result is nil.
-@overflow(wrap)
-pub fn Concat_Slice_SignaturePtr_SignaturePtr(slices: rt.Slice<rt.Slice<checker.SignaturePtr>>) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
-    let size = 0i64
-    {
-        let t1_ = slices
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let s = t1_.at(t2_)
-            size += s.len()
-            if size < 0 {
-                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_len_out_of_range.v })
-            }
-            t2_ += 1
-        }
-    }
-    // Use Grow, not make, to round up to the size class:
-    // the extra space is otherwise unused and helps
-    // callers that append a few elements to the result.
-    let newslice = go.slices.Grow_Slice_SignaturePtr_SignaturePtr(rt.Slice<checker.SignaturePtr> {}, size)
-    {
-        let t3_ = slices
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let s = t3_.at(t4_)
-            newslice = newslice.push_all(s)
-            t4_ += 1
-        }
-    }
-    return newslice
-}
-
 // Go: slices.go:422
 // Grow increases the slice's capacity, if necessary, to guarantee space for
 // another n elements. After Grow(n), at least n elements can be appended
@@ -1273,7 +1208,7 @@ pub fn Concat_Slice_SignaturePtr_SignaturePtr(slices: rt.Slice<rt.Slice<checker.
 // allocate the memory, Grow panics.
 // The result preserves the nilness of s.
 @overflow(wrap)
-pub fn Grow_Slice_SignaturePtr_SignaturePtr(s: rt.Slice<checker.SignaturePtr>, n: i64) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+pub fn Grow_Slice_Ptr_Arr64_SymbolFlags_Ptr_Arr64_SymbolFlags(s: rt.Slice<rt.Ptr<[u32; 64]>>, n: i64) -> rt.Slice<rt.Ptr<[u32; 64]>> needs { rt.Go } {
     let s = s
     let n = n
     if n < 0 {
@@ -1361,6 +1296,71 @@ pub fn Grow_Slice_LinkPage_SignatureLinksPtr_LinkPage_SignatureLinksPtr(s: rt.Sl
 // The result preserves the nilness of s.
 @overflow(wrap)
 pub fn Grow_Slice_Ptr_Arr256_SymbolPtr_Ptr_Arr256_SymbolPtr(s: rt.Slice<rt.Ptr<[ast.SymbolPtr; 256]>>, n: i64) -> rt.Slice<rt.Ptr<[ast.SymbolPtr; 256]>> needs { rt.Go } {
+    let s = s
+    let n = n
+    if n < 0 {
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_cannot_be_negative.v })
+    }
+    {
+        n -= s.cap() - s.len()
+        if n > 0 {
+            // This expression allocates only once (see test).
+            s = s.sub(0, s.cap()).push_zeros(n).sub(0, s.len())
+        }
+    }
+    return s
+}
+
+// Go: slices.go:435
+// Clip removes unused capacity from the slice, returning s[:len(s):len(s)].
+// The result preserves the nilness of s.
+@overflow(wrap)
+pub fn Clip_Slice_IndexInfoPtr_IndexInfoPtr(s: rt.Slice<checker.IndexInfoPtr>) -> rt.Slice<checker.IndexInfoPtr> needs { rt.Go } {
+    return s.sub3(0, s.len(), s.len())
+}
+
+// Go: slices.go:491
+// Concat returns a new slice concatenating the passed in slices.
+// If the concatenation is empty, the result is nil.
+@overflow(wrap)
+pub fn Concat_Slice_SignaturePtr_SignaturePtr(slices: rt.Slice<rt.Slice<checker.SignaturePtr>>) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let size = 0i64
+    {
+        let t1_ = slices
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let s = t1_.at(t2_)
+            size += s.len()
+            if size < 0 {
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_len_out_of_range.v })
+            }
+            t2_ += 1
+        }
+    }
+    // Use Grow, not make, to round up to the size class:
+    // the extra space is otherwise unused and helps
+    // callers that append a few elements to the result.
+    let newslice = go.slices.Grow_Slice_SignaturePtr_SignaturePtr(rt.Slice<checker.SignaturePtr> {}, size)
+    {
+        let t3_ = slices
+        let t4_: i64 = 0
+        while t4_ < t3_.len() {
+            let s = t3_.at(t4_)
+            newslice = newslice.push_all(s)
+            t4_ += 1
+        }
+    }
+    return newslice
+}
+
+// Go: slices.go:422
+// Grow increases the slice's capacity, if necessary, to guarantee space for
+// another n elements. After Grow(n), at least n elements can be appended
+// to the slice without another allocation. If n is negative or too large to
+// allocate the memory, Grow panics.
+// The result preserves the nilness of s.
+@overflow(wrap)
+pub fn Grow_Slice_SignaturePtr_SignaturePtr(s: rt.Slice<checker.SignaturePtr>, n: i64) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
     let s = s
     let n = n
     if n < 0 {
@@ -3524,7 +3524,7 @@ pub fn ContainsFunc_Slice_SynthesizedComment_SynthesizedComment_with1(s: rt.Slic
 // IndexFunc returns the first index i satisfying f(s[i]),
 // or -1 if none do.
 @overflow(wrap)
-pub fn IndexFunc_Slice_TypePtr_TypePtr_with26(s: rt.Slice<checker.TypePtr>, f: rt.Func) -> i64 needs { rt.Go } {
+pub fn IndexFunc_Slice_TypePtr_TypePtr_with27(s: rt.Slice<checker.TypePtr>, f: rt.Func) -> i64 needs { rt.Go } {
     {
         let t1_ = s
         let i: i64 = 0
@@ -3542,7 +3542,7 @@ pub fn IndexFunc_Slice_TypePtr_TypePtr_with26(s: rt.Slice<checker.TypePtr>, f: r
 // IndexFunc returns the first index i satisfying f(s[i]),
 // or -1 if none do.
 @overflow(wrap)
-pub fn IndexFunc_Slice_TypePtr_TypePtr_with27(s: rt.Slice<checker.TypePtr>, f: rt.Func) -> i64 needs { rt.Go } {
+pub fn IndexFunc_Slice_TypePtr_TypePtr_with28(s: rt.Slice<checker.TypePtr>, f: rt.Func) -> i64 needs { rt.Go } {
     {
         let t1_ = s
         let i: i64 = 0
