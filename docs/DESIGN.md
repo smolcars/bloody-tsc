@@ -208,8 +208,8 @@ One translated program is for all systems: `runtime.GOOS` is a variable, set at 
 `tools/go2blood/overlay` (`os`, `syscall`, `time`...) call `rt/native_os.blood`, and only the runtime asks which system it is.
 
 - **Errors** are minus Linux's number, on every system. Codes without such a number are `0x10000` plus the system's own.
-- **Everything that can block** is between `leave()` and `enter()`, so another goroutine runs meanwhile. A pipe is read and
-  written in parts, and only when it is ready: closing it ends the wait, as in Go.
+- **Everything that can block** is between `leave()` and `enter()`, so another goroutine runs meanwhile. On
+  Linux and macOS a pipe is read and written in parts, and only when it is ready: closing it ends the wait, as in Go.
 - **Sockets** have a path as their address. On Windows they are named pipes (`rt/pipe_windows.blood`).
 - **Standard output and error** have a buffer. It is written out when the program waits, ends, or writes to the other
   stream, and at the latest with the first text after 20 ms.
@@ -225,6 +225,7 @@ What differs from Go:
 - A FIFO or a terminal opened by its path keeps its place among the running goroutines while it waits.
 - Errors of writes to standard output are lost, except for a closed pipe.
 - A new program gets at most three files on Windows.
+- On Windows closing a pipe ends the wait only for a named one. Another pipe stays open until the read or write has ended.
 
 ### The end of a process
 
@@ -269,7 +270,8 @@ large (512 MB, or twice what it used after the first answer if that is more), th
 2. Everything that the editor tells from now on, such as edits, goes to both.
 3. The new server gets the editor's last request for messages. When it has answered, it knows the project, and all further
    requests go to it (`bloody/serve`). Only now does the editor hear what it has registered: before, it could have failed.
-   Then the old one takes back what it has registered (`bloody/retire`), finishes its requests and ends.
+   When the editor has done that, the old one takes back what it has registered (`bloody/retire`), finishes its requests
+   and ends.
 
 The editor sees one server that never stops. The code is in the overlays: the package `lsp/front`, and `replaced.go` in `lsp`.
 

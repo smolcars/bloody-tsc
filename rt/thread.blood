@@ -133,6 +133,18 @@ priv fn leave_for(word: u64, seen: u32, ns: u64) needs { Go } {
     if w == NEW_THREAD { start_new(word, seen, ns) } else { start_worker(w) }
 }
 
+/// Sleeps again while the word is `seen`, after `leave_for` and before `enter`: it has changed, but not to what the
+/// goroutine waits for. `leave_for` may have left something that waits for a thread because of that change.
+priv fn stay(word: u64, seen: u32) needs { Go } {
+    if peek_u32(ST_SCHED + AT_FIRST) != 0 {
+        lock(ST_SCHED)
+        let w = next_worker()
+        unlock(ST_SCHED)
+        if w == NEW_THREAD { start_new(word, seen, 0) } else { start_worker(w) }
+    }
+    wait(word, seen)
+}
+
 /// After the wait. For a moment more than `limit` may run.
 @overflow(wrap)
 priv fn enter() needs { Go } {
@@ -155,9 +167,13 @@ pub fn yield_now() needs { Go } {
 priv fn rest(addr: u64, expected: u32) needs { Go } { rest_for(addr, expected, 0) }
 
 /// The same, but not longer than `ns` nanoseconds. 0 is forever.
+@overflow(wrap)
 pub fn rest_for(addr: u64, expected: u32, ns: u64) needs { Go } {
+    let start = if ns == 0 { 0 } else { monotonic() }
     leave_for(addr, expected, ns)
-    wait_for(addr, expected, ns)
+    // That can take a while, if there is no other thread.
+    let gone = if ns == 0 { 0 } else { (monotonic() - start).to_u64() }
+    if ns == 0 || gone < ns { wait_for(addr, expected, ns - gone) }
     enter()
 }
 
@@ -222,7 +238,7 @@ priv fn start_new(word: u64, seen: u32, ns: u64) needs { Go } {
             wait_for(addr(block) + TB_IDLE, attr, 10000000)
         } else {
             wait_for(word, seen, 10000000)
-            // Whoever changed it runs, and tries this again.
+            // This goroutine goes on, or tries this again in `stay`.
             if atomic_load_u32(word) != seen { return }
         }
         if ns != 0 && (tries + 1) * 10000000 >= ns { return }
@@ -350,14 +366,14 @@ priv fn thread_main(arg: u64) -> u64 {
 @overflow(wrap)
 pub fn sleep(ns: i64) needs { Go } {
     if ns <= 0 { return }
+    let end = monotonic() + ns
     leave_for(0, 0, ns.to_u64())
     // Nobody ever changes or wakes this word of the thread's own.
     store<u32>(tb(TB_PARK), 0)
-    let end = monotonic() + ns
-    let left = ns
-    while left > 0 {
+    while true {
+        let left = if end < 0 { ns } else { end - monotonic() }
+        if left <= 0 { break }
         wait_for(tb(TB_PARK), 0, left.to_u64())
-        left = if end < 0 { left } else { end - monotonic() }
     }
     enter()
 }

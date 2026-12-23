@@ -2,6 +2,7 @@ package front
 
 import (
 	"bufio"
+	"io"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,7 @@ func TestParse(t *testing.T) {
 		{`{"result":{"method":"no"},"id":"a\\"}`, `"a\\"`, ``, ``},
 		{`{"jsonrpc":"2.0","method":"a","params":"\\\\"}`, ``, `a`, `"\\\\"`},
 		{`{"id":3}`, `3`, ``, ``},
+		{`{"\u0069d":4,"m\u0065thod":"a"}`, `4`, `a`, ``},
 		{`{"method":"unfinished`, ``, `unfinished`, ``},
 		{`[]`, ``, ``, ``},
 	} {
@@ -36,7 +38,7 @@ func TestSettings(t *testing.T) {
 }
 
 func TestReader(t *testing.T) {
-	first, second := "Content-Length: 2\r\nX: y\r\n\r\n{}", "content-length:4\r\n\r\nnull"
+	first, second := "Content-Length: 2\r\nX: y\r\n\r\n{}", "X: "+strings.Repeat("y", 1<<17)+"\r\nContent-Length:4\r\n\r\nnull"
 	r := reader{r: bufio.NewReader(strings.NewReader(first + second + "Content-Length: 9\r\n\r\n{}"))}
 	for _, want := range []string{first, second} {
 		if !r.next() || string(r.message) != want {
@@ -49,4 +51,24 @@ func TestReader(t *testing.T) {
 	if r.next() || string(r.message) != "Content-Length: 9\r\n\r\n{}" {
 		t.Errorf("a cut off message: %q", r.message)
 	}
+}
+
+// The front must not wait for more where a server would end.
+func TestReaderEnds(t *testing.T) {
+	for _, text := range []string{
+		"Hello\r\n", "Content-Length: many\r\n", "Content-Length: -1\r\n", "Content-Length: 2\n\n",
+		"Content-Length: 0\r\n\r\n", "content-length: 2\r\n\r\n",
+	} {
+		r := newReader(io.MultiReader(strings.NewReader(text), waiting{t}))
+		if r.next() || string(r.message) != text {
+			t.Errorf("%q after %q", r.message, text)
+		}
+	}
+}
+
+type waiting struct{ t *testing.T }
+
+func (w waiting) Read([]byte) (int, error) {
+	w.t.Error("waits for more")
+	return 0, io.EOF
 }

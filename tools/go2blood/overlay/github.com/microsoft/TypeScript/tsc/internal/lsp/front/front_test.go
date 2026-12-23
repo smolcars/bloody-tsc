@@ -58,6 +58,9 @@ func serve(number, how string) int {
 			say(`{"method":"test/serves"}`)
 		case how == "tell" && method == MethodRetire:
 			say(`{"method":"test/retires"}`)
+		case method == "":
+			say(`{"method":"test/answered by ` + number + `"}`)
+			continue
 		}
 		if m.id != nil {
 			say(`{"id":` + string(m.id) + `,"result":"` + number + " " + strconv.Itoa(documents) + `"}`)
@@ -94,15 +97,20 @@ func (e *editor) tell(method string) { e.write(`{"method":"` + method + `","para
 func (e *editor) ask(id, method, want string) {
 	e.t.Helper()
 	e.write(`{"id":` + id + `,"method":"` + method + `","params":{}}`)
+	e.hear(`{"id":` + id + `,"result":"` + want + `"}`)
+}
+
+func (e *editor) hear(want string) {
+	e.t.Helper()
 	got := make(chan string, 1)
 	go func() { e.out.next(); got <- string(e.out.body()) }()
 	select {
 	case text := <-got:
-		if want := `{"id":` + id + `,"result":"` + want + `"}`; text != want {
+		if text != want {
 			e.t.Fatalf("%s instead of %s", text, want)
 		}
 	case <-time.After(10 * time.Second):
-		e.t.Fatal("no answer to " + id)
+		e.t.Fatal("nothing instead of " + want)
 	}
 }
 
@@ -155,6 +163,19 @@ func TestIDs(t *testing.T) {
 	e.exit()
 }
 
+// An answer of the editor goes to the server that has asked.
+func TestAnswer(t *testing.T) {
+	e := start(t, "tell")
+	e.tell("test/large")
+	e.hear(`{"method":"test/serves"}`)
+	e.hear(`{"method":"test/retires"}`)
+	for _, id := range []string{`"ts1000001"`, `"\u0074s1000001"`} {
+		e.write(`{"id":` + id + `,"result":null}`)
+		e.hear(`{"method":"test/answered by 1"}`)
+	}
+	e.exit()
+}
+
 func TestSuccessorFails(t *testing.T) {
 	for _, how := range []string{"crash", "hang", "keep"} {
 		t.Run(how, func(t *testing.T) {
@@ -176,11 +197,8 @@ func TestSuccessorFails(t *testing.T) {
 func TestOrder(t *testing.T) {
 	e := start(t, "tell")
 	e.tell(`test\/large`)
-	for _, want := range []string{"serves", "retires"} {
-		if e.out.next(); string(e.out.body()) != `{"method":"test/`+want+`"}` {
-			t.Fatalf("%s instead of %s", e.out.body(), want)
-		}
-	}
+	e.hear(`{"method":"test/serves"}`)
+	e.hear(`{"method":"test/retires"}`)
 	e.exit()
 }
 

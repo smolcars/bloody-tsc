@@ -109,7 +109,7 @@ type front struct {
 	mu sync.Mutex // Of everything below, and the order of the messages to the servers.
 	// current gets the messages of the editor. next is getting ready. old only finishes its requests.
 	current, next, old *server
-	count              int
+	number             int // Of the next one that starts
 	// asked: current is telling next which files are open. What comes in after the question is in missed.
 	asked      bool
 	missed     []byte
@@ -185,8 +185,8 @@ func (f *front) start() (*server, error) {
 	if err != nil {
 		return nil, err
 	}
-	number := f.count % 2000
-	f.count++
+	number := f.number
+	f.number = max(1, (number+1)%2000) // Only the first one is 0.
 	cmd := exec.Command(path, f.args...)
 	cmd.Env = append(os.Environ(), WorkerName+"="+strconv.Itoa(number))
 	cmd.Stderr = os.Stderr
@@ -234,7 +234,7 @@ func (f *front) readEditor(in io.Reader) {
 func (f *front) fromEditor(raw []byte, m message) {
 	if m.method == nil {
 		// The answer to a question of a server. The first one has the numbers from 1 on, as always.
-		n, _ := strconv.Atoi(strings.TrimPrefix(strings.Trim(string(m.id), `"`), "ts"))
+		n, _ := strconv.Atoi(strings.TrimPrefix(strings.Trim(key(m.id), `"`), "ts"))
 		for _, s := range []*server{f.current, f.next, f.old} {
 			if s != nil && s.number == n/RequestsPerServer {
 				s.write(raw)

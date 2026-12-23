@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/microsoft/TypeScript/tsc/internal/json"
 	"github.com/microsoft/TypeScript/tsc/internal/jsonrpc"
@@ -78,9 +79,9 @@ func (s *Server) handleRequestOrNotification(ctx context.Context, req *lsproto.R
 	case front.MethodDocuments:
 		return nil, s.sendDocuments(ctx, req)
 	case front.MethodServe:
-		return nil, s.serve(req)
+		return s.serve(ctx, req)
 	case front.MethodRetire:
-		return nil, s.retire(req)
+		return s.retire(ctx, req)
 	}
 	work, err := s.handle(ctx, req)
 	if err != nil || !strings.HasPrefix(string(req.Method), "textDocument/") {
@@ -145,40 +146,45 @@ func (s *Server) sendDocuments(ctx context.Context, req *lsproto.RequestMessage)
 }
 
 // serve is when the editor's messages start to come here. The editor hears about what this server has registered only
-// now: if it had ended before, nobody could have taken that back.
-func (s *Server) serve(req *lsproto.RequestMessage) error {
+// now: if it had ended before, nobody could have taken that back. The answer to the front comes after the editor's.
+func (s *Server) serve(ctx context.Context, req *lsproto.RequestMessage) (func() error, error) {
 	self.mu.Lock()
 	defer self.mu.Unlock()
 	self.waiting.Store(false)
 	if len(self.registered) > 0 {
 		params := &lsproto.RegistrationParams{Registrations: slices.Clone(self.registered)} // It's written later.
-		if err := s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(s.nextID(), params).Message()); err != nil {
-			return err
+		id := s.nextID()
+		s.pendingServerRequestsMu.Lock()
+		s.pendingServerRequests[*id] = make(chan *lsproto.ResponseMessage, 1)
+		s.pendingServerRequestsMu.Unlock()
+		if err := s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(id, params).Message()); err != nil {
+			return nil, err
 		}
 	}
-	return s.sendResult(req.ID, true)
+	return func() error {
+		s.waitForEditor(ctx)
+		return s.sendResult(req.ID, true)
+	}, nil
+}
+
+// waitForEditor waits until the editor has answered everything. It may do later what it's asked.
+func (s *Server) waitForEditor(ctx context.Context) {
+	for ctx.Err() == nil {
+		s.pendingServerRequestsMu.Lock()
+		n := len(s.pendingServerRequests)
+		s.pendingServerRequestsMu.Unlock()
+		if n == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // retire takes back what this server has registered with the editor. The next one has registered its own by now.
-func (s *Server) retire(req *lsproto.RequestMessage) error {
+func (s *Server) retire(ctx context.Context, req *lsproto.RequestMessage) (func() error, error) {
 	self.mu.Lock()
 	defer self.mu.Unlock()
 	self.retired.Store(true)
-	if len(self.registered) > 0 {
-		params := &lsproto.UnregistrationParams{}
-		for _, r := range self.registered {
-			// A registration has its method only in its options.
-			var text struct {
-				Method string `json:"method"`
-			}
-			if data, err := json.Marshal(r); err == nil && json.Unmarshal(data, &text) == nil {
-				params.Unregisterations = append(params.Unregisterations, &lsproto.Unregistration{Id: r.Id, Method: text.Method})
-			}
-		}
-		if err := s.sendNow(lsproto.ClientUnregisterCapabilityInfo.NewRequestMessage(s.nextID(), params).Message()); err != nil {
-			return err
-		}
-	}
 	// This process may end before the work does that the editor shows.
 	if token := self.shown; token != "" {
 		err := s.sendNow(lsproto.ProgressInfo.NewNotificationMessage(&lsproto.ProgressParams{
@@ -186,10 +192,35 @@ func (s *Server) retire(req *lsproto.RequestMessage) error {
 			Value: lsproto.WorkDoneProgressBeginOrReportOrEnd{End: &lsproto.WorkDoneProgressEnd{}},
 		}).Message())
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return s.sendResult(req.ID, true)
+	return func() error {
+		s.waitForEditor(ctx)
+		if err := s.unregister(); err != nil {
+			return err
+		}
+		return s.sendResult(req.ID, true)
+	}, nil
+}
+
+func (s *Server) unregister() error {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	if len(self.registered) == 0 {
+		return nil
+	}
+	params := &lsproto.UnregistrationParams{}
+	for _, r := range self.registered {
+		// A registration has its method only in its options.
+		var text struct {
+			Method string `json:"method"`
+		}
+		if data, err := json.Marshal(r); err == nil && json.Unmarshal(data, &text) == nil {
+			params.Unregisterations = append(params.Unregisterations, &lsproto.Unregistration{Id: r.Id, Method: text.Method})
+		}
+	}
+	return s.sendNow(lsproto.ClientUnregisterCapabilityInfo.NewRequestMessage(s.nextID(), params).Message())
 }
 
 func (s *Server) nextID() *jsonrpc.ID {

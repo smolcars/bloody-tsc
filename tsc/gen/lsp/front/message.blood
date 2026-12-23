@@ -7,38 +7,47 @@ pub fn newReader(r#in: rt.Iface) -> lsp.front.ReaderPtr needs { rt.Go } {
     return lsp.front.ReaderPtr.new_(lsp.front.Reader { r: go.bufio.NewReaderSize(r#in, 65536) })
 }
 
-// Go: message.go:24
-// next reads a message. It returns false at the end, or if what comes is not a message.
+// Go: message.go:25
+// next reads a message. It returns false at the end, or if what comes is not a message: where jsonrpc.Reader, with which a
+// server reads, has an error.
 @overflow(wrap)
 pub fn ReaderPtr.next(r: lsp.front.ReaderPtr) -> bool needs { rt.Go } {
     r.set_message(r.message().sub(0, 0))
-    let length = -1i64
+    let length = 0i64
     while true {
-        let (line, err) = r.r().ReadSlice(10)
-        r.set_message(r.message().push_all(line))
-        if !err.is_nil() {
-            return false
+        let start = r.message().len()
+        {
+            let more = true
+            while more {
+                let (part, err) = r.r().ReadSlice(10)
+                r.set_message(r.message().push_all(part))
+                more = rt.iface_eq(err, go.bufio.ErrBufferFull.get())
+                if !err.is_nil() && (!more) {
+                    return false
+                }
+            }
         }
-        line = go.bytes.TrimSpace(line)
-        if line.len() == 0 {
+        let line = r.message().from(start)
+        if rt.Str.eq(rt.Str.unsafe_of(line), lit.s_x0d0a) {
             break
         }
         let (name, value, ok) = go.bytes.Cut(line, lit.s_x3a.bytes())
         if !ok {
             return false
         }
-        if go.bytes.EqualFold(name, lit.s_Content_Length.bytes()) {
+        if rt.Str.eq(rt.Str.unsafe_of(name), lit.s_Content_Length) {
+            let err: rt.Iface = rt.Iface {}
             {
                 let (t1_, t2_) = go.strconv.Atoi(rt.Str.from_bytes(go.bytes.TrimSpace(value)))
                 length = t1_
                 err = t2_
-                if !err.is_nil() {
+                if !err.is_nil() || length < 0 {
                     return false
                 }
             }
         }
     }
-    if length < 0 {
+    if length == 0 {
         return false
     }
     r.set_start(r.message().len())
@@ -48,7 +57,7 @@ pub fn ReaderPtr.next(r: lsp.front.ReaderPtr) -> bool needs { rt.Go } {
     return err.is_nil()
 }
 
-// Go: message.go:65
+// Go: message.go:71
 // parse finds the parts of a message. It doesn't check that the rest is correct: whoever gets the message does.
 @overflow(wrap)
 pub fn parse(b: rt.Slice<u8>) -> lsp.front.Message needs { rt.Go } {
@@ -58,7 +67,7 @@ pub fn parse(b: rt.Slice<u8>) -> lsp.front.Message needs { rt.Go } {
     return m.get_()
 }
 
-// Go: line 67
+// Go: line 73
 @overflow(wrap)
 pub fn parse_f1(env: u32, key: rt.Slice<u8>) -> (rt.Ptr<rt.Slice<u8>>, bool) needs { rt.Go } {
     let m = lsp.front.MessagePtr { h: env }
@@ -82,7 +91,7 @@ pub fn ReaderPtr.body(r: lsp.front.ReaderPtr) -> rt.Slice<u8> needs { rt.Go } {
     return r.message().from(r.start())
 }
 
-// Go: message.go:98
+// Go: message.go:104
 // hasSettings reports whether the parameters of workspace/didChangeConfiguration have some: a server takes nothing but an
 // object. Editors that let it ask for them send null.
 @overflow(wrap)
@@ -92,7 +101,7 @@ pub fn hasSettings(params: rt.Slice<u8>) -> bool needs { rt.Go } {
     return value.get().len() > 0 && value.get().at(0) == 123
 }
 
-// Go: line 100
+// Go: line 106
 @overflow(wrap)
 pub fn hasSettings_f1(env: u32, key: rt.Slice<u8>) -> (rt.Ptr<rt.Slice<u8>>, bool) needs { rt.Go } {
     let value = rt.Ptr<rt.Slice<u8>> { h: env }
@@ -102,8 +111,8 @@ pub fn hasSettings_f1(env: u32, key: rt.Slice<u8>) -> (rt.Ptr<rt.Slice<u8>>, boo
     return (rt.Ptr<rt.Slice<u8>> {}, true)
 }
 
-// Go: message.go:111
-// members goes through an object and asks for each key, which still has its quotes, where to put its value, if anywhere,
+// Go: message.go:117
+// members goes through an object and asks for each key, which has its quotes and the usual spelling, where to put its value, if anywhere,
 // and whether to go on.
 @overflow(wrap)
 pub fn members(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
@@ -127,7 +136,7 @@ pub fn members(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
             if i >= b.len() || b.at(i) != 58 {
                 return
             }
-            let (to, more) = gen.call_Slice_byte__Ptr_Slice_byte_bool(want, key)
+            let (to, more) = gen.call_Slice_byte__Ptr_Slice_byte_bool(want, lsp.front.plain(key))
             if !more {
                 return
             }
@@ -141,7 +150,7 @@ pub fn members(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
     }
 }
 
-// Go: message.go:143
+// Go: message.go:149
 @overflow(wrap)
 pub fn skipSpace(b: rt.Slice<u8>, i: i64) -> i64 needs { rt.Go } {
     let i = i
@@ -151,7 +160,7 @@ pub fn skipSpace(b: rt.Slice<u8>, i: i64) -> i64 needs { rt.Go } {
     return i
 }
 
-// Go: message.go:151
+// Go: message.go:157
 // skipValue returns where the value ends that starts at i.
 @overflow(wrap)
 pub fn skipValue(b: rt.Slice<u8>, i: i64) -> i64 needs { rt.Go } {
@@ -191,7 +200,27 @@ pub fn skipValue(b: rt.Slice<u8>, i: i64) -> i64 needs { rt.Go } {
     return i
 }
 
-// Go: message.go:181
+// Go: message.go:91
+// plain gives a string the usual spelling if it has escapes. Some programs write "\/".
+@overflow(wrap)
+pub fn plain(quoted: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
+    if go.bytes.IndexByte(quoted, 92) >= 0 {
+        {
+            let (text, err) = go.encoding.json.jsontext.AppendUnquote_Slice_byte(rt.Slice<u8> {}, quoted)
+            if err.is_nil() {
+                {
+                    let (again, err) = go.encoding.json.jsontext.AppendQuote_Slice_byte(rt.Slice<u8> {}, text)
+                    if err.is_nil() {
+                        return again
+                    }
+                }
+            }
+        }
+    }
+    return quoted
+}
+
+// Go: message.go:187
 @overflow(wrap)
 pub fn skipString(b: rt.Slice<u8>, i: i64) -> i64 needs { rt.Go } {
     let i = i
@@ -215,28 +244,8 @@ pub fn skipString(b: rt.Slice<u8>, i: i64) -> i64 needs { rt.Go } {
     return b.len()
 }
 
-// Go: message.go:85
-// plain gives a string the usual spelling if it has escapes. Some programs write "\/".
-@overflow(wrap)
-pub fn plain(quoted: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
-    if go.bytes.IndexByte(quoted, 92) >= 0 {
-        {
-            let (text, err) = go.encoding.json.jsontext.AppendUnquote_Slice_byte(rt.Slice<u8> {}, quoted)
-            if err.is_nil() {
-                {
-                    let (again, err) = go.encoding.json.jsontext.AppendQuote_Slice_byte(rt.Slice<u8> {}, text)
-                    if err.is_nil() {
-                        return again
-                    }
-                }
-            }
-        }
-    }
-    return quoted
-}
-
-// Go: message.go:111
-// members goes through an object and asks for each key, which still has its quotes, where to put its value, if anywhere,
+// Go: message.go:117
+// members goes through an object and asks for each key, which has its quotes and the usual spelling, where to put its value, if anywhere,
 // and whether to go on.
 @overflow(wrap)
 pub fn members_with1_1(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
@@ -260,7 +269,7 @@ pub fn members_with1_1(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
             if i >= b.len() || b.at(i) != 58 {
                 return
             }
-            let (to, more) = { let t1_: rt.Slice<u8> = key; lsp.front.parse_f1(want.env(), t1_) }
+            let (to, more) = { let t1_: rt.Slice<u8> = lsp.front.plain(key); lsp.front.parse_f1(want.env(), t1_) }
             if !more {
                 return
             }
@@ -274,8 +283,8 @@ pub fn members_with1_1(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
     }
 }
 
-// Go: message.go:111
-// members goes through an object and asks for each key, which still has its quotes, where to put its value, if anywhere,
+// Go: message.go:117
+// members goes through an object and asks for each key, which has its quotes and the usual spelling, where to put its value, if anywhere,
 // and whether to go on.
 @overflow(wrap)
 pub fn members_with1_2(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
@@ -299,7 +308,7 @@ pub fn members_with1_2(b: rt.Slice<u8>, want: rt.Func) needs { rt.Go } {
             if i >= b.len() || b.at(i) != 58 {
                 return
             }
-            let (to, more) = { let t1_: rt.Slice<u8> = key; lsp.front.hasSettings_f1(want.env(), t1_) }
+            let (to, more) = { let t1_: rt.Slice<u8> = lsp.front.plain(key); lsp.front.hasSettings_f1(want.env(), t1_) }
             if !more {
                 return
             }

@@ -12,7 +12,7 @@ pub fn mutex_lock(addr: u64) needs { Go } {
 priv fn mutex_slow(addr: u64) needs { Go } {
     if spin(addr) || atomic_swap_u32(addr, 2) == 0 { return }
     leave_for(addr, 2, 0)
-    while atomic_swap_u32(addr, 2) != 0 { wait(addr, 2) }
+    while atomic_swap_u32(addr, 2) != 0 { stay(addr, 2) }
     enter()
 }
 
@@ -139,21 +139,36 @@ pub fn group_wait(addr: u64) needs { Go } {
     while true {
         let n = atomic_load_u32(addr)
         if n == 0 { break }
-        wait(addr, n)
+        stay(addr, n)
     }
     enter()
     let _ = atomic_add_u32(addr + 4, 0xffff_ffff)
 }
 
-/// sync.Cond has one word of its own, which counts the signals. The caller reads it with
-/// `atomic_load_u32` before it unlocks the mutex, and locks that again after the wait.
-pub fn cond_wait(addr: u64, seen: u32) needs { Go } {
-    leave_for(addr, seen, 0)
-    while atomic_load_u32(addr) == seen { wait(addr, seen) }
+/// sync.Cond has two words: the last number given to somebody who waits, from 1 on, and the last one called. The caller
+/// takes a number before it unlocks the mutex, and locks that again after the wait.
+@overflow(wrap)
+pub fn cond_wait(called: u64, number: u32) needs { Go } {
+    let last = atomic_load_u32(called)
+    leave_for(called, last, 0)
+    while true {
+        last = atomic_load_u32(called)
+        if last - number < 0x8000_0000 { break }
+        stay(called, last)
+    }
     enter()
 }
 
-pub fn cond_signal(addr: u64, all: bool) needs { Go } {
-    let _ = atomic_add_u32(addr, 1)
-    wake(addr, all)
+@overflow(wrap)
+pub fn cond_signal(called: u64, waiting: u64, all: bool) needs { Go } {
+    while true {
+        let last = atomic_load_u32(called)
+        let to = atomic_load_u32(waiting)
+        if last == to { return }
+        if atomic_cas_u32(called, last, if all { to } else { last + 1 }) {
+            // Only the one that is called goes on, but it's not known where it is.
+            wake(called, true)
+            return
+        }
+    }
 }

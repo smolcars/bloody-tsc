@@ -20,31 +20,37 @@ func newReader(in io.Reader) *reader { return &reader{r: bufio.NewReaderSize(in,
 
 func (r *reader) body() []byte { return r.message[r.start:] }
 
-// next reads a message. It returns false at the end, or if what comes is not a message.
+// next reads a message. It returns false at the end, or if what comes is not a message: where jsonrpc.Reader, with which a
+// server reads, has an error.
 func (r *reader) next() bool {
 	r.message = r.message[:0]
-	length := -1
+	length := 0
 	for {
-		line, err := r.r.ReadSlice('\n')
-		r.message = append(r.message, line...)
-		if err != nil {
-			return false
+		start := len(r.message)
+		for more := true; more; {
+			part, err := r.r.ReadSlice('\n')
+			r.message = append(r.message, part...)
+			more = err == bufio.ErrBufferFull
+			if err != nil && !more {
+				return false
+			}
 		}
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
+		line := r.message[start:]
+		if string(line) == "\r\n" {
 			break
 		}
 		name, value, ok := bytes.Cut(line, []byte(":"))
 		if !ok {
 			return false
 		}
-		if bytes.EqualFold(name, []byte("Content-Length")) {
-			if length, err = strconv.Atoi(string(bytes.TrimSpace(value))); err != nil {
+		if string(name) == "Content-Length" {
+			var err error
+			if length, err = strconv.Atoi(string(bytes.TrimSpace(value))); err != nil || length < 0 {
 				return false
 			}
 		}
 	}
-	if length < 0 {
+	if length == 0 {
 		return false
 	}
 	r.start = len(r.message)
@@ -106,7 +112,7 @@ func hasSettings(params []byte) bool {
 	return len(value) > 0 && value[0] == '{'
 }
 
-// members goes through an object and asks for each key, which still has its quotes, where to put its value, if anywhere,
+// members goes through an object and asks for each key, which has its quotes and the usual spelling, where to put its value, if anywhere,
 // and whether to go on.
 func members(b []byte, want func(key []byte) (*[]byte, bool)) {
 	i := skipSpace(b, 0)
@@ -127,7 +133,7 @@ func members(b []byte, want func(key []byte) (*[]byte, bool)) {
 		if i >= len(b) || b[i] != ':' {
 			return
 		}
-		to, more := want(key)
+		to, more := want(plain(key))
 		if !more {
 			return
 		}

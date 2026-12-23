@@ -7,11 +7,12 @@ priv fn test_call_func0(id: u32, env: u32, block: u32) {
     provide { std.Unsafe, C, Thread.Live(block) } { test_goroutine(id, env) }
 }
 
-/// Global words of the tests: a lock, a wait group, a plain counter, a condition, channels.
+/// Global words of the tests: a lock, a wait group, a plain counter, the two of a condition, channels.
 priv const T_LOCK: u64 = DATA
 priv const T_GROUP: u64 = DATA + 8
 priv const T_COUNT: u64 = DATA + 16
-priv const T_COND: u64 = DATA + 24
+priv const T_WAITING: u64 = DATA + 24
+priv const T_CALLED: u64 = DATA + 28
 priv const T_CHAN: u64 = DATA + 32
 priv const T_QUIT: u64 = DATA + 40
 priv const T_SUM: u64 = DATA + 48
@@ -95,13 +96,13 @@ priv fn test_goroutine(id: u32, env: u32) needs { Go } {
         7 => {
             mutex_lock(T_LOCK)
             while load<u32>(T_TURN) != env {
-                let seen = atomic_load_u32(T_COND)
+                let number = atomic_add_u32(T_WAITING, 1)
                 mutex_unlock(T_LOCK)
-                cond_wait(T_COND, seen)
+                cond_wait(T_CALLED, number)
                 mutex_lock(T_LOCK)
             }
             store<u32>(T_TURN, env - 1)
-            cond_signal(T_COND, true)
+            cond_signal(T_CALLED, T_WAITING, true)
             mutex_unlock(T_LOCK)
         }
         _ => {}

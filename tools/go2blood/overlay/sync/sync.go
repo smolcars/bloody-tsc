@@ -93,29 +93,29 @@ func (wg *WaitGroup) Go(f func()) {
 }
 
 //blood:rt.native.cond_wait
-func condWait(p *uint32, seen uint32)
+func condWait(called *uint32, number uint32)
 
 //blood:rt.native.cond_signal
-func condSignal(p *uint32, all bool)
+func condSignal(called, waiting *uint32, all bool)
 
-// Cond counts the signals. A goroutine waits until the number changes.
+// Cond gives numbers to those who wait, and calls them in this order.
 type Cond struct {
-	L       Locker
-	signals uint32
+	L               Locker
+	waiting, called uint32
 }
 
 func NewCond(l Locker) *Cond { return &Cond{L: l} }
 
 func (c *Cond) Wait() {
-	seen := atomic.LoadUint32(&c.signals)
+	number := atomic.AddUint32(&c.waiting, 1)
 	c.L.Unlock()
-	condWait(&c.signals, seen)
+	condWait(&c.called, number)
 	c.L.Lock()
 }
 
-func (c *Cond) Signal() { condSignal(&c.signals, false) }
+func (c *Cond) Signal() { condSignal(&c.called, &c.waiting, false) }
 
-func (c *Cond) Broadcast() { condSignal(&c.signals, true) }
+func (c *Cond) Broadcast() { condSignal(&c.called, &c.waiting, true) }
 
 type Once struct {
 	done atomic.Bool
