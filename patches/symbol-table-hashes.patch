@@ -1,0 +1,137 @@
+A symbol table keeps a part of the hash of each name beside the symbol. Searches compared the names
+themselves, which meant reading every symbol and then its name from memory that wasn't in the cache.
+
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index 7c8e60e..a07cd7e 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -183,12 +183,23 @@ type SymbolTable = *SymbolMap
+ const symbolTableLinearMax = 16
+ 
+ type SymbolMap struct {
+-	entries []*Symbol
++	entries []symbolEntry
+ 	index   []int32 // open addressing table of entry positions plus one (0 is empty), only past symbolTableLinearMax
+ }
+ 
++// symbolEntry has a part of the hash of the name beside the symbol. A search compares only these numbers, which lie
++// side by side, and reads a symbol and its name only where the number is right.
++type symbolEntry struct {
++	symbol *Symbol
++	hash   uint32
++}
++
+ var symbolTableSeed = maphash.MakeSeed()
+ 
++func hashSymbolName(key string) uint32 {
++	return uint32(maphash.String(symbolTableSeed, key))
++}
++
+ func NewSymbolTable() SymbolTable {
+ 	return NewSymbolTableWithCapacity(0)
+ }
+@@ -196,7 +207,7 @@ func NewSymbolTable() SymbolTable {
+ func NewSymbolTableWithCapacity(capacity int) SymbolTable {
+ 	m := &SymbolMap{}
+ 	if capacity > 0 {
+-		m.entries = make([]*Symbol, 0, capacity)
++		m.entries = make([]symbolEntry, 0, capacity)
+ 		if capacity > symbolTableLinearMax {
+ 			m.index = make([]int32, indexSizeFor(capacity))
+ 		}
+@@ -212,11 +223,11 @@ func SymbolTableOf(name string, symbol *Symbol) SymbolTable {
+ }
+ 
+ func (m *SymbolMap) KeyAt(i int) string {
+-	return m.entries[i].Name()
++	return m.entries[i].symbol.Name()
+ }
+ 
+ func (m *SymbolMap) SymbolAt(i int) *Symbol {
+-	symbol := m.entries[i]
++	symbol := m.entries[i].symbol
+ 	if symbol.flags == SymbolFlagsNameProxy {
+ 		symbol = symbol.data.parent
+ 	}
+@@ -224,23 +235,27 @@ func (m *SymbolMap) SymbolAt(i int) *Symbol {
+ }
+ 
+ func (m *SymbolMap) Find(key string) int {
+-	if m == nil {
++	if m == nil || len(m.entries) == 0 {
+ 		return -1
+ 	}
++	return m.find(key, hashSymbolName(key))
++}
++
++func (m *SymbolMap) find(key string, hash uint32) int {
+ 	if len(m.index) != 0 {
+-		mask := uint64(len(m.index) - 1)
+-		for slot := maphash.String(symbolTableSeed, key) & mask; ; slot = (slot + 1) & mask {
++		mask := uint32(len(m.index) - 1)
++		for slot := hash & mask; ; slot = (slot + 1) & mask {
+ 			p := m.index[slot]
+ 			if p == 0 {
+ 				return -1
+ 			}
+-			if i := int(p - 1); m.KeyAt(i) == key {
++			if i := int(p - 1); m.entries[i].hash == hash && m.KeyAt(i) == key {
+ 				return i
+ 			}
+ 		}
+ 	}
+ 	for i := range m.entries {
+-		if m.KeyAt(i) == key {
++		if m.entries[i].hash == hash && m.KeyAt(i) == key {
+ 			return i
+ 		}
+ 	}
+@@ -279,20 +294,21 @@ func (m *SymbolMap) AddIfAbsent(key string, symbol *Symbol) bool {
+ }
+ 
+ func (m *SymbolMap) setOrAdd(key string, symbol *Symbol, replace bool) bool {
+-	if i := m.Find(key); i >= 0 {
++	hash := hashSymbolName(key)
++	if i := m.find(key, hash); i >= 0 {
+ 		if replace {
+-			m.entries[i] = makeEntry(key, symbol)
++			m.entries[i].symbol = makeEntry(key, symbol)
+ 		}
+ 		return replace
+ 	}
+ 	i := len(m.entries)
+ 	if cap(m.entries) == 0 {
+ 		// Most tables hold one or two entries, so start with room for two rather than growing from one.
+-		m.entries = make([]*Symbol, 0, 2)
++		m.entries = make([]symbolEntry, 0, 2)
+ 	}
+-	m.entries = append(m.entries, makeEntry(key, symbol))
++	m.entries = append(m.entries, symbolEntry{makeEntry(key, symbol), hash})
+ 	if len(m.index) != 0 && len(m.entries)*4 <= len(m.index)*3 {
+-		m.insertIndex(key, i)
++		m.insertIndex(hash, i)
+ 	} else if len(m.entries) > symbolTableLinearMax {
+ 		m.buildIndex()
+ 	}
+@@ -318,9 +334,9 @@ func indexSizeFor(n int) int {
+ 	return size
+ }
+ 
+-func (m *SymbolMap) insertIndex(key string, i int) {
+-	mask := uint64(len(m.index) - 1)
+-	slot := maphash.String(symbolTableSeed, key) & mask
++func (m *SymbolMap) insertIndex(hash uint32, i int) {
++	mask := uint32(len(m.index) - 1)
++	slot := hash & mask
+ 	for m.index[slot] != 0 {
+ 		slot = (slot + 1) & mask
+ 	}
+@@ -333,7 +349,7 @@ func (m *SymbolMap) buildIndex() {
+ 		m.index = make([]int32, indexLen)
+ 	}
+ 	for i := range m.entries {
+-		m.insertIndex(m.KeyAt(i), i)
++		m.insertIndex(m.entries[i].hash, i)
+ 	}
+ }
+ 

@@ -10,7 +10,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}
-src=$cache/upstream-7.1.2/tsc
+src=$("$here/source.sh")
 cd "$src"
 export GOTOOLCHAIN=go1.27.0 GOOS=linux GOARCH=mips64le
 root=$(go env GOROOT)/src mod=$(go env GOMODCACHE)

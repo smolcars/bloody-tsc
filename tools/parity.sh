@@ -8,7 +8,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}
-src=$cache/upstream-7.1.2/tsc
+src=$("$here/source.sh")
 work=$cache/parity
 if [ "$1" = build ]; then
   over=$work/overlay/github.com/microsoft/TypeScript/tsc/internal

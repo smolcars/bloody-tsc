@@ -9,7 +9,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}
 export PATH=$cache/bin:$HOME/.blood/bin:$PATH
-export here cache src=$cache/upstream-7.1.2/tsc
+src=$("$here/source.sh")
+export here cache src
 
 # run PROGRAM: with two arguments, its output and exit code, without the stack trace of a panic
 run() {

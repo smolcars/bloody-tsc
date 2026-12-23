@@ -15,5 +15,6 @@ tool=$cache/bin/go2blood-$(cksum <<<"$here" | cut -d' ' -f1)
 (cd "$here/go2blood" && go build -o "$tool.$$" . && mv "$tool.$$" "$tool")
 overlay=$here/go2blood/overlay
 [[ -n ${SERVERS:-} || " ${FLAGS:-}" == *" -tests"* ]] || overlay+=:$here/go2blood/no-servers
-exec "$tool" -src "$cache/upstream-7.1.2/tsc" -overlay "$overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY}" \
+src=$("$here/source.sh")
+exec "$tool" -src "$src" -overlay "$overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY}" \
   -skip "$here/go2blood/skip.txt" -stays "$here/go2blood/stays.txt" -roots "$roots" -out "$out" ${FLAGS:-} "$@"

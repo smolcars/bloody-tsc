@@ -347,7 +347,7 @@ func (t *Translator) emitStruct(s *Struct) {
 	}
 	fmt.Fprintf(b, "}\n")
 	h := s.name + "Ptr"
-	fmt.Fprintf(b, "/// `*%s`\n@repr(C)\n@derive(Copy, Eq)\npub struct %s { h: u32 = 0 }\n", s.name, h)
+	fmt.Fprintf(b, "/// `*%s`\n@repr(transparent)\n@derive(Copy, Eq)\npub struct %s { h: u32 = 0 }\n", s.name, h)
 	fmt.Fprintf(b, "@inline(always)\npub fn %s.is_nil(p: %s) -> bool { p.h == 0 }\n", h, h)
 	q := s.qualified()
 	fmt.Fprintf(b, "@inline(always)\npub fn %s.get_(p: %s) -> %s needs { rt.Go } { rt.load<%s>(rt.addr(p.h)) }\n", h, h, q, q)

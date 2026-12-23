@@ -4,15 +4,16 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}
+src=$("$here/source.sh")
 # One folder for each checkout: several can work at the same time.
 name=ostest-$(cksum <<<"$here" | cut -d' ' -f1)
 work=$cache/$name
 over=$work/overlay/github.com/microsoft/TypeScript/tsc/cmd
 mkdir -p "$over"
 ln -sfn "$here/ostest" "$over/ostest"
-files=$(cd "$here/ostest" && printf '"%s/cmd/ostest/%s": "%s/%s"\n' $(for f in *.go; do echo "$cache/upstream-7.1.2/tsc" "$f" "$PWD" "$f"; done) | paste -sd,)
+files=$(cd "$here/ostest" && printf '"%s/cmd/ostest/%s": "%s/%s"\n' $(for f in *.go; do echo "$src" "$f" "$PWD" "$f"; done) | paste -sd,)
 echo "{\"Replace\": {$files}}" >"$work/overlay.json"
-(cd "$cache/upstream-7.1.2/tsc" && go build -overlay "$work/overlay.json" -o "$work/go.out" ./cmd/ostest) &
+(cd "$src" && go build -overlay "$work/overlay.json" -o "$work/go.out" ./cmd/ostest) &
 EXTRA_OVERLAY=$work/overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY} "$here/try.sh" "$name" cmd/ostest.main
 wait $!
 cd "$cache/try/$name"
