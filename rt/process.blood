@@ -331,6 +331,15 @@ pub fn signal_action(sig: i64, how: i64) needs { Go } {
     if std.os.target() is .Windows {
         if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) | atomic_load_u64(ST_SIGNAL + AT_IGNORED) == 0 && how != 0 { let _ = C.console_handler(C.on_console(), 1) }
     }
+    if std.os.target() is .Linux || std.os.target() is .MacOs {
+        // Programs that this one starts ignore the signal too. SIG_IGN is 1, SIG_DFL 0
+        if (how == 1) != (atomic_load_u64(ST_SIGNAL + AT_IGNORED) & bit != 0) {
+            let act = os_buffer() + OS_OUT
+            zero_mem(act, 256)
+            store<u64>(act, if how == 1 { 1 } else { 0 })
+            let _ = C.signal_state(system_signal(sig), base() + act, 0)
+        }
+    }
     if how == 1 { let _ = atomic_or_u64(ST_SIGNAL + AT_IGNORED, bit) } else { let _ = atomic_and_u64(ST_SIGNAL + AT_IGNORED, ~bit) }
     if how == 2 { let _ = atomic_or_u64(ST_SIGNAL + AT_CAUGHT, bit) } else { let _ = atomic_and_u64(ST_SIGNAL + AT_CAUGHT, ~bit) }
 }

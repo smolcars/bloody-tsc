@@ -235,6 +235,20 @@ func Close(fd int) error {
 	return err
 }
 
+// Umask sets which permissions new files do not get, and returns what it was.
+//
+//blood:rt.native.umask
+func Umask(mask int) (oldmask int)
+
+//blood:rt.native.exec
+func exec(path string, args, env []string) int
+
+// Exec turns this process into another program. Windows has no such thing.
+func Exec(path string, args []string, env []string) error {
+	_, err := check(exec(path, args, env))
+	return err
+}
+
 func Kill(pid int, sig Signal) error {
 	_, err := check(processSignal(pid, int(sig)))
 	return err

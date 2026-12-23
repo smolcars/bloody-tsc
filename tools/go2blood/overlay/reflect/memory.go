@@ -1,7 +1,5 @@
 package reflect
 
-import "unsafe"
-
 // Memory is read and written by address: a field need not start at a multiple of 8, so there is no
 // pointer to it. An address is a number here, as uintptr is everywhere.
 

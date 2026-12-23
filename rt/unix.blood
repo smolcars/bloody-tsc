@@ -1,0 +1,82 @@
+/// What only Linux and macOS have: sockets with a path as their address, umask and execve.
+namespace rt
+
+priv const ENOSYS: i64 = 38
+
+/// sockaddr_un for a path, in the thread's buffer. 0 if the path is too long for it.
+@overflow(wrap)
+priv fn socket_address(path: Str) -> u64 needs { Go } {
+    let n = path.v & STR_MAX
+    let mac = std.os.target() is .MacOs
+    if n >= (if mac { 104 } else { 108 }) || mem_index_byte(path.addr(), n, 0) >= 0 { return 0 }
+    let at = os_buffer() + OS_OUT
+    zero_mem(at, 128)
+    // AF_UNIX. macOS has the length of the struct before it, one byte each.
+    if mac { store<u8>(at + 1, 1) } else { store<u8>(at, 1) }
+    copy_mem(at + 2, path.addr(), n)
+    base() + at
+}
+
+/// A new socket that listens at the path or is connected to it.
+pub fn socket_listen(path: Str) -> i64 needs { Go } { socket_at(path, true) }
+pub fn socket_dial(path: Str) -> i64 needs { Go } { socket_at(path, false) }
+
+@overflow(wrap)
+priv fn socket_at(path: Str, own: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 - ENOSYS }
+    let to = socket_address(path)
+    if to == 0 { return 0 - EINVAL }
+    let n = (path.len() + 3).to_u32()
+    // AF_UNIX, SOCK_STREAM
+    let fd = try { C.socket(1, 1, 0)? } catch { std.os.Errno { code } => return error(code) }
+    // F_SETFD, FD_CLOEXEC
+    let _ = C.fcntl(fd, 2, 1)
+    leave()
+    let r = try {
+        if own {
+            let _ = C.bind(fd, to, n)?
+            C.listen(fd, 128)?.to_i64()
+        } else {
+            C.connect(fd, to, n)?.to_i64()
+        }
+    } catch { std.os.Errno { code } => error(code) }
+    enter()
+    if r < 0 {
+        let _ = file_close(fd.to_i64())
+        return r
+    }
+    fd.to_i64()
+}
+
+/// The next one that connects. Returns EAGAIN from time to time, like `file_read`.
+@overflow(wrap)
+pub fn socket_accept(fd: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 - ENOSYS }
+    leave()
+    let r = if can_go_on(fd, POLL_IN) { try { C.accept(fd.to_i32(), 0, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) } } else { 0 - EAGAIN }
+    enter()
+    if r >= 0 { let _ = C.fcntl(r.to_i32(), 2, 1) }
+    r
+}
+
+/// Sets which permissions new files do not get, and returns what it was.
+pub fn umask(mode: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 }
+    C.umask(mode.to_u32()).to_i64()
+}
+
+/// Turns this process into another program. Only returns if that fails.
+@overflow(wrap)
+pub fn exec(path: Str, args: Slice<Str>, env: Slice<Str>) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 - ENOSYS }
+    flush()
+    let p = c_path(path, OS_PATH)
+    if p == 0 { return bad_path(path) }
+    let a = base() + c_strings(args)
+    let e = base() + c_strings(env)
+    // The program starts without blocked signals. SIG_SETMASK
+    let _ = C.signal_mask(if std.os.target() is .MacOs { 3 } else { 2 }, signal_set(0), 0)
+    let r = try { C.execve(p, a, e)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    block_signals()
+    r
+}

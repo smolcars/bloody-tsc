@@ -1,5 +1,4 @@
-// Package net has only what the compiler names. Pipe is Go's own. There are no sockets yet, so
-// tsc --api can only talk through stdin and stdout.
+// Package net has only what the compiler names. Pipe is Go's own. See unix.go for sockets.
 package net
 
 import (
@@ -44,13 +43,20 @@ func (e *OpError) Error() string {
 	if e.Net != "" {
 		s += " " + e.Net
 	}
+	if e.Source != nil {
+		s += " " + e.Source.String()
+	}
+	if e.Addr != nil {
+		if e.Source != nil {
+			s += "->"
+		} else {
+			s += " "
+		}
+		s += e.Addr.String()
+	}
 	return s + ": " + e.Err.Error()
 }
 
 var ErrClosed = errors.New("use of closed network connection")
 
-var errNoSockets = errors.New("sockets are not supported yet")
-
-func Listen(network, address string) (Listener, error) {
-	return nil, &OpError{Op: "listen", Net: network, Err: errNoSockets}
-}
+var errOnlyUnix = errors.New("only unix sockets are supported")
