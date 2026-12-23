@@ -4,8 +4,8 @@
     tools/projects.py TSC [NAME...] [--emit] [--runs N] [--ref TSC] [--list]
 
 For each configuration: the messages and the exit code must be the same. --emit also writes all JavaScript,
-declarations and source maps, and compares them file by file. Prints the median time and the peak memory of
-both. tools/projects-setup.sh fetches the projects. Differences stay in ~/.cache/bloody-tsc/projects/out.
+declarations and source maps, and compares them file by file. Prints the median time, processor time and the
+peak memory of both. tools/projects-setup.sh fetches the projects. Differences stay in ~/.cache/bloody-tsc/projects/out.
 """
 import argparse, difflib, hashlib, os, pathlib, re, shutil, statistics, subprocess, sys, time
 
@@ -35,14 +35,14 @@ EMIT = ["--noEmit", "false", "--emitDeclarationOnly", "false", "--noEmitOnError"
 
 
 def run(tsc, args, cwd, out):
-    """Exit code, seconds and peak memory in MB. The messages go into the file out."""
+    """Exit code, seconds, processor seconds and peak memory in MB. The messages go into the file out."""
     with open(out, "wb") as f:
         began = time.perf_counter()
         p = subprocess.Popen([tsc, *args], cwd=cwd, stdout=f, stderr=subprocess.STDOUT)
         _, status, usage = os.wait4(p.pid, 0)
         seconds = time.perf_counter() - began
         p.returncode = os.waitstatus_to_exitcode(status)
-    return p.returncode, seconds, usage.ru_maxrss / (1 << 20 if sys.platform == "darwin" else 1024)
+    return p.returncode, seconds, usage.ru_utime + usage.ru_stime, usage.ru_maxrss / (1 << 20 if sys.platform == "darwin" else 1024)
 
 
 def tree(root: pathlib.Path):
@@ -66,7 +66,8 @@ def main() -> int:
     configs = [l.split() for l in CONFIGS.split("\n") if l]
     if unknown := set(a.names) - {n for c in configs for n in c[:2]}:
         p.error(f"no configuration {', '.join(sorted(unknown))}")
-    print(f"{'':18}{'messages':>9}{'files':>7}{'go s':>8}{'blood s':>9}{'faster':>8}{'go MB':>8}{'blood MB':>10}")
+    print(f"{'':18}{'messages':>9}{'files':>7}{'go s':>8}{'blood s':>9}{'faster':>8}{'go cpu':>8}{'blood cpu':>10}{'go MB':>8}{'blood MB':>10}")
+    ratios = []
     for name, project, config, *more in configs:
         if a.names and name not in a.names and project not in a.names:
             continue
@@ -76,7 +77,8 @@ def main() -> int:
         if not (projects / project / ".ready").exists():
             print(f"{name:18} not fetched")
             continue
-        code, seconds, memory, files = {}, {k: [] for k in tools}, {k: [] for k in tools}, {}
+        code, files = {}, {}
+        seconds, cpu, memory = ({k: [] for k in tools} for _ in range(3))
         for _ in range(a.runs):
             for tool, tsc in tools.items():
                 args = ["-p", config, *CHECK, *more]
@@ -87,8 +89,9 @@ def main() -> int:
                     shutil.rmtree(to, ignore_errors=True)
                     deep = str(to / "a/b/c/d/e/f")
                     args = ["-p", config, *EMIT, "--outDir", deep, "--declarationDir", deep]
-                code[tool], s, m = run(tsc, args, projects / project, out / f"{name}.{tool}.txt")
+                code[tool], s, c, m = run(tsc, args, projects / project, out / f"{name}.{tool}.txt")
                 seconds[tool].append(s)
+                cpu[tool].append(c)
                 memory[tool].append(m)
                 if a.emit:
                     files[tool] = tree(to)
@@ -111,10 +114,14 @@ def main() -> int:
             notes.append(f"{len(other)} files differ: " + ", ".join(other[:4]))
         g, b = (statistics.median(seconds[t]) for t in ("go", "blood"))
         print(f"{name:18}{len(text['go']):9}{len(files.get('go', ())) or '-':>7}{g:8.2f}{b:9.2f}{g / b:7.2f}x"
+              f"{statistics.median(cpu['go']):8.2f}{statistics.median(cpu['blood']):10.2f}"
               f"{max(memory['go']):8.0f}{max(memory['blood']):10.0f}  {'DIFFERENT' if notes else 'same'}", flush=True)
+        ratios.append(g / b)
         for n in notes:
             print("  " + n, flush=True)
         bad += bool(notes)
+    if ratios:
+        print(f"{statistics.geometric_mean(ratios):.2f} times as fast (geometric mean)")
     return 1 if bad else 0
 
 
