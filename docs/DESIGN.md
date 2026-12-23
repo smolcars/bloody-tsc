@@ -313,6 +313,11 @@ projects. What keeps us from its speed there:
 With all threads, the time is that of the slowest of four checkers. Go divides the files between them, and with other
 parts the counts of types would not be Go's.
 
+**Two builds of nearly the same code can differ by 4 %.** Version 0.2.0 needs 2 to 4 % more processor time than 0.1.0. A plain
+build of it executes 0.4 % more instructions, and one with a profile 0.3 % more. But the program grew from 13 to 20 MB with
+the language server, and code that runs often lies elsewhere: it isn't in the first cache 5.5 % more often. So compare
+instructions (`callgrind`) before you look for a slower function. LTO as one part (`--lto full`) didn't help.
+
 What we tried and dropped: a flag for types in a branch of a conditional type, small entries in the relation table, spinning longer
 before a thread sleeps.
 

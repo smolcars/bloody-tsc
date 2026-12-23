@@ -55,7 +55,9 @@ It takes about ten minutes:
 `gh workflow run release.yml` does the first two steps only. The archives are then artifacts of the run.
 
 The profile of one system fits the others, because Blood gives the same names to functions everywhere, as long as each build
-starts in a folder without `.blood`. Text is the only form of a profile that every version of LLVM reads: Apple's is older.
+starts in a folder without `.blood`. On macOS and Windows about 1,000 functions are built without it (`stale` in the log),
+some of them hot, because their LLVM is another version. With the same gap a build for Linux was as fast as the release.
+Text is the only form of a profile that every version of LLVM reads: Apple's is older.
 
 ## Linux needs lld
 
