@@ -17,7 +17,7 @@ rm -f expected.txt
     echo "== tsc $command"
     code=0
     # --verbose says the time.
-    "$tsc" $command --pretty false | sed -E 's/^\[?[0-9]+:[0-9]+:[0-9]+ [AP]M\]? /TIME /' || code=$?
+    "$tsc" $command --pretty false 2>&1 | sed -E 's/^\[?[0-9]+:[0-9]+:[0-9]+ [AP]M\]? /TIME /' || code=$?
     echo "exit $code"
     find . -path './out/*' -type f | LC_ALL=C sort | while read -r file; do
       echo "-- $file"

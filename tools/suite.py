@@ -75,6 +75,8 @@ def main() -> int:
                 # The tests that hold the others are in every slice.
                 if verdict == "FAIL" or name not in verdicts:
                     verdicts[name] = verdict
+            if code == 1 and "FAIL" not in found.values():
+                bad.append(f"slice {i} says that it failed, but no test did: " + " | ".join(lines[-3:])[:600])
             if "FAIL" in found.values():
                 bad.append(f"slice {i}:\n" + "\n".join(l[:300] for l in lines if not re.match(r" *(--- (PASS|SKIP)|=== )", l))[:3000])
 

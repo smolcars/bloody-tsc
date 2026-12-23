@@ -68,13 +68,13 @@ class Watch:
     def path(self, path):
         return os.path.join(self.dir, path)
 
-    # The messages of the last build, or None if it is not done.
-    def messages(self):
-        text = self.text.decode().replace("\r", "")
-        last = re.split(r"Starting (?:incremental )?compilation.*\n", text)[-1]
-        if "Watching for file changes" not in last:
+    # What the last build after a place in the text said, or None if none has started there or it is not done.
+    def messages(self, since):
+        text = self.text[since:].decode().replace("\r", "")
+        _, *builds = re.split(r"Starting (?:incremental )?compilation.*\n", text)
+        if not builds or "Watching for file changes" not in builds[-1]:
             return None
-        return [line for line in last.split("\n") if ": error TS" in line]
+        return [line for line in builds[-1].split("\n") if line and "Watching for file changes" not in line]
 
     # Does the change, and waits until the last build has these messages, and this file is there.
     def step(self, name, change, errors=[], file=None):
@@ -88,8 +88,7 @@ class Watch:
             change()
         while True:
             took = time.time() - start
-            done = len(self.text) > before and self.messages() == errors
-            if done and (file is None or os.path.exists(self.path(file))):
+            if self.messages(before) == errors and (file is None or os.path.exists(self.path(file))):
                 print(f"{self.name}: {name}: ok, {took * 1000:.0f} ms", flush=True)
                 break
             if took > 15 or self.process.poll() is not None:
@@ -99,9 +98,9 @@ class Watch:
             time.sleep(0.01)
         # Nothing more may come that changes the result. A build that started in the meantime has to end first.
         time.sleep(0.3)
-        while not self.failed and self.messages() is None and time.time() - start < 15 and self.process.poll() is None:
+        while not self.failed and self.messages(before) is None and time.time() - start < 15 and self.process.poll() is None:
             time.sleep(0.01)
-        if not self.failed and self.messages() != errors:
+        if not self.failed and self.messages(before) != errors:
             self.failed = True
             print(f"{self.name}: {name}: WRONG later\n{self.text[before:].decode()}", flush=True)
         text = self.text[before:].decode()
@@ -135,7 +134,10 @@ class Watch:
             config = f.read()
         self.step("other options", lambda: self.put(self.config, config.replace('"rootDir"', '"noUnusedLocals": true, "rootDir"')),
                   ["src/b.ts(1,7): error TS6133: 'z' is declared but its value is never read."])
-        self.passed = not self.failed
+        unexpected = [line for line in self.error_text().splitlines() if "tsc starts again" not in line]
+        if unexpected:
+            print(f"{self.name}: WRONG, on standard error:\n" + "\n".join(unexpected), flush=True)
+        self.passed = not self.failed and not unexpected
 
     def close(self):
         self.process.kill()
