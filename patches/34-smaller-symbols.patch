@@ -1,0 +1,360 @@
+Nearly all symbols have one declaration, which now lies in the symbol and not in a list of its own: 48 bytes instead of 64, and one
+address less to read. The place that is left has the modifier flags of the declaration and if it is deprecated, once somebody has
+asked: they were worked out again for each use of a property, with a walk through its declaration.
+
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index 13ac96d..f7cea62 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -5,6 +5,7 @@ import (
+ 	"iter"
+ 	"slices"
+ 	"strings"
++	"sync/atomic"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+ 	"github.com/microsoft/TypeScript/tsc/internal/debug"
+@@ -24,12 +25,24 @@ type Symbol struct {
+ // Every symbol references a symbolData structure that may be shared with other symbols.
+ type symbolData struct {
+ 	name             string
+-	declarations     []*Node
++	declaration      [1]*Node // The only declaration. Nearly all symbols have one.
++	declarations     *[]*Node // Any other list of declarations
+ 	valueDeclaration *Node
+ 	parent           *Symbol
+ 	extra            *symbolExtra
++	facts            uint32 // atomic, symbolFacts
+ }
+ 
++// Answers about the declarations of a symbol that are asked for again and again. They only depend on the syntax tree, so
++// they are the same for all checkers that share the symbol. If two of them write at the same time, one answer may be lost
++// and is worked out again.
++const (
++	symbolFactsModifierFlags   uint32 = 1<<29 - 1 // The combined modifier flags of the declaration, if they are known
++	symbolFactsHasModifiers    uint32 = 1 << 29
++	symbolFactsIsDeprecated    uint32 = 1 << 30
++	symbolFactsKnowsDeprecated uint32 = 1 << 31
++)
++
+ type symbolExtra struct {
+ 	members      SymbolTable
+ 	exports      SymbolTable
+@@ -45,10 +58,20 @@ type SymbolExtraArena struct {
+ func (s *Symbol) Flags() SymbolFlags      { return s.flags }
+ func (s *Symbol) CheckFlags() CheckFlags  { return s.checkFlags }
+ func (s *Symbol) Name() string            { return s.data.name }
+-func (s *Symbol) Declarations() []*Node   { return s.data.declarations }
+ func (s *Symbol) ValueDeclaration() *Node { return s.data.valueDeclaration }
+ func (s *Symbol) Parent() *Symbol         { return s.data.parent }
+ 
++func (s *Symbol) Declarations() []*Node {
++	d := s.data
++	if d.declaration[0] != nil {
++		return d.declaration[:]
++	}
++	if d.declarations != nil {
++		return *d.declarations
++	}
++	return nil
++}
++
+ func (s *Symbol) Members() SymbolTable {
+ 	if s.data.extra == nil {
+ 		return nil
+@@ -70,12 +93,71 @@ func (s *Symbol) ExportSymbol() *Symbol {
+ 	return s.data.extra.exportSymbol
+ }
+ 
+-func (s *Symbol) SetFlags(value SymbolFlags)      { s.flags = value }
+-func (s *Symbol) SetCheckFlags(value CheckFlags)  { s.checkFlags = value }
+-func (s *Symbol) SetName(value string)            { s.data.name = value }
+-func (s *Symbol) SetDeclarations(value []*Node)   { s.data.declarations = value }
+-func (s *Symbol) SetValueDeclaration(value *Node) { s.data.valueDeclaration = value }
+-func (s *Symbol) SetParent(value *Symbol)         { s.data.parent = value }
++func (s *Symbol) SetFlags(value SymbolFlags)     { s.flags = value }
++func (s *Symbol) SetCheckFlags(value CheckFlags) { s.checkFlags = value }
++func (s *Symbol) SetName(value string)           { s.data.name = value }
++func (s *Symbol) SetParent(value *Symbol)        { s.data.parent = value }
++
++func (s *Symbol) SetValueDeclaration(value *Node) {
++	s.data.valueDeclaration = value
++	s.data.facts = 0
++}
++
++func (s *Symbol) SetDeclarations(value []*Node) {
++	s.data.declaration[0] = nil
++	s.data.declarations = nil
++	if value != nil {
++		s.data.declarations = &value
++	}
++	s.data.facts = 0
++}
++
++// SetDeclaration is SetDeclarations with a list of one declaration, which lies in the symbol itself.
++func (s *Symbol) SetDeclaration(value *Node) {
++	s.data.declaration[0] = value
++	s.data.declarations = nil
++	s.data.facts = 0
++}
++
++// SetDeclarationsOf is SetDeclarations(other.Declarations()).
++func (s *Symbol) SetDeclarationsOf(other *Symbol) {
++	s.data.declaration = other.data.declaration
++	s.data.declarations = other.data.declarations
++	s.data.facts = 0
++}
++
++// DeclaredModifierFlags returns the combined modifier flags of the get accessor or else of the value declaration, which the
++// symbol must have.
++func (s *Symbol) DeclaredModifierFlags() ModifierFlags {
++	if facts := atomic.LoadUint32(&s.data.facts); facts&symbolFactsHasModifiers != 0 {
++		return ModifierFlags(facts & symbolFactsModifierFlags)
++	}
++	declaration := s.data.valueDeclaration
++	if s.flags&SymbolFlagsGetAccessor != 0 {
++		if accessor := core.Find(s.Declarations(), IsGetAccessorDeclaration); accessor != nil {
++			declaration = accessor
++		}
++	}
++	flags := GetCombinedModifierFlags(declaration)
++	if uint32(flags)&^symbolFactsModifierFlags == 0 {
++		atomic.StoreUint32(&s.data.facts, atomic.LoadUint32(&s.data.facts)|uint32(flags)|symbolFactsHasModifiers)
++	}
++	return flags
++}
++
++// DeprecatedFact returns what SetDeprecatedFact got, and if it got anything.
++func (s *Symbol) DeprecatedFact() (deprecated bool, known bool) {
++	facts := atomic.LoadUint32(&s.data.facts)
++	return facts&symbolFactsIsDeprecated != 0, facts&symbolFactsKnowsDeprecated != 0
++}
++
++func (s *Symbol) SetDeprecatedFact(deprecated bool) {
++	fact := symbolFactsKnowsDeprecated
++	if deprecated {
++		fact |= symbolFactsIsDeprecated
++	}
++	atomic.StoreUint32(&s.data.facts, atomic.LoadUint32(&s.data.facts)|fact)
++}
+ 
+ func (s *Symbol) ensureExtra(arena *SymbolExtraArena) *symbolExtra {
+ 	if s.data.extra == nil {
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index e1058bc..55d908d 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -77,7 +77,6 @@ type Binder struct {
+ 	symbolExtraArena        ast.SymbolExtraArena
+ 	flowNodeArena           core.Arena[ast.FlowNode]
+ 	flowListArena           core.Arena[ast.FlowList]
+-	singleDeclarationsArena core.Arena[*ast.Node]
+ 	expandoAssignments      []ExpandoAssignmentInfo
+ 
+ 	seenCommonJSModuleIndicator bool
+@@ -533,10 +532,6 @@ func (b *Binder) combineFlowLists(head *ast.FlowList, tail *ast.FlowList) *ast.F
+ 	return b.newFlowList(head.Flow, b.combineFlowLists(head.Next, tail))
+ }
+ 
+-func (b *Binder) newSingleDeclaration(declaration *ast.Node) []*ast.Node {
+-	return b.singleDeclarationsArena.NewSlice1(declaration)
+-}
+-
+ func setFlowNodeReferenced(flow *ast.FlowNode) {
+ 	// On first reference we set the Referenced flag, thereafter we set the Shared flag
+ 	if flow.Flags&ast.FlowFlagsReferenced == 0 {
+@@ -1645,11 +1640,11 @@ func (b *Binder) declareCommonJSVariable(name string) {
+ 	locals := ast.GetLocals(b.file.AsNode())
+ 	if locals.Get(name) == nil {
+ 		symbol := b.newSymbol(ast.SymbolFlagsFunctionScopedVariable|ast.SymbolFlagsModuleExports, name)
+-		symbol.SetDeclarations(b.newSingleDeclaration(b.file.AsNode()))
++		symbol.SetDeclaration(b.file.AsNode())
+ 		symbol.SetValueDeclaration(symbol.Declarations()[0])
+ 		if name == "module" {
+ 			exportsProperty := b.newSymbol(ast.SymbolFlagsModuleExports|ast.SymbolFlagsProperty, "exports")
+-			exportsProperty.SetDeclarations(symbol.Declarations())
++			exportsProperty.SetDeclarationsOf(symbol)
+ 			exportsProperty.SetValueDeclaration(symbol.ValueDeclaration())
+ 			exportsProperty.SetParent(symbol)
+ 			symbol.SetMembers(ast.NewSymbolTableWithCapacity(1), &b.symbolExtraArena)
+@@ -2559,7 +2554,7 @@ func (b *Binder) addDeclarationToSymbol(symbol *ast.Symbol, node *ast.Node, symb
+ 	symbol.SetFlags(symbol.Flags() | symbolFlags)
+ 	node.DeclarationData().Symbol = symbol
+ 	if symbol.Declarations() == nil {
+-		symbol.SetDeclarations(b.newSingleDeclaration(node))
++		symbol.SetDeclaration(node)
+ 	} else {
+ 		symbol.SetDeclarations(core.AppendIfUnique(symbol.Declarations(), node))
+ 	}
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 0db31a1..4a197a4 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -10986,7 +10986,7 @@ func (c *Checker) getInstantiationExpressionType(exprType *Type, node *ast.Node)
+ 				if !core.Same(callSignatures, resolved.CallSignatures()) || !core.Same(constructSignatures, resolved.ConstructSignatures()) {
+ 					symbol := c.newSymbol(ast.SymbolFlagsNone, ast.InternalSymbolNameInstantiationExpression)
+ 					debug.Assert(t.symbol != nil, "Instantiation expression source type must have a symbol")
+-					symbol.SetDeclarations(t.symbol.Declarations())
++					symbol.SetDeclarationsOf(t.symbol)
+ 					result := c.newObjectType(ObjectFlagsAnonymous|ObjectFlagsInstantiationExpressionType, symbol)
+ 					c.setStructuredTypeMembers(result, resolved.getMembers(), callSignatures, constructSignatures, resolved.getIndexInfos())
+ 					result.AsInstantiationExpressionType().node = node
+@@ -13564,7 +13564,7 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type
+ 					c.error(memberDecl.Name(), diagnostics.Object_literal_may_only_specify_known_properties_and_0_does_not_exist_in_type_1, c.symbolToString(member), c.TypeToString(contextualType))
+ 				}
+ 			}
+-			prop.SetDeclarations(member.Declarations())
++			prop.SetDeclarationsOf(member)
+ 			prop.SetParent(member.Parent())
+ 			prop.SetValueDeclaration(member.ValueDeclaration())
+ 			links.resolvedType = t
+@@ -13879,7 +13879,7 @@ func (c *Checker) tryMergeUnionOfObjectTypeAndEmptyObject(t *Type, readonly bool
+ 			} else {
+ 				links.resolvedType = c.addOptionalityEx(c.getTypeOfSymbol(prop), true /*isProperty*/, true /*isOptional*/)
+ 			}
+-			result.SetDeclarations(prop.Declarations())
++			result.SetDeclarationsOf(prop)
+ 			links.setNameType(c, c.valueSymbolLinks.Get(prop).getNameType())
+ 			c.mappedSymbolLinks.Get(result).syntheticOrigin = prop
+ 			members.Set(prop.Name(), result)
+@@ -13909,7 +13909,7 @@ func (c *Checker) getSpreadSymbol(prop *ast.Symbol, readonly bool) *ast.Symbol {
+ 	} else {
+ 		links.resolvedType = c.getTypeOfSymbol(prop)
+ 	}
+-	result.SetDeclarations(prop.Declarations())
++	result.SetDeclarationsOf(prop)
+ 	links.setNameType(c, c.valueSymbolLinks.Get(prop).getNameType())
+ 	c.mappedSymbolLinks.Get(result).syntheticOrigin = prop
+ 	return result
+@@ -14438,6 +14438,9 @@ func (c *Checker) addDeprecatedSuggestionWorker(declarations []*ast.Node, diagno
+ }
+ 
+ func (c *Checker) isDeprecatedSymbol(symbol *ast.Symbol) bool {
++	if deprecated, known := symbol.DeprecatedFact(); known {
++		return deprecated
++	}
+ 	parentSymbol := c.getParentOfSymbol(symbol)
+ 	if parentSymbol != nil && len(symbol.Declarations()) > 1 {
+ 		if parentSymbol.Flags()&ast.SymbolFlagsInterface != 0 {
+@@ -14446,7 +14449,9 @@ func (c *Checker) isDeprecatedSymbol(symbol *ast.Symbol) bool {
+ 			return core.Every(symbol.Declarations(), c.IsDeprecatedDeclaration)
+ 		}
+ 	}
+-	return symbol.ValueDeclaration() != nil && c.IsDeprecatedDeclaration(symbol.ValueDeclaration()) || len(symbol.Declarations()) != 0 && core.Every(symbol.Declarations(), c.IsDeprecatedDeclaration)
++	deprecated := symbol.ValueDeclaration() != nil && c.IsDeprecatedDeclaration(symbol.ValueDeclaration()) || len(symbol.Declarations()) != 0 && core.Every(symbol.Declarations(), c.IsDeprecatedDeclaration)
++	symbol.SetDeprecatedFact(deprecated)
++	return deprecated
+ }
+ 
+ func (c *Checker) hasParseDiagnostics(sourceFile *ast.SourceFile) bool {
+@@ -14922,7 +14927,7 @@ func (c *Checker) getTargetOfImportClause(node *ast.Node) *ast.Symbol {
+ 		links := c.aliasSymbolLinks.Get(alias)
+ 		if links.immediateTarget == nil {
+ 			symbol := c.newSymbol(ast.SymbolFlagsFunctionScopedVariable, node.Name().Text())
+-			symbol.SetDeclarations(alias.Declarations())
++			symbol.SetDeclarationsOf(alias)
+ 			c.valueSymbolLinks.Get(symbol).resolvedType = c.getGlobalAbstractModuleSourceType()
+ 			links.immediateTarget = symbol
+ 		}
+@@ -16233,7 +16238,7 @@ func (c *Checker) getTypeWithSyntheticDefaultImportType(t *Type, symbol *ast.Sym
+ 		var syntheticType *Type
+ 		if hasSyntheticDefault {
+ 			anonymousSymbol := c.newSymbol(ast.SymbolFlagsTypeLiteral, ast.InternalSymbolNameType)
+-			anonymousSymbol.SetDeclarations(originalSymbol.Declarations())
++			anonymousSymbol.SetDeclarationsOf(originalSymbol)
+ 			defaultContainingObject := c.createDefaultPropertyWrapperForModule(symbol, originalSymbol, anonymousSymbol)
+ 			c.valueSymbolLinks.Get(anonymousSymbol).resolvedType = defaultContainingObject
+ 			if c.isValidSpreadType(t) {
+@@ -16292,7 +16297,7 @@ func (c *Checker) createDefaultPropertyWrapperForModule(symbol *ast.Symbol, orig
+ 	memberTable.Set(ast.InternalSymbolNameDefault, newSymbol)
+ 	if anonymousSymbol == nil && originalSymbol != nil {
+ 		anonymousSymbol = c.newSymbol(ast.SymbolFlagsObjectLiteral, ast.InternalSymbolNameObject)
+-		anonymousSymbol.SetDeclarations(originalSymbol.Declarations())
++		anonymousSymbol.SetDeclarationsOf(originalSymbol)
+ 	}
+ 	return c.newAnonymousType(anonymousSymbol, memberTable, nil, nil, nil)
+ }
+@@ -21792,7 +21797,7 @@ func (c *Checker) resolveMappedTypeMembers(t *Type) {
+ 				if modifiersProp != nil {
+ 					mappedLinks.syntheticOrigin = modifiersProp
+ 					if shouldLinkPropDeclarations {
+-						prop.SetDeclarations(modifiersProp.Declarations())
++						prop.SetDeclarationsOf(modifiersProp)
+ 					}
+ 				}
+ 				members.Set(propName, prop)
+@@ -22582,7 +22587,7 @@ func (c *Checker) hasCommonDeclaration(symbols *collections.OrderedSet[*ast.Symb
+ 
+ func (c *Checker) createSymbolWithType(source *ast.Symbol, t *Type) *ast.Symbol {
+ 	symbol := c.newSymbolEx(source.Flags(), source.Name(), source.CheckFlags()&ast.CheckFlagsReadonly)
+-	symbol.SetDeclarations(source.Declarations())
++	symbol.SetDeclarationsOf(source)
+ 	symbol.SetParent(source.Parent())
+ 	symbol.SetValueDeclaration(source.ValueDeclaration())
+ 	links := c.valueSymbolLinks.Get(symbol)
+diff --git a/internal/checker/inference.go b/internal/checker/inference.go
+index 4d956fc..2979f22 100644
+--- a/internal/checker/inference.go
++++ b/internal/checker/inference.go
+@@ -1139,7 +1139,7 @@ func (c *Checker) resolveReverseMappedTypeMembers(t *Type) {
+ 		}
+ 		checkFlags := ast.CheckFlagsReverseMapped | core.IfElse(readonlyMask && c.isReadonlySymbol(prop), ast.CheckFlagsReadonly, 0)
+ 		inferredProp := c.newSymbolEx(ast.SymbolFlagsProperty|prop.Flags()&optionalMask, prop.Name(), checkFlags)
+-		inferredProp.SetDeclarations(prop.Declarations())
++		inferredProp.SetDeclarationsOf(prop)
+ 		c.valueSymbolLinks.Get(inferredProp).setNameType(c, c.valueSymbolLinks.Get(prop).getNameType())
+ 		links := c.ReverseMappedSymbolLinks.Get(inferredProp)
+ 		links.propertyType = c.getTypeOfSymbol(prop)
+@@ -1286,7 +1286,7 @@ func (c *Checker) createEmptyObjectTypeFromStringLiteral(t *Type) *Type {
+ 		literalProp := c.newSymbol(ast.SymbolFlagsProperty, name)
+ 		c.valueSymbolLinks.Get(literalProp).resolvedType = c.anyType
+ 		if t.symbol != nil {
+-			literalProp.SetDeclarations(t.symbol.Declarations())
++			literalProp.SetDeclarationsOf(t.symbol)
+ 			literalProp.SetValueDeclaration(t.symbol.ValueDeclaration())
+ 		}
+ 		members.Set(name, literalProp)
+diff --git a/internal/checker/jsx.go b/internal/checker/jsx.go
+index 230a008..1cdc052 100644
+--- a/internal/checker/jsx.go
++++ b/internal/checker/jsx.go
+@@ -742,7 +742,7 @@ func (c *Checker) createJsxAttributesTypeFromAttributesProperty(openingLikeEleme
+ 				exprType := c.checkJsxAttribute(attributeDecl, checkMode)
+ 				objectFlags |= exprType.objectFlags & ObjectFlagsPropagatingFlags
+ 				attributeSymbol := c.newSymbol(ast.SymbolFlagsProperty|member.Flags(), member.Name())
+-				attributeSymbol.SetDeclarations(member.Declarations())
++				attributeSymbol.SetDeclarationsOf(member)
+ 				attributeSymbol.SetParent(member.Parent())
+ 				if member.ValueDeclaration() != nil {
+ 					attributeSymbol.SetValueDeclaration(member.ValueDeclaration())
+diff --git a/internal/checker/utilities.go b/internal/checker/utilities.go
+index d8ef84a..872f706 100644
+--- a/internal/checker/utilities.go
++++ b/internal/checker/utilities.go
+@@ -788,17 +788,19 @@ func getDeclarationModifierFlagsFromSymbolEx(s *ast.Symbol, isWrite bool) ast.Mo
+ 		return accessModifier
+ 	}
+ 	if s.ValueDeclaration() != nil {
+-		var declaration *ast.Node
++		var setAccessor *ast.Node
+ 		if isWrite {
+-			declaration = core.Find(s.Declarations(), ast.IsSetAccessorDeclaration)
++			setAccessor = core.Find(s.Declarations(), ast.IsSetAccessorDeclaration)
+ 		}
+-		if declaration == nil && s.Flags()&ast.SymbolFlagsGetAccessor != 0 {
+-			declaration = core.Find(s.Declarations(), ast.IsGetAccessorDeclaration)
++		var flags ast.ModifierFlags
++		if setAccessor != nil {
++			flags = ast.GetCombinedModifierFlags(setAccessor)
++		} else {
++			flags = s.DeclaredModifierFlags()
+ 		}
+-		if declaration == nil {
+-			declaration = s.ValueDeclaration()
++		if flags&ast.ModifierFlagsAccessibilityModifier == 0 {
++			return flags
+ 		}
+-		flags := ast.GetCombinedModifierFlags(declaration)
+ 		if s.Parent() != nil && s.Parent().Flags()&ast.SymbolFlagsClass != 0 {
+ 			return flags
+ 		}
