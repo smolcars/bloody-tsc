@@ -181,7 +181,7 @@ priv fn more_huge(end: u64) needs { Early } {
         if atomic_cas_u64(ST_HUGE, from, from + HUGE_STEP) && free_huge() >= HUGE_FREE {
             // The first 2 MiB hold the pages that nobody may write. MADV_HUGEPAGE.
             let start = if from == 0 { HUGE } else { from }
-            let _ = C.madvise(base() + start, from + HUGE_STEP - start, 14)
+            if std.os.target() is .Linux { let _ = C.madvise(base() + start, from + HUGE_STEP - start, 14) }
         }
     }
 }
@@ -193,13 +193,16 @@ priv fn more_huge(end: u64) needs { Early } {
 /// with the number of free blocks of 4 KiB, 8 KiB and so on.
 @overflow(wrap)
 priv fn free_huge() -> u64 needs { Early } {
-    let text: [u8; 4096] = [0; 4096]
-    let fd = C.open_early("/proc/buddyinfo\0", 0)
-    if fd < 0 { return HEAP_BYTES }
-    let n = C.read_early(fd, mut text, 4096)
-    let _ = C.close_early(fd)
-    if n < 0 { return HEAP_BYTES }
-    count_huge(text[0..n.to_u64()])
+    // The compiler wants to see in each function that calls Linux that it runs only there.
+    if std.os.target() is .Linux {
+        let text: [u8; 4096] = [0; 4096]
+        let fd = C.open_early("/proc/buddyinfo\0", 0)
+        if fd < 0 { return HEAP_BYTES }
+        let n = C.read_early(fd, mut text, 4096)
+        let _ = C.close_early(fd)
+        if n >= 0 { return count_huge(text[0..n.to_u64()]) }
+    }
+    HEAP_BYTES
 }
 
 @overflow(wrap)
