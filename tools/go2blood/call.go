@@ -508,7 +508,12 @@ func (c *fn) convert(to types.Type, arg ast.Expr) string {
 			}
 			return paren(value) + ".bytes()"
 		}
+	case *types.Array: // from a slice
+		return fmt.Sprintf("rt.load<%s>(%s.prefix(%d))", dst, paren(value), t.Len())
 	case *types.Pointer:
+		if _, ok := from.Underlying().(*types.Slice); ok {
+			return fmt.Sprintf("%s { h: rt.handle(%s.prefix(%d)) }", dst, paren(value), t.Elem().Underlying().(*types.Array).Len())
+		}
 		return dst + " { h: " + paren(value) + ".h }"
 	case *types.Struct:
 		a, b := c.t.layout(c.t.structOf(from)), c.t.layout(c.t.structOf(to))

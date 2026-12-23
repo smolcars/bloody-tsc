@@ -192,8 +192,28 @@ func (c *common) finish() {
 	}
 }
 
+// TEST_SHARD=2/8 in the environment runs the third of every eight subtests of the tests, so that many
+// processes can share one big test.
+var shard, shards, turn = func() (int, int, int) {
+	i, n, ok := strings.Cut(os.Getenv("TEST_SHARD"), "/")
+	if !ok {
+		return 0, 1, 0
+	}
+	a, _ := strconv.Atoi(i)
+	b, _ := strconv.Atoi(n)
+	return a, b, 0
+}()
+
+func takes() bool {
+	turn++
+	return (turn-1)%shards == shard
+}
+
 // Run runs a subtest.
 func (t *T) Run(name string, f func(t *T)) bool {
+	if t.parent != nil && t.parent.parent == nil && !takes() {
+		return true
+	}
 	sub := &T{common: common{name: t.subName(name), parent: &t.common}}
 	sub.run(func() { f(sub) })
 	return !sub.failed
@@ -410,6 +430,9 @@ func Short() bool { return false }
 func Verbose() bool { return true }
 
 func Testing() bool { return true }
+
+// Tests look this one up. It stays empty: the names of the tests are arguments here.
+var _ = flag.String("test.run", "", "run only tests that match")
 
 func CoverMode() string { return "" }
 
