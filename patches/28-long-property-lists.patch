@@ -1,0 +1,179 @@
+When the target of a relation has many properties and the source has few, propertiesRelatedTo looks for the properties of the
+source in the target, instead of looking for all those of the target in the source. In a React project, 7 of 7.6 million
+lookups were for optional attributes of JSX elements that are missing in the source. (The idea is from ts-rust.)
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 19d2fc8..9731c5c 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -683,6 +683,7 @@ type Checker struct {
+ 	unrelatedAnswers                            []unrelatedAnswer
+ 	typeCircularityCount                        uint32
+ 	memberResolutionDepth                       uint32
++	longPropertyLists                           map[*Type]*longPropertyList
+ 	uncertainUnionCount                         uint32 // Unions whose next call could do something else
+ 	unionOriginCount                            uint32 // Origin types made by getUnionTypeWorker
+ 	uncertainIntersectionCount                  uint32 // Intersections whose next call could do something else
+diff --git a/internal/checker/relater.go b/internal/checker/relater.go
+index 5f79356..63e292f 100644
+--- a/internal/checker/relater.go
++++ b/internal/checker/relater.go
+@@ -987,17 +987,19 @@ func (c *Checker) shouldReportUnmatchedPropertyError(source *Type, target *Type)
+ }
+ 
+ func (c *Checker) getUnmatchedProperty(source *Type, target *Type, requireOptionalProperties bool, matchDiscriminantProperties bool) *ast.Symbol {
+-	return c.getUnmatchedPropertiesWorker(source, target, requireOptionalProperties, matchDiscriminantProperties, nil)
++	return c.getUnmatchedPropertiesWorker(source, target, requireOptionalProperties, matchDiscriminantProperties, nil /*places*/, nil)
+ }
+ 
+ func (c *Checker) getUnmatchedProperties(source *Type, target *Type, requireOptionalProperties bool, matchDiscriminantProperties bool) []*ast.Symbol {
+ 	var props []*ast.Symbol
+-	c.getUnmatchedPropertiesWorker(source, target, requireOptionalProperties, matchDiscriminantProperties, &props)
++	c.getUnmatchedPropertiesWorker(source, target, requireOptionalProperties, matchDiscriminantProperties, nil /*places*/, &props)
+ 	return props
+ }
+ 
+-func (c *Checker) getUnmatchedPropertiesWorker(source *Type, target *Type, requireOptionalProperties bool, matchDiscriminantProperties bool, propsOut *[]*ast.Symbol) *ast.Symbol {
+-	for _, targetProp := range c.getLayoutPropertiesOfType(target) {
++func (c *Checker) getUnmatchedPropertiesWorker(source *Type, target *Type, requireOptionalProperties bool, matchDiscriminantProperties bool, places *propertyPlaces, propsOut *[]*ast.Symbol) *ast.Symbol {
++	targetProps := c.getLayoutPropertiesOfType(target)
++	for i := places.next(0); i < len(targetProps); i = places.next(i + 1) {
++		targetProp := targetProps[i]
+ 		// TODO: remove this when we support static private identifier fields and find other solutions to get privateNamesAndStaticFields test to pass
+ 		if isStaticPrivateIdentifierProperty(targetProp) {
+ 			continue
+@@ -4372,7 +4374,11 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
+ 		}
+ 	}
+ 	requireOptionalProperties := (r.relation == r.c.subtypeRelation || r.relation == r.c.strictSubtypeRelation) && !isObjectLiteralType(source) && !r.c.isEmptyArrayLiteralType(source) && !isTupleType(source)
+-	unmatchedProperty := r.c.getUnmatchedProperty(source, target, requireOptionalProperties, false /*matchDiscriminantProperties*/)
++	var places propertyPlaces
++	if !requireOptionalProperties && excludedProperties.Len() == 0 {
++		r.c.selectPlaces(source, target, &places)
++	}
++	unmatchedProperty := r.c.getUnmatchedPropertiesWorker(source, target, requireOptionalProperties, false /*matchDiscriminantProperties*/, &places, nil)
+ 	if unmatchedProperty != nil {
+ 		if reportErrors && r.c.shouldReportUnmatchedPropertyError(source, target) {
+ 			r.reportUnmatchedProperty(source, target, unmatchedProperty, requireOptionalProperties)
+@@ -4391,9 +4397,10 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
+ 	}
+ 	// We only call this for union target types when we're attempting to do excess property checking - in those cases, we want to get _all possible props_
+ 	// from the target union, across all members
+-	properties := r.c.getPropertiesOfType(target)
++	properties := excludeProperties(r.c.getPropertiesOfType(target), excludedProperties)
+ 	numericNamesOnly := isTupleType(source) && isTupleType(target)
+-	for _, targetProp := range excludeProperties(properties, excludedProperties) {
++	for i := places.next(0); i < len(properties); i = places.next(i + 1) {
++		targetProp := properties[i]
+ 		name := targetProp.Name()
+ 		if targetProp.Flags()&ast.SymbolFlagsPrototype == 0 && (!numericNamesOnly || jsnum.IsNumericLiteralName(name) || name == "length") && (!optionalsOnly || targetProp.Flags()&ast.SymbolFlagsOptional != 0) {
+ 			sourceProp := r.c.getPropertyOfType(source, name)
+@@ -4409,6 +4416,87 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
+ 	return result
+ }
+ 
++// propertyPlaces says which properties of the target of a relation have to be compared: all, or those at some places. It can be nil for all.
++type propertyPlaces struct {
++	selected bool
++	bits     [maxPropertyPlaces / 64]uint64
++}
++
++const (
++	minPropertyPlaces = 16
++	maxPropertyPlaces = 512
++)
++
++// next returns the first place to compare that is not before i.
++func (p *propertyPlaces) next(i int) int {
++	if p == nil || !p.selected {
++		return i
++	}
++	for i < maxPropertyPlaces {
++		if rest := p.bits[i/64] >> (i % 64); rest != 0 {
++			return i + bits.TrailingZeros64(rest)
++		}
++		i = (i/64 + 1) * 64
++	}
++	return i
++}
++
++// longPropertyList is about a target with many properties, like the attributes of a JSX element. Most of them are optional and
++// missing in the source, so it is faster to look for the properties of the source in the target.
++type longPropertyList struct {
++	places ast.SymbolTable // The index of an entry is the place of the property
++	always propertyPlaces  // The properties that are not optional, and those that each object has
++}
++
++// selectPlaces leaves out the properties of target for which getPropertyOfType finds nothing in source and changes nothing.
++// (The idea is from ts-rust.)
++func (c *Checker) selectPlaces(source *Type, target *Type, places *propertyPlaces) {
++	if source.flags&TypeFlagsObject == 0 || source.objectFlags&(ObjectFlagsMapped|ObjectFlagsMembersResolved) != ObjectFlagsMembersResolved ||
++		c.globalObjectType.objectFlags&ObjectFlagsMembersResolved == 0 || c.memberResolutionDepth != 0 || source == c.anyFunctionType {
++		return
++	}
++	resolved := source.AsStructuredType()
++	targetProps := c.getLayoutPropertiesOfType(target)
++	sourceNames := resolved.getMemberTable()
++	if len(targetProps) < minPropertyPlaces || len(targetProps) > maxPropertyPlaces || sourceNames.Len()*2 > len(targetProps) || len(resolved.getSignatures()) != 0 {
++		return
++	}
++	list := c.longPropertyLists[target]
++	if list == nil {
++		list = c.newLongPropertyList(targetProps)
++		if c.longPropertyLists == nil {
++			c.longPropertyLists = make(map[*Type]*longPropertyList)
++		}
++		c.longPropertyLists[target] = list
++	}
++	if list.places.Len() != len(targetProps) {
++		return
++	}
++	*places = list.always
++	places.selectAll(list.places, sourceNames)
++}
++
++func (c *Checker) newLongPropertyList(props []*ast.Symbol) *longPropertyList {
++	list := &longPropertyList{places: ast.NewSymbolTableWithCapacity(len(props))}
++	list.always.selected = true
++	for i, prop := range props {
++		list.places.Set(prop.Name(), prop)
++		if prop.Flags()&ast.SymbolFlagsOptional == 0 && prop.CheckFlags()&ast.CheckFlagsPartial == 0 {
++			list.always.bits[i/64] |= 1 << (i % 64)
++		}
++	}
++	list.always.selectAll(list.places, c.globalObjectType.AsStructuredType().getMemberTable())
++	return list
++}
++
++func (p *propertyPlaces) selectAll(places ast.SymbolTable, names ast.SymbolTable) {
++	for i := range names.Len() {
++		if place := places.Find(names.KeyAt(i)); place >= 0 {
++			p.bits[place/64] |= 1 << (place % 64)
++		}
++	}
++}
++
+ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.Symbol, targetProp *ast.Symbol, getTypeOfSourceProperty func(sym *ast.Symbol) *Type, reportErrors bool, intersectionState IntersectionState, skipOptional bool) Ternary {
+ 	sourcePropFlags := getDeclarationModifierFlagsFromSymbol(sourceProp)
+ 	targetPropFlags := getDeclarationModifierFlagsFromSymbol(targetProp)
+diff --git a/internal/checker/types.go b/internal/checker/types.go
+index 5654d8e..147098a 100644
+--- a/internal/checker/types.go
++++ b/internal/checker/types.go
+@@ -1175,6 +1175,16 @@ func (t *StructuredType) getMember(name string) *ast.Symbol {
+ 	return t.getPropertyAt(index)
+ }
+ 
++// getMemberTable returns the table where getMember looks, which can be nil.
++func (t *StructuredType) getMemberTable() ast.SymbolTable {
++	if t.members == nil {
++		if lazy := t.getLazyState(); lazy != nil {
++			return lazy.layout.members
++		}
++	}
++	return t.members
++}
++
+ func (t *StructuredType) getMembers() ast.SymbolTable {
+ 	if t.members == nil {
+ 		if properties := t.getProperties(); len(properties) != 0 {
