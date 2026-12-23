@@ -63,14 +63,14 @@ func main() {
 	fmt.Println(errors.Is(err, net.ErrClosed), c.RemoteAddr().Network(), strings.ReplaceAll(c.RemoteAddr().String(), dir, "DIR"))
 
 	// Closing it ends a call of Accept that waits.
+	ended := make(chan error)
 	go func() {
 		_, err := l.Accept()
-		show("accept:", err)
-		served <- ""
+		ended <- err
 	}()
 	time.Sleep(20 * time.Millisecond)
 	show("close:", l.Close())
-	<-served
+	show("accept:", <-ended)
 	show("close:", l.Close())
 	_, err = os.Stat(path)
 	fmt.Println("removed:", errors.Is(err, os.ErrNotExist))
