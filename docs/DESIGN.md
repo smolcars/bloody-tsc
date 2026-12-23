@@ -238,17 +238,22 @@ type in an `rt.Iface` is its index there. A program that never reaches the table
   keeps the methods that it can mean (`byname.go`). The table lists only those, so `NumMethod` counts only those.
 - **Missing:** new types at run time (`StructOf`, `FuncOf`).
 
+A profile (`--pprofDir`) has one entry, with the time or memory of the whole program: nothing watches it while it runs.
+
 `fmt`, `errors`, `strconv` and `encoding/json/v2` are Go's own source, translated.
 
 ## Go's unit tests
 
 `tools/gotest.sh internal/semver` translates a package with its `_test.go` files (flag `-tests`), builds one optimized
 program, and compares the verdicts of all tests and subtests with those of real Go. Without arguments it does that for all
-packages in [`tools/gotest.txt`](../tools/gotest.txt).
+packages in [`tools/gotest.txt`](../tools/gotest.txt), as one program. The language server's own tests are a program of
+their own: `tools/gotest.sh internal/fourslash/tests` (8 GB of memory and four minutes to build, 10 seconds to run).
 
 - A process runs 20 tests. If one of them panics or never ends, those without a verdict run again, each alone.
 - `testing`, `gotest.tools/v3/assert` and a part of `go-cmp` are overlays. `t.Fatal` marks the test as failed and never
   returns: its goroutine sleeps.
 - `testing/synctest` gives a test a clock of its own, which jumps ahead when all goroutines wait (`rt/bubble.blood`). The
   whole program is in the bubble: `t.Parallel` does nothing, so no other test runs meanwhile.
+- The tests of `cmd/tsc` use the language server and the API server. `tsc` itself is translated without them, unless
+  `SERVERS=1` is set: they work, but make it a third larger.
 - [`leave-out.txt`](../tools/go2blood/leave-out.txt) names the tests that can't pass here, with the reason.
