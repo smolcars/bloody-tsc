@@ -57,11 +57,11 @@ func (v *env) create() string {
 		return paren(v.values[0]) + ".h"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "{ let env_ = rt.alloc(%d)", v.size)
+	fmt.Fprintf(&b, "{ let new_env_ = rt.alloc(%d)", v.size)
 	for i := range v.names {
-		fmt.Fprintf(&b, "; rt.store<%s>(%s, %s)", v.types[i], plus("rt.addr(env_)", v.offs[i]), v.values[i])
+		fmt.Fprintf(&b, "; rt.store<%s>(%s, %s)", v.types[i], plus("rt.addr(new_env_)", v.offs[i]), v.values[i])
 	}
-	b.WriteString("; env_ }")
+	b.WriteString("; new_env_ }")
 	return b.String()
 }
 

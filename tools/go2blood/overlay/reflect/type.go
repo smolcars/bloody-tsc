@@ -47,7 +47,9 @@ type method struct {
 	name    string
 	pkgPath string // "" for an exported method
 	typ     *rtype // without the receiver. nil in an interface whose methods nobody asks for
-	number  uint32 // for callMethod
+	full    *rtype // with the receiver as the first parameter. nil in an interface
+	value   uint32 // the number of the function x.M, and of T.M
+	expr    uint32
 }
 
 // types has the type with number n at n-1. The translator sets it.
@@ -601,33 +603,18 @@ func (t *rtype) Outs() iter.Seq[Type] {
 }
 
 // NumMethod counts the exported methods. For a type that is not an interface, the table only has the
-// methods that the program can find by name.
-func (t *rtype) NumMethod() int {
-	if t.Kind() == Interface {
-		return len(t.methods)
-	}
-	return len(t.exported())
-}
-
-func (t *rtype) exported() []method {
-	for i := range t.methods {
-		if t.methods[i].pkgPath != "" {
-			return t.methods[:i] // the translator puts them last
-		}
-	}
-	return t.methods
-}
+// methods that the program looks up by name.
+func (t *rtype) NumMethod() int { return len(t.methods) }
 
 func (t *rtype) Method(i int) Method {
-	list := t.methods
-	if t.Kind() != Interface {
-		list = t.exported()
-	}
-	if i < 0 || i >= len(list) {
+	if i < 0 || i >= len(t.methods) {
 		panic("reflect: Method index out of range")
 	}
-	m := &list[i]
-	return Method{Name: m.name, PkgPath: m.pkgPath, Type: toType(m.typ), Index: i}
+	m := &t.methods[i]
+	if m.full == nil {
+		return Method{Name: m.name, PkgPath: m.pkgPath, Type: toType(m.typ), Index: i}
+	}
+	return Method{Name: m.name, Type: m.full, Func: funcValue(m.full, m.expr, 0), Index: i}
 }
 
 func (t *rtype) Methods() iter.Seq[Method] {
@@ -807,3 +794,6 @@ func (w *fieldsWalker) walk(t Type) {
 	}
 	delete(w.visiting, t)
 }
+
+// StructOf can't work: the code for a new type would have to be written now. go-cmp has it in SortMaps.
+func StructOf(fields []StructField) Type { panic("reflect.StructOf: not supported") }

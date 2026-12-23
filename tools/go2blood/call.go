@@ -16,6 +16,9 @@ func (c *fn) call(e *ast.CallExpr) string {
 	if name := builtinName(c.info(), fun); name != "" {
 		return c.builtin(name, e)
 	}
+	if here := c.caller(fun, e); here != "" {
+		return here
+	}
 	sig := c.typeOf(fun).Underlying().(*types.Signature)
 	if len(e.Args) == 1 && sig.Params().Len() > 0 {
 		if tuple, ok := c.typeOf(e.Args[0]).(*types.Tuple); ok && tuple.Len() > 1 {
@@ -23,6 +26,19 @@ func (c *fn) call(e *ast.CallExpr) string {
 		}
 	}
 	return c.invoke(fun, func() []string { return c.args(sig, e.Args, e.Ellipsis.IsValid()) })
+}
+
+// caller writes runtime.Caller(0), which gives the place of this call. Tests find their files with it.
+func (c *fn) caller(fun ast.Expr, e *ast.CallExpr) string {
+	sel, ok := fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Caller" || types.ExprString(e.Args[0]) != "0" {
+		return ""
+	}
+	if f, ok := c.info().Uses[sel.Sel].(*types.Func); !ok || f.Pkg().Path() != "runtime" {
+		return ""
+	}
+	at := c.t.prog.Fset.Position(e.Pos())
+	return fmt.Sprintf("(1u64, %s, %di64, true)", c.t.literal(at.Filename), at.Line)
 }
 
 // spread writes f(g()) where g gives several values.

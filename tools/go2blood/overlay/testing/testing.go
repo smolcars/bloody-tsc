@@ -12,6 +12,7 @@ package testing
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -38,10 +39,10 @@ type M struct {
 func Start(tests []Entry) *M { return &M{tests: tests} }
 
 func (m *M) Run() (code int) {
-	names := os.Args
-	if len(names) > 0 {
-		names = names[1:]
+	if !flag.Parsed() {
+		flag.Parse()
 	}
+	names := flag.Args()
 	if len(names) == 1 && names[0] == "list" {
 		for _, e := range m.tests {
 			show(e.Name + "\n")
@@ -393,6 +394,16 @@ func isSpace(r rune) bool {
 	}
 	return r >= 0x2000 && r <= 0x200a
 }
+
+// Init makes the flags that tests look at. It runs before them, and nothing here uses the values.
+func Init() {
+	flag.String("test.run", "", "")
+	flag.String("test.fuzz", "", "")
+	flag.Bool("test.v", true, "")
+	flag.Bool("test.short", false, "")
+}
+
+func init() { Init() }
 
 func Short() bool { return false }
 

@@ -155,11 +155,14 @@ type in an `rt.Iface` is its index there. A program that never reaches the table
 
 - `reflect.Value` is a type, flags, and either an address or the bits of the value. Everything that works on typed memory
   (maps, channels, equality, calls) goes through functions that the translator writes for the types that need them.
-- **Fields that have methods only on their pointer start at a multiple of 8** in a program with that table, because
-  `encoding/json` takes their address. In TypeScript only `core.Tristate` is affected.
+- **Fields with a `json` tag, and those that have methods only on their pointer, start at a multiple of 8** in a program with
+  that table, because the code that reads JSON takes their address. Of the types that matter for speed only `core.Tristate`
+  is affected.
 - An element of a slice may be at any address. `Value.Addr` of such an element works, but the pointer can't be turned into
   an interface or an `unsafe.Pointer`: that panics.
-- **Missing:** methods by name or number (`Method`, `MethodByName`), and new types at run time (`StructOf`, `FuncOf`).
+- **Methods by name:** the translator looks at the argument of `MethodByName`, a constant or the constant start of a sum, and
+  keeps the methods that it can mean (`byname.go`). The table lists only those, so `NumMethod` counts only those.
+- **Missing:** new types at run time (`StructOf`, `FuncOf`).
 
 `fmt`, `errors`, `strconv` and `encoding/json/v2` are Go's own source, translated.
 

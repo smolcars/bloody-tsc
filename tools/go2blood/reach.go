@@ -43,6 +43,7 @@ type Reach struct {
 	seen       map[types.Type]bool // all types that appear in reached code
 	seenOrder  []types.Type
 	typeTable  *types.Var // reflect.types, if it is reached: see rtti.go
+	byName     []*byName  // what is looked up by name: see byname.go
 	ifaceCalls map[string]*ifaceMethod
 	callOrder  []*ifaceMethod
 	work       []func()
@@ -149,6 +150,7 @@ func (r *Reach) run() {
 				r.implement(m, t)
 			}
 		}
+		r.reachByName()
 		if len(r.work) == 0 && before == len(r.Funcs)+len(r.Natives) {
 			return
 		}
@@ -408,6 +410,8 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 			}
 			r.walk(p, s, n.X)
 			return false
+		case *ast.CallExpr:
+			r.lookup(p, n)
 		case *ast.Ident:
 			switch obj := info.Uses[n].(type) {
 			case *types.Func:

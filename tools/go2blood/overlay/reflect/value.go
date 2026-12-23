@@ -1,6 +1,7 @@
 package reflect
 
 import (
+	"iter"
 	"math"
 	"unsafe"
 )
@@ -884,6 +885,76 @@ func (v Value) Equal(u Value) bool {
 		panic("reflect.Value.Equal: values of type " + v.typ.str + " are not comparable")
 	}
 	return v.word() == u.word()
+}
+
+// Methods lists what Method gives.
+func (v Value) Methods() iter.Seq2[Method, Value] {
+	return func(yield func(Method, Value) bool) {
+		for i := range v.NumMethod() {
+			if !yield(v.typ.Method(i), v.Method(i)) {
+				return
+			}
+		}
+	}
+}
+
+// Fields lists the fields of a struct.
+func (v Value) Fields() iter.Seq2[StructField, Value] {
+	v.must(Struct, "Fields")
+	return func(yield func(StructField, Value) bool) {
+		for i := range v.NumField() {
+			if !yield(v.typ.Field(i), v.Field(i)) {
+				return
+			}
+		}
+	}
+}
+
+// funcValue makes a function from its number and the handle of its environment.
+func funcValue(t *rtype, number, env uint32) Value {
+	at := alloc(8)
+	store32(at, number)
+	store32(at+4, env)
+	return Value{typ: t, at: at}
+}
+
+func (v Value) known(what string) {
+	if v.typ == nil {
+		panic(&ValueError{"reflect.Value." + what, Invalid})
+	}
+}
+
+func (v Value) NumMethod() int {
+	v.known("NumMethod")
+	return v.typ.NumMethod()
+}
+
+// Method gives v.M for the method with a number. See rtype.NumMethod for the ones that are there.
+func (v Value) Method(i int) Value {
+	v.known("Method")
+	if v.Kind() == Interface {
+		if v.IsNil() {
+			panic("reflect: Method on nil interface value")
+		}
+		return v.Elem().MethodByName(v.typ.methods[i].name)
+	}
+	m := &v.typ.methods[i]
+	if v.Kind() == Pointer {
+		return funcValue(m.typ, m.value, uint32(v.word()))
+	}
+	at := alloc(v.typ.size)
+	v.copyTo(at)
+	return funcValue(m.typ, m.value, uint32(at/8))
+}
+
+func (v Value) MethodByName(name string) Value {
+	v.known("MethodByName")
+	for i := range v.typ.methods {
+		if v.typ.methods[i].name == name {
+			return v.Method(i)
+		}
+	}
+	return Value{}
 }
 
 // Call calls a function.

@@ -98,7 +98,7 @@ func (c *fn) nested(write func() string) string {
 	return text
 }
 
-var reservedNames = wordSet("rt gen lit go std native anon")
+var reservedNames = wordSet("rt gen lit go std native anon env")
 
 // function translates one reached function.
 func (t *Translator) function(f *Func) {

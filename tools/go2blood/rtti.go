@@ -66,8 +66,9 @@ func hasMethods(typ types.Type) bool {
 	return types.NewMethodSet(types.NewPointer(typ)).Len() > 0
 }
 
-// alignForReflection lets pointers reach the parts of a struct or slice whose type has methods on its
-// pointer: encoding/json calls UnmarshalJSON on the address of a field.
+// alignForReflection lets pointers reach what packages for JSON take the address of: the parts of a
+// struct or slice whose type has methods on its pointer, such as UnmarshalJSON, and fields with a tag
+// for JSON.
 func (t *Translator) alignForReflection() {
 	if t.reach.typeTable == nil {
 		return
@@ -83,8 +84,9 @@ func (t *Translator) alignForReflection() {
 		if onPointer(typ) {
 			t.rounded[t.prog.typeKey(typ)] = true
 		}
-		for f := range st.Fields() {
-			if onPointer(f.Type()) {
+		for i := range st.NumFields() {
+			f := st.Field(i)
+			if onPointer(f.Type()) || strings.Contains(st.Tag(i), `json:"`) {
 				t.pointedAt[t.prog.origin(f)] = true
 			}
 		}
@@ -98,6 +100,7 @@ func (t *Translator) describeTypes() {
 		return
 	}
 	mapOf := t.reach.Funcs["reflect.MapOf"] != nil
+	methods := t.listsMethods()
 	for n := 0; n < len(t.typeList); n++ { // describing one can number others
 		typ := t.typeList[n]
 		for _, p := range parts(typ) {
@@ -105,6 +108,9 @@ func (t *Translator) describeTypes() {
 		}
 		if hasMethods(typ) {
 			t.typeID(types.NewPointer(typ))
+		}
+		if methods {
+			t.numberMethods(typ)
 		}
 		if m, ok := typ.(*types.Map); ok && mapOf { // encoding/json makes a set of the keys
 			t.typeID(types.NewMap(m.Key(), types.NewStruct(nil, nil)))
@@ -171,6 +177,7 @@ func (t *Translator) writeTypeTable() {
 	layout := func(name string) *Struct { return t.layout(t.structOf(pkg.Scope().Lookup(name).Type())) }
 	entry, field, method := layout("rtype"), layout("field"), layout("method")
 
+	methods := t.listsMethods()
 	head := s.alloc(16)
 	table := s.sliceAt(head, len(t.typeList), entry.size)
 	s.vars[t.reach.typeTable] = head
@@ -251,11 +258,28 @@ func (t *Translator) writeTypeTable() {
 				if !u.Method(i).Exported() {
 					x.text("pkgPath", packagePath(u.Method(i).Pkg()))
 				}
+				if methods {
+					value, _ := bound(typ, u.Method(i))
+					x.pointer("typ", place(value))
+				}
 			}
 			ids := implementers[n+1]
 			block = r.slice("impls", len(ids), 4)
 			for i, id := range ids {
 				s.put(block+int64(i)*4, 4, uint64(id))
+			}
+		}
+		if found := slices.DeleteFunc(t.reach.methodsByName(typ), func(m *types.Func) bool { return !t.calls(typ, m) }); methods {
+			block := r.slice("methods", len(found), method.size)
+			for i, m := range found {
+				x := record{s, method, block + int64(i)*method.size}
+				value, expr := bound(typ, m)
+				valueID, exprID := t.methodValues(typ, m)
+				x.text("name", m.Name())
+				x.pointer("typ", place(value))
+				x.pointer("full", place(expr))
+				x.number("value", uint64(valueID))
+				x.number("expr", uint64(exprID))
 			}
 		}
 		r.number("flags", flags)

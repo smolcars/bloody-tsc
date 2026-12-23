@@ -300,6 +300,9 @@ func (t *Translator) emitTypes() {
 	for n := 0; n < len(t.structOrder); n++ { // writing one can find others
 		t.emitStruct(t.layout(t.structOrder[n]))
 	}
+	for _, s := range t.structOrder {
+		t.emitKey(s)
+	}
 	f := t.file("gen", "types")
 	f.body.WriteString("\n/// The Go name of a type.\npub fn type_name(t: u32) -> rt.Str {\n    match t {\n")
 	for i, typ := range t.typeList {
@@ -371,6 +374,12 @@ func (t *Translator) emitStruct(s *Struct) {
 		}
 		fmt.Fprintf(b, "pub fn %s.same(a: %s, b: %s) -> bool needs { rt.Go } { %s }\n", s.name, s.name, s.name, strings.Join(tests, " && "))
 	}
+}
+
+// emitKey makes a struct, or its handle, the key of a map. It comes after all structs: writing a struct
+// can find out that another one is a key.
+func (t *Translator) emitKey(s *Struct) {
+	b := &t.file(s.ns, "types").body
 	if s.needKey {
 		var parts []string
 		for _, fd := range s.fields {
@@ -395,7 +404,7 @@ func (t *Translator) emitStruct(s *Struct) {
 		b.WriteString("        }\n    }\n}\n")
 	}
 	if s.needPtrKey {
-		fmt.Fprintf(b, "impl rt.Key for %s {\n    @inline(always) fn parts(_k: Self) -> u64 { 1 }\n    @inline(always) fn part(k: Self, _i: u64) -> rt.Part { rt.Part.of_bits(k.h.to_u64()) }\n}\n", h)
+		fmt.Fprintf(b, "impl rt.Key for %s {\n    @inline(always) fn parts(_k: Self) -> u64 { 1 }\n    @inline(always) fn part(k: Self, _i: u64) -> rt.Part { rt.Part.of_bits(k.h.to_u64()) }\n}\n", s.name+"Ptr")
 	}
 }
 

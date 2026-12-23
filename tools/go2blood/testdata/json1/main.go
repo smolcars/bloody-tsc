@@ -256,7 +256,11 @@ func tokens() {
 	line("%s %s", jsontext.Int(-3), jsontext.Float(2.5))
 }
 
-func line(format string, args ...any) { write(append(fmt.Appendf(nil, format, args...), '\n')) }
+// Go picks "cannot" or "unable to" anew for each process.
+func line(format string, args ...any) {
+	text := fmt.Sprintf(format, args...)
+	write([]byte(strings.ReplaceAll(text, "json: unable to", "json: cannot") + "\n"))
+}
 
 //blood:rt.native.write_out
 func write(b []byte) { os.Stdout.Write(b) }
