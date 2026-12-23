@@ -1,0 +1,40 @@
+name: Set up
+description: Installs Blood and puts TypeScript's source and tests where the tools look for them
+inputs:
+  blood:
+    description: Whether to install Blood
+    default: "true"
+  typescript:
+    description: >-
+      Whether to get TypeScript's source and tests. "packed" only gets the file: tools/ci/typescript.sh unpacks it later.
+    default: "false"
+  github-token:
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Restore Blood
+      if: inputs.blood == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/blood-toolchain
+        key: blood-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci/blood.sha256', 'tools/ci/install-blood.sh') }}
+
+    - name: Install Blood
+      if: inputs.blood == 'true'
+      shell: bash
+      run: tools/ci/install-blood.sh
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+
+    - name: Restore TypeScript
+      if: inputs.typescript != 'false'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/typescript.tar
+        key: typescript-${{ runner.os }}-${{ hashFiles('tools/fetch-upstream.sh', 'tools/ci/typescript.sh') }}
+
+    - name: Unpack TypeScript
+      if: inputs.typescript == 'true'
+      shell: bash
+      run: tools/ci/typescript.sh

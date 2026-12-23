@@ -3,12 +3,41 @@
 
 A process runs some tests of one package. If one of them panics or never ends, those that have no verdict
 run again, each alone. What Go says is kept in SRC/../go-verdicts, because the source never changes.
+CI has no Go to ask: with --verdicts it compares with the hashes in that file, which tools/ci/verdicts.py wrote.
 """
-import argparse, fnmatch, os, pathlib, re, shutil, signal, subprocess, sys, time
+import argparse, fnmatch, hashlib, os, pathlib, re, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 MODULE = "github.com/microsoft/TypeScript/tsc/"
 VERDICT = re.compile(r"^ *--- (PASS|FAIL|SKIP): (\S+)", re.M)
+SYSTEM = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
+
+
+def by_package(text):
+    """What go test -v printed: for each package whether it is "ok", and its verdicts."""
+    found, start = {}, 0
+    # The output of a package ends with its name after "ok" or "FAIL", or "?" if it has no tests on this system.
+    for m in re.finditer(rf"^(ok|FAIL|\?)\s+{re.escape(MODULE)}(\S+).*\n", text, re.M):
+        found[m[2]] = m[1] != "FAIL", {f"{v} {n}" for v, n in VERDICT.findall(text[start:m.start()])}
+        start = m.end()
+    return found
+
+
+def left_out(system=SYSTEM):
+    """Reads leave-out.txt and returns a function (package, test) -> bool. A test takes its subtests with it."""
+    never = {}
+    for line in (pathlib.Path(__file__).parent / "go2blood/leave-out.txt").read_text().splitlines():
+        if line and line[0] != "#":
+            package, test = line.split()[:2]
+            package, _, only = package.partition("@")
+            if only in ("", system):
+                never.setdefault(package, []).append(test)
+    return lambda package, test: any(fnmatch.fnmatchcase(test, n) or fnmatch.fnmatchcase(test, n + "/*") for n in never.get(package, ()))
+
+
+def summary(verdicts):
+    """The number of verdicts and their hash, as in the file for --verdicts."""
+    return f"{len(verdicts)} {hashlib.sha256(''.join(sorted(v + chr(10) for v in verdicts)).encode()).hexdigest()[:32]}"
 
 
 def ask_go(src, packages, kept):
@@ -20,17 +49,12 @@ def ask_go(src, packages, kept):
         r = subprocess.run(["go", "test", "-count=1", "-v", "-p", "4", *("./" + p for p in missing)],
                            cwd=src, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         kept.mkdir(exist_ok=True)
-        # The output of a package ends with "ok" or "FAIL" and its name.
-        start = 0
-        text = r.stdout.decode("utf-8", "replace")
-        for m in re.finditer(rf"^(ok|FAIL)\s+{re.escape(MODULE)}(\S+).*\n", text, re.M):
-            found = VERDICT.findall(text[start:m.start()])
-            start = m.end()
-            lines = "".join(sorted({f"{v} {n}\n" for v, n in found}))
-            if m[1] == "ok":
-                file(m[2]).write_text(lines)
+        for package, (ok, found) in by_package(r.stdout.decode("utf-8", "replace")).items():
+            lines = "".join(sorted(v + "\n" for v in found))
+            if ok:
+                file(package).write_text(lines)
             else:
-                failed[m[2]] = lines
+                failed[package] = lines
     return {p: set((failed[p] if p in failed else file(p).read_text() if file(p).exists() else "").splitlines()) for p in packages}
 
 
@@ -39,7 +63,8 @@ def main():
     p.add_argument("dir", type=pathlib.Path)
     p.add_argument("packages", nargs="+")
     p.add_argument("--src", type=pathlib.Path)
-    p.add_argument("--jobs", type=int, default=8, help="processes at a time")
+    p.add_argument("--verdicts", type=pathlib.Path)
+    p.add_argument("--jobs", type=int, default=os.cpu_count() if os.environ.get("CI") else 8, help="processes at a time")
     p.add_argument("--batch", type=int, default=20, help="tests in one process")
     p.add_argument("--seconds", type=int, default=60, help="time limit of a process")
     p.add_argument("--lines", type=int, default=8, help="how much to show of what a failed test prints")
@@ -48,31 +73,29 @@ def main():
     signal.signal(signal.SIGINT, signal.default_int_handler)
     began = time.time()
 
-    never = {}
-    for line in (pathlib.Path(__file__).parent / "go2blood/leave-out.txt").read_text().splitlines():
-        if line and line[0] != "#":
-            package, test = line.split()[:2]
-            never.setdefault(package, []).append(test)
-    # A test that is left out takes its subtests with it.
-    left_out = lambda package, test: any(fnmatch.fnmatchcase(test, n) or fnmatch.fnmatchcase(test, n + "/*") for n in never.get(package, ()))
-    out = a.dir / "out"
+    never = left_out()
+    out = a.dir.resolve() / "out"
+    program = a.dir.resolve() / "tests.out"
     shutil.rmtree(out, ignore_errors=True)
 
     def run(package, tests, name):
         """Runs tests in one process and returns what they print. The file is there to look at later."""
         path = out / package.replace("/", "-") / (name + ".txt")
         with open(path, "wb") as f:
-            q = subprocess.Popen([a.dir / "tests.out", *tests], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package, "TSC_ROOT": str(a.src)},
-                                 stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+            q = subprocess.Popen([program, *tests], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package, "TSC_ROOT": str(a.src)},
+                                 stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=os.name == "posix")
             try:
                 q.wait(a.seconds)
             except subprocess.TimeoutExpired:
                 f.write(b"timeout\n")
             # Also ends what the tests have started.
-            try:
-                os.killpg(q.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            if os.name == "posix":
+                try:
+                    os.killpg(q.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):  # macOS says the second one of processes that have ended
+                    pass
+            elif q.poll() is None:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(q.pid)], capture_output=True)
             q.wait()
         return path.read_text("utf-8", "replace")
 
@@ -96,12 +119,12 @@ def main():
         return set(tests) - {n for _, n in found}
 
     with ThreadPoolExecutor(1) as other, ThreadPoolExecutor(a.jobs) as pool:
-        go = other.submit(ask_go, a.src, a.packages, a.src.parent / "go-verdicts")
+        go = None if a.verdicts else other.submit(ask_go, a.src, a.packages, a.src.parent / "go-verdicts")
         parts = []
         for package in a.packages:
             (out / package.replace("/", "-")).mkdir(parents=True)
-            r = subprocess.run([a.dir / "tests.out", "list"], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package}, stdout=subprocess.PIPE, text=True)
-            tests = [t for t in r.stdout.split() if not left_out(package, t)]
+            r = subprocess.run([program, "list"], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package}, stdout=subprocess.PIPE, text=True)
+            tests = [t for t in r.stdout.split() if not never(package, t)]
             for i in range(0, len(tests), a.batch):
                 part = tests[i:i + a.batch]
                 parts.append((package, part, pool.submit(run, package, part, "from-" + part[0])))
@@ -114,21 +137,32 @@ def main():
             if take(package, [test], text):
                 ours[package].add(f"FAIL {test}")
                 shown[package] += [f"FAIL {test}", *("    " + l for l in printed(text, test)), "    " + text.rstrip()[-300:].split("\n")[-1]]
-        go = go.result()
+        go = go.result() if go else None
 
+    hashes = {}
+    if a.verdicts:
+        for line in a.verdicts.read_text().splitlines():
+            if line and line[0] != "#":
+                package, system, rest = line.split(" ", 2)
+                if system in ("all", SYSTEM):
+                    hashes[package] = rest
     bad = 0
     total = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     for package in a.packages:
-        theirs = {l for l in go[package] if not left_out(package, l.split(" ", 1)[1])}
-        differ = ours[package] ^ theirs
         count = lambda verdicts: ", ".join(f"{sum(l.startswith(v) for l in verdicts)} {v.lower()}" for v in total)
         for v in total:
             total[v] += sum(l.startswith(v) for l in ours[package])
-        if differ or not theirs and ours[package]:
+        if a.verdicts:
+            same = summary(ours[package]) == hashes.get(package)
+            note = f"differ from Go's {hashes.get(package)}, these are {summary(ours[package])}"
+        else:
+            theirs = {l for l in go[package] if not never(package, l.split(" ", 1)[1])}
+            same = ours[package] == theirs
+            note = f"{len(ours[package] ^ theirs)} lines differ from Go's {count(theirs)}"
+        if not same:
             bad += 1
             print("\n".join(shown[package][:80]))
-        note = f"{len(differ)} lines differ from Go's {count(theirs)}" if differ else "same"
-        print(f"{package}: {count(ours[package])}: {note}" + (f". Left out: {', '.join(never[package])}" if package in never else ""))
+        print(f"{package}: {count(ours[package])}: {'same' if same else note}")
     print(f"{len(a.packages)} packages, {len(a.packages) - bad} same as Go: " + ", ".join(f"{n} {v.lower()}" for v, n in total.items()) + f" in {time.time() - began:.0f} s")
     return 1 if bad else 0
 

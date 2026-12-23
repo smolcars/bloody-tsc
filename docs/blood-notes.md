@@ -54,3 +54,7 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   parts of 4 MiB and data in parts of 2 MiB, each in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.
+- **On Windows the compiler is slow because of the system's heap.** With the segment heap, the build of the unit tests takes
+  70 s instead of 119 s, and that of the compiler tests 63 s instead of 69 s. As administrator, once:
+  `reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\blood.exe" /v
+  FrontEndHeapDebugOptions /t REG_DWORD /d 8`. CI does that in `tools/ci/install-blood.sh`.

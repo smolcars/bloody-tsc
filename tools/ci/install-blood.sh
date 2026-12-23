@@ -48,6 +48,15 @@ if [ ! -d "$root" ]; then
 fi
 
 if [ -n "${GITHUB_PATH:-}" ]; then
-  if [ "$platform" = windows-x86_64 ]; then cygpath -w "$bin"; else echo "$bin"; fi >> "$GITHUB_PATH"
+  if [ "$platform" = windows-x86_64 ]; then
+    cygpath -w "$bin" >> "$GITHUB_PATH"
+    # Makes Windows give blood.exe its newer heap (the segment heap). The other one is slow with many large blocks:
+    # the build of the unit tests takes 119 s with it instead of 70 s.
+    MSYS_NO_PATHCONV=1 reg add \
+      'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\blood.exe' \
+      /v FrontEndHeapDebugOptions /t REG_DWORD /d 8 /f
+  else
+    echo "$bin" >> "$GITHUB_PATH"
+  fi
 fi
 "$bin/blood" --version

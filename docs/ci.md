@@ -1,16 +1,34 @@
 # CI
 
-`.github/workflows/ci.yml` runs on every push to `main` that changes more than docs, and by hand. Linux x64,
-macOS arm64 and Windows x64 run in parallel on Blacksmith, and each one does this:
+`.github/workflows/ci.yml` runs on every push to `main` that changes more than docs, and by hand. All jobs start at
+once, on Blacksmith's machines with Linux x64, macOS arm64 and Windows x64:
 
-1. Restore Blood from the cache, or download it and check its SHA-256.
-2. `blood check`, `blood test`, then a release build of `tsc`.
-3. Compile a small project with the built `tsc` and compare it with what the reference gives (`tools/ci/smoke.sh`).
+- **The compiler**, on each system: `blood check`, `blood test`, and a release build of `tsc` from `tsc/gen`. Then
+  `tools/ci/smoke.sh` compiles a small project with it and compares messages and files with what Go's `tsc` gives, and
+  `tools/ci/watch.py` changes files while `--watch` and `--build --watch` run.
+- **Translate**, on Linux: translates TypeScript's tests to Blood (`tools/ci/translate.sh`), once for all systems. It
+  fails if `tsc/gen` isn't what the translator writes now.
+- **Compiler tests**, on each system: TypeScript's own 140,000 compiler tests, in 100 processes (`tools/suite.py`).
+- **Unit tests**, on each system: Go's tests of the packages in `tools/gotest.txt`, all in one program (`tools/gotest.py`).
 
-At the same time, Linux translates TypeScript's compiler tests, and then all three systems build and run them
-(`tools/suite.py`).
+A test passes if it has the verdict that real Go gives. CI doesn't run Go: `tools/suite.txt` and
+`tools/gotest-verdicts.txt` have hashes of its verdicts. The second one comes from runs of Go on all three systems. Only a
+new version of TypeScript needs that again: see `tools/ci/verdicts.py`.
 
 A run that has started finishes. Of the pushes that wait for it, only the newest one runs.
+
+## Why it is fast
+
+- The test jobs don't wait for the translation before they start. They start and install Blood meanwhile, and
+  then wait for the file (`tools/ci/wait-for-tests.sh`).
+- The cache has TypeScript's source and tests as one file, because Windows takes long to write 70,000 files with the tar
+  that `actions/cache` uses. It is unpacked while the program is built (`tools/ci/typescript.sh`).
+- On Windows, Blood gets the newer heap of the system (`tools/ci/install-blood.sh`): see [the Blood notes](blood-notes.md).
+- Each program is built in the way that is fastest together with its tests: with ThinLTO for the compiler tests, and
+  without for the unit tests.
+- Every process of the compiler tests first reads all 13,000 test files, so there are only as many as needed.
+- Blood's own store (`.blood`) isn't cached: after a change of `rt/`, a check with an old store takes longer than one
+  without.
 
 `tools/ci/blood.sha256` pins the Blood version and the hash of each archive. `tools/ci/install-blood.sh` reads it
 and installs into `~/blood-toolchain`. Changing either file starts a new cache.

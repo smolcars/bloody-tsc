@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Runs TypeScript's own compiler tests, translated to Blood, in many processes.
 
-    tools/suite.py PROGRAM [--shards 400] [--jobs N] [--list FILE] [--package internal/testrunner]
+    tools/suite.py PROGRAM [--shards 100] [--jobs N] [--list FILE] [--package internal/testrunner]
 
 PROGRAM is the translated test program of a Go package: tools/suite.sh builds it. Each process runs every
-n-th test and ends. Nothing is freed yet, so one process for all tests would need far too much memory.
+n-th test and ends. Nothing is freed, so one process for all tests would need far too much memory. But each
+one reads all 13,000 test files first, which takes 0.3 s, so there should not be many more than needed.
 A slice that the system kills runs again at the end, alone.
 
 Fails if a test fails, if a slice ends early, or if the list of verdicts isn't the one real Go gives
@@ -40,8 +41,9 @@ def main() -> int:
     cache = pathlib.Path(os.environ.get("BLOODY_TSC_CACHE") or pathlib.Path.home() / ".cache/bloody-tsc")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("program", type=pathlib.Path)
-    p.add_argument("--shards", type=int, default=400)
-    p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    p.add_argument("--shards", type=int, default=100)
+    cpus = os.cpu_count() or 2
+    p.add_argument("--jobs", type=int, default=cpus if os.environ.get("CI") else max(1, cpus // 2))
     p.add_argument("--package", default="internal/testrunner")
     p.add_argument("--src", type=pathlib.Path, default=cache / "upstream-7.1.2/tsc")
     p.add_argument("--work", type=pathlib.Path, default=cache / "suite-roots")
