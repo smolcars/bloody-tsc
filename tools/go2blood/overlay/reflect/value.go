@@ -416,20 +416,6 @@ func (v Value) NumField() int {
 	return len(v.typ.fields)
 }
 
-func (v Value) Fields() iter.Seq2[StructField, Value] {
-	t := v.Type()
-	if t.Kind() != Struct {
-		panic("reflect: Fields of non-struct type " + t.String())
-	}
-	return func(yield func(StructField, Value) bool) {
-		for i := range v.NumField() {
-			if !yield(t.Field(i), v.Field(i)) {
-				return
-			}
-		}
-	}
-}
-
 func (v Value) Field(i int) Value {
 	v.must(Struct, "Field")
 	if i < 0 || i >= len(v.typ.fields) {

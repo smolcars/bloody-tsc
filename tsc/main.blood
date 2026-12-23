@@ -1,20 +1,27 @@
 namespace tsc
 
-pub const VERSION: str = "7.1.2"
-
-pub fn main() -> u8 {
-    provide { std.sys.Host } {
-        let args = std.os.args()
-        if args.len() == 1 && args[0] == "--version" {
-            try {
-                std.sys.Stdio.write_out("Version $VERSION\n")?
-                0
-            } catch {
-                std.sys.IoError { .. } => 1
-            }
+/// How the runtime calls the program, on any thread: a function value of type `func()`, or everything
+/// if `id` is 0. `block` belongs to the calling thread.
+@c_fn("rt_call_func0")
+fn call_func0(id: u32, env: u32, block: u32) {
+    provide { std.Unsafe, rt.C, rt.Thread.Live(block) } {
+        if id == 0 {
+            gen.init_packages()
+            gen.start()
         } else {
-            std.sys.Stdio.eprintln("Only --version works so far.")
-            1
+            gen.call(rt.Func { id: id, env: env })
         }
     }
+}
+
+/// Starts the runtime, which runs the translated program on a thread with a large stack.
+pub fn main() -> u8 {
+    provide { std.Unsafe, rt.C } {
+        let t = rt.boot(gen.TEXT, gen.DATA.len() * 8 + gen.BSS)
+        provide { rt.Thread.Live(t) } {
+            gen.load_data()
+            rt.run()
+        }
+    }
+    0
 }
