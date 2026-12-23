@@ -312,6 +312,14 @@ pub fn CheckerPtr.getTypeFromInference(c: checker.CheckerPtr, inference: checker
     return checker.TypePtr {}
 }
 
+// Go: inference.go:1228
+// effectCount changes when the checker makes or instantiates something, or finds a circularity. An answer that was found
+// without that can be kept if it depends only on what doesn't change any more: finding it again would do nothing else.
+@overflow(wrap)
+pub fn CheckerPtr.effectCount(c: checker.CheckerPtr) -> u64 needs { rt.Go } {
+    return ((c.TypeCount().to_u64() + c.SymbolCount().to_u64()) + c.TotalInstantiationCount().to_u64()) + c.typeCircularityCount().to_u64()
+}
+
 // Go: inference.go:1352
 // We collect intra-expression inference sites within object and array literals to handle cases where
 // inferred types flow between context sensitive element expressions. For example:
@@ -2213,14 +2221,6 @@ pub fn tupleTypesDefinitelyUnrelated(source: checker.TypePtr, target: checker.Ty
     let s = source.TargetTupleType()
     let t = target.TargetTupleType()
     return ((t.combinedFlags() & checker.ElementFlagsVariadic) == 0 && t.minLength() > s.minLength()) || ((t.combinedFlags() & checker.ElementFlagsVariable) == 0 && ((s.combinedFlags() & checker.ElementFlagsVariable) != 0 || t.fixedLength() < s.fixedLength()))
-}
-
-// Go: inference.go:1228
-// effectCount changes when the checker makes or instantiates something, or finds a circularity. An answer that was found
-// without that can be kept if it depends only on what doesn't change any more: finding it again would do nothing else.
-@overflow(wrap)
-pub fn CheckerPtr.effectCount(c: checker.CheckerPtr) -> u64 needs { rt.Go } {
-    return ((c.TypeCount().to_u64() + c.SymbolCount().to_u64()) + c.TotalInstantiationCount().to_u64()) + c.typeCircularityCount().to_u64()
 }
 
 // Go: inference.go:545
