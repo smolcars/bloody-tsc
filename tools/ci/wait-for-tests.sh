@@ -13,5 +13,10 @@ until [ "$(gh api "$run/artifacts?name=tests" --jq .total_count)" != 0 ]; do
     exit 1
   fi
 done
-gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n tests -D tests
+# GitHub lists it a moment before it can be downloaded (HTTP 404).
+for wait in 2 5 10 fail; do
+  if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n tests -D tests; then break; fi
+  [ $wait != fail ] || exit 1
+  sleep $wait
+done
 tar -xzf tests/tests.tar.gz -C tests
