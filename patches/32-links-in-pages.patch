@@ -1,0 +1,539 @@
+A link store has the links of 256 nodes or symbols side by side in a page, instead of a pointer to each of them, so a lookup
+reads one address less, and links of 8 bytes take 8 bytes instead of 12. A bit for each says if anybody has asked for it. The resolved
+symbol of a node is only a pointer, so its page has just that. The signature of a decorator is rare and has links of its own.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 6181799..c3dad13 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -715,7 +715,8 @@ type Checker struct {
+ 	factory                                     ast.NodeFactory
+ 	nodeLinks                                   core.LinkStore[*ast.Node, NodeLinks]
+ 	signatureLinks                              nodeLinkStore[SignatureLinks]
+-	symbolNodeLinks                             nodeLinkStore[SymbolNodeLinks]
++	resolvedSymbols                             nodeSymbolStore
++	decoratorLinks                              core.LinkStore[*ast.Node, DecoratorLinks]
+ 	typeNodeLinks                               nodeLinkStore[TypeNodeLinks]
+ 	enumMemberLinks                             core.LinkStore[*ast.Node, EnumMemberLinks]
+ 	assertionLinks                              core.LinkStore[*ast.Node, AssertionLinks]
+@@ -8073,11 +8074,12 @@ func (c *Checker) checkPrivateIdentifierExpression(node *ast.Node) *Type {
+ }
+ 
+ func (c *Checker) getSymbolForPrivateIdentifierExpression(node *ast.Node) *ast.Symbol {
+-	links := c.symbolNodeLinks.Get(node)
+-	if links.resolvedSymbol == nil {
+-		links.resolvedSymbol = c.lookupSymbolForPrivateIdentifierDeclaration(node.Text(), node)
++	symbol := c.resolvedSymbols.Get(node)
++	if symbol == nil {
++		symbol = c.lookupSymbolForPrivateIdentifierDeclaration(node.Text(), node)
++		c.resolvedSymbols.Set(node, symbol)
+ 	}
+-	return links.resolvedSymbol
++	return symbol
+ }
+ 
+ func (c *Checker) checkSuperExpression(node *ast.Node) *Type {
+@@ -11649,7 +11651,7 @@ func (c *Checker) checkPropertyAccessExpressionOrQualifiedName(node *ast.Node, l
+ 		}
+ 		c.checkPropertyNotUsedBeforeDeclaration(prop, node, right)
+ 		c.markPropertyAsReferenced(prop, node, c.isSelfTypeAccess(left, parentSymbol))
+-		c.symbolNodeLinks.Get(node).resolvedSymbol = prop
++		c.resolvedSymbols.Set(node, prop)
+ 		c.checkPropertyAccessibility(node, left.Kind == ast.KindSuperKeyword, ast.IsWriteAccess(node), apparentType, prop)
+ 		if c.isAssignmentToReadonlyEntity(node, prop, assignmentKind) {
+ 			c.error(right, diagnostics.Cannot_assign_to_0_because_it_is_a_read_only_property, right.Text())
+@@ -13044,7 +13046,7 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
+ 	if ast.IsAssignmentOperator(operator) {
+ 		// We ignore assignments of undefined to CommonJS exports when there are multiple assignment declarations
+ 		if ast.IsDeclarationNode(left.Parent) && ast.GetAssignmentDeclarationKind(left.Parent) == ast.JSDeclarationKindExportsProperty {
+-			if symbol := c.symbolNodeLinks.Get(left).resolvedSymbol; symbol != nil && len(symbol.Declarations()) > 1 && rightType.flags&TypeFlagsUndefined != 0 {
++			if symbol := c.resolvedSymbols.Get(left); symbol != nil && len(symbol.Declarations()) > 1 && rightType.flags&TypeFlagsUndefined != 0 {
+ 				return
+ 			}
+ 		}
+@@ -13372,7 +13374,7 @@ func (c *Checker) checkInExpression(left *ast.Expression, right *ast.Expression,
+ 		}
+ 		// Unlike in 'checkPrivateIdentifierExpression' we now have access to the RHS type
+ 		// which provides us with the opportunity to emit more detailed errors
+-		if c.symbolNodeLinks.Get(left).resolvedSymbol == nil && ast.GetContainingClass(left) != nil {
++		if c.resolvedSymbols.Get(left) == nil && ast.GetContainingClass(left) != nil {
+ 			isUncheckedJS := c.isUncheckedJSSuggestion(left, rightType.symbol, true /*excludeClasses*/)
+ 			c.reportNonexistentProperty(left, rightType, isUncheckedJS)
+ 		}
+@@ -14201,24 +14203,24 @@ func (c *Checker) checkExpressionForMutableLocation(node *ast.Node, checkMode Ch
+ }
+ 
+ func (c *Checker) getResolvedSymbol(node *ast.Node) *ast.Symbol {
+-	links := c.symbolNodeLinks.Get(node)
+-	if links.resolvedSymbol == nil {
+-		var symbol *ast.Symbol
++	symbol := c.resolvedSymbols.Get(node)
++	if symbol == nil {
+ 		if !ast.NodeIsMissing(node) {
+ 			symbol = c.resolveName(node, node.Text(), ast.SymbolFlagsValue|ast.SymbolFlagsExportValue,
+ 				c.getCannotFindNameDiagnosticForName(node), !ast.IsWriteOnlyAccess(node), false /*excludeGlobals*/)
+ 		}
+-		links.resolvedSymbol = core.OrElse(symbol, c.unknownSymbol)
++		symbol = core.OrElse(symbol, c.unknownSymbol)
++		c.resolvedSymbols.Set(node, symbol)
+ 	}
+-	return links.resolvedSymbol
++	return symbol
+ }
+ 
+ func (c *Checker) getResolvedSymbolOrNil(node *ast.Node) *ast.Symbol {
+-	return c.symbolNodeLinks.Get(node).resolvedSymbol
++	return c.resolvedSymbols.Get(node)
+ }
+ 
+ func (c *Checker) getReferencedValueOrAliasSymbol(reference *ast.Node) *ast.Symbol {
+-	resolvedSymbol := c.symbolNodeLinks.Get(reference).resolvedSymbol
++	resolvedSymbol := c.resolvedSymbols.Get(reference)
+ 	if resolvedSymbol != nil && resolvedSymbol != c.unknownSymbol {
+ 		return resolvedSymbol
+ 	}
+@@ -16519,11 +16521,10 @@ func (c *Checker) getResolvedMembersOrExportsOfSymbol(symbol *ast.Symbol, resolu
+ // @param decl The member to bind.
+ func (c *Checker) lateBindMember(parent *ast.Symbol, earlySymbols ast.SymbolTable, lateSymbols ast.SymbolTable, decl *ast.Node) *ast.Symbol {
+ 	debug.Assert(decl.Symbol() != nil, "The member is expected to have a symbol.")
+-	links := c.symbolNodeLinks.Get(decl)
+-	if links.resolvedSymbol == nil {
++	if c.resolvedSymbols.Get(decl) == nil {
+ 		// In the event we attempt to resolve the late-bound name of this member recursively,
+ 		// fall back to the early-bound name of this member.
+-		links.resolvedSymbol = decl.Symbol()
++		c.resolvedSymbols.Set(decl, decl.Symbol())
+ 		var declName *ast.Node
+ 		if ast.IsBinaryExpression(decl) {
+ 			declName = decl.AsBinaryExpression().Left
+@@ -16574,10 +16575,10 @@ func (c *Checker) lateBindMember(parent *ast.Symbol, earlySymbols ast.SymbolTabl
+ 			if lateSymbol.Parent() == nil {
+ 				lateSymbol.SetParent(parent)
+ 			}
+-			links.resolvedSymbol = lateSymbol
++			c.resolvedSymbols.Set(decl, lateSymbol)
+ 		}
+ 	}
+-	return links.resolvedSymbol
++	return c.resolvedSymbols.Get(decl)
+ }
+ 
+ func (c *Checker) lateBindIndexSignature(parent *ast.Symbol, earlySymbols ast.SymbolTable, lateSymbols ast.SymbolTable, decl *ast.Node) {
+@@ -16986,7 +16987,7 @@ func (c *Checker) GetTypeOfSymbolAtLocation(symbol *ast.Symbol, location *ast.No
+ 				} else {
+ 					t = c.getTypeOfExpression(location)
+ 				}
+-				if c.getExportSymbolOfValueSymbolIfExported(c.symbolNodeLinks.Get(location).resolvedSymbol) == symbol {
++				if c.getExportSymbolOfValueSymbolIfExported(c.resolvedSymbols.Get(location)) == symbol {
+ 					return c.removeOptionalTypeMarker(t)
+ 				}
+ 			}
+@@ -24058,13 +24059,14 @@ func (c *Checker) getIntendedTypeFromJSDocTypeReference(node *ast.Node) *Type {
+ }
+ 
+ func (c *Checker) getSymbolFromTypeReference(node *ast.Node) *ast.Symbol {
+-	links := c.symbolNodeLinks.Get(node)
+-	if links.resolvedSymbol == nil {
++	symbol := c.resolvedSymbols.Get(node)
++	if symbol == nil {
+ 		// The `const` in a `const` assertion resolves to nothing; resolveName knows not to
+ 		// report an error for it, so no special-casing is needed here.
+-		links.resolvedSymbol = c.resolveTypeReferenceName(node, ast.SymbolFlagsType, false /*ignoreErrors*/)
++		symbol = c.resolveTypeReferenceName(node, ast.SymbolFlagsType, false /*ignoreErrors*/)
++		c.resolvedSymbols.Set(node, symbol)
+ 	}
+-	return links.resolvedSymbol
++	return symbol
+ }
+ 
+ func (c *Checker) resolveTypeReferenceName(typeReference *ast.Node, meaning ast.SymbolFlags, ignoreErrors bool) *ast.Symbol {
+@@ -25583,7 +25585,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+ 		n := node.AsImportTypeNode()
+ 		if !ast.IsLiteralImportTypeNode(node) {
+ 			c.error(n.Argument, diagnostics.String_literal_expected)
+-			c.symbolNodeLinks.Get(node).resolvedSymbol = c.unknownSymbol
++			c.resolvedSymbols.Set(node, c.unknownSymbol)
+ 			links.resolvedType = c.errorType
+ 			return links.resolvedType
+ 		}
+@@ -25591,7 +25593,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+ 		// TODO: Future work: support unions/generics/whatever via a deferred import-type
+ 		innerModuleSymbol := c.resolveExternalModuleName(node, n.Argument.AsLiteralTypeNode().Literal, false /*ignoreErrors*/, c.getTypeFromImportAttributes(ast.GetImportAttributes(node)))
+ 		if innerModuleSymbol == nil {
+-			c.symbolNodeLinks.Get(node).resolvedSymbol = c.unknownSymbol
++			c.resolvedSymbols.Set(node, c.unknownSymbol)
+ 			links.resolvedType = c.errorType
+ 			return links.resolvedType
+ 		}
+@@ -25631,8 +25633,8 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+ 					links.resolvedType = c.errorType
+ 					return links.resolvedType
+ 				}
+-				c.symbolNodeLinks.Get(current).resolvedSymbol = next
+-				c.symbolNodeLinks.Get(current.Parent).resolvedSymbol = next
++				c.resolvedSymbols.Set(current, next)
++				c.resolvedSymbols.Set(current.Parent, next)
+ 				currentNamespace = next
+ 			}
+ 			links.resolvedType = c.resolveImportSymbolType(node, currentNamespace, targetMeaning)
+@@ -25644,7 +25646,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+ 					diagnostics.Module_0_does_not_refer_to_a_value_but_is_used_as_a_value_here,
+ 					diagnostics.Module_0_does_not_refer_to_a_type_but_is_used_as_a_type_here_Did_you_mean_typeof_import_0)
+ 				c.error(node, message, n.Argument.AsLiteralTypeNode().Literal.Text())
+-				c.symbolNodeLinks.Get(node).resolvedSymbol = c.unknownSymbol
++				c.resolvedSymbols.Set(node, c.unknownSymbol)
+ 				links.resolvedType = c.errorType
+ 			}
+ 		}
+@@ -25661,7 +25663,7 @@ func (c *Checker) getIdentifierChain(node *ast.Node) []*ast.Node {
+ 
+ func (c *Checker) resolveImportSymbolType(node *ast.Node, symbol *ast.Symbol, meaning ast.SymbolFlags) *Type {
+ 	resolvedSymbol := c.resolveSymbol(symbol)
+-	c.symbolNodeLinks.Get(node).resolvedSymbol = resolvedSymbol
++	c.resolvedSymbols.Set(node, resolvedSymbol)
+ 	if meaning == ast.SymbolFlagsValue {
+ 		// intentionally doesn't use resolved symbol so type is cached as expected on the alias
+ 		return c.getInstantiationExpressionType(c.getTypeOfSymbol(symbol), node)
+@@ -28176,7 +28178,7 @@ func (c *Checker) getPropertyTypeForIndexType(originalObjectType *Type, objectTy
+ 					return nil
+ 				}
+ 				if accessFlags&AccessFlagsCacheSymbol != 0 {
+-					c.symbolNodeLinks.Get(accessNode).resolvedSymbol = prop
++					c.resolvedSymbols.Set(accessNode, prop)
+ 				}
+ 				if c.isThisPropertyAccessInConstructor(accessExpression, prop) {
+ 					return c.autoType
+@@ -31361,7 +31363,7 @@ func (c *Checker) getDecoratorCallSignature(decorator *ast.Node) *Signature {
+ 
+ func (c *Checker) getLegacyDecoratorCallSignature(decorator *ast.Node) *Signature {
+ 	node := decorator.Parent
+-	links := c.signatureLinks.Get(node)
++	links := c.decoratorLinks.Get(node)
+ 	if links.decoratorSignature == nil {
+ 		links.decoratorSignature = c.anySignature
+ 		switch node.Kind {
+@@ -31508,7 +31510,7 @@ func (c *Checker) getESDecoratorCallSignature(decorator *ast.Node) *Signature {
+ 	// return value similarly corresponds to the "output type" (though if the "output type" is `void` or
+ 	// `undefined` then the "output type" is the "input type").
+ 	node := decorator.Parent
+-	links := c.signatureLinks.Get(node)
++	links := c.decoratorLinks.Get(node)
+ 	if links.decoratorSignature == nil {
+ 		links.decoratorSignature = c.anySignature
+ 		switch node.Kind {
+@@ -33087,25 +33089,25 @@ func (c *Checker) getSymbolOfNameOrPropertyAccessExpression(name *ast.Node) *ast
+ 		} else if ast.IsPrivateIdentifier(name) {
+ 			return c.getSymbolForPrivateIdentifierExpression(name)
+ 		} else if ast.IsPropertyAccessExpression(name) || ast.IsQualifiedName(name) {
+-			links := c.symbolNodeLinks.Get(name)
+-			if links.resolvedSymbol != nil {
+-				return links.resolvedSymbol
++			if symbol := c.resolvedSymbols.Get(name); symbol != nil {
++				return symbol
+ 			}
+ 			if ast.IsPropertyAccessExpression(name) {
+ 				c.checkPropertyAccessExpression(name, CheckModeNormal, false /*writeOnly*/)
+-				if links.resolvedSymbol == nil && !ast.IsPrivateIdentifier(name.Name()) {
+-					links.resolvedSymbol = c.getApplicableIndexSymbol(
++				if c.resolvedSymbols.Get(name) == nil && !ast.IsPrivateIdentifier(name.Name()) {
++					c.resolvedSymbols.Set(name, c.getApplicableIndexSymbol(
+ 						c.checkExpressionCached(name.Expression()),
+ 						c.getLiteralTypeFromPropertyName(name.Name()),
+-					)
++					))
+ 				}
+ 			} else {
+ 				c.checkQualifiedName(name, CheckModeNormal)
+ 			}
+-			if links.resolvedSymbol == nil && isJSDoc && ast.IsQualifiedName(name) {
++			symbol := c.resolvedSymbols.Get(name)
++			if symbol == nil && isJSDoc && ast.IsQualifiedName(name) {
+ 				return c.resolveJSDocMemberName(name)
+ 			}
+-			return links.resolvedSymbol
++			return symbol
+ 		}
+ 	} else if ast.IsEntityName(name) && isTypeReferenceIdentifier(name) {
+ 		meaning := core.IfElse(name.Parent.Kind == ast.KindTypeReference, ast.SymbolFlagsType, ast.SymbolFlagsNamespace)
+diff --git a/internal/checker/jsx.go b/internal/checker/jsx.go
+index 1054f4d..230a008 100644
+--- a/internal/checker/jsx.go
++++ b/internal/checker/jsx.go
+@@ -1212,9 +1212,8 @@ func (c *Checker) getIntrinsicAttributesTypeFromJsxOpeningLikeElement(node *ast.
+ // string index signature (in which case nodeLinks.jsxFlags will be IntrinsicIndexedElement).
+ // May also return unknownSymbol if both of these lookups fail.
+ func (c *Checker) getIntrinsicTagSymbol(node *ast.Node) *ast.Symbol {
+-	links := c.symbolNodeLinks.Get(node)
+-	if links.resolvedSymbol != nil {
+-		return links.resolvedSymbol
++	if symbol := c.resolvedSymbols.Get(node); symbol != nil {
++		return symbol
+ 	}
+ 	intrinsicElementsType := c.getJsxType(JsxNames.IntrinsicElements, node)
+ 	if !c.isErrorType(intrinsicElementsType) {
+@@ -1227,31 +1226,31 @@ func (c *Checker) getIntrinsicTagSymbol(node *ast.Node) *ast.Symbol {
+ 		intrinsicProp := c.getPropertyOfType(intrinsicElementsType, propName)
+ 		if intrinsicProp != nil {
+ 			c.jsxElementLinks.Get(node).jsxFlags |= JsxFlagsIntrinsicNamedElement
+-			links.resolvedSymbol = intrinsicProp
+-			return links.resolvedSymbol
++			c.resolvedSymbols.Set(node, intrinsicProp)
++			return intrinsicProp
+ 		}
+ 		// Intrinsic string indexer case
+ 		indexSymbol := c.getApplicableIndexSymbol(intrinsicElementsType, c.getStringLiteralType(propName))
+ 		if indexSymbol != nil {
+ 			c.jsxElementLinks.Get(node).jsxFlags |= JsxFlagsIntrinsicIndexedElement
+-			links.resolvedSymbol = indexSymbol
+-			return links.resolvedSymbol
++			c.resolvedSymbols.Set(node, indexSymbol)
++			return indexSymbol
+ 		}
+ 		if c.getTypeOfPropertyOrIndexSignatureOfType(intrinsicElementsType, propName) != nil {
+ 			c.jsxElementLinks.Get(node).jsxFlags |= JsxFlagsIntrinsicIndexedElement
+-			links.resolvedSymbol = intrinsicElementsType.symbol
+-			return links.resolvedSymbol
++			c.resolvedSymbols.Set(node, intrinsicElementsType.symbol)
++			return intrinsicElementsType.symbol
+ 		}
+ 		// Wasn't found
+ 		c.error(node, diagnostics.Property_0_does_not_exist_on_type_1, tagName.Text(), "JSX."+JsxNames.IntrinsicElements)
+-		links.resolvedSymbol = c.unknownSymbol
+-		return links.resolvedSymbol
++		c.resolvedSymbols.Set(node, c.unknownSymbol)
++		return c.unknownSymbol
+ 	}
+ 	if c.noImplicitAny {
+ 		c.error(node, diagnostics.JSX_element_implicitly_has_type_any_because_no_interface_JSX_0_exists, JsxNames.IntrinsicElements)
+ 	}
+-	links.resolvedSymbol = c.unknownSymbol
+-	return links.resolvedSymbol
++	c.resolvedSymbols.Set(node, c.unknownSymbol)
++	return c.unknownSymbol
+ }
+ 
+ func (c *Checker) getJsxStatelessElementTypeAt(location *ast.Node) *Type {
+diff --git a/internal/checker/links.go b/internal/checker/links.go
+index c21981c..eb183ee 100644
+--- a/internal/checker/links.go
++++ b/internal/checker/links.go
+@@ -1,6 +1,8 @@
+ package checker
+ 
+ import (
++	"slices"
++
+ 	"github.com/microsoft/TypeScript/tsc/internal/ast"
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+ )
+@@ -39,6 +41,48 @@ func (s *nodeLinkStore[V]) TryGet(node *ast.Node) *V {
+ 	return s.links.TryGet(id)
+ }
+ 
++// nodeSymbolStore has the resolved symbol of each node. It works as nodeLinkStore does, but what it stores is only
++// a pointer, which lies in the page itself.
++type nodeSymbolStore struct {
++	gen   ast.NodeIdGenerator
++	links map[uint64]*ast.Symbol
++	pages []*[core.LinkPageSize]*ast.Symbol
++}
++
++func (s *nodeSymbolStore) Get(node *ast.Node) *ast.Symbol {
++	id := uint64(s.gen.GetNodeId(node))
++	if id >= ast.BlockIdOffset && id < ast.BlockIdOffset+maxPageLinkCount {
++		i := id - ast.BlockIdOffset
++		if p := i >> core.LinkPageShift; p < uint64(len(s.pages)) {
++			if page := s.pages[p]; page != nil {
++				return page[i&core.LinkPageMask]
++			}
++		}
++		return nil
++	}
++	return s.links[id]
++}
++
++func (s *nodeSymbolStore) Set(node *ast.Node, symbol *ast.Symbol) {
++	id := uint64(s.gen.GetNodeId(node))
++	if id >= ast.BlockIdOffset && id < ast.BlockIdOffset+maxPageLinkCount {
++		i := id - ast.BlockIdOffset
++		p := int(i >> core.LinkPageShift)
++		if p >= len(s.pages) {
++			s.pages = slices.Grow(s.pages, p-len(s.pages)+1)[:p+1]
++		}
++		if s.pages[p] == nil {
++			s.pages[p] = new([core.LinkPageSize]*ast.Symbol)
++		}
++		s.pages[p][i&core.LinkPageMask] = symbol
++		return
++	}
++	if s.links == nil {
++		s.links = make(map[uint64]*ast.Symbol)
++	}
++	s.links[id] = symbol
++}
++
+ type symbolLinkStore[V any] struct {
+ 	gen   ast.SymbolIdGenerator
+ 	links core.LinkStore[uint64, V]
+diff --git a/internal/checker/nodebuilderimpl.go b/internal/checker/nodebuilderimpl.go
+index 83bbc5d..a69943d 100644
+--- a/internal/checker/nodebuilderimpl.go
++++ b/internal/checker/nodebuilderimpl.go
+@@ -518,11 +518,7 @@ func (b *NodeBuilderImpl) tryGetResolvedSymbolFromTypeNode(node *ast.Node) *ast.
+ 	}
+ 	b.ch.getTypeFromTypeNode(node)
+ 	// call to ensure symbol is resolved
+-	links := b.ch.symbolNodeLinks.TryGet(node)
+-	if links == nil {
+-		return nil
+-	}
+-	return links.resolvedSymbol
++	return b.ch.resolvedSymbols.Get(node)
+ }
+ 
+ func (b *NodeBuilderImpl) existingTypeNodeIsNotReferenceOrIsReferenceWithCompatibleTypeArgumentCount(existing *ast.TypeNode, t *Type) bool {
+diff --git a/internal/checker/services.go b/internal/checker/services.go
+index c36f873..b17863e 100644
+--- a/internal/checker/services.go
++++ b/internal/checker/services.go
+@@ -826,10 +826,10 @@ func (c *Checker) GetConstantValue(node *ast.Node) any {
+ 		return c.getEnumMemberValue(node).Value
+ 	}
+ 
+-	if c.symbolNodeLinks.Get(node).resolvedSymbol == nil {
++	if c.resolvedSymbols.Get(node) == nil {
+ 		c.checkExpressionCached(node) // ensure cached resolved symbol is set
+ 	}
+-	symbol := c.symbolNodeLinks.Get(node).resolvedSymbol
++	symbol := c.resolvedSymbols.Get(node)
+ 	if symbol == nil && ast.IsEntityNameExpression(node) {
+ 		symbol = c.resolveEntityName(
+ 			node,
+diff --git a/internal/checker/symbolaccessibility.go b/internal/checker/symbolaccessibility.go
+index d602beb..96213c6 100644
+--- a/internal/checker/symbolaccessibility.go
++++ b/internal/checker/symbolaccessibility.go
+@@ -377,7 +377,7 @@ func (c *Checker) getContainersOfSymbol(symbol *ast.Symbol, enclosingDeclaration
+ 				continue
+ 			}
+ 			c.checkExpressionCached(d.Parent.AsBinaryExpression().Left.Expression())
+-			sym := c.symbolNodeLinks.Get(d.Parent.AsBinaryExpression().Left.Expression()).resolvedSymbol
++			sym := c.resolvedSymbols.Get(d.Parent.AsBinaryExpression().Left.Expression())
+ 			if sym != nil && !slices.Contains(candidates, sym) {
+ 				candidates = append(candidates, sym)
+ 			}
+diff --git a/internal/checker/types.go b/internal/checker/types.go
+index b8ce86c..e3f7dc4 100644
+--- a/internal/checker/types.go
++++ b/internal/checker/types.go
+@@ -440,10 +440,6 @@ type NodeLinks struct {
+ 	hasReportedStatementInAmbientContext bool           // Cache boolean if we report statements in ambient context
+ }
+ 
+-type SymbolNodeLinks struct {
+-	resolvedSymbol *ast.Symbol // Resolved symbol associated with node
+-}
+-
+ type TypeNodeLinks struct {
+ 	resolvedType        *Type    // Resolved type associated with node
+ 	outerTypeParameters *[]*Type // Outer type parameters of anonymous object type
+@@ -503,8 +499,13 @@ type SourceFileLinks struct {
+ // Signature specific links
+ 
+ type SignatureLinks struct {
+-	resolvedSignature  *Signature // Cached signature of signature node or call expression
+-	effectsSignature   *Signature // Signature with possible control flow effects
++	resolvedSignature *Signature // Cached signature of signature node or call expression
++	effectsSignature  *Signature // Signature with possible control flow effects
++}
++
++// Links for decorators
++
++type DecoratorLinks struct {
+ 	decoratorSignature *Signature // Signature for decorator as if invoked by the runtime
+ }
+ 
+diff --git a/internal/core/linkstore.go b/internal/core/linkstore.go
+index 1866a1a..afa7dcc 100644
+--- a/internal/core/linkstore.go
++++ b/internal/core/linkstore.go
+@@ -40,31 +40,46 @@ const (
+ )
+ 
+ // PagedLinkStore implements a sparse-array-like structure for storing elements keyed by dense uint64 keys.
+-// Elements are allocated in an area, element references are stored in fixed-size pages of 256 entries, and
+-// an index of pages is maintained in a growable list.
++// Elements lie in pages of 256, and an index of pages is maintained in a growable list.
+ 
+ type PagedLinkStore[V any] struct {
+-	pages []*[LinkPageSize]*V
+-	arena Arena[V]
++	pages []*linkPage[V]
++}
++
++type linkPage[V any] struct {
++	has   [LinkPageSize / 64]uint64 // a bit for each element that Get has returned
++	links [LinkPageSize]linkSlot[V]
++}
++
++// The empty array makes each element start at a multiple of 8 bytes.
++type linkSlot[V any] struct {
++	_    [0]uint64
++	link V
+ }
+ 
+ func (s *PagedLinkStore[V]) Get(key uint64) *V {
+-	pageIndex := key >> LinkPageShift
+-	if int(pageIndex) >= len(s.pages) {
+-		// Grow the length of the list to pageIndex+1
+-		s.pages = slices.Grow(s.pages, int(pageIndex)-len(s.pages)+1)[:pageIndex+1]
+-	}
+-	page := s.pages[pageIndex]
+-	if page == nil {
+-		page = new([LinkPageSize]*V)
+-		s.pages[pageIndex] = page
++	if pageIndex := key >> LinkPageShift; pageIndex < uint64(len(s.pages)) {
++		if page := s.pages[pageIndex]; page != nil {
++			return page.get(key & LinkPageMask)
++		}
+ 	}
+-	link := page[key&LinkPageMask]
+-	if link == nil {
+-		link = s.arena.New()
+-		page[key&LinkPageMask] = link
++	return s.addPage(key)
++}
++
++func (p *linkPage[V]) get(i uint64) *V {
++	p.has[i>>6] |= 1 << (i & 63)
++	return &p.links[i].link
++}
++
++func (s *PagedLinkStore[V]) addPage(key uint64) *V {
++	pageIndex := int(key >> LinkPageShift)
++	if pageIndex >= len(s.pages) {
++		// Grow the length of the list to pageIndex+1
++		s.pages = slices.Grow(s.pages, pageIndex-len(s.pages)+1)[:pageIndex+1]
+ 	}
+-	return link
++	page := new(linkPage[V])
++	s.pages[pageIndex] = page
++	return page.get(key & LinkPageMask)
+ }
+ 
+ func (s *PagedLinkStore[V]) Has(key uint64) bool {
+@@ -72,10 +87,11 @@ func (s *PagedLinkStore[V]) Has(key uint64) bool {
+ }
+ 
+ func (s *PagedLinkStore[V]) TryGet(key uint64) *V {
+-	pageIndex := key >> LinkPageShift
+-	if int(pageIndex) < len(s.pages) {
++	if pageIndex := key >> LinkPageShift; pageIndex < uint64(len(s.pages)) {
+ 		if page := s.pages[pageIndex]; page != nil {
+-			return page[key&LinkPageMask]
++			if i := key & LinkPageMask; page.has[i>>6]&(1<<(i&63)) != 0 {
++				return &page.links[i].link
++			}
+ 		}
+ 	}
+ 	return nil
