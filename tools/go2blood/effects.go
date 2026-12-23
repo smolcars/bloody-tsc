@@ -8,10 +8,18 @@ import (
 
 // A package variable that nobody reads is left out with the code that computes it, unless that code does
 // something that the rest of the program can see. This looks for such code in Go terms: storing to a package
-// variable, or through a pointer in a function that can get at one, and calls that it can't look into.
+// variable, or through a pointer in code that can get at one, a panic, and calls that it can't look into.
 type effects struct {
 	r     *Reach
-	known map[*types.Func]bool
+	known map[*types.Func]*effect
+}
+
+// effect is what a piece of code does itself, without the functions that it calls.
+type effect struct {
+	visible bool // in any case
+	stores  bool // through a pointer: visible if it points to something in a package variable
+	global  bool // it uses a package variable
+	calls   []*types.Func
 }
 
 // unread reaches the variables of a package whose initializers must run although nothing reads them.
@@ -26,26 +34,43 @@ func (r *Reach) unread(p *Package) {
 	}
 }
 
-func (e *effects) function(fn *types.Func) bool {
-	fn = fn.Origin()
-	if known, ok := e.known[fn]; ok {
-		return known // or it calls itself
+// visible looks at a piece of code and all functions that it can call.
+func (e *effects) visible(info *types.Info, root ast.Node) bool {
+	all := e.of(info, root)
+	seen := map[*types.Func]bool{}
+	for i := 0; i < len(all.calls) && !all.visible; i++ {
+		fn := all.calls[i].Origin()
+		if seen[fn] {
+			continue
+		}
+		seen[fn] = true
+		f := e.function(fn)
+		all.visible = all.visible || f.visible
+		all.stores = all.stores || f.stores
+		all.global = all.global || f.global
+		all.calls = append(all.calls, f.calls...)
 	}
-	e.known[fn] = false
-	pkg := e.r.prog.Packages[fn.Pkg().Path()]
-	decl := e.r.decls[fn]
-	if _, skipped := e.r.skip[e.r.funcKey(fn)]; skipped {
-		return false // natives in rt only read
-	}
-	if pkg == nil || pkg.Info == nil || decl == nil || decl.Body == nil {
-		return false
-	}
-	e.known[fn] = e.visible(pkg.Info, decl.Body)
-	return e.known[fn]
+	return all.visible || all.stores && all.global
 }
 
-func (e *effects) visible(info *types.Info, root ast.Node) bool {
-	found, stores, global := false, false, false
+func (e *effects) function(fn *types.Func) *effect {
+	if known := e.known[fn]; known != nil {
+		return known
+	}
+	f := &effect{}
+	if _, skipped := e.r.skip[e.r.funcKey(fn)]; !skipped { // those only read
+		decl := e.r.decls[fn]
+		f.visible = decl == nil || decl.Body == nil // a function of the runtime
+		if !f.visible {
+			f = e.of(e.r.prog.Packages[fn.Pkg().Path()].Info, decl.Body)
+		}
+	}
+	e.known[fn] = f
+	return f
+}
+
+func (e *effects) of(info *types.Info, root ast.Node) *effect {
+	f := &effect{}
 	isGlobal := func(x ast.Expr) bool {
 		id, ok := x.(*ast.Ident)
 		if !ok {
@@ -58,32 +83,33 @@ func (e *effects) visible(info *types.Info, root ast.Node) bool {
 		for {
 			switch y := ast.Unparen(x).(type) {
 			case *ast.Ident:
-				found = found || isGlobal(y)
+				f.visible = f.visible || isGlobal(y)
 				return
 			case *ast.SelectorExpr:
 				if info.Selections[y] == nil {
-					found = found || isGlobal(y.Sel)
+					f.visible = f.visible || isGlobal(y.Sel)
 					return
 				}
-				stores = stores || isPointer(info.TypeOf(y.X))
+				f.stores = f.stores || isPointer(info.TypeOf(y.X))
 				x = y.X
 			case *ast.IndexExpr:
 				if _, ok := info.TypeOf(y.X).Underlying().(*types.Array); !ok {
-					stores = true
+					f.stores = true
 				}
 				x = y.X
 			case *ast.StarExpr:
-				stores = true
+				f.stores = true
 				x = y.X
 			default:
 				return
 			}
 		}
 	}
-	ast.Inspect(root, func(n ast.Node) bool {
+	var visit func(n ast.Node) bool
+	visit = func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
-			return n == root // it runs when it is called
+			return false // it runs when it is called
 		case *ast.AssignStmt:
 			for _, x := range n.Lhs {
 				store(x)
@@ -91,45 +117,46 @@ func (e *effects) visible(info *types.Info, root ast.Node) bool {
 		case *ast.IncDecStmt:
 			store(n.X)
 		case *ast.GoStmt, *ast.SendStmt:
-			found = true
+			f.visible = true
 		case *ast.UnaryExpr:
-			found = found || n.Op == token.ARROW
+			f.visible = f.visible || n.Op == token.ARROW
 		case *ast.Ident:
-			global = global || isGlobal(n)
+			f.global = f.global || isGlobal(n)
 		case *ast.CallExpr:
 			fun := ast.Unparen(n.Fun)
 			if info.Types[fun].IsType() {
 				return true
 			}
 			if name := builtinName(info, fun); name != "" {
-				stores = stores || name == "delete" || name == "clear" || name == "copy"
-				found = found || name == "print" || name == "println" || name == "close"
+				f.stores = f.stores || name == "delete" || name == "clear" || name == "copy" || name == "append"
+				f.visible = f.visible || name == "print" || name == "println" || name == "close" || name == "panic"
 				return true
 			}
 			if x, ok := fun.(*ast.IndexExpr); ok {
 				fun = x.X
 			}
 			var id *ast.Ident
-			switch f := fun.(type) {
+			switch x := fun.(type) {
 			case *ast.Ident:
-				id = f
+				id = x
 			case *ast.SelectorExpr:
-				id = f.Sel
+				id = x.Sel
 			case *ast.FuncLit:
-				found = found || e.visible(info, f.Body)
+				ast.Inspect(x.Body, visit)
 				return true
 			default:
-				found = true
+				f.visible = true
 				return false
 			}
 			fn, ok := info.Uses[id].(*types.Func)
 			if !ok || fn.Pkg() == nil || fn.Signature().Recv() != nil && types.IsInterface(fn.Signature().Recv().Type()) {
-				found = true // a function value or an interface: it can be anything
+				f.visible = true // a function value or an interface: it can be anything
 				return false
 			}
-			found = found || e.function(fn)
+			f.calls = append(f.calls, fn)
 		}
-		return !found
-	})
-	return found || stores && global
+		return !f.visible
+	}
+	ast.Inspect(root, visit)
+	return f
 }

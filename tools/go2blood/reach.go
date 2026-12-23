@@ -69,7 +69,7 @@ func newReach(prog *Program, skip map[string]string) *Reach {
 		decls:   map[*types.Func]*ast.FuncDecl{}, varInits: map[*types.Var]*VarInit{}, inits: map[*Package]bool{},
 		types: map[string]types.Type{}, seen: map[types.Type]bool{}, ifaceCalls: map[string]*ifaceMethod{},
 	}
-	r.effects = effects{r, map[*types.Func]bool{}}
+	r.effects = effects{r, map[*types.Func]*effect{}}
 	for _, p := range prog.Order {
 		for _, f := range p.Files {
 			for _, d := range f.Decls {
