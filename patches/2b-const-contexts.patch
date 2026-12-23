@@ -1,0 +1,130 @@
+Every element of an object or array literal asks whether the literal is in a const context, and the answer was computed again for
+each. The contextual info of the literal keeps it now, when it depends on nothing but the tree and the infos below on the stack.
+The contextual type that this question needs for a literal element is used again for the widening that follows. The idea of
+keeping the answer there comes from ts-rust.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index eaf9143..d3e97d1 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -77,11 +77,20 @@ type TypeResolution struct {
+ // ContextualInfo
+ 
+ type ContextualInfo struct {
+-	node    *ast.Node
+-	t       *Type
+-	isCache bool
++	node         *ast.Node
++	t            *Type
++	isCache      bool
++	constContext ConstContextState // isConstContext(node) of an object or array literal
+ }
+ 
++type ConstContextState uint8
++
++const (
++	ConstContextStateUnknown ConstContextState = iota
++	ConstContextStateFalse
++	ConstContextStateTrue
++)
++
+ // InferenceContextInfo
+ 
+ type InferenceContextInfo struct {
+@@ -13916,12 +13925,61 @@ func (c *Checker) hasDefaultValue(node *ast.Node) bool {
+ }
+ 
+ func (c *Checker) isConstContext(node *ast.Node) bool {
++	return c.getConstContext(node, 0).isConst
++}
++
++type ConstContext struct {
++	isConst           bool
++	isLasting         bool  // The answer stays the same as long as the contextual infos below the limit are on the stack
++	hasContextualType bool  // The contextual type of the node was needed, and asking for it again gives the same without effects
++	contextualType    *Type // The contextual type if hasContextualType
++}
++
++// getConstContext answers isConstContext. The elements of an object or array literal all ask for the literal around them, so its
++// contextual info keeps the answer, provided that it depends on nothing but the tree and the infos below that one.
++func (c *Checker) getConstContext(node *ast.Node, limit int) ConstContext {
++	index := -1
++	if ast.IsObjectLiteralExpression(node) || ast.IsArrayLiteralExpression(node) {
++		index = c.findContextualNode(node, true /*includeCaches*/)
++		if index >= 0 && c.contextualInfos[index].constContext != ConstContextStateUnknown {
++			return ConstContext{isConst: c.contextualInfos[index].constContext == ConstContextStateTrue, isLasting: index < limit}
++		}
++	}
++	effects := c.effectCount()
+ 	parent := node.Parent
+-	return ast.IsConstAssertion(parent) ||
+-		c.isInlineImportAttributes(node) ||
+-		c.isValidConstAssertionArgument(node) && c.isConstTypeVariable(c.getContextualType(node, ContextFlagsNone), 0) ||
+-		(ast.IsParenthesizedExpression(parent) || ast.IsArrayLiteralExpression(parent) || ast.IsSpreadElement(parent)) && c.isConstContext(parent) ||
+-		(ast.IsPropertyAssignment(parent) || ast.IsShorthandPropertyAssignment(parent) || ast.IsTemplateSpan(parent)) && c.isConstContext(parent.Parent)
++	var result ConstContext
++	result.isConst = ast.IsConstAssertion(parent) || c.isInlineImportAttributes(node)
++	result.isLasting = result.isConst || index >= 0
++	if !result.isConst && c.isValidConstAssertionArgument(node) {
++		result.contextualType = c.getContextualType(node, ContextFlagsNone)
++		result.hasContextualType = true
++		result.isConst = c.isConstTypeVariable(result.contextualType, 0)
++	}
++	if !result.isConst {
++		var outer *ast.Node
++		switch parent.Kind {
++		case ast.KindParenthesizedExpression, ast.KindArrayLiteralExpression, ast.KindSpreadElement:
++			outer = parent
++		case ast.KindPropertyAssignment, ast.KindShorthandPropertyAssignment, ast.KindTemplateSpan:
++			outer = parent.Parent
++		}
++		if outer != nil {
++			outerContext := c.getConstContext(outer, index)
++			result.isConst = outerContext.isConst
++			result.isLasting = result.isLasting && outerContext.isLasting
++		}
++	}
++	if c.effectCount() != effects {
++		result.isLasting = false
++		result.hasContextualType = false
++	}
++	if index >= 0 {
++		if result.isLasting {
++			c.contextualInfos[index].constContext = core.IfElse(result.isConst, ConstContextStateTrue, ConstContextStateFalse)
++		}
++		result.isLasting = result.isLasting && index < limit
++	}
++	return result
+ }
+ 
+ func (c *Checker) isInlineImportAttributes(node *ast.Node) bool {
+@@ -14197,13 +14255,18 @@ func (c *Checker) checkObjectLiteralMethod(node *ast.Node, checkMode CheckMode)
+ 
+ func (c *Checker) checkExpressionForMutableLocation(node *ast.Node, checkMode CheckMode) *Type {
+ 	t := c.checkExpressionEx(node, checkMode)
++	constContext := c.getConstContext(node, 0)
+ 	switch {
+-	case c.isConstContext(node):
++	case constContext.isConst:
+ 		return c.getRegularTypeOfLiteralType(t)
+ 	case isTypeAssertion(node):
+ 		return t
+ 	default:
+-		return c.getWidenedLiteralLikeTypeForContextualType(t, c.instantiateContextualType(c.getContextualType(node, ContextFlagsNone), node, ContextFlagsNone))
++		contextualType := constContext.contextualType
++		if !constContext.hasContextualType {
++			contextualType = c.getContextualType(node, ContextFlagsNone)
++		}
++		return c.getWidenedLiteralLikeTypeForContextualType(t, c.instantiateContextualType(contextualType, node, ContextFlagsNone))
+ 	}
+ }
+ 
+@@ -32178,7 +32241,7 @@ func (c *Checker) pushCachedContextualType(node *ast.Node) {
+ }
+ 
+ func (c *Checker) pushContextualType(node *ast.Node, t *Type, isCache bool) {
+-	c.contextualInfos = append(c.contextualInfos, ContextualInfo{node, t, isCache})
++	c.contextualInfos = append(c.contextualInfos, ContextualInfo{node: node, t: t, isCache: isCache})
+ }
+ 
+ func (c *Checker) popContextualType() {
