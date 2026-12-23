@@ -28,7 +28,8 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
 - **A benchmark must store something between two calls.** Functions without effects are moved out of the loop, and the loop
   then measures nothing.
 - **Files that end in `_spec.blood`, `_test.blood` or `_tests.blood` are tests.** `blood check` reads them, `blood build`
-  leaves them out and then says that their names are not bound.
+  leaves them out and then says that their names are not bound. The same goes for everything in a folder named `tests`.
+- **An `else if` chain of 200 parts is refused** (`nesting exceeds maximum resolve depth`): each `else` counts as one level.
 - **A build needs `--lto full`.** `--release` alone compiles packages apart, and even `MutPtr.read` stays a call. With it the
   translated parser went from 3.6 s to 0.93 s, and the Go one takes 1.21 s.
 - **The name of a type must start with a capital letter.** `x.f()` does not find the functions of `fooPtr` if it is
@@ -47,3 +48,8 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
 - **`blood build --target x86_64-pc-windows-msvc --emit ir`** (or `aarch64-apple-darwin`) finds what does not compile for the other
   systems, in seconds and without their linkers.
 - **A closure can't be a local variable.** Write a function.
+- **A string constant of more than 8 MiB breaks the checker** (`inconsistent access input for 7:27783`), without a place in
+  the source. A file of more than 16 MiB breaks the build (`cannot resolve native inputs for app.main`), while `blood
+  check` accepts it. The translator writes string literals in parts of 4 MiB, each in its own file.
+- **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
+  but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.

@@ -242,10 +242,11 @@ type in an `rt.Iface` is its index there. A program that never reaches the table
 
 ## Go's unit tests
 
-`tools/gotest.sh internal/semver` translates a package with its `_test.go` files (flag `-tests`), builds one program, and
-runs it once for each test, because a test that panics or never ends must not stop the others. It runs the same tests with
-Go and compares the verdicts of all tests and subtests.
+`tools/gotest.sh internal/semver` translates a package with its `_test.go` files (flag `-tests`), builds one optimized
+program, and compares the verdicts of all tests and subtests with those of real Go. Without arguments it does that for all
+packages in [`tools/gotest.txt`](../tools/gotest.txt).
 
+- A process runs 20 tests. If one of them panics or never ends, those without a verdict run again, each alone.
 - `testing`, `gotest.tools/v3/assert` and a part of `go-cmp` are overlays. `t.Fatal` marks the test as failed and never
   returns: its goroutine sleeps.
 - `testing/synctest` gives a test a clock of its own, which jumps ahead when all goroutines wait (`rt/bubble.blood`). The

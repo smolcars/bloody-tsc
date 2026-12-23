@@ -4,10 +4,11 @@
 //	unittest                 runs all tests
 //	unittest TestA TestB     runs these
 //	unittest list            prints their names
+//	unittest -test.run=^TestA$ -- word    runs TestA, for which the words are
 //
 // Parallel does nothing. Each test has its own goroutine. FailNow and SkipNow end it by never
 // returning, so its deferred calls do not run; the functions given to Cleanup do. A panic ends the
-// program, as in Go: tools/gotest.sh starts one process for each test.
+// program, as in Go: tools/gotest.sh then runs the tests that are left, each in a process of its own.
 package testing
 
 import (
@@ -25,18 +26,33 @@ import (
 
 // An Entry is a line of the table that the translator writes.
 type Entry struct {
-	Name string
-	Test func(*T)
-	Fuzz func(*F)
+	Package string // as internal/core
+	Name    string
+	Test    func(*T)
+	Fuzz    func(*F)
 }
 
 // M runs the tests. A package can have a TestMain that does something before and after.
 type M struct {
-	tests []Entry
-	code  int
+	Package string
+	tests   []Entry
+	code    int
 }
 
-func Start(tests []Entry) *M { return &M{tests: tests} }
+// Start takes the tests of the package that the variable TEST_PACKAGE names. It is only needed if the
+// program has the tests of more than one.
+func Start(all []Entry) *M {
+	m := &M{Package: os.Getenv("TEST_PACKAGE")}
+	if m.Package == "" && len(all) > 0 && all[0].Package == all[len(all)-1].Package {
+		m.Package = all[0].Package
+	}
+	for _, e := range all {
+		if m.Package == "" || m.Package == e.Package {
+			m.tests = append(m.tests, e)
+		}
+	}
+	return m
+}
 
 func (m *M) Run() (code int) {
 	if !flag.Parsed() {
@@ -49,9 +65,14 @@ func (m *M) Run() (code int) {
 		}
 		return 0
 	}
+	pattern := flag.Lookup("test.run").Value.String()
+	if pattern != "" {
+		names = nil // The words after the flags are for the test itself.
+		quiet = flag.Lookup("test.v").Value.String() != "true"
+	}
 	root := &common{}
 	for _, e := range m.tests {
-		if len(names) > 0 && !contains(names, e.Name) {
+		if len(names) > 0 && !contains(names, e.Name) || !matches(pattern, e.Name) {
 			continue
 		}
 		t := &T{common: common{name: e.Name, parent: root}}
@@ -73,6 +94,18 @@ func (m *M) Run() (code int) {
 }
 
 func (m *M) Exit() { os.Exit(m.code) }
+
+// quiet: only tests that fail say so, as in Go without -v.
+var quiet bool
+
+// matches is for tests that start themselves as another program: they give a name as ^TestX$. No other
+// regular expressions work.
+func matches(pattern, name string) bool {
+	word, start := strings.CutPrefix(pattern, "^")
+	word, end := strings.CutSuffix(word, "$")
+	i := strings.Index(name, word)
+	return i >= 0 && (!start || i == 0) && (!end || strings.HasSuffix(name, word) && (!start || name == word))
+}
 
 func contains(list []string, s string) bool {
 	for _, x := range list {
@@ -162,7 +195,9 @@ func (c *common) giveUp() {
 
 // run runs the function of a test, then the cleanups, and prints the result.
 func (c *common) run(f func()) {
-	show("=== RUN   " + c.name + "\n")
+	if !quiet {
+		show("=== RUN   " + c.name + "\n")
+	}
 	c.call(f)
 	c.finish()
 	result := "PASS"
@@ -171,7 +206,9 @@ func (c *common) run(f func()) {
 	} else if c.skipped {
 		result = "SKIP"
 	}
-	show("--- " + result + ": " + c.name + "\n")
+	if !quiet || c.failed {
+		show("--- " + result + ": " + c.name + "\n")
+	}
 }
 
 func (c *common) finish() {
@@ -438,7 +475,7 @@ func isSpace(r rune) bool {
 func Init() {
 	flag.String("test.run", "", "")
 	flag.String("test.fuzz", "", "")
-	flag.Bool("test.v", true, "")
+	flag.Bool("test.v", false, "")
 	flag.Bool("test.short", false, "")
 }
 
@@ -446,7 +483,7 @@ func init() { Init() }
 
 func Short() bool { return false }
 
-func Verbose() bool { return true }
+func Verbose() bool { return !quiet }
 
 func Testing() bool { return true }
 

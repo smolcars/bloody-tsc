@@ -329,7 +329,7 @@ func (s *static) finish(f *File, boxes int64) {
 			s.put(r.at, 4, uint64(s.varHandle(r.v)))
 		}
 	}
-	fmt.Fprintf(&f.body, "\n/// All string literals.\npub const TEXT: str = %s\n", quote(s.text.String()))
+	s.writeText()
 	words := roundUp(int64(len(s.data)), 8) / 8
 	fmt.Fprintf(&f.body, "\n/// The first values of package variables.\npub const DATA: [u64; %d] = [", max(words, 1))
 	for i := range words {
@@ -343,6 +343,35 @@ func (s *static) finish(f *File, boxes int64) {
 	}
 	fmt.Fprintf(&f.body, "\n]\n\n/// The table of what boxed values consist of: see box_part in rt/value.blood.\npub const BOXES: u64 = %d\n", s.dataAt()+boxes)
 	fmt.Fprintf(&f.body, "\n/// Where DATA goes, and the bytes of the variables behind it that start as zero.\npub const DATA_AT: u64 = %d\npub const BSS: u64 = %d\n", s.dataAt(), s.bss)
+}
+
+// maxText is how much text one constant gets. Blood fails for one of more than 8 MiB, and for a file of
+// more than 16.
+const maxText = 4 << 20
+
+// writeText writes the string literals. The runtime copies TEXT to the heap, and load_text what is left.
+func (s *static) writeText() {
+	text := s.text.String()
+	at := int64(dataStart)
+	copies := ""
+	for i := 1; i == 1 || text != ""; i++ {
+		n := min(maxText, len(text))
+		for n < len(text) && !utf8.RuneStart(text[n]) {
+			n--
+		}
+		name := "TEXT"
+		if i > 1 {
+			name = fmt.Sprintf("TEXT%d", i)
+			copies += fmt.Sprintf("    rt.copy_in(%d, %s)\n", at, name)
+			s.bss += roundUp(int64(n), 8) // For rt.boot, which only knows the length of the first part.
+		}
+		f := s.t.file("gen", strings.ToLower(name))
+		fmt.Fprintf(&f.body, "\n/// String literals.\npub const %s: str = %s\n", name, quote(text[:n]))
+		text = text[n:]
+		at += int64(n)
+	}
+	f := s.t.file("gen", "text")
+	fmt.Fprintf(&f.body, "\npub fn load_text() needs { rt.Go } {\n%s}\n", copies)
 }
 
 // quote writes a Blood string literal.

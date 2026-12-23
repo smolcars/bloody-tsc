@@ -93,12 +93,14 @@ func newTranslator(prog *Program, reach *Reach) *Translator {
 }
 
 func (t *Translator) file(ns, name string) *File {
+	// Blood takes some names of files and folders for tests, and builds leave them out.
 	for _, end := range []string{"_spec", "_test", "_tests"} {
 		if strings.HasSuffix(name, end) {
-			name += "_" // Blood takes such files for tests, and builds leave them out
+			name += "_"
 		}
 	}
-	path := strings.ReplaceAll(strings.ReplaceAll(ns, "r#", ""), ".", "/") + "/" + name + ".blood"
+	folder := strings.ReplaceAll(strings.ReplaceAll(ns, "r#", ""), ".", "/") + "/"
+	path := strings.Replace(folder, "/tests/", "/tests_/", 1) + name + ".blood"
 	f := t.files[path]
 	if f == nil {
 		f = &File{ns: ns}

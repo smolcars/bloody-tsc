@@ -114,7 +114,8 @@ func (t *Translator) packageVars() {
 					t.static.zero(v)
 				}
 			}
-			if c == nil || count >= 100 {
+			// Blood's compiler overflows its stack for a function with hundreds of nested allocations.
+			if c == nil || count >= 100 || c.body.Len() > 8<<10 {
 				finish()
 				c = start()
 			}
@@ -592,6 +593,7 @@ pub fn bool_bits(b: bool) -> u64 { if b { 1 } else { 0 } }
 /// Copies the first values of the package variables to the heap.
 @overflow(wrap)
 pub fn load_data() needs { rt.Go } {
+    load_text()
     let words: [u64] = DATA
     let n = words.len()
     let i: u64 = 0

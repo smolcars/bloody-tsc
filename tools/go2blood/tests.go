@@ -99,10 +99,10 @@ func (f *finder) checkOrder() error {
 
 // testProgram writes the main program when the packages with the tests are loaded.
 func testProgram(prog *Program, tests []string, without map[string]bool) string {
-	var imports, table strings.Builder
-	main := ""
-	for _, path := range tests {
-		for _, path := range []string{path, path + "_test"} {
+	var imports, table, mains strings.Builder
+	for _, of := range tests {
+		short := strings.TrimPrefix(of, modulePath+"/")
+		for _, path := range []string{of, of + "_test"} {
 			p := prog.Packages[path]
 			if p == nil {
 				continue
@@ -110,17 +110,18 @@ func testProgram(prog *Program, tests []string, without map[string]bool) string 
 			name := fmt.Sprintf("p%d", strings.Count(imports.String(), "\n"))
 			used := false
 			for _, fn := range testFuncs(p) {
-				switch {
-				case without[fn.Name()]:
-				case fn.Name() == "TestMain":
-					main, used = name+".TestMain", true
-				case strings.HasPrefix(fn.Name(), "Fuzz"):
-					fmt.Fprintf(&table, "\t{Name: %q, Fuzz: %s.%s},\n", fn.Name(), name, fn.Name())
-					used = true
-				default:
-					fmt.Fprintf(&table, "\t{Name: %q, Test: %s.%s},\n", fn.Name(), name, fn.Name())
-					used = true
+				if without[fn.Name()] {
+					continue
 				}
+				used = true
+				kind := "Test"
+				if fn.Name() == "TestMain" {
+					fmt.Fprintf(&mains, "\tcase %q:\n\t\t%s.TestMain(m)\n", short, name)
+					continue
+				} else if strings.HasPrefix(fn.Name(), "Fuzz") {
+					kind = "Fuzz"
+				}
+				fmt.Fprintf(&table, "\t{Package: %q, Name: %q, %s: %s.%s},\n", short, fn.Name(), kind, name, fn.Name())
 			}
 			if !used {
 				name = "_"
@@ -128,13 +129,10 @@ func testProgram(prog *Program, tests []string, without map[string]bool) string 
 			fmt.Fprintf(&imports, "\t%s %q\n", name, path)
 		}
 	}
-	run := "m.Run()"
-	if main != "" {
-		run = main + "(m)"
-	}
 	return "package main\n\nimport (\n\t\"testing\"\n" + imports.String() + ")\n\n" +
 		"var tests = []testing.Entry{\n" + table.String() + "}\n\n" +
-		"func main() {\n\tm := testing.Start(tests)\n\t" + run + "\n\tm.Exit()\n}\n"
+		"func main() {\n\tm := testing.Start(tests)\n\tswitch m.Package {\n" + mains.String() +
+		"\tdefault:\n\t\tm.Run()\n\t}\n\tm.Exit()\n}\n"
 }
 
 // testFuncs lists the tests of a package in the order of the source, as go test does.
