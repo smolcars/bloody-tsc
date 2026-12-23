@@ -1,0 +1,69 @@
+For each type node the checker went up to the statement around it, to find out if it is in the true branch of a conditional type or in
+the type of a mapped type, where a type parameter can have one more constraint. The parser knows this and now says it in a flag.
+
+diff --git a/internal/api/encoder/encoder.go b/internal/api/encoder/encoder.go
+index 9b8bcaa..a4cb870 100644
+--- a/internal/api/encoder/encoder.go
++++ b/internal/api/encoder/encoder.go
+@@ -577,7 +577,7 @@ func encodeTree(rootNode *ast.Node, sourceFile *ast.SourceFile) ([]byte, *NodeIn
+ 			nodes[prevIndex*NodeSize+NodeOffsetNext+3] = b3
+ 		}
+ 
+-		nodes = appendUint32s(nodes, uint32(node.Kind), utf16(node.Pos()), utf16(node.End()), 0, parentIndex, getNodeData(node, strs, positionMap, &extendedData, &structuredData), uint32(node.Flags))
++		nodes = appendUint32s(nodes, uint32(node.Kind), utf16(node.Pos()), utf16(node.End()), 0, parentIndex, getNodeData(node, strs, positionMap, &extendedData, &structuredData), uint32(node.Flags&^ast.NodeFlagsInTypeBranch))
+ 
+ 		if nodeIndexMap != nil {
+ 			if _, ok := nodeIndexMap[node]; ok {
+diff --git a/internal/ast/nodeflags.go b/internal/ast/nodeflags.go
+index 2c80860..15e0136 100644
+--- a/internal/ast/nodeflags.go
++++ b/internal/ast/nodeflags.go
+@@ -45,6 +45,7 @@ const (
+ 	NodeFlagsPossiblyContainsDeprecatedTag NodeFlags = 1 << 26 // Set during parse if comment text contains '@deprecated'; must confirm via JSDoc lookup
+ 	NodeFlagsUnreachable                   NodeFlags = 1 << 27 // If node is unreachable according to the binder
+ 	NodeFlagsReparserTransformedLiteral    NodeFlags = 1 << 28 // If node was transformed during parsing, making its' naive text source not match the AST
++	NodeFlagsInTypeBranch                  NodeFlags = 1 << 29 // If node was parsed in the true branch of a conditional type or in the type of a mapped type. Only for the checker
+ 
+ 	NodeFlagsBlockScoped = NodeFlagsLet | NodeFlagsConst | NodeFlagsUsing
+ 	NodeFlagsConstant    = NodeFlagsConst | NodeFlagsUsing
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 1cd86d6..3f913bb 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -23829,7 +23829,11 @@ func (c *Checker) tryGetTypeFromTypeNode(node *ast.Node) *Type {
+ }
+ 
+ func (c *Checker) getTypeFromTypeNode(node *ast.Node) *Type {
+-	return c.getConditionalFlowTypeOfType(c.getTypeFromTypeNodeWorker(node), node)
++	t := c.getTypeFromTypeNodeWorker(node)
++	if node.Flags&ast.NodeFlagsInTypeBranch == 0 {
++		return t // getConditionalFlowTypeOfType would find nothing.
++	}
++	return c.getConditionalFlowTypeOfType(t, node)
+ }
+ 
+ func (c *Checker) getTypeFromTypeNodeWorker(node *ast.Node) *Type {
+diff --git a/internal/parser/parser.go b/internal/parser/parser.go
+index 33fe0d0..fe57b7e 100644
+--- a/internal/parser/parser.go
++++ b/internal/parser/parser.go
+@@ -2761,7 +2761,9 @@ func (p *Parser) parseType() *ast.TypeNode {
+ 			// The type following 'extends' is not permitted to be another conditional type
+ 			extendsType := p.doInContext(ast.NodeFlagsDisallowConditionalTypesContext, true, (*Parser).parseType)
+ 			p.parseExpected(ast.KindQuestionToken)
+-			trueType := p.doInContext(ast.NodeFlagsDisallowConditionalTypesContext, false, (*Parser).parseType)
++			trueType := p.doInContext(ast.NodeFlagsInTypeBranch, true, func(p *Parser) *ast.TypeNode {
++				return p.doInContext(ast.NodeFlagsDisallowConditionalTypesContext, false, (*Parser).parseType)
++			})
+ 			p.parseExpected(ast.KindColonToken)
+ 			falseType := p.doInContext(ast.NodeFlagsDisallowConditionalTypesContext, false, (*Parser).parseType)
+ 			conditionalType := p.factory.NewConditionalTypeNode(typeNode, extendsType, trueType, falseType)
+@@ -3314,7 +3316,7 @@ func (p *Parser) parseMappedType() *ast.Node {
+ 			p.parseExpected(ast.KindQuestionToken)
+ 		}
+ 	}
+-	typeNode := p.parseTypeAnnotation()
++	typeNode := p.doInContext(ast.NodeFlagsInTypeBranch, true, (*Parser).parseTypeAnnotation)
+ 	p.parseSemicolon()
+ 	members := p.parseList(PCTypeMembers, (*Parser).parseTypeMember)
+ 	p.parseExpected(ast.KindCloseBraceToken)

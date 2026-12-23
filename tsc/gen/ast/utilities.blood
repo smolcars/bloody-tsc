@@ -1027,143 +1027,6 @@ pub fn GetSymbolPageIndex(symbol: ast.SymbolPtr) -> u64 needs { rt.Go } {
     return (rt.native.load_u32(rt.Ptr<u32> { h: symbol.h + 1 }) - 2147483648).to_u64()
 }
 
-// Go: utilities.go:1380
-// Like 'isDeclarationName', but returns true for LHS of `import { x as y }` or `export { x as y }`.
-@overflow(wrap)
-pub fn IsDeclarationNameOrImportPropertyName(name: ast.NodePtr) -> bool needs { rt.Go } {
-    match name.Parent().Kind() {
-        ast.KindImportSpecifier | ast.KindExportSpecifier => {
-            return ast.IsIdentifier(name) || name.Kind() == ast.KindStringLiteral
-        }
-        _ => {
-            return ast.IsDeclarationName(name)
-        }
-    }
-    (false)
-}
-
-// Go: utilities.go:1416
-@overflow(wrap)
-pub fn IsImportOrExportSpecifier(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsImportSpecifier(node) || ast.IsExportSpecifier(node)
-}
-
-// Go: utilities.go:1389
-@overflow(wrap)
-pub fn IsLiteralComputedPropertyDeclarationName(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsStringOrNumericLiteralLike(node) && node.Parent().Kind() == ast.KindComputedPropertyName && ast.IsDeclaration(node.Parent().Parent())
-}
-
-// Go: utilities.go:2789
-// Returns a token if position is in [start-of-leading-trivia, end), includes JSDoc only if requested
-@overflow(wrap)
-pub fn GetNodeAtPosition(file: ast.SourceFilePtr, position: i64, includeJSDoc: bool) -> ast.NodePtr needs { rt.Go } {
-    let frame_ = rt.frame(3)
-    let current = (ast.NodePtr { h: file.h + 0 }).AsNode()
-    while true {
-        let child = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
-        if includeJSDoc {
-            {
-                let t1_ = current.JSDoc(file)
-                let t2_: i64 = 0
-                while t2_ < t1_.len() {
-                    let jsdoc = t1_.at(t2_)
-                    if ast.nodeContainsPosition(jsdoc, position) {
-                        child.set(jsdoc)
-                        break
-                    }
-                    t2_ += 1
-                }
-            }
-        }
-        if child.get().is_nil() {
-            let _ = current.ForEachChild(rt.Func.of(14, { let new_env_ = frame_.at + 1; rt.store<i64>(rt.addr(new_env_), position); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 8, child); new_env_ }))
-        }
-        if child.get().is_nil() || ast.IsMetaProperty(child.get()) {
-            rt.unframe(frame_)
-            return current
-        }
-        current = child.get()
-    }
-    (ast.NodePtr {})
-}
-
-// Go: line 2802
-@overflow(wrap)
-pub fn GetNodeAtPosition_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
-    let position = rt.load<i64>(rt.addr(env))
-    let child = rt.load<rt.Ptr<ast.NodePtr>>(rt.addr(env) + 8)
-    if ast.nodeContainsPosition(node, position) {
-        child.set(node)
-        return true
-    }
-    return false
-}
-
-// Go: utilities.go:3104
-@overflow(wrap)
-pub fn IsThisInTypeQuery(node: ast.NodePtr) -> bool needs { rt.Go } {
-    let node = node
-    if !ast.IsThisIdentifier(node) {
-        return false
-    }
-    while ast.IsQualifiedName(node.Parent()) && node.Parent().AsQualifiedName().Left() == node {
-        node = node.Parent()
-    }
-    return node.Parent().Kind() == ast.KindTypeQuery
-}
-
-// Go: utilities.go:1395
-@overflow(wrap)
-pub fn IsExternalModuleImportEqualsDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return node.Kind() == ast.KindImportEqualsDeclaration && node.AsImportEqualsDeclaration().ModuleReference().Kind() == ast.KindExternalModuleReference
-}
-
-// Go: utilities.go:3358
-@overflow(wrap)
-pub fn GetExternalModuleImportEqualsDeclarationExpression(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    debug.Assert(ast.IsExternalModuleImportEqualsDeclaration(node), rt.Slice<rt.Iface> {})
-    return node.AsImportEqualsDeclaration().ModuleReference().Expression()
-}
-
-// Go: utilities.go:2946
-// Of the form: `const x = require("x")` or `const { x } = require("x")` or with `var` or `let`
-// The variable must not be exported and must not have a type annotation, even a jsdoc one.
-// The initializer must be a call to `require` with a string literal or a string literal-like argument.
-@overflow(wrap)
-pub fn IsVariableDeclarationInitializedToRequire(node: ast.NodePtr) -> bool needs { rt.Go } {
-    let node = node
-    if node.Kind() == ast.KindBindingElement {
-        node = node.Parent().Parent()
-    }
-    return ast.isVariableDeclarationInitializedWithRequireHelper(node, false)
-    // allowAccessedRequire
-}
-
-// Go: utilities.go:1403
-@overflow(wrap)
-pub fn IsLiteralImportTypeNode(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsImportTypeNode(node) && ast.IsLiteralTypeNode(node.AsImportTypeNode().Argument()) && ast.IsStringLiteral(node.AsImportTypeNode().Argument().AsLiteralTypeNode().Literal())
-}
-
-// Go: utilities.go:1646
-@overflow(wrap)
-pub fn IsBindableObjectDefinePropertyCall(node: ast.NodePtr) -> bool needs { rt.Go } {
-    {
-        let args = node.Arguments()
-        if args.len() == 3 {
-            {
-                let expr = node.Expression()
-                if ast.IsPropertyAccessExpression(expr) && ast.IsIdentifier(expr.Expression()) && rt.Str.eq(expr.Expression().Text(), lit.s_Object) && rt.Str.eq(expr.Name().Text(), lit.s_defineProperty) && ast.IsStringOrNumericLiteralLike(args.at(1)) && ast.IsBindableStaticNameExpression(args.at(0), true) {
-                    // excludeThisKeyword
-                    return true
-                }
-            }
-        }
-    }
-    return false
-}
-
 // Go: utilities.go:245
 // A node is an assignment target if it is on the left hand side of an '=' token, if it is parented by a property
 // assignment in an object literal that is an assignment target, or if it is parented by an array literal that is
@@ -1373,6 +1236,12 @@ pub fn IsJsxOpeningLikeElement(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsJsxOpeningElement(node) || ast.IsJsxSelfClosingElement(node)
 }
 
+// Go: utilities.go:323
+@overflow(wrap)
+pub fn IsAccessor(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return node.Kind() == ast.KindGetAccessor || node.Kind() == ast.KindSetAccessor
+}
+
 // Go: utilities.go:1432
 @overflow(wrap)
 pub fn IsThisIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
@@ -1461,7 +1330,7 @@ pub fn HasContextSensitiveParameters(node: ast.NodePtr) -> bool needs { rt.Go } 
     // Functions with type parameters are not context sensitive.
     if node.TypeParameters().is_nil() {
         // Functions with any parameters that lack type annotations are context sensitive.
-        if core.Some_NodePtr_with30(node.Parameters(), rt.Func.of(30, 0)) {
+        if core.Some_NodePtr_with27(node.Parameters(), rt.Func.of(27, 0)) {
             return true
         }
         if !ast.IsArrowFunction(node) {
@@ -1489,7 +1358,7 @@ pub fn HasContextSensitiveParameters_f1(env: u32, p: ast.NodePtr) -> bool needs 
 pub fn ForEachReturnStatement(body: ast.NodePtr, visitor: rt.Func) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
     let traverse = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
-    traverse.set(rt.Func.of(33, { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), visitor); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, traverse); new_env_ }))
+    traverse.set(rt.Func.of(30, { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), visitor); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, traverse); new_env_ }))
     let ret_: bool = gen.call_NodePtr__bool(traverse.get(), body)
     rt.unframe(frame_)
     return ret_
@@ -1555,6 +1424,12 @@ pub fn FindAncestorOrQuit(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr n
     return ast.NodePtr {}
 }
 
+// Go: utilities.go:1403
+@overflow(wrap)
+pub fn IsLiteralImportTypeNode(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsImportTypeNode(node) && ast.IsLiteralTypeNode(node.AsImportTypeNode().Argument()) && ast.IsStringLiteral(node.AsImportTypeNode().Argument().AsLiteralTypeNode().Literal())
+}
+
 // Go: utilities.go:2953
 @overflow(wrap)
 pub fn IsVariableDeclarationInitializedToBareOrAccessedRequire(node: ast.NodePtr) -> bool needs { rt.Go } {
@@ -1601,7 +1476,7 @@ pub fn IsEmittableImport(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3299
 @overflow(wrap)
 pub fn IsPartOfTypeOnlyImportOrExportDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !ast.FindAncestor_with41(node, rt.Func.of(41, 0)).is_nil()
+    return !ast.FindAncestor_with38(node, rt.Func.of(38, 0)).is_nil()
 }
 
 // Go: utilities.go:3315
@@ -1836,10 +1711,74 @@ pub fn HasModifier(node: ast.NodePtr, flags: u32) -> bool needs { rt.Go } {
     return (node.ModifierFlags() & flags) != 0
 }
 
-// Go: utilities.go:323
+// Go: utilities.go:1947
 @overflow(wrap)
-pub fn IsAccessor(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return node.Kind() == ast.KindGetAccessor || node.Kind() == ast.KindSetAccessor
+pub fn GetImmediatelyInvokedFunctionExpression(r#fn: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    if ast.IsFunctionExpressionOrArrowFunction(r#fn) {
+        let prev = r#fn
+        let parent = r#fn.Parent()
+        while ast.IsParenthesizedExpression(parent) {
+            prev = parent
+            parent = parent.Parent()
+        }
+        if ast.IsCallExpression(parent) && parent.Expression() == prev {
+            return parent
+        }
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:3413
+@overflow(wrap)
+pub fn GetThisParameter(signature: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    // callback tags do not currently support this parameters
+    if signature.Parameters().len() != 0 {
+        let thisParameter = signature.Parameters().at(0)
+        if ast.IsThisParameter(thisParameter) {
+            return thisParameter
+        }
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1667
+// *
+// * A declaration has a dynamic name if all of the following are true:
+// *   1. The declaration has a computed property name.
+// *   2. The computed name is *not* expressed as a StringLiteral.
+// *   3. The computed name is *not* expressed as a NumericLiteral.
+// *   4. The computed name is *not* expressed as a PlusToken or MinusToken
+// *      immediately followed by a NumericLiteral.
+// 
+@overflow(wrap)
+pub fn HasDynamicName(declaration: ast.NodePtr) -> bool needs { rt.Go } {
+    let name = ast.GetNameOfDeclaration(declaration)
+    return !name.is_nil() && ast.IsDynamicName(name)
+}
+
+// Go: utilities.go:1672
+@overflow(wrap)
+pub fn IsDynamicName(name: ast.NodePtr) -> bool needs { rt.Go } {
+    let expr: ast.NodePtr = ast.NodePtr {}
+    match name.Kind() {
+        ast.KindComputedPropertyName => {
+            expr = name.Expression()
+        }
+        ast.KindElementAccessExpression => {
+            expr = ast.SkipParentheses(name.AsElementAccessExpression().ArgumentExpression())
+        }
+        _ => {
+            return false
+        }
+    }
+    return (!ast.IsStringOrNumericLiteralLike(expr)) && (!ast.IsSignedNumericLiteral(expr))
+}
+
+// Go: utilities.go:894
+// Skips past the parentheses of an expression
+@overflow(wrap)
+pub fn SkipParentheses(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return ast.SkipOuterExpressions(node, ast.OEKParentheses)
 }
 
 // Go: utilities.go:653
@@ -1991,7 +1930,7 @@ pub fn IsDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:4263
 @overflow(wrap)
 pub fn GetContainingFunction(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor_with53(node.Parent(), rt.Func.of(53, 0))
+    return ast.FindAncestor_with49(node.Parent(), rt.Func.of(49, 0))
 }
 
 // Go: utilities.go:2266
@@ -2064,46 +2003,6 @@ pub fn IsDeclarationName(name: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsConstTypeReference(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsTypeReferenceNode(node) && node.TypeArguments().len() == 0 && ast.IsIdentifier(node.AsTypeReferenceNode().TypeName()) && rt.Str.eq(node.AsTypeReferenceNode().TypeName().Text(), lit.s_const)
-}
-
-// Go: utilities.go:894
-// Skips past the parentheses of an expression
-@overflow(wrap)
-pub fn SkipParentheses(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.SkipOuterExpressions(node, ast.OEKParentheses)
-}
-
-// Go: utilities.go:1667
-// *
-// * A declaration has a dynamic name if all of the following are true:
-// *   1. The declaration has a computed property name.
-// *   2. The computed name is *not* expressed as a StringLiteral.
-// *   3. The computed name is *not* expressed as a NumericLiteral.
-// *   4. The computed name is *not* expressed as a PlusToken or MinusToken
-// *      immediately followed by a NumericLiteral.
-// 
-@overflow(wrap)
-pub fn HasDynamicName(declaration: ast.NodePtr) -> bool needs { rt.Go } {
-    let name = ast.GetNameOfDeclaration(declaration)
-    return !name.is_nil() && ast.IsDynamicName(name)
-}
-
-// Go: utilities.go:1672
-@overflow(wrap)
-pub fn IsDynamicName(name: ast.NodePtr) -> bool needs { rt.Go } {
-    let expr: ast.NodePtr = ast.NodePtr {}
-    match name.Kind() {
-        ast.KindComputedPropertyName => {
-            expr = name.Expression()
-        }
-        ast.KindElementAccessExpression => {
-            expr = ast.SkipParentheses(name.AsElementAccessExpression().ArgumentExpression())
-        }
-        _ => {
-            return false
-        }
-    }
-    return (!ast.IsStringOrNumericLiteralLike(expr)) && (!ast.IsSignedNumericLiteral(expr))
 }
 
 // Go: utilities.go:2019
@@ -2181,7 +2080,7 @@ pub fn IsImplicitlyExportedJSDocDeclaration(node: ast.NodePtr) -> bool needs { r
 // Go: utilities.go:2723
 @overflow(wrap)
 pub fn GetDeclarationContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor_with61(ast.GetRootDeclaration(node), rt.Func.of(61, 0)).Parent()
+    return ast.FindAncestor_with57(ast.GetRootDeclaration(node), rt.Func.of(57, 0)).Parent()
 }
 
 // Go: line 2724
@@ -2289,6 +2188,57 @@ pub fn IsAssertionExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
     return kind == ast.KindTypeAssertionExpression || kind == ast.KindAsExpression
 }
 
+// Go: utilities.go:386
+@overflow(wrap)
+pub fn IsLiteralExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsLiteralKind(node.Kind())
+}
+
+// Go: utilities.go:382
+@overflow(wrap)
+pub fn IsBooleanLiteral(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return node.Kind() == ast.KindTrueKeyword || node.Kind() == ast.KindFalseKeyword
+}
+
+// Go: utilities.go:442
+// Determines whether a node is the outermost `OptionalChain` in an ECMAScript `OptionalExpression`:
+//
+//  1. For `a?.b.c`, the outermost chain is `a?.b.c` (`c` is the end of the chain starting at `a?.`)
+//  2. For `a?.b!`, the outermost chain is `a?.b` (`b` is the end of the chain starting at `a?.`)
+//  3. For `(a?.b.c).d`, the outermost chain is `a?.b.c` (`c` is the end of the chain starting at `a?.` since parens end the chain)
+//  4. For `a?.b.c?.d`, both `a?.b.c` and `a?.b.c?.d` are outermost (`c` is the end of the chain starting at `a?.`, and `d` is
+//     the end of the chain starting at `c?.`)
+//  5. For `a?.(b?.c).d`, both `b?.c` and `a?.(b?.c)d` are outermost (`c` is the end of the chain starting at `b`, and `d` is
+//     the end of the chain starting at `a?.`)
+@overflow(wrap)
+pub fn IsOutermostOptionalChain(node: ast.NodePtr) -> bool needs { rt.Go } {
+    let parent = node.Parent()
+    return (!ast.IsOptionalChain(parent)) || ast.IsOptionalChainRoot(parent) || node != parent.Expression()
+    // cases 1, 2, and 3
+    // case 4
+    // case 5
+}
+
+// Go: utilities.go:429
+// Determines if node is the root expression of an OptionalChain
+@overflow(wrap)
+pub fn IsOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsOptionalChain(node) && (!ast.IsNonNullExpression(node)) && !ast.getQuestionDotToken(node).is_nil()
+}
+
+// Go: utilities.go:424
+@overflow(wrap)
+pub fn getQuestionDotToken(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return node.QuestionDotToken()
+}
+
+// Go: utilities.go:450
+// Determines whether a node is the expression preceding an optional chain (i.e. `a` in `a?.b`).
+@overflow(wrap)
+pub fn IsExpressionOfOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsOptionalChainRoot(node.Parent()) && node.Parent().Expression() == node
+}
+
 // Go: utilities.go:3149
 @overflow(wrap)
 pub fn IsVariableLike(node: ast.NodePtr) -> bool needs { rt.Go } {
@@ -2352,6 +2302,50 @@ pub fn GetAssignmentDeclarationKind(node: ast.NodePtr) -> i64 needs { rt.Go } {
         _ => {}
     }
     return ast.JSDeclarationKindNone
+}
+
+// Go: utilities.go:1646
+@overflow(wrap)
+pub fn IsBindableObjectDefinePropertyCall(node: ast.NodePtr) -> bool needs { rt.Go } {
+    {
+        let args = node.Arguments()
+        if args.len() == 3 {
+            {
+                let expr = node.Expression()
+                if ast.IsPropertyAccessExpression(expr) && ast.IsIdentifier(expr.Expression()) && rt.Str.eq(expr.Expression().Text(), lit.s_Object) && rt.Str.eq(expr.Name().Text(), lit.s_defineProperty) && ast.IsStringOrNumericLiteralLike(args.at(1)) && ast.IsBindableStaticNameExpression(args.at(0), true) {
+                    // excludeThisKeyword
+                    return true
+                }
+            }
+        }
+    }
+    return false
+}
+
+// Go: utilities.go:1466
+@overflow(wrap)
+pub fn IsBindableStaticNameExpression(node: ast.NodePtr, excludeThisKeyword: bool) -> bool needs { rt.Go } {
+    return ast.IsEntityNameExpression(node) || ast.IsBindableStaticAccessExpression(node, excludeThisKeyword)
+}
+
+// Go: utilities.go:1440
+@overflow(wrap)
+pub fn IsBindableStaticAccessExpression(node: ast.NodePtr, excludeThisKeyword: bool) -> bool needs { rt.Go } {
+    return (ast.IsPropertyAccessExpression(node) && (((!excludeThisKeyword) && node.Expression().Kind() == ast.KindThisKeyword) || (ast.IsIdentifier(node.Name()) && ast.IsBindableStaticNameExpression(node.Expression(), true)))) || ast.IsBindableStaticElementAccessExpression(node, excludeThisKeyword)
+    // excludeThisKeyword
+}
+
+// Go: utilities.go:1446
+@overflow(wrap)
+pub fn IsBindableStaticElementAccessExpression(node: ast.NodePtr, excludeThisKeyword: bool) -> bool needs { rt.Go } {
+    return ast.IsLiteralLikeElementAccess(node) && (((!excludeThisKeyword) && node.Expression().Kind() == ast.KindThisKeyword) || ast.IsEntityNameExpression(node.Expression()) || ast.IsBindableStaticAccessExpression(node.Expression(), true))
+    // excludeThisKeyword
+}
+
+// Go: utilities.go:1462
+@overflow(wrap)
+pub fn IsLiteralLikeElementAccess(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsElementAccessExpression(node) && ast.IsStringOrNumericLiteralLike(node.AsElementAccessExpression().ArgumentExpression())
 }
 
 // Go: utilities.go:4191
@@ -2444,23 +2438,6 @@ pub fn IsVariableParameterOrProperty(node: ast.NodePtr) -> bool needs { rt.Go } 
     (false)
 }
 
-// Go: utilities.go:1947
-@overflow(wrap)
-pub fn GetImmediatelyInvokedFunctionExpression(r#fn: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    if ast.IsFunctionExpressionOrArrowFunction(r#fn) {
-        let prev = r#fn
-        let parent = r#fn.Parent()
-        while ast.IsParenthesizedExpression(parent) {
-            prev = parent
-            parent = parent.Parent()
-        }
-        if ast.IsCallExpression(parent) && parent.Expression() == prev {
-            return parent
-        }
-    }
-    return ast.NodePtr {}
-}
-
 // Go: utilities.go:565
 // Determines if a node is function-like (but is not a signature declaration)
 @overflow(wrap)
@@ -2531,6 +2508,19 @@ pub fn IsAssignmentExpression(node: ast.NodePtr, excludeCompoundAssignment: bool
     return false
 }
 
+// Go: utilities.go:3104
+@overflow(wrap)
+pub fn IsThisInTypeQuery(node: ast.NodePtr) -> bool needs { rt.Go } {
+    let node = node
+    if !ast.IsThisIdentifier(node) {
+        return false
+    }
+    while ast.IsQualifiedName(node.Parent()) && node.Parent().AsQualifiedName().Left() == node {
+        node = node.Parent()
+    }
+    return node.Parent().Kind() == ast.KindTypeQuery
+}
+
 // Go: utilities.go:593
 @overflow(wrap)
 pub fn IsFunctionOrSourceFile(node: ast.NodePtr) -> bool needs { rt.Go } {
@@ -2546,7 +2536,7 @@ pub fn IsForInOrOfStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:2304
 @overflow(wrap)
 pub fn GetEnclosingBlockScopeContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor_with76(node.Parent(), rt.Func.of(76, 0))
+    return ast.FindAncestor_with72(node.Parent(), rt.Func.of(72, 0))
 }
 
 // Go: line 2305
@@ -2558,7 +2548,7 @@ pub fn GetEnclosingBlockScopeContainer_f1(env: u32, current: ast.NodePtr) -> boo
 // Go: utilities.go:1793
 @overflow(wrap)
 pub fn GetContainingClass(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor_with78(node.Parent(), rt.Func.of(78, 0))
+    return ast.FindAncestor_with74(node.Parent(), rt.Func.of(74, 0))
 }
 
 // Go: utilities.go:1024
@@ -2600,32 +2590,6 @@ pub fn IsLeftHandSideExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.isLeftHandSideExpressionKind(ast.SkipPartiallyEmittedExpressions(node).Kind())
 }
 
-// Go: utilities.go:382
-@overflow(wrap)
-pub fn IsBooleanLiteral(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return node.Kind() == ast.KindTrueKeyword || node.Kind() == ast.KindFalseKeyword
-}
-
-// Go: utilities.go:450
-// Determines whether a node is the expression preceding an optional chain (i.e. `a` in `a?.b`).
-@overflow(wrap)
-pub fn IsExpressionOfOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsOptionalChainRoot(node.Parent()) && node.Parent().Expression() == node
-}
-
-// Go: utilities.go:429
-// Determines if node is the root expression of an OptionalChain
-@overflow(wrap)
-pub fn IsOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsOptionalChain(node) && (!ast.IsNonNullExpression(node)) && !ast.getQuestionDotToken(node).is_nil()
-}
-
-// Go: utilities.go:424
-@overflow(wrap)
-pub fn getQuestionDotToken(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return node.QuestionDotToken()
-}
-
 // Go: utilities.go:3203
 @overflow(wrap)
 pub fn GetClassExtendsHeritageElement(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
@@ -2639,7 +2603,7 @@ pub fn GetClassExtendsHeritageElement(node: ast.NodePtr) -> ast.NodePtr needs { 
 // Go: utilities.go:3066
 @overflow(wrap)
 pub fn GetClassLikeDeclarationOfSymbol(symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.Find_NodePtr_with78(symbol.Declarations(), rt.Func.of(78, 0))
+    return core.Find_NodePtr_with74(symbol.Declarations(), rt.Func.of(74, 0))
 }
 
 // Go: utilities.go:1884
@@ -2707,44 +2671,6 @@ pub fn IsFunctionOrModuleBlock(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn NodeIsPresent(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !ast.NodeIsMissing(node)
-}
-
-// Go: utilities.go:386
-@overflow(wrap)
-pub fn IsLiteralExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsLiteralKind(node.Kind())
-}
-
-// Go: utilities.go:442
-// Determines whether a node is the outermost `OptionalChain` in an ECMAScript `OptionalExpression`:
-//
-//  1. For `a?.b.c`, the outermost chain is `a?.b.c` (`c` is the end of the chain starting at `a?.`)
-//  2. For `a?.b!`, the outermost chain is `a?.b` (`b` is the end of the chain starting at `a?.`)
-//  3. For `(a?.b.c).d`, the outermost chain is `a?.b.c` (`c` is the end of the chain starting at `a?.` since parens end the chain)
-//  4. For `a?.b.c?.d`, both `a?.b.c` and `a?.b.c?.d` are outermost (`c` is the end of the chain starting at `a?.`, and `d` is
-//     the end of the chain starting at `c?.`)
-//  5. For `a?.(b?.c).d`, both `b?.c` and `a?.(b?.c)d` are outermost (`c` is the end of the chain starting at `b`, and `d` is
-//     the end of the chain starting at `a?.`)
-@overflow(wrap)
-pub fn IsOutermostOptionalChain(node: ast.NodePtr) -> bool needs { rt.Go } {
-    let parent = node.Parent()
-    return (!ast.IsOptionalChain(parent)) || ast.IsOptionalChainRoot(parent) || node != parent.Expression()
-    // cases 1, 2, and 3
-    // case 4
-    // case 5
-}
-
-// Go: utilities.go:3413
-@overflow(wrap)
-pub fn GetThisParameter(signature: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    // callback tags do not currently support this parameters
-    if signature.Parameters().len() != 0 {
-        let thisParameter = signature.Parameters().at(0)
-        if ast.IsThisParameter(thisParameter) {
-            return thisParameter
-        }
-    }
-    return ast.NodePtr {}
 }
 
 // Go: utilities.go:910
@@ -2817,7 +2743,7 @@ pub fn IsSuperProperty(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3906
 @overflow(wrap)
 pub fn GetSemanticJsxChildren(children: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    return core.Filter_NodePtr_with88(children, rt.Func.of(88, 0))
+    return core.Filter_NodePtr_with84(children, rt.Func.of(84, 0))
 }
 
 // Go: line 3907
@@ -2843,22 +2769,382 @@ pub fn IsCallOrNewExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsCallExpression(node) || ast.IsNewExpression(node)
 }
 
-// Go: utilities.go:670
+// Go: utilities.go:1380
+// Like 'isDeclarationName', but returns true for LHS of `import { x as y }` or `export { x as y }`.
 @overflow(wrap)
-pub fn IsAutoAccessorPropertyDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsPropertyDeclaration(node) && ast.HasAccessorModifier(node)
+pub fn IsDeclarationNameOrImportPropertyName(name: ast.NodePtr) -> bool needs { rt.Go } {
+    match name.Parent().Kind() {
+        ast.KindImportSpecifier | ast.KindExportSpecifier => {
+            return ast.IsIdentifier(name) || name.Kind() == ast.KindStringLiteral
+        }
+        _ => {
+            return ast.IsDeclarationName(name)
+        }
+    }
+    (false)
 }
 
-// Go: utilities.go:1198
+// Go: utilities.go:1416
 @overflow(wrap)
-pub fn CanHaveDecorators(node: ast.NodePtr) -> bool needs { rt.Go } {
-    match node.Kind() {
-        ast.KindParameter | ast.KindPropertyDeclaration | ast.KindMethodDeclaration | ast.KindGetAccessor | ast.KindSetAccessor | ast.KindClassExpression | ast.KindClassDeclaration => {
-            return true
+pub fn IsImportOrExportSpecifier(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsImportSpecifier(node) || ast.IsExportSpecifier(node)
+}
+
+// Go: utilities.go:1389
+@overflow(wrap)
+pub fn IsLiteralComputedPropertyDeclarationName(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsStringOrNumericLiteralLike(node) && node.Parent().Kind() == ast.KindComputedPropertyName && ast.IsDeclaration(node.Parent().Parent())
+}
+
+// Go: utilities.go:2789
+// Returns a token if position is in [start-of-leading-trivia, end), includes JSDoc only if requested
+@overflow(wrap)
+pub fn GetNodeAtPosition(file: ast.SourceFilePtr, position: i64, includeJSDoc: bool) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    let current = (ast.NodePtr { h: file.h + 0 }).AsNode()
+    while true {
+        let child = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
+        if includeJSDoc {
+            {
+                let t1_ = current.JSDoc(file)
+                let t2_: i64 = 0
+                while t2_ < t1_.len() {
+                    let jsdoc = t1_.at(t2_)
+                    if ast.nodeContainsPosition(jsdoc, position) {
+                        child.set(jsdoc)
+                        break
+                    }
+                    t2_ += 1
+                }
+            }
         }
-        _ => {}
+        if child.get().is_nil() {
+            let _ = current.ForEachChild(rt.Func.of(88, { let new_env_ = frame_.at + 1; rt.store<i64>(rt.addr(new_env_), position); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 8, child); new_env_ }))
+        }
+        if child.get().is_nil() || ast.IsMetaProperty(child.get()) {
+            rt.unframe(frame_)
+            return current
+        }
+        current = child.get()
+    }
+    (ast.NodePtr {})
+}
+
+// Go: line 2802
+@overflow(wrap)
+pub fn GetNodeAtPosition_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let position = rt.load<i64>(rt.addr(env))
+    let child = rt.load<rt.Ptr<ast.NodePtr>>(rt.addr(env) + 8)
+    if ast.nodeContainsPosition(node, position) {
+        child.set(node)
+        return true
     }
     return false
+}
+
+// Go: utilities.go:1395
+@overflow(wrap)
+pub fn IsExternalModuleImportEqualsDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return node.Kind() == ast.KindImportEqualsDeclaration && node.AsImportEqualsDeclaration().ModuleReference().Kind() == ast.KindExternalModuleReference
+}
+
+// Go: utilities.go:3358
+@overflow(wrap)
+pub fn GetExternalModuleImportEqualsDeclarationExpression(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    debug.Assert(ast.IsExternalModuleImportEqualsDeclaration(node), rt.Slice<rt.Iface> {})
+    return node.AsImportEqualsDeclaration().ModuleReference().Expression()
+}
+
+// Go: utilities.go:2946
+// Of the form: `const x = require("x")` or `const { x } = require("x")` or with `var` or `let`
+// The variable must not be exported and must not have a type annotation, even a jsdoc one.
+// The initializer must be a call to `require` with a string literal or a string literal-like argument.
+@overflow(wrap)
+pub fn IsVariableDeclarationInitializedToRequire(node: ast.NodePtr) -> bool needs { rt.Go } {
+    let node = node
+    if node.Kind() == ast.KindBindingElement {
+        node = node.Parent().Parent()
+    }
+    return ast.isVariableDeclarationInitializedWithRequireHelper(node, false)
+    // allowAccessedRequire
+}
+
+// Go: utilities.go:2817
+@overflow(wrap)
+pub fn nodeContainsPosition(node: ast.NodePtr, position: i64) -> bool needs { rt.Go } {
+    return node.Kind() >= ast.KindFirstNode && node.Pos() <= position && (position < node.End() || (position == node.End() && node.Kind() == ast.KindEndOfFile))
+}
+
+// Go: utilities.go:2293
+@overflow(wrap)
+pub fn GetNewTargetContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let container = ast.GetThisContainer(node, false, false)
+    // includeArrowFunctions
+    // includeClassComputedPropertyName
+    if !container.is_nil() {
+        match container.Kind() {
+            ast.KindConstructor | ast.KindFunctionDeclaration | ast.KindFunctionExpression => {
+                return container
+            }
+            _ => {}
+        }
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1510
+@overflow(wrap)
+pub fn TryGetClassImplementingOrExtendingHeritageClauseElement(node: ast.NodePtr) -> (ast.NodePtr, bool) needs { rt.Go } {
+    let class: ast.NodePtr = ast.NodePtr {}
+    let isImplements: bool = false
+    if (ast.IsExpressionWithTypeArguments(node) || ast.IsTypeReferenceNode(node)) && ast.IsHeritageClause(node.Parent()) && ast.IsClassLike(node.Parent().Parent()) {
+        let t1_ = node.Parent().AsHeritageClause()
+        return (node.Parent().Parent(), t1_.Token() == ast.KindImplementsKeyword)
+    }
+    return (ast.NodePtr {}, false)
+}
+
+// Go: utilities.go:3699
+@overflow(wrap)
+pub fn IsTypeDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
+    match node.Kind() {
+        ast.KindTypeParameter | ast.KindClassDeclaration | ast.KindInterfaceDeclaration | ast.KindTypeAliasDeclaration | ast.KindJSTypeAliasDeclaration | ast.KindEnumDeclaration => {
+            return true
+        }
+        ast.KindImportClause => {
+            return node.IsTypeOnly() && !node.AsImportClause().Name().is_nil()
+        }
+        ast.KindImportSpecifier | ast.KindExportSpecifier => {
+            return node.Parent().Parent().IsTypeOnly()
+        }
+        _ => {
+            return false
+        }
+    }
+    (false)
+}
+
+// Go: utilities.go:3712
+@overflow(wrap)
+pub fn IsTypeDeclarationName(name: ast.NodePtr) -> bool needs { rt.Go } {
+    return name.Kind() == ast.KindIdentifier && ast.IsTypeDeclaration(name.Parent()) && ast.GetNameOfDeclaration(name.Parent()) == name
+}
+
+// Go: utilities.go:1495
+@overflow(wrap)
+pub fn IsExpressionWithTypeArgumentsInClassExtendsClause(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return !ast.TryGetClassExtendingExpressionWithTypeArguments(node).is_nil()
+}
+
+// Go: utilities.go:4130
+@overflow(wrap)
+pub fn IsJSDocNameReferenceContext(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return (node.Flags() & ast.NodeFlagsJSDoc) != 0 && !ast.FindAncestor_with89(node, rt.Func.of(89, 0)).is_nil()
+}
+
+// Go: line 4131
+@overflow(wrap)
+pub fn IsJSDocNameReferenceContext_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsJSDocNameReference(node) || ast.IsJSDocLinkLike(node)
+}
+
+// Go: utilities.go:4154
+// GetHostSignatureFromJSDoc returns the function-like declaration that hosts the JSDoc comment
+// containing the given node. This is used to resolve @link references to parameters.
+@overflow(wrap)
+pub fn GetHostSignatureFromJSDoc(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let host = ast.GetJSDocHost(node)
+    if host.is_nil() {
+        return ast.NodePtr {}
+    }
+    // !!! Strada's getEffectiveJSDocHost applies JS assignment pattern transforms (getSourceOfAssignment, getSourceOfDefaultedAssignment, etc.) not yet ported
+    if ast.IsPropertySignatureDeclaration(host) && !host.Type().is_nil() && ast.IsFunctionLike(host.Type()) {
+        return host.Type()
+    }
+    if ast.IsFunctionLike(host) {
+        return host
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:601
+@overflow(wrap)
+pub fn IsClassOrInterfaceLike(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return node.Kind() == ast.KindClassDeclaration || node.Kind() == ast.KindClassExpression || node.Kind() == ast.KindInterfaceDeclaration
+}
+
+// Go: utilities.go:1821
+@overflow(wrap)
+pub fn IsNameOfHeritageClauseTypeReference(node: ast.NodePtr) -> bool needs { rt.Go } {
+    let node = node
+    while ast.IsQualifiedName(node.Parent()) {
+        node = node.Parent()
+    }
+    return ast.IsTypeReferenceNode(node.Parent()) && node.Parent().AsTypeReferenceNode().TypeName() == node && ast.IsHeritageClause(node.Parent().Parent())
+}
+
+// Go: utilities.go:3010
+@overflow(wrap)
+pub fn IsPlainJSFile(file: ast.SourceFilePtr, checkJs: u8) -> bool needs { rt.Go } {
+    return !file.is_nil() && (file.ScriptKind() == core.ScriptKindJS || file.ScriptKind() == core.ScriptKindJSX) && file.CheckJsDirective().is_nil() && checkJs == core.TSUnknown
+}
+
+// Go: utilities.go:4360
+@overflow(wrap)
+pub fn HasAbstractModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.HasSyntacticModifier(node, ast.ModifierFlagsAbstract)
+}
+
+// Go: utilities.go:4656
+@overflow(wrap)
+pub fn IsExpandoPropertyDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return !node.is_nil() && ast.IsBinaryExpression(node)
+}
+
+// Go: utilities.go:1453
+@overflow(wrap)
+pub fn IsPrototypeAccess(node: ast.NodePtr) -> bool needs { rt.Go } {
+    if ast.IsBindableStaticAccessExpression(node, false) {
+        // excludeThisKeyword
+        {
+            let name = ast.GetElementOrPropertyAccessName(node)
+            if !name.is_nil() {
+                return rt.Str.eq(name.Text(), lit.s_prototype)
+            }
+        }
+    }
+    return false
+}
+
+// Go: utilities.go:1311
+// IsDeprecatedDeclarationWithCachedFlags is the core logic for IsDeprecatedDeclaration,
+// parameterized on pre-computed combined flags so the checker can supply cached flags.
+@overflow(wrap)
+pub fn IsDeprecatedDeclarationWithCachedFlags(declaration: ast.NodePtr, combinedFlags: u32) -> bool needs { rt.Go } {
+    if (combinedFlags & ast.NodeFlagsPossiblyContainsDeprecatedTag) == 0 {
+        return false
+    }
+    // Walk up to find the node that directly has the flag, since JSDoc is
+    // attached to that node (e.g. VariableStatement, not VariableDeclaration).
+    {
+        let n = declaration
+        while !n.is_nil() {
+            if (n.Flags() & ast.NodeFlagsPossiblyContainsDeprecatedTag) != 0 {
+                return !ast.GetJSDocDeprecatedTag(n).is_nil()
+            }
+            n = n.Parent()
+        }
+    }
+    return false
+}
+
+// Go: utilities.go:1288
+// GetJSDocDeprecatedTag returns the first @deprecated JSDoc tag for the given node, or nil if none exists.
+@overflow(wrap)
+pub fn GetJSDocDeprecatedTag(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    {
+        let t1_ = node.JSDoc(ast.SourceFilePtr {})
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let jsdoc = t1_.at(t2_)
+            let tags = jsdoc.AsJSDoc().Tags()
+            if !tags.is_nil() {
+                {
+                    let t3_ = tags.Nodes()
+                    let t4_: i64 = 0
+                    while t4_ < t3_.len() {
+                        let tag = t3_.at(t4_)
+                        if ast.IsJSDocDeprecatedTag(tag) {
+                            return tag
+                        }
+                        t4_ += 1
+                    }
+                }
+            }
+            t2_ += 1
+        }
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:4402
+@overflow(wrap)
+pub fn ClassOrConstructorParameterIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr) -> bool needs { rt.Go } {
+    if ast.NodeIsDecorated(useLegacyDecorators, node, ast.NodePtr {}, ast.NodePtr {}) {
+        return true
+    }
+    let constructor = ast.GetFirstConstructorWithBody(node)
+    return !constructor.is_nil() && ast.ChildIsDecorated(useLegacyDecorators, constructor, node)
+}
+
+// Go: utilities.go:4445
+@overflow(wrap)
+pub fn NodeIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr, grandparent: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.HasDecorators(node) && ast.NodeCanBeDecorated(useLegacyDecorators, node, parent, grandparent)
+}
+
+// Go: utilities.go:4333
+@overflow(wrap)
+pub fn GetFirstConstructorWithBody(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    {
+        let t1_ = node.Members()
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let member = t1_.at(t2_)
+            if ast.IsConstructorDeclaration(member) && ast.NodeIsPresent(member.Body()) {
+                return member
+            }
+            t2_ += 1
+        }
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:4453
+@overflow(wrap)
+pub fn ChildIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    match node.Kind() {
+        ast.KindClassDeclaration | ast.KindClassExpression => {
+            let ret_: bool = core.Some_NodePtr_with98(node.Members(), rt.Func.of(98, { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ }))
+            rt.unframe(frame_)
+            return ret_
+        }
+        ast.KindMethodDeclaration | ast.KindSetAccessor | ast.KindConstructor => {
+            let ret_: bool = core.Some_NodePtr_with99(node.Parameters(), rt.Func.of(99, { let new_env_ = frame_.at + 2; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ }))
+            rt.unframe(frame_)
+            return ret_
+        }
+        _ => {
+            rt.unframe(frame_)
+            return false
+        }
+    }
+    (false)
+}
+
+// Go: line 4456
+@overflow(wrap)
+pub fn ChildIsDecorated_f1(env: u32, m: ast.NodePtr) -> bool needs { rt.Go } {
+    let useLegacyDecorators = rt.load<bool>(rt.addr(env))
+    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    let parent = rt.load<ast.NodePtr>(rt.addr(env) + 8)
+    return ast.NodeOrChildIsDecorated(useLegacyDecorators, m, node, parent)
+}
+
+// Go: line 4462
+@overflow(wrap)
+pub fn ChildIsDecorated_f2(env: u32, p: ast.NodePtr) -> bool needs { rt.Go } {
+    let useLegacyDecorators = rt.load<bool>(rt.addr(env))
+    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    let parent = rt.load<ast.NodePtr>(rt.addr(env) + 8)
+    return ast.NodeIsDecorated(useLegacyDecorators, p, node, parent)
+}
+
+// Go: utilities.go:4449
+@overflow(wrap)
+pub fn NodeOrChildIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr, grandparent: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.NodeIsDecorated(useLegacyDecorators, node, parent, grandparent) || ast.ChildIsDecorated(useLegacyDecorators, node, parent)
 }
 
 // Go: utilities.go:3882
@@ -2904,78 +3190,10 @@ pub fn NodeCanBeDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: 
     return false
 }
 
-// Go: utilities.go:3836
+// Go: utilities.go:4364
 @overflow(wrap)
-pub fn GetInvokedExpression(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    match node.Kind() {
-        ast.KindTaggedTemplateExpression => {
-            return node.AsTaggedTemplateExpression().Tag()
-        }
-        ast.KindJsxOpeningElement | ast.KindJsxSelfClosingElement => {
-            return node.TagName()
-        }
-        ast.KindBinaryExpression => {
-            return node.AsBinaryExpression().Right()
-        }
-        ast.KindJsxOpeningFragment => {
-            return node
-        }
-        _ => {
-            return node.Expression()
-        }
-    }
-    (ast.NodePtr {})
-}
-
-// Go: utilities.go:1288
-// GetJSDocDeprecatedTag returns the first @deprecated JSDoc tag for the given node, or nil if none exists.
-@overflow(wrap)
-pub fn GetJSDocDeprecatedTag(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    {
-        let t1_ = node.JSDoc(ast.SourceFilePtr {})
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let jsdoc = t1_.at(t2_)
-            let tags = jsdoc.AsJSDoc().Tags()
-            if !tags.is_nil() {
-                {
-                    let t3_ = tags.Nodes()
-                    let t4_: i64 = 0
-                    while t4_ < t3_.len() {
-                        let tag = t3_.at(t4_)
-                        if ast.IsJSDocDeprecatedTag(tag) {
-                            return tag
-                        }
-                        t4_ += 1
-                    }
-                }
-            }
-            t2_ += 1
-        }
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:1311
-// IsDeprecatedDeclarationWithCachedFlags is the core logic for IsDeprecatedDeclaration,
-// parameterized on pre-computed combined flags so the checker can supply cached flags.
-@overflow(wrap)
-pub fn IsDeprecatedDeclarationWithCachedFlags(declaration: ast.NodePtr, combinedFlags: u32) -> bool needs { rt.Go } {
-    if (combinedFlags & ast.NodeFlagsPossiblyContainsDeprecatedTag) == 0 {
-        return false
-    }
-    // Walk up to find the node that directly has the flag, since JSDoc is
-    // attached to that node (e.g. VariableStatement, not VariableDeclaration).
-    {
-        let n = declaration
-        while !n.is_nil() {
-            if (n.Flags() & ast.NodeFlagsPossiblyContainsDeprecatedTag) != 0 {
-                return !ast.GetJSDocDeprecatedTag(n).is_nil()
-            }
-            n = n.Parent()
-        }
-    }
-    return false
+pub fn HasAmbientModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.HasSyntacticModifier(node, ast.ModifierFlagsAmbient)
 }
 
 // Go: utilities.go:986
@@ -3012,21 +3230,16 @@ pub fn IsPropertyAccessOrQualifiedName(node: ast.NodePtr) -> bool needs { rt.Go 
     return node.Kind() == ast.KindPropertyAccessExpression || node.Kind() == ast.KindQualifiedName
 }
 
-// Go: utilities.go:4333
+// Go: utilities.go:1198
 @overflow(wrap)
-pub fn GetFirstConstructorWithBody(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    {
-        let t1_ = node.Members()
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let member = t1_.at(t2_)
-            if ast.IsConstructorDeclaration(member) && ast.NodeIsPresent(member.Body()) {
-                return member
-            }
-            t2_ += 1
+pub fn CanHaveDecorators(node: ast.NodePtr) -> bool needs { rt.Go } {
+    match node.Kind() {
+        ast.KindParameter | ast.KindPropertyDeclaration | ast.KindMethodDeclaration | ast.KindGetAccessor | ast.KindSetAccessor | ast.KindClassExpression | ast.KindClassDeclaration => {
+            return true
         }
+        _ => {}
     }
-    return ast.NodePtr {}
+    return false
 }
 
 // Go: utilities.go:4565
@@ -3102,14 +3315,83 @@ pub fn ExpressionIsAlias(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsEntityNameExpression(node) || ast.IsClassExpression(node)
 }
 
-// Go: utilities.go:4402
+// Go: utilities.go:1750
+// TODO: Should we deprecate `IsExternalOrCommonJSModule` in favor of this function?
 @overflow(wrap)
-pub fn ClassOrConstructorParameterIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr) -> bool needs { rt.Go } {
-    if ast.NodeIsDecorated(useLegacyDecorators, node, ast.NodePtr {}, ast.NodePtr {}) {
-        return true
+pub fn IsEffectiveExternalModule(node: ast.SourceFilePtr, compilerOptions: core.CompilerOptionsPtr) -> bool needs { rt.Go } {
+    return ast.IsExternalModule(node) || (ast.isCommonJSContainingModuleKind(compilerOptions.GetEmitModuleKind()) && !node.CommonJSModuleIndicator().is_nil())
+}
+
+// Go: utilities.go:1754
+@overflow(wrap)
+pub fn isCommonJSContainingModuleKind(kind: i32) -> bool needs { rt.Go } {
+    return kind == core.ModuleKindCommonJS || (core.ModuleKindNode16 <= kind && kind <= core.ModuleKindNodeNext)
+}
+
+// Go: utilities.go:4144
+// GetJSDocHost returns the declaration that the JSDoc comment containing the given node is attached to.
+@overflow(wrap)
+pub fn GetJSDocHost(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let jsDoc = ast.GetJSDocRoot(node)
+    if jsDoc.is_nil() {
+        return ast.NodePtr {}
     }
-    let constructor = ast.GetFirstConstructorWithBody(node)
-    return !constructor.is_nil() && ast.ChildIsDecorated(useLegacyDecorators, constructor, node)
+    return jsDoc.Parent()
+}
+
+// Go: utilities.go:4137
+// GetJSDocRoot returns the containing JSDoc node for a node inside a JSDoc comment.
+@overflow(wrap)
+pub fn GetJSDocRoot(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return ast.FindAncestor_with101(node.Parent(), rt.Func.of(101, 0))
+}
+
+// Go: line 4138
+@overflow(wrap)
+pub fn GetJSDocRoot_f1(env: u32, n: ast.NodePtr) -> bool needs { rt.Go } {
+    return n.Kind() == ast.KindJSDoc
+}
+
+// Go: utilities.go:1499
+@overflow(wrap)
+pub fn TryGetClassExtendingExpressionWithTypeArguments(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    if !ast.IsExpressionWithTypeArguments(node) {
+        return ast.NodePtr {}
+    }
+    let (cls, isImplements) = ast.TryGetClassImplementingOrExtendingHeritageClauseElement(node)
+    if !cls.is_nil() && (!isImplements) {
+        return cls
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:670
+@overflow(wrap)
+pub fn IsAutoAccessorPropertyDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsPropertyDeclaration(node) && ast.HasAccessorModifier(node)
+}
+
+// Go: utilities.go:3836
+@overflow(wrap)
+pub fn GetInvokedExpression(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    match node.Kind() {
+        ast.KindTaggedTemplateExpression => {
+            return node.AsTaggedTemplateExpression().Tag()
+        }
+        ast.KindJsxOpeningElement | ast.KindJsxSelfClosingElement => {
+            return node.TagName()
+        }
+        ast.KindBinaryExpression => {
+            return node.AsBinaryExpression().Right()
+        }
+        ast.KindJsxOpeningFragment => {
+            return node
+        }
+        _ => {
+            return node.Expression()
+        }
+    }
+    (ast.NodePtr {})
 }
 
 // Go: utilities.go:4410
@@ -3195,84 +3477,6 @@ pub fn GetAllAccessorDeclarations(parentDeclarations: rt.Slice<ast.NodePtr>, acc
     let ret_: ast.AllAccessorDeclarations = ast.GetAllAccessorDeclarationsForDeclaration(accessor, matches)
     rt.unframe(frame_)
     return ret_
-}
-
-// Go: utilities.go:4445
-@overflow(wrap)
-pub fn NodeIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr, grandparent: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.HasDecorators(node) && ast.NodeCanBeDecorated(useLegacyDecorators, node, parent, grandparent)
-}
-
-// Go: utilities.go:4453
-@overflow(wrap)
-pub fn ChildIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr) -> bool needs { rt.Go } {
-    let frame_ = rt.frame(4)
-    match node.Kind() {
-        ast.KindClassDeclaration | ast.KindClassExpression => {
-            let ret_: bool = core.Some_NodePtr_with102(node.Members(), rt.Func.of(102, { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ }))
-            rt.unframe(frame_)
-            return ret_
-        }
-        ast.KindMethodDeclaration | ast.KindSetAccessor | ast.KindConstructor => {
-            let ret_: bool = core.Some_NodePtr_with103(node.Parameters(), rt.Func.of(103, { let new_env_ = frame_.at + 2; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ }))
-            rt.unframe(frame_)
-            return ret_
-        }
-        _ => {
-            rt.unframe(frame_)
-            return false
-        }
-    }
-    (false)
-}
-
-// Go: line 4456
-@overflow(wrap)
-pub fn ChildIsDecorated_f1(env: u32, m: ast.NodePtr) -> bool needs { rt.Go } {
-    let useLegacyDecorators = rt.load<bool>(rt.addr(env))
-    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
-    let parent = rt.load<ast.NodePtr>(rt.addr(env) + 8)
-    return ast.NodeOrChildIsDecorated(useLegacyDecorators, m, node, parent)
-}
-
-// Go: line 4462
-@overflow(wrap)
-pub fn ChildIsDecorated_f2(env: u32, p: ast.NodePtr) -> bool needs { rt.Go } {
-    let useLegacyDecorators = rt.load<bool>(rt.addr(env))
-    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
-    let parent = rt.load<ast.NodePtr>(rt.addr(env) + 8)
-    return ast.NodeIsDecorated(useLegacyDecorators, p, node, parent)
-}
-
-// Go: utilities.go:4449
-@overflow(wrap)
-pub fn NodeOrChildIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr, grandparent: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.NodeIsDecorated(useLegacyDecorators, node, parent, grandparent) || ast.ChildIsDecorated(useLegacyDecorators, node, parent)
-}
-
-// Go: utilities.go:1750
-// TODO: Should we deprecate `IsExternalOrCommonJSModule` in favor of this function?
-@overflow(wrap)
-pub fn IsEffectiveExternalModule(node: ast.SourceFilePtr, compilerOptions: core.CompilerOptionsPtr) -> bool needs { rt.Go } {
-    return ast.IsExternalModule(node) || (ast.isCommonJSContainingModuleKind(compilerOptions.GetEmitModuleKind()) && !node.CommonJSModuleIndicator().is_nil())
-}
-
-// Go: utilities.go:1754
-@overflow(wrap)
-pub fn isCommonJSContainingModuleKind(kind: i32) -> bool needs { rt.Go } {
-    return kind == core.ModuleKindCommonJS || (core.ModuleKindNode16 <= kind && kind <= core.ModuleKindNodeNext)
-}
-
-// Go: utilities.go:4360
-@overflow(wrap)
-pub fn HasAbstractModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.HasSyntacticModifier(node, ast.ModifierFlagsAbstract)
-}
-
-// Go: utilities.go:4364
-@overflow(wrap)
-pub fn HasAmbientModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.HasSyntacticModifier(node, ast.ModifierFlagsAmbient)
 }
 
 // Go: utilities.go:1137
@@ -3437,7 +3641,7 @@ pub fn getModuleInstanceStateWorker(node: ast.NodePtr, ancestors: rt.Slice<ast.N
         ast.KindModuleBlock => {
             let state = rt.Ptr.at<i32>(frame_.at + 2, ast.ModuleInstanceStateNonInstantiated)
             ancestors.set(ast.pushAncestor(ancestors.get(), node))
-            let _ = node.ForEachChild(rt.Func.of(109, { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), ancestors); rt.store<rt.Map<u64, i32>>(rt.addr(new_env_) + 4, visited); rt.store<rt.Ptr<i32>>(rt.addr(new_env_) + 8, state); new_env_ }))
+            let _ = node.ForEachChild(rt.Func.of(113, { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), ancestors); rt.store<rt.Map<u64, i32>>(rt.addr(new_env_) + 4, visited); rt.store<rt.Ptr<i32>>(rt.addr(new_env_) + 8, state); new_env_ }))
             let ret_: i32 = state.get()
             rt.unframe(frame_)
             return ret_
@@ -3551,7 +3755,7 @@ pub fn NodeHasName(statement: ast.NodePtr, id: ast.NodePtr) -> bool needs { rt.G
     }
     if ast.IsVariableStatement(statement) {
         let declarations = statement.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes()
-        return core.Some_NodePtr_with110(declarations, rt.Func.of(110, id.h))
+        return core.Some_NodePtr_with114(declarations, rt.Func.of(114, id.h))
     }
     return false
 }
@@ -3582,13 +3786,19 @@ pub fn IsJsonSourceFile(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3693
 @overflow(wrap)
 pub fn GetNonAugmentationDeclaration(symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.Find_NodePtr_with112(symbol.Declarations(), rt.Func.of(112, 0))
+    return core.Find_NodePtr_with116(symbol.Declarations(), rt.Func.of(116, 0))
 }
 
 // Go: line 3694
 @overflow(wrap)
 pub fn GetNonAugmentationDeclaration_f1(env: u32, d: ast.NodePtr) -> bool needs { rt.Go } {
     return (!ast.IsExternalModuleAugmentation(d)) && (!ast.IsGlobalScopeAugmentation(d))
+}
+
+// Go: utilities.go:3145
+@overflow(wrap)
+pub fn IsTypeReferenceType(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return node.Kind() == ast.KindTypeReference || node.Kind() == ast.KindExpressionWithTypeArguments
 }
 
 // Go: utilities.go:1801
@@ -3607,53 +3817,6 @@ pub fn IsPropertyNameLiteral(node: ast.NodePtr) -> bool needs { rt.Go } {
         _ => {}
     }
     return false
-}
-
-// Go: utilities.go:4656
-@overflow(wrap)
-pub fn IsExpandoPropertyDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !node.is_nil() && ast.IsBinaryExpression(node)
-}
-
-// Go: utilities.go:1440
-@overflow(wrap)
-pub fn IsBindableStaticAccessExpression(node: ast.NodePtr, excludeThisKeyword: bool) -> bool needs { rt.Go } {
-    return (ast.IsPropertyAccessExpression(node) && (((!excludeThisKeyword) && node.Expression().Kind() == ast.KindThisKeyword) || (ast.IsIdentifier(node.Name()) && ast.IsBindableStaticNameExpression(node.Expression(), true)))) || ast.IsBindableStaticElementAccessExpression(node, excludeThisKeyword)
-    // excludeThisKeyword
-}
-
-// Go: utilities.go:1453
-@overflow(wrap)
-pub fn IsPrototypeAccess(node: ast.NodePtr) -> bool needs { rt.Go } {
-    if ast.IsBindableStaticAccessExpression(node, false) {
-        // excludeThisKeyword
-        {
-            let name = ast.GetElementOrPropertyAccessName(node)
-            if !name.is_nil() {
-                return rt.Str.eq(name.Text(), lit.s_prototype)
-            }
-        }
-    }
-    return false
-}
-
-// Go: utilities.go:1466
-@overflow(wrap)
-pub fn IsBindableStaticNameExpression(node: ast.NodePtr, excludeThisKeyword: bool) -> bool needs { rt.Go } {
-    return ast.IsEntityNameExpression(node) || ast.IsBindableStaticAccessExpression(node, excludeThisKeyword)
-}
-
-// Go: utilities.go:1446
-@overflow(wrap)
-pub fn IsBindableStaticElementAccessExpression(node: ast.NodePtr, excludeThisKeyword: bool) -> bool needs { rt.Go } {
-    return ast.IsLiteralLikeElementAccess(node) && (((!excludeThisKeyword) && node.Expression().Kind() == ast.KindThisKeyword) || ast.IsEntityNameExpression(node.Expression()) || ast.IsBindableStaticAccessExpression(node.Expression(), true))
-    // excludeThisKeyword
-}
-
-// Go: utilities.go:1462
-@overflow(wrap)
-pub fn IsLiteralLikeElementAccess(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsElementAccessExpression(node) && ast.IsStringOrNumericLiteralLike(node.AsElementAccessExpression().ArgumentExpression())
 }
 
 // Go: utilities.go:530
@@ -3689,28 +3852,10 @@ pub fn IsLogicalBinaryOperator(token: i16) -> bool needs { rt.Go } {
     return token == ast.KindBarBarToken || token == ast.KindAmpersandAmpersandToken
 }
 
-// Go: utilities.go:4130
-@overflow(wrap)
-pub fn IsJSDocNameReferenceContext(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return (node.Flags() & ast.NodeFlagsJSDoc) != 0 && !ast.FindAncestor_with128(node, rt.Func.of(128, 0)).is_nil()
-}
-
-// Go: line 4131
-@overflow(wrap)
-pub fn IsJSDocNameReferenceContext_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsJSDocNameReference(node) || ast.IsJSDocLinkLike(node)
-}
-
 // Go: utilities.go:179
 @overflow(wrap)
 pub fn IsCompoundAssignment(token: i16) -> bool needs { rt.Go } {
     return token >= ast.KindFirstCompoundAssignment && token <= ast.KindLastCompoundAssignment
-}
-
-// Go: utilities.go:3010
-@overflow(wrap)
-pub fn IsPlainJSFile(file: ast.SourceFilePtr, checkJs: u8) -> bool needs { rt.Go } {
-    return !file.is_nil() && (file.ScriptKind() == core.ScriptKindJS || file.ScriptKind() == core.ScriptKindJSX) && file.CheckJsDirective().is_nil() && checkJs == core.TSUnknown
 }
 
 // Go: utilities.go:1872
@@ -3728,26 +3873,6 @@ pub fn IsInTopLevelContext(node: ast.NodePtr) -> bool needs { rt.Go } {
     // includeArrowFunctions
     // includeClassComputedPropertyName
     return ast.IsSourceFile(container)
-}
-
-// Go: utilities.go:3699
-@overflow(wrap)
-pub fn IsTypeDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
-    match node.Kind() {
-        ast.KindTypeParameter | ast.KindClassDeclaration | ast.KindInterfaceDeclaration | ast.KindTypeAliasDeclaration | ast.KindJSTypeAliasDeclaration | ast.KindEnumDeclaration => {
-            return true
-        }
-        ast.KindImportClause => {
-            return node.IsTypeOnly() && !node.AsImportClause().Name().is_nil()
-        }
-        ast.KindImportSpecifier | ast.KindExportSpecifier => {
-            return node.Parent().Parent().IsTypeOnly()
-        }
-        _ => {
-            return false
-        }
-    }
-    (false)
 }
 
 // Go: utilities.go:918
@@ -3797,7 +3922,7 @@ pub fn IsPotentiallyExecutableNode(node: ast.NodePtr) -> bool needs { rt.Go } {
                 return true
             }
             let declarations = declarationList.AsVariableDeclarationList().Declarations().Nodes()
-            return core.Some_NodePtr_with142(declarations, rt.Func.of(142, 0))
+            return core.Some_NodePtr_with144(declarations, rt.Func.of(144, 0))
         }
         return true
     }
@@ -3821,49 +3946,6 @@ pub fn IsJSDocNode(node: ast.NodePtr) -> bool needs { rt.Go } {
 pub fn IsInstantiatedModule(node: ast.NodePtr, preserveConstEnums: bool) -> bool needs { rt.Go } {
     let moduleState = ast.GetModuleInstanceState(node)
     return moduleState == ast.ModuleInstanceStateInstantiated || (preserveConstEnums && moduleState == ast.ModuleInstanceStateConstEnumOnly)
-}
-
-// Go: utilities.go:4154
-// GetHostSignatureFromJSDoc returns the function-like declaration that hosts the JSDoc comment
-// containing the given node. This is used to resolve @link references to parameters.
-@overflow(wrap)
-pub fn GetHostSignatureFromJSDoc(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let host = ast.GetJSDocHost(node)
-    if host.is_nil() {
-        return ast.NodePtr {}
-    }
-    // !!! Strada's getEffectiveJSDocHost applies JS assignment pattern transforms (getSourceOfAssignment, getSourceOfDefaultedAssignment, etc.) not yet ported
-    if ast.IsPropertySignatureDeclaration(host) && !host.Type().is_nil() && ast.IsFunctionLike(host.Type()) {
-        return host.Type()
-    }
-    if ast.IsFunctionLike(host) {
-        return host
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:4144
-// GetJSDocHost returns the declaration that the JSDoc comment containing the given node is attached to.
-@overflow(wrap)
-pub fn GetJSDocHost(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let jsDoc = ast.GetJSDocRoot(node)
-    if jsDoc.is_nil() {
-        return ast.NodePtr {}
-    }
-    return jsDoc.Parent()
-}
-
-// Go: utilities.go:4137
-// GetJSDocRoot returns the containing JSDoc node for a node inside a JSDoc comment.
-@overflow(wrap)
-pub fn GetJSDocRoot(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor_with143(node.Parent(), rt.Func.of(143, 0))
-}
-
-// Go: line 4138
-@overflow(wrap)
-pub fn GetJSDocRoot_f1(env: u32, n: ast.NodePtr) -> bool needs { rt.Go } {
-    return n.Kind() == ast.KindJSDoc
 }
 
 // Go: utilities.go:690
@@ -3891,88 +3973,6 @@ pub fn IsCallLikeExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
         _ => {}
     }
     return false
-}
-
-// Go: utilities.go:2817
-@overflow(wrap)
-pub fn nodeContainsPosition(node: ast.NodePtr, position: i64) -> bool needs { rt.Go } {
-    return node.Kind() >= ast.KindFirstNode && node.Pos() <= position && (position < node.End() || (position == node.End() && node.Kind() == ast.KindEndOfFile))
-}
-
-// Go: utilities.go:2293
-@overflow(wrap)
-pub fn GetNewTargetContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let container = ast.GetThisContainer(node, false, false)
-    // includeArrowFunctions
-    // includeClassComputedPropertyName
-    if !container.is_nil() {
-        match container.Kind() {
-            ast.KindConstructor | ast.KindFunctionDeclaration | ast.KindFunctionExpression => {
-                return container
-            }
-            _ => {}
-        }
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:1510
-@overflow(wrap)
-pub fn TryGetClassImplementingOrExtendingHeritageClauseElement(node: ast.NodePtr) -> (ast.NodePtr, bool) needs { rt.Go } {
-    let class: ast.NodePtr = ast.NodePtr {}
-    let isImplements: bool = false
-    if (ast.IsExpressionWithTypeArguments(node) || ast.IsTypeReferenceNode(node)) && ast.IsHeritageClause(node.Parent()) && ast.IsClassLike(node.Parent().Parent()) {
-        let t1_ = node.Parent().AsHeritageClause()
-        return (node.Parent().Parent(), t1_.Token() == ast.KindImplementsKeyword)
-    }
-    return (ast.NodePtr {}, false)
-}
-
-// Go: utilities.go:3712
-@overflow(wrap)
-pub fn IsTypeDeclarationName(name: ast.NodePtr) -> bool needs { rt.Go } {
-    return name.Kind() == ast.KindIdentifier && ast.IsTypeDeclaration(name.Parent()) && ast.GetNameOfDeclaration(name.Parent()) == name
-}
-
-// Go: utilities.go:1495
-@overflow(wrap)
-pub fn IsExpressionWithTypeArgumentsInClassExtendsClause(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !ast.TryGetClassExtendingExpressionWithTypeArguments(node).is_nil()
-}
-
-// Go: utilities.go:601
-@overflow(wrap)
-pub fn IsClassOrInterfaceLike(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return node.Kind() == ast.KindClassDeclaration || node.Kind() == ast.KindClassExpression || node.Kind() == ast.KindInterfaceDeclaration
-}
-
-// Go: utilities.go:1821
-@overflow(wrap)
-pub fn IsNameOfHeritageClauseTypeReference(node: ast.NodePtr) -> bool needs { rt.Go } {
-    let node = node
-    while ast.IsQualifiedName(node.Parent()) {
-        node = node.Parent()
-    }
-    return ast.IsTypeReferenceNode(node.Parent()) && node.Parent().AsTypeReferenceNode().TypeName() == node && ast.IsHeritageClause(node.Parent().Parent())
-}
-
-// Go: utilities.go:1499
-@overflow(wrap)
-pub fn TryGetClassExtendingExpressionWithTypeArguments(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    if !ast.IsExpressionWithTypeArguments(node) {
-        return ast.NodePtr {}
-    }
-    let (cls, isImplements) = ast.TryGetClassImplementingOrExtendingHeritageClauseElement(node)
-    if !cls.is_nil() && (!isImplements) {
-        return cls
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:3145
-@overflow(wrap)
-pub fn IsTypeReferenceType(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return node.Kind() == ast.KindTypeReference || node.Kind() == ast.KindExpressionWithTypeArguments
 }
 
 // Go: utilities.go:192
@@ -5251,21 +5251,7 @@ pub fn FindAncestor_with6(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr n
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with13(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; ast.IsClassOrInterfaceLike(t1_) }) {
-            return node
-        }
-        node = node.Parent()
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:976
-// Walks up the parents of a node to find the ancestor that matches the callback
-@overflow(wrap)
-pub fn FindAncestor_with17(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with12(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isUncalledFunctionReference_f1(callback.env(), t1_) }) {
@@ -5279,7 +5265,7 @@ pub fn FindAncestor_with17(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with19(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with14(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLikeDeclaration(t1_) }) {
@@ -5341,7 +5327,7 @@ pub fn FindAncestorOrQuit_with1(node: ast.NodePtr, callback: rt.Func) -> ast.Nod
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with35(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with32(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsImportCall(t1_) }) {
@@ -5355,7 +5341,7 @@ pub fn FindAncestor_with35(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with36(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with33(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsImportDeclarationOrJSImportDeclaration(t1_) }) {
@@ -5369,7 +5355,7 @@ pub fn FindAncestor_with36(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with37(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with34(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsExportDeclaration(t1_) }) {
@@ -5383,7 +5369,7 @@ pub fn FindAncestor_with37(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with38(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with35(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsImportEqualsDeclaration(t1_) }) {
@@ -5397,7 +5383,7 @@ pub fn FindAncestor_with38(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with39(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with36(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsEmittableImport(t1_) }) {
@@ -5411,7 +5397,7 @@ pub fn FindAncestor_with39(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with40(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with37(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsResolutionModeOverrideHost(t1_) }) {
@@ -5425,7 +5411,7 @@ pub fn FindAncestor_with40(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with41(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with38(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsTypeOnlyImportOrExportDeclaration(t1_) }) {
@@ -5439,7 +5425,7 @@ pub fn FindAncestor_with41(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with42(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with39(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsImportDeclaration(t1_) }) {
@@ -5453,7 +5439,7 @@ pub fn FindAncestor_with42(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with47(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with44(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.RelaterPtr_hasExcessProperties_f1(callback.env(), t1_) }) {
@@ -5467,7 +5453,7 @@ pub fn FindAncestor_with47(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with53(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with49(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLike(t1_) }) {
@@ -5481,7 +5467,7 @@ pub fn FindAncestor_with53(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with56(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with52(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; pseudochecker.IsInConstContext_f1(callback.env(), t1_) }) {
@@ -5495,7 +5481,7 @@ pub fn FindAncestor_with56(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with58(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with54(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.getExistingNodeTreeVisitor_f10(callback.env(), t1_) }) {
@@ -5509,7 +5495,7 @@ pub fn FindAncestor_with58(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with59(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with55(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.hasExternalModuleSymbol(t1_) }) {
@@ -5523,7 +5509,7 @@ pub fn FindAncestor_with59(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with61(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with57(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.GetDeclarationContainer_f1(callback.env(), t1_) }) {
@@ -5537,7 +5523,7 @@ pub fn FindAncestor_with61(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with62(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with58(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.getEnclosingContainer_f1(callback.env(), t1_) }) {
@@ -5551,7 +5537,7 @@ pub fn FindAncestor_with62(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with68(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with64(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; pseudochecker.isContextuallyTyped_f1(callback.env(), t1_) }) {
@@ -5565,7 +5551,7 @@ pub fn FindAncestor_with68(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with72(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with68(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsFunctionOrModuleBlock(t1_) }) {
@@ -5579,7 +5565,7 @@ pub fn FindAncestor_with72(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with73(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with69(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsFunctionOrSourceFile(t1_) }) {
@@ -5593,7 +5579,7 @@ pub fn FindAncestor_with73(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with74(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with70(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_hasParentWithAssignmentsMarked_f1(callback.env(), t1_) }) {
@@ -5607,7 +5593,7 @@ pub fn FindAncestor_with74(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with75(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with71(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsBindingElement(t1_) }) {
@@ -5621,7 +5607,7 @@ pub fn FindAncestor_with75(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with76(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with72(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.GetEnclosingBlockScopeContainer_f1(callback.env(), t1_) }) {
@@ -5655,7 +5641,7 @@ pub fn FindAncestorOrQuit_with2(node: ast.NodePtr, callback: rt.Func) -> ast.Nod
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with77(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with73(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isInAmbientOrTypeNode_f1(callback.env(), t1_) }) {
@@ -5669,7 +5655,7 @@ pub fn FindAncestor_with77(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with78(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with74(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsClassLike(t1_) }) {
@@ -5763,10 +5749,10 @@ pub fn FindAncestorOrQuit_with6(node: ast.NodePtr, callback: rt.Func) -> ast.Nod
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with94(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with87(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkInferType_f1(callback.env(), t1_) }) {
+        if ({ let t1_: ast.NodePtr = node; ast.IsClassOrInterfaceLike(t1_) }) {
             return node
         }
         node = node.Parent()
@@ -5777,10 +5763,10 @@ pub fn FindAncestor_with94(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr 
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with101(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with89(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.isExportOrExportExpression_f1(callback.env(), t1_) }) {
+        if ({ let t1_: ast.NodePtr = node; ast.IsJSDocNameReferenceContext_f1(callback.env(), t1_) }) {
             return node
         }
         node = node.Parent()
@@ -5791,10 +5777,10 @@ pub fn FindAncestor_with101(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with107(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with90(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkAliasSymbol_f1(callback.env(), t1_) }) {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkPrivateIdentifierPropertyAccess_f1(callback.env(), t1_) }) {
             return node
         }
         node = node.Parent()
@@ -5805,24 +5791,10 @@ pub fn FindAncestor_with107(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with108(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with95(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.tryGetModuleSpecifierFromDeclarationWorker_f1(callback.env(), t1_) }) {
-            return node
-        }
-        node = node.Parent()
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:976
-// Walks up the parents of a node to find the ancestor that matches the callback
-@overflow(wrap)
-pub fn FindAncestor_with124(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.isInAmbientOrTypeNode_f1(callback.env(), t1_) }) {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_getControlFlowContainer_f1(callback.env(), t1_) }) {
             return node
         }
         node = node.Parent()
@@ -5844,62 +5816,6 @@ pub fn FindAncestorOrQuit_with7(node: ast.NodePtr, callback: rt.Func) -> ast.Nod
                 return node
             }
             _ => {}
-        }
-        node = node.Parent()
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:976
-// Walks up the parents of a node to find the ancestor that matches the callback
-@overflow(wrap)
-pub fn FindAncestor_with127(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLikeOrClassStaticBlockDeclaration(t1_) }) {
-            return node
-        }
-        node = node.Parent()
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:976
-// Walks up the parents of a node to find the ancestor that matches the callback
-@overflow(wrap)
-pub fn FindAncestor_with128(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; ast.IsJSDocNameReferenceContext_f1(callback.env(), t1_) }) {
-            return node
-        }
-        node = node.Parent()
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:976
-// Walks up the parents of a node to find the ancestor that matches the callback
-@overflow(wrap)
-pub fn FindAncestor_with129(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkPrivateIdentifierPropertyAccess_f1(callback.env(), t1_) }) {
-            return node
-        }
-        node = node.Parent()
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:976
-// Walks up the parents of a node to find the ancestor that matches the callback
-@overflow(wrap)
-pub fn FindAncestor_with130(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while !node.is_nil() {
-        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_getControlFlowContainer_f1(callback.env(), t1_) }) {
-            return node
         }
         node = node.Parent()
     }
@@ -5929,10 +5845,94 @@ pub fn FindAncestorOrQuit_with8(node: ast.NodePtr, callback: rt.Func) -> ast.Nod
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with143(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with100(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.isExportOrExportExpression_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:976
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with101(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.GetJSDocRoot_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:976
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with105(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkInferType_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:976
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with111(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkAliasSymbol_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:976
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with112(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.tryGetModuleSpecifierFromDeclarationWorker_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:976
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with130(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.isInAmbientOrTypeNode_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:976
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with132(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLikeOrClassStaticBlockDeclaration(t1_) }) {
             return node
         }
         node = node.Parent()
@@ -6005,7 +6005,7 @@ pub fn FindAncestorOrQuit_with9(node: ast.NodePtr, callback: rt.Func) -> ast.Nod
 // Go: utilities.go:976
 // Walks up the parents of a node to find the ancestor that matches the callback
 @overflow(wrap)
-pub fn FindAncestor_with100(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+pub fn FindAncestor_with94(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let node = node
     while !node.is_nil() {
         if ({ let t1_: ast.NodePtr = node; ast.IsHeritageClause(t1_) }) {

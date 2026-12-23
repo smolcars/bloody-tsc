@@ -231,6 +231,15 @@ pub fn SymbolPtr.Parent(s: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
     return s.data().parent()
 }
 
+// Go: symbol.go:381
+@overflow(wrap)
+pub fn SymbolMapPtr.Find(m: ast.SymbolMapPtr, key: rt.Str) -> i64 needs { rt.Go } {
+    if m.is_nil() || m.entries().len() == 0 {
+        return -1i64
+    }
+    return m.find(key, ast.hashSymbolName(key))
+}
+
 // Go: symbol.go:373
 @overflow(wrap)
 pub fn SymbolMapPtr.SymbolAt(m: ast.SymbolMapPtr, i: i64) -> ast.SymbolPtr needs { rt.Go } {
@@ -262,56 +271,6 @@ pub fn SymbolPtr.SetSymbolData(s: ast.SymbolPtr, other: ast.SymbolPtr) needs { r
     s.set_data(other.data())
 }
 
-// Go: symbol.go:100
-@overflow(wrap)
-pub fn SymbolPtr.SetParent(s: ast.SymbolPtr, value: ast.SymbolPtr) needs { rt.Go } {
-    s.data().set_parent(value)
-}
-
-// Go: symbol.go:124
-// SetDeclarationsOf is SetDeclarations(other.Declarations()).
-@overflow(wrap)
-pub fn SymbolPtr.SetDeclarationsOf(s: ast.SymbolPtr, other: ast.SymbolPtr) needs { rt.Go } {
-    s.data().set_declaration(other.data().declaration())
-    s.data().set_declarations(other.data().declarations())
-    s.data().set_facts(0)
-}
-
-// Go: symbol.go:102
-@overflow(wrap)
-pub fn SymbolPtr.SetValueDeclaration(s: ast.SymbolPtr, value: ast.NodePtr) needs { rt.Go } {
-    s.data().set_valueDeclaration(value)
-    s.data().set_facts(0)
-}
-
-// Go: symbol.go:340
-@overflow(wrap)
-pub fn NewHashedName(text: rt.Str) -> ast.HashedName needs { rt.Go } {
-    return ast.HashedName { Text: text, hash: ast.hashSymbolName(text) }
-}
-
-// Go: symbol.go:330
-@overflow(wrap)
-pub fn hashSymbolName(key: rt.Str) -> u32 needs { rt.Go } {
-    return go.hash.maphash.String(ast.symbolTableSeed.get_(), key).to_u32()
-}
-
-// Go: symbol.go:433
-// GetHashed is Get(name.Text).
-@overflow(wrap)
-pub fn SymbolMapPtr.GetHashed(m: ast.SymbolMapPtr, name: ast.HashedName) -> ast.SymbolPtr needs { rt.Go } {
-    if m.is_nil() || m.entries().len() == 0 {
-        return ast.SymbolPtr {}
-    }
-    {
-        let i = m.find(name.Text, name.hash)
-        if i >= 0 {
-            return m.SymbolAt(i)
-        }
-    }
-    return ast.SymbolPtr {}
-}
-
 // Go: symbol.go:388
 @overflow(wrap)
 pub fn SymbolMapPtr.find(m: ast.SymbolMapPtr, key: rt.Str, hash: u32) -> i64 needs { rt.Go } {
@@ -319,6 +278,12 @@ pub fn SymbolMapPtr.find(m: ast.SymbolMapPtr, key: rt.Str, hash: u32) -> i64 nee
         return -1i64
     }
     return m.search(key, hash)
+}
+
+// Go: symbol.go:330
+@overflow(wrap)
+pub fn hashSymbolName(key: rt.Str) -> u32 needs { rt.Go } {
+    return go.hash.maphash.String(ast.symbolTableSeed.get_(), key).to_u32()
 }
 
 // Go: symbol.go:395
@@ -357,6 +322,50 @@ pub fn SymbolMapPtr.search(m: ast.SymbolMapPtr, key: rt.Str, hash: u32) -> i64 n
         }
     }
     return -1i64
+}
+
+// Go: symbol.go:340
+@overflow(wrap)
+pub fn NewHashedName(text: rt.Str) -> ast.HashedName needs { rt.Go } {
+    return ast.HashedName { Text: text, hash: ast.hashSymbolName(text) }
+}
+
+// Go: symbol.go:433
+// GetHashed is Get(name.Text).
+@overflow(wrap)
+pub fn SymbolMapPtr.GetHashed(m: ast.SymbolMapPtr, name: ast.HashedName) -> ast.SymbolPtr needs { rt.Go } {
+    if m.is_nil() || m.entries().len() == 0 {
+        return ast.SymbolPtr {}
+    }
+    {
+        let i = m.find(name.Text, name.hash)
+        if i >= 0 {
+            return m.SymbolAt(i)
+        }
+    }
+    return ast.SymbolPtr {}
+}
+
+// Go: symbol.go:100
+@overflow(wrap)
+pub fn SymbolPtr.SetParent(s: ast.SymbolPtr, value: ast.SymbolPtr) needs { rt.Go } {
+    s.data().set_parent(value)
+}
+
+// Go: symbol.go:124
+// SetDeclarationsOf is SetDeclarations(other.Declarations()).
+@overflow(wrap)
+pub fn SymbolPtr.SetDeclarationsOf(s: ast.SymbolPtr, other: ast.SymbolPtr) needs { rt.Go } {
+    s.data().set_declaration(other.data().declaration())
+    s.data().set_declarations(other.data().declarations())
+    s.data().set_facts(0)
+}
+
+// Go: symbol.go:102
+@overflow(wrap)
+pub fn SymbolPtr.SetValueDeclaration(s: ast.SymbolPtr, value: ast.NodePtr) needs { rt.Go } {
+    s.data().set_valueDeclaration(value)
+    s.data().set_facts(0)
 }
 
 // Go: symbol.go:456
@@ -480,7 +489,7 @@ pub fn SymbolPtr.DeclaredModifierFlags(s: ast.SymbolPtr) -> u32 needs { rt.Go } 
     let declaration = s.data().valueDeclaration()
     if (s.flags() & ast.SymbolFlagsGetAccessor) != 0 {
         {
-            let accessor = core.Find_NodePtr_with50(s.Declarations(), rt.Func.of(50, 0))
+            let accessor = core.Find_NodePtr_with47(s.Declarations(), rt.Func.of(47, 0))
             if !accessor.is_nil() {
                 declaration = accessor
             }
@@ -520,15 +529,6 @@ pub fn SymbolMapPtr_Values_f1(env: u32, yield: rt.Func) needs { rt.Go } {
     }
 }
 
-// Go: symbol.go:381
-@overflow(wrap)
-pub fn SymbolMapPtr.Find(m: ast.SymbolMapPtr, key: rt.Str) -> i64 needs { rt.Go } {
-    if m.is_nil() || m.entries().len() == 0 {
-        return -1i64
-    }
-    return m.find(key, ast.hashSymbolName(key))
-}
-
 // Go: symbol.go:369
 @overflow(wrap)
 pub fn SymbolMapPtr.KeyAt(m: ast.SymbolMapPtr, i: i64) -> rt.Str needs { rt.Go } {
@@ -553,6 +553,24 @@ pub fn SymbolMapPtr.Delete(m: ast.SymbolMapPtr, key: rt.Str) needs { rt.Go } {
         m.index().slots().clear()
         m.buildIndex()
     }
+}
+
+// Go: symbol.go:170
+@overflow(wrap)
+pub fn SymbolPtr.SetMembers(s: ast.SymbolPtr, value: ast.SymbolMapPtr, arena: ast.SymbolExtraArenaPtr) needs { rt.Go } {
+    if !value.is_nil() || !s.data().extra().is_nil() {
+        s.ensureExtra(arena).set_members(value)
+    }
+}
+
+// Go: symbol.go:163
+@overflow(wrap)
+pub fn SymbolPtr.ensureExtra(s: ast.SymbolPtr, arena: ast.SymbolExtraArenaPtr) -> ast.SymbolExtraPtr needs { rt.Go } {
+    if s.data().extra().is_nil() {
+        let t1_ = (core.Arena_SymbolExtraPtr { h: arena.h + 0 }).New()
+        s.data().set_extra(t1_)
+    }
+    return s.data().extra()
 }
 
 // Go: symbol.go:90
@@ -583,24 +601,6 @@ pub fn SymbolPtr.SetDeprecatedFact(s: ast.SymbolPtr, deprecated: bool) needs { r
     }
     let t1_ = rt.native.load_u32(rt.Ptr<u32> { h: s.data().h + 4 })
     rt.native.store_u32(rt.Ptr<u32> { h: s.data().h + 4 }, t1_ | fact)
-}
-
-// Go: symbol.go:170
-@overflow(wrap)
-pub fn SymbolPtr.SetMembers(s: ast.SymbolPtr, value: ast.SymbolMapPtr, arena: ast.SymbolExtraArenaPtr) needs { rt.Go } {
-    if !value.is_nil() || !s.data().extra().is_nil() {
-        s.ensureExtra(arena).set_members(value)
-    }
-}
-
-// Go: symbol.go:163
-@overflow(wrap)
-pub fn SymbolPtr.ensureExtra(s: ast.SymbolPtr, arena: ast.SymbolExtraArenaPtr) -> ast.SymbolExtraPtr needs { rt.Go } {
-    if s.data().extra().is_nil() {
-        let t1_ = (core.Arena_SymbolExtraPtr { h: arena.h + 0 }).New()
-        s.data().set_extra(t1_)
-    }
-    return s.data().extra()
 }
 
 // Go: symbol.go:477
