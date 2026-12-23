@@ -13,7 +13,7 @@ cd "$work"
 rm -f expected.txt
 {
   "$tsc" --version
-  for command in "-b app --verbose" "-b app" "-p lib --noEmit" "-b app --clean"; do
+  for command in "-b app --verbose" "-b app" "-p lib --noEmit" "-b app --clean" "-p cut"; do
     echo "== tsc $command"
     code=0
     # --verbose says the time.

@@ -1,0 +1,23 @@
+// A long type in a message is cut where its names reach a length. The name of a member like [a] has the id of a symbol in it.
+declare const s0: unique symbol;
+declare const s1: unique symbol;
+declare const s2: unique symbol;
+declare const s3: unique symbol;
+declare const s4: unique symbol;
+declare const s5: unique symbol;
+declare const s6: unique symbol;
+declare const s7: unique symbol;
+declare const s8: unique symbol;
+declare const s9: unique symbol;
+declare const s10: unique symbol;
+declare const s11: unique symbol;
+declare const v0: { p: 1; [s0]: 1; [s1]: 1; [s2]: 1; [s3]: 1; [s4]: 1; [s5]: 1; z: 1 };
+export const n0: number = v0;
+declare const v1: { p: 1; [s0]: 1; [s1]: 1; [s2]: 1; [s3]: 1; [s4]: 1; [s5]: 1; [s6]: 1; [s7]: 1; z: 1 };
+export const n1: number = v1;
+declare const v2: { pppppppppppppppppppp: 1; [s0]: 1; [s1]: 1; [s2]: 1; [s3]: 1; [s4]: 1; [s5]: 1; [s6]: 1; [s7]: 1; z: 1 };
+export const n2: number = v2;
+declare const v3: { ppppppppp: 1; [s0]: 1; [s1]: 1; [s2]: 1; [s3]: 1; [s4]: 1; [s5]: 1; [s6]: 1; [s7]: 1; [s8]: 1; [s9]: 1; z: 1 };
+export const n3: number = v3;
+declare const v4: { p: 1; [s0]: 1; [s1]: 1; [s2]: 1; [s3]: 1; [s4]: 1; [s5]: 1; [s6]: 1; [s7]: 1; [s8]: 1; [s9]: 1; [s10]: 1; [s11]: 1; z: 1 };
+export const n4: number = v4;
