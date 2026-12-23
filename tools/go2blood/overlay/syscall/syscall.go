@@ -171,11 +171,11 @@ func fileOpen(path string, flags int, mode uint32) int
 //blood:rt.native.file_close
 func fileClose(fd int) int
 
-//blood:rt.native.file_read
-func fileRead(fd int, b []byte, wait bool) int
+//blood:rt.native.plain_read
+func plainRead(fd int, b []byte) int
 
-//blood:rt.native.file_write
-func fileWrite(fd int, b []byte) int
+//blood:rt.native.plain_write
+func plainWrite(fd int, b []byte) int
 
 //blood:rt.native.file_seek
 func fileSeek(fd int, offset int64, whence int) int
@@ -221,9 +221,9 @@ func Open(path string, mode int, perm uint32) (fd int, err error) {
 	return check(fileOpen(path, mode, perm))
 }
 
-func Read(fd int, p []byte) (n int, err error) { return check(fileRead(fd, p, true)) }
+func Read(fd int, p []byte) (n int, err error) { return check(plainRead(fd, p)) }
 
-func Write(fd int, p []byte) (n int, err error) { return check(fileWrite(fd, p)) }
+func Write(fd int, p []byte) (n int, err error) { return check(plainWrite(fd, p)) }
 
 func Seek(fd int, offset int64, whence int) (off int64, err error) {
 	n, err := check(fileSeek(fd, offset, whence))

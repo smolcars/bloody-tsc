@@ -137,7 +137,15 @@ pub fn file_read(fd: i64, at: u64, n: u64, wait: bool) -> i64 needs { Go } {
 priv const POLL_IN: u64 = 1
 priv const POLL_OUT: u64 = 4
 
-/// Waits up to 100 ms until a read or a write of up to 4096 bytes would not wait.
+/// syscall.Read: one read, which takes as long as the system wants.
+pub fn plain_read(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+    leave()
+    let got = read_some(fd, at, n)
+    enter()
+    got
+}
+
+/// Waits up to 100 ms until a read or a write of up to `pipe_part()` bytes would not wait.
 priv fn can_go_on(fd: i64, what: u64) -> bool needs { Go } {
     if std.os.target() is .Windows { return true }
     // struct pollfd: the descriptor, and in the upper half what to wait for
@@ -169,18 +177,43 @@ priv const IO_MAX: u64 = 0x40000000
 pub fn file_write(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
     let done: u64 = 0
     while done < n {
-        let part = n - done
-        if part > IO_MAX { part = IO_MAX }
-        let wrote: i64 = 0
-        if std.os.target() is .Windows {
-            wrote = win_write(win_handle(fd), at + done, part)
-        } else {
-            wrote = try { C.write_at(fd.to_i32(), base() + at + done, part)? } catch { std.os.Errno { code } => error(code) }
-        }
-        if wrote < 0 && wrote != 0 - EINTR { return wrote }
-        if wrote > 0 { done += wrote.to_u64() }
+        let wrote = write_some(fd, at + done, n - done)
+        if wrote < 0 { return wrote }
+        done += wrote.to_u64()
     }
     n.to_i64()
+}
+
+@overflow(wrap)
+priv fn write_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+    let part = if n > IO_MAX { IO_MAX } else { n }
+    if std.os.target() is .Windows { return win_write(win_handle(fd), at, part) }
+    while true {
+        let wrote = try { C.write_at(fd.to_i32(), base() + at, part)? } catch { std.os.Errno { code } => error(code) }
+        if wrote != 0 - EINTR { return wrote }
+    }
+    0
+}
+
+/// Writes the first bytes to something that may be full, like a pipe, and returns how many. Others can
+/// run meanwhile. Like `file_read` it returns EAGAIN from time to time, but not on Windows.
+pub fn pipe_write(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+    let part = if std.os.target() is .Windows || n < pipe_part() { n } else { pipe_part() }
+    leave()
+    let wrote = if can_go_on(fd, POLL_OUT) { write_some(fd, at, part) } else { 0 - EAGAIN }
+    enter()
+    wrote
+}
+
+/// How many bytes a pipe takes at least when it says that it is not full.
+priv fn pipe_part() -> u64 { if std.os.target() is .MacOs { 512 } else { 4096 } }
+
+/// syscall.Write: one write, which takes as long as the system wants.
+pub fn plain_write(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+    leave()
+    let wrote = write_some(fd, at, n)
+    enter()
+    wrote
 }
 
 pub fn file_seek(fd: i64, offset: i64, whence: i64) -> i64 needs { Go } {
@@ -279,26 +312,27 @@ pub fn file_contents(path: Str, err: u64) -> Slice<u8> needs { Go } {
     Slice<u8> { off: at, len: len.to_u32(), cap: room.to_u32() }
 }
 
-/// The names in a directory, without "." and "..", in the order of the system. For each of them `kinds`
+/// The names in a directory, without "." and "..", in the order of the system. `fd` is the directory if
+/// it is open, and otherwise below 0. For each name `kinds`
 /// gets one word: the type byte of the entry on Linux and macOS, 0 if the file system does not say.
 /// On Windows the attributes, and the reparse tag in the upper half.
 @overflow(wrap)
-pub fn file_list(path: Str, kinds: Ptr<Slice<u64>>, err: u64) -> Slice<Str> needs { Go } {
+pub fn file_list(path: Str, fd: i64, kinds: Ptr<Slice<u64>>, err: u64) -> Slice<Str> needs { Go } {
     let names = Slice.nil<Str>()
     let types = Slice.nil<u64>()
     let failed: i64 = 0
     if std.os.target() is .Windows {
-        failed = win_list(path, mut names, mut types)
+        let p = path
+        if fd >= 0 { p = win_handle_path(win_handle(fd), err) }
+        if !p.is_empty() || fd < 0 { failed = win_list(p, mut names, mut types) }
     } else {
-        let fd = file_open(path, O_DIRECTORY, 0)
-        failed = fd
-        if fd >= 0 {
-            while true {
-                failed = list_some(fd, mut names, mut types)
-                if failed <= 0 { break }
-            }
-            let _ = file_close(fd)
+        let from = if fd >= 0 { fd } else { file_open(path, O_DIRECTORY, 0) }
+        failed = from
+        while failed >= 0 {
+            failed = list_some(from, mut names, mut types)
+            if failed == 0 { break }
         }
+        if fd < 0 && from >= 0 { let _ = file_close(from) }
     }
     if failed < 0 { store<i64>(err, failed) }
     kinds.set(types)

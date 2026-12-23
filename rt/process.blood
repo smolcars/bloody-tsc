@@ -70,8 +70,8 @@ pub fn make_pipe(out: u64) -> i64 needs { Go } {
     0
 }
 
-/// Starts a program. `files` become its standard streams; below 0 is none. An empty `dir` is the
-/// current directory. On Windows `args` is one string, the command line. Stores the process id at
+/// Starts a program. `files` become its descriptors 0, 1, ...; below 0 is none. Windows has only the
+/// three standard streams. An empty `dir` is the current directory. On Windows `args` is one string, the command line. Stores the process id at
 /// `out`, and Windows's handle after it.
 @overflow(wrap)
 pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, files: Slice<i64>, out: u64) -> i64 needs { Go } {
@@ -85,15 +85,22 @@ pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, fil
     let actions = os_buffer() + OS_OUT
     let _ = C.actions_init(base() + actions)
     if !dir.is_empty() { let _ = C.actions_dir(base() + actions, d) }
-    // A stream that another one replaces is copied out of the way first. F_DUPFD_CLOEXEC
-    let copies: [i32; 3] = [-1, -1, -1]
-    for i in 0i64..files.len() {
+    // A file whose number another one gets is copied out of the way first. So is one above 2 that keeps
+    // its number, because only a copy stays open in the new program. F_DUPFD_CLOEXEC
+    let copies = Slice.nil<i64>()
+    let count = files.len()
+    for i in 0i64..count {
         let fd = files.at(i).to_i32()
-        if fd >= 0 && fd < 3 && fd.to_i64() != i {
-            copies[i.to_u64()] = C.fcntl(fd, if std.os.target() is .MacOs { 67 } else { 1030 }, 3)
-            fd = copies[i.to_u64()]
+        if fd >= 0 && fd.to_i64() < count && (fd.to_i64() != i || i > 2) {
+            fd = C.fcntl(fd, if std.os.target() is .MacOs { 67 } else { 1030 }, if count > 3 { count.to_i32() } else { 3 })
+            copies = copies.push(fd.to_i64())
         }
-        if fd >= 0 { let _ = C.actions_dup(base() + actions, fd, i.to_i32()) } else { let _ = C.actions_close(base() + actions, i.to_i32()) }
+        if fd >= 0 {
+            let _ = C.actions_dup(base() + actions, fd, i.to_i32())
+        } else if i < 3 || C.fcntl(i.to_i32(), 1, 0) >= 0 {
+            // F_GETFD: whether it is open
+            let _ = C.actions_close(base() + actions, i.to_i32())
+        }
     }
     // The new program starts without blocked signals. POSIX_SPAWN_SETSIGMASK
     let attr = actions + 128
@@ -102,9 +109,7 @@ pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, fil
     let _ = C.spawn_attr_flags(base() + attr, 8)
     let pid = actions + 640
     let e = C.spawn(base() + pid, p, base() + actions, base() + attr, base() + c_strings(args), base() + c_strings(env))
-    for i in 0u64..3 {
-        if copies[i] >= 0 { let _ = file_close(copies[i].to_i64()) }
-    }
+    for i in 0i64..copies.len() { let _ = file_close(copies.at(i)) }
     let _ = C.actions_destroy(base() + actions)
     let _ = C.spawn_attr_destroy(base() + attr)
     if e != 0 { return error(e) }
@@ -130,6 +135,8 @@ priv fn c_strings(list: Slice<Str>) -> u64 needs { Go } {
 @overflow(wrap)
 priv fn win_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, files: Slice<i64>, out: u64) -> i64 needs { Go } {
     if std.os.target() is .Windows {
+        // ERROR_NOT_SUPPORTED
+        if files.len() > 3 { return win_code(50) }
         let p = win_path(path, OS_PATH)
         if p == 0 { return bad_path(path) }
         let d: u64 = 0

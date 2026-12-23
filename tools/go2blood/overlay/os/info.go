@@ -2,7 +2,6 @@ package os
 
 import (
 	"internal/filepathlite"
-	"internal/poll"
 	"io"
 	"io/fs"
 	"syscall"
@@ -60,12 +59,13 @@ func (f *File) Stat() (FileInfo, error) {
 	if f == nil {
 		return nil, ErrInvalid
 	}
-	fd := f.sysfd.Load()
-	if fd == noFile {
-		return Stat(f.name)
+	fd, err := f.begin()
+	if err != nil {
+		return nil, f.wrapErr("stat", err)
 	}
+	defer f.end()
 	var out [8]int64
-	if e := fdInfo(int(fd), &out); e < 0 {
+	if e := fdInfo(fd, &out); e < 0 {
 		return nil, pathError("stat", f.name, e)
 	}
 	return newStat(f.name, &out), nil
@@ -176,30 +176,45 @@ type dirInfo struct {
 // openDirNolog reads the directory at once.
 func openDirNolog(name string) (*File, error) {
 	f := newFile(noFile, name, false)
-	if e := f.list(); e < 0 {
+	if e := f.list(-1); e < 0 {
 		return nil, pathError("open", name, e)
 	}
 	return f, nil
 }
 
-func (f *File) list() int {
+// list reads the names of the directory fd, or of the one with this name if fd is negative.
+func (f *File) list(fd int) int {
 	e := 0
 	d := &dirInfo{}
-	d.names = fileList(f.name, &d.kinds, &e)
-	f.dirinfo.Store(d)
+	if fd >= 0 {
+		d.names = fdList(fd, &d.kinds, &e)
+	} else {
+		d.names = fileList(f.name, &d.kinds, &e)
+	}
+	if e >= 0 {
+		f.dirinfo.Store(d)
+	}
 	return e
 }
 
 func (f *File) readdir(n int, mode readdirMode) (names []string, dirents []DirEntry, infos []FileInfo, err error) {
+	f.listing.Lock()
+	defer f.listing.Unlock()
+	d := f.dirinfo.Load()
 	if f.sysfd.Load() == closed {
-		return nil, nil, nil, f.wrapErr("readdir", poll.ErrFileClosing)
+		d = nil
 	}
-	if f.dirinfo.Load() == nil {
-		if e := f.list(); e < 0 {
+	if d == nil {
+		fd, err := f.begin()
+		if err != nil {
+			return nil, nil, nil, &PathError{Op: "readdirent", Path: f.name, Err: err} // not wrapped, as in Go
+		}
+		defer f.end()
+		if e := f.list(fd); e < 0 {
 			return nil, nil, nil, pathError("readdirent", f.name, e)
 		}
+		d = f.dirinfo.Load()
 	}
-	d := f.dirinfo.Load()
 	for i, name := range d.names {
 		if n > 0 && len(names)+len(dirents)+len(infos) == n {
 			d.names, d.kinds = d.names[i:], d.kinds[i:]

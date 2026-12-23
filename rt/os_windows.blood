@@ -459,10 +459,19 @@ priv fn win_real_path(path: Str, err: u64) -> Str needs { Go } {
             store<i64>(err, win_error())
             return Str.empty()
         }
+        let real = win_handle_path(h, err)
+        let _ = C.close_handle(h)
+        return real
+    }
+    Str.empty()
+}
+
+/// The path of an open file.
+priv fn win_handle_path(h: u64, err: u64) -> Str needs { Go } {
+    if std.os.target() is .Windows {
         let to = os_buffer() + OS_PATH2
         let n = C.final_path(h, base() + to, 0x7fff, 0)
         if n == 0 { store<i64>(err, win_error()) }
-        let _ = C.close_handle(h)
         let s = from_wide(to, n.to_u64())
         // \\?\UNC\server\share is \\server\share, \\?\C:\x is C:\x
         if s.len() >= 8 && s.sub(0, 8).eq(Str.of("\\\\?\\UNC\\")) { return Str.of("\\\\").concat(s.from(8)) }

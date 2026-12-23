@@ -29,11 +29,17 @@ func fileRead(fd int, b []byte, wait bool) int
 //blood:rt.native.file_write
 func fileWrite(fd int, b []byte) int
 
+//blood:rt.native.pipe_write
+func pipeWrite(fd int, b []byte) int
+
 //blood:rt.native.file_seek
 func fileSeek(fd int, offset int64, whence int) int
 
 //blood:rt.native.file_list
 func fileList(path string, kinds *[]uint64, err *int) []string
+
+//blood:rt.native.fd_list
+func fdList(fd int, kinds *[]uint64, err *int) []string
 
 //blood:rt.native.print
 func printTo(fd int, b []byte)
@@ -108,8 +114,10 @@ type file struct {
 	unclosed   atomic.Int64 // what the last of them has to close, plus 1
 	name       string
 	dirinfo    atomic.Pointer[dirInfo]
+	listing    sync.Mutex // for readdir
+	writing    sync.Mutex // one write to a pipe at a time, so that their bytes don't mix
 	appendMode bool
-	waits      bool // reading can take long, as from a pipe
+	waits      bool // reading and writing can take long, as with a pipe
 }
 
 const (
@@ -213,16 +221,36 @@ func (f *File) write(b []byte) (int, error) {
 		printTo(fd, b)
 		return len(b), nil
 	}
+	if f.waits {
+		return f.writePipe(fd, b)
+	}
 	n := fileWrite(fd, b)
 	return max(n, 0), failed(n)
 }
 
-func (f *File) seek(offset int64, whence int) (int64, error) {
-	fd := int(f.sysfd.Load())
-	if fd < 0 {
-		return 0, poll.ErrFileClosing
+func (f *File) writePipe(fd int, b []byte) (n int, err error) {
+	f.writing.Lock()
+	defer f.writing.Unlock()
+	for n < len(b) {
+		if f.sysfd.Load() < 0 {
+			return n, poll.ErrFileClosing
+		}
+		wrote := pipeWrite(fd, b[n:])
+		if wrote < 0 && wrote != -int(syscall.EAGAIN) {
+			return n, failed(wrote)
+		}
+		n += max(wrote, 0)
 	}
-	if f.dirinfo.Swap(nil) != nil { // start again
+	return n, nil
+}
+
+func (f *File) seek(offset int64, whence int) (int64, error) {
+	fd, err := f.begin()
+	if err != nil {
+		return 0, err
+	}
+	defer f.end()
+	if f.dirinfo.Swap(nil) != nil && windows { // A directory: the next readdir starts again.
 		return 0, nil
 	}
 	n := fileSeek(fd, offset, whence)
