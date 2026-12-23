@@ -16,7 +16,7 @@ import (
 
 // listsDefers says if a function needs such a list, and if a loop over a function adds to it.
 func (c *fn) listsDefers(body *ast.BlockStmt) (hasDefer, list, captured bool) {
-	hasGoto := false
+	hasGoto, once := false, map[*ast.DeferStmt]bool{}
 	var walk func(n ast.Node, inLoop, inFunc bool)
 	walk = func(n ast.Node, inLoop, inFunc bool) {
 		ast.Inspect(n, func(m ast.Node) bool {
@@ -28,6 +28,7 @@ func (c *fn) listsDefers(body *ast.BlockStmt) (hasDefer, list, captured bool) {
 			case *ast.DeferStmt:
 				hasDefer = true
 				list = list || inLoop
+				once[m] = !inLoop
 				captured = captured || inFunc
 			case *ast.ForStmt:
 				walk(m.Body, true, inFunc)
@@ -41,6 +42,9 @@ func (c *fn) listsDefers(body *ast.BlockStmt) (hasDefer, list, captured bool) {
 		})
 	}
 	walk(body, false, false)
+	if !hasGoto {
+		c.deferOnce = once
+	}
 	return hasDefer, list || hasGoto && hasDefer, captured
 }
 

@@ -167,9 +167,11 @@ func (c *fn) stmt(s ast.Stmt, label string) {
 		c.branch(s)
 	case *ast.DeferStmt:
 		c.noRecoverBehind(s.Call)
+		defer c.noFrame(!c.owner().deferOnce[s])()
 		c.sequenceLater(s.Call)
 		c.deferStmt(s)
 	case *ast.GoStmt:
+		defer c.noFrame(true)()
 		c.sequenceLater(s.Call)
 		c.emit("rt.go(%s)", c.thunk(s.Call))
 	case *ast.SendStmt:

@@ -31,7 +31,11 @@ one() {
   (cd "$here/go2blood/testdata/$name" && find . -name '*.go' -printf '%P\n') |
     sed "s|.*|\"$src/cmd/$name/&\": \"$here/go2blood/testdata/$name/&\"|" | paste -sd, | sed 's/.*/{"Replace": {&}}/' >"$dir/overlay.json"
   (cd "$src" && go build -overlay "$dir/overlay.json" -o "$dir/go.out" "./cmd/$name")
-  EXTRA_OVERLAY=$dir/overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY} FLAGS="-lenient=false ${FLAGS:-}" "$here/try.sh" "reflect-$name" "cmd/$name.main" >"$dir/try.txt" 2>&1 || true
+  # What stays in the frames of the program's functions: see escapes.sh.
+  (cat "$here/go2blood/stays.txt" && cd "$src" && export GOOS=linux GOARCH=mips64le &&
+    go build -tags math_big_pure_go,purego -overlay "$dir/overlay.json" -gcflags="./cmd/$name/...=-m -l" -o /dev/null "./cmd/$name" 2>&1 |
+    python3 -I "$here/escapes.py" "$(pwd -P)" - - | sed -n "s|^cmd/$name/|$over/$name/|p") >"$dir/stays.txt"
+  EXTRA_OVERLAY=$dir/overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY} FLAGS="-lenient=false -stays $dir/stays.txt ${FLAGS:-}" "$here/try.sh" "reflect-$name" "cmd/$name.main" >"$dir/try.txt" 2>&1 || true
   # What cannot be translated is marked in the program, and must be reported, all of it.
   marks=$(grep -no '// PROBLEM .*' "$here/go2blood/testdata/$name/main.go" | sed 's|^\([0-9]*\):// PROBLEM \(.*\)|\2 (main.go:\1)|' | sort || true)
   if [ -n "$marks" ]; then

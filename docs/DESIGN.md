@@ -26,8 +26,10 @@ Names stay as in Go, so upstream code and ours can be searched side by side.
 - What Go keeps on its stack, we keep in a **frame**: a part of the thread's own stack area that a function takes at its
   start and gives back at its end (`rt/frame.blood`). Go's compiler decides what may go there: `tools/escapes.sh` asks it
   and writes `tools/go2blood/stays.txt`, which must be made again for a new version of TypeScript or Go. The overlay
-  packages are not in that list, so what they make goes to the heap. With `POISON` in `rt/frame.blood`, a frame is filled
-  with garbage at its end: run the suite with it after a change to this.
+  packages are not in that list, so what they make goes to the heap. So does what is made for a `go` statement, or for a
+  `defer` that can run many times: Go means the function that it wraps around such a call. `tools/compare.sh` asks for its
+  own programs on the fly. With `POISON` in `rt/frame.blood`, a frame is filled with garbage at its end: run the suite with
+  it after a change to this.
 - From 64 KiB to `rt.DATA` (256 KiB) the runtime keeps its own state. The constants start at `rt.DATA`, and the zeroed
   global variables follow at the next multiple of 8.
 - Generated functions say `needs { rt.Go }`. It bundles `std.Unsafe` and `rt.C` with `rt.Thread`, the handle of the

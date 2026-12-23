@@ -50,6 +50,9 @@ func loadStays(file, src, goroot, modules string) (*stays, error) {
 }
 
 func (s *stays) file(name string) *fileStays {
+	if f := s.files[name]; f != nil { // of a program that isn't in the list: see compare.sh
+		return f
+	}
 	for _, top := range s.tops {
 		if rest, ok := strings.CutPrefix(name, top[0]+"/"); ok {
 			return s.files[top[1]+rest]
@@ -78,6 +81,15 @@ func (c *fn) openFrame() string {
 		return ""
 	}
 	return fmt.Sprintf("    let frame_ = rt.frame(%d)\n    defer { rt.unframe(frame_) }\n", c.frame)
+}
+
+// noFrame keeps what is made from now on out of the frame, until done is called. What Go says about the
+// operands of go and defer is about a function that it makes for the call. Such a call can run after the
+// function that has the frame, or there can be many of them.
+func (c *fn) noFrame(yes bool) (done func()) {
+	framed := c.framed
+	c.framed = framed && !yes
+	return func() { c.framed = framed }
 }
 
 // staysAt says if what is made at a position in the Go code ends with its function.

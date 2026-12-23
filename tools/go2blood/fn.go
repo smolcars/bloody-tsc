@@ -37,15 +37,16 @@ type fn struct {
 	hoisted  map[ast.Expr]string
 	pinning  bool // set while pin looks for a place: indexes of local arrays get names
 
-	comments    []*ast.CommentGroup // not yet written
-	catching    bool                // see recover.go
-	deferList   *types.Var          // see defer.go
-	framed      bool                // it may have a frame: see escape.go
-	frame       int64               // the size of the frame, in units of 8 bytes
-	end         token.Pos           // of the Go function; only in top
-	maybeDefers []string            // declarations of the deferred calls in the outer statement that is written now
-	yields      *yield              // set in the body of a loop over a function
-	lifted      []string            // finished functions of the literals inside; only in top
+	comments    []*ast.CommentGroup     // not yet written
+	catching    bool                    // see recover.go
+	deferList   *types.Var              // see defer.go
+	deferOnce   map[*ast.DeferStmt]bool // those that can't run a second time
+	framed      bool                    // it may have a frame: see escape.go
+	frame       int64                   // the size of the frame, in units of 8 bytes
+	end         token.Pos               // of the Go function; only in top
+	maybeDefers []string                // declarations of the deferred calls in the outer statement that is written now
+	yields      *yield                  // set in the body of a loop over a function
+	lifted      []string                // finished functions of the literals inside; only in top
 }
 
 // local is a Go variable in a Blood function. A boxed one lives in the heap.
