@@ -1,0 +1,184 @@
+Each file is bound right after it is parsed, while its nodes are still in the processor's cache, and not when all files are
+loaded. The binder reads only its file, so it can't tell. What the program shows stays the same:
+- A file says that it is bound, and counts its symbols, only when something asked for it, as before.
+- Files with private names wait. Their symbols have the id of the class in their names, and the ids go by the order of the files.
+- After a syntax error no more files are bound: tsc then stops before that. With a trace none is, so it shows them as before.
+With `--extendedDiagnostics` most of the bind time is now a part of the parse time.
+The idea is from ts-rust (`bind_after_parse`).
+
+diff --git a/internal/ast/ast.go b/internal/ast/ast.go
+index 6e7f88c..58ba851 100644
+--- a/internal/ast/ast.go
++++ b/internal/ast/ast.go
+@@ -2400,6 +2400,7 @@ type SourceFile struct {
+ 	CheckJsDirective            *CheckJsDirective
+ 	NodeCount                   int
+ 	TextCount                   int
++	HasPrivateNames             bool
+ 	CommonJSModuleIndicator     *Node
+ 	// If this is the SourceFile itself, then this module was "forced"
+ 	// to be an external module (previously "true").
+@@ -2808,10 +2809,13 @@ func (file *SourceFile) GetPositionMap() *PositionMap {
+ }
+ 
+ func (node *SourceFile) BindOnce(bind func()) {
+-	node.bindOnce.Do(func() {
+-		bind()
+-		node.isBound.Store(true)
+-	})
++	node.bindOnce.Do(bind)
++	node.isBound.Store(true)
++}
++
++// BindAhead binds the file before anything needs it. IsBound stays false until something does.
++func (node *SourceFile) BindAhead(bind func()) {
++	node.bindOnce.Do(bind)
+ }
+ 
+ // Gets a token from the file's token cache, or creates it if it does not already exist.
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index 55d908d..6d108e2 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -119,15 +119,26 @@ func putBinder(b *Binder) {
+ }
+ 
+ func bindSourceFile(file *ast.SourceFile) {
+-	file.BindOnce(func() {
+-		b := getBinder()
+-		defer putBinder(b)
+-		b.file = file
+-		b.unreachableFlow = b.newFlowNode(ast.FlowFlagsUnreachable)
+-		b.bind(file.AsNode())
+-		b.bindDeferredExpandoAssignments()
+-		file.SymbolCount = b.symbolCount
+-	})
++	file.BindOnce(func() { bindFile(file) })
++}
++
++// BindAhead binds a file that was just parsed, while its nodes are in the processor's cache. Nothing shows that it is bound
++// until BindSourceFile is called. A file with private names has to wait for that: their symbols contain the id of the class,
++// and classes get their ids in the order of the files in the program.
++func BindAhead(file *ast.SourceFile) {
++	if !file.HasPrivateNames {
++		file.BindAhead(func() { bindFile(file) })
++	}
++}
++
++func bindFile(file *ast.SourceFile) {
++	b := getBinder()
++	defer putBinder(b)
++	b.file = file
++	b.unreachableFlow = b.newFlowNode(ast.FlowFlagsUnreachable)
++	b.bind(file.AsNode())
++	b.bindDeferredExpandoAssignments()
++	file.SymbolCount = b.symbolCount
+ }
+ 
+ func (b *Binder) newSymbol(flags ast.SymbolFlags, name string) *ast.Symbol {
+diff --git a/internal/compiler/fileloader.go b/internal/compiler/fileloader.go
+index e8f37a3..b7d99d1 100644
+--- a/internal/compiler/fileloader.go
++++ b/internal/compiler/fileloader.go
+@@ -63,6 +63,7 @@ type fileLoader struct {
+ 
+ 	totalFileCount atomic.Int32
+ 	libFileCount   atomic.Int32
++	hasSyntaxError atomic.Bool
+ 
+ 	factoryMu sync.Mutex
+ 	factory   ast.NodeFactory
+@@ -429,6 +430,18 @@ func (p *fileLoader) loadSourceFileMetaData(fileName tspath.RootedFilePath) ast.
+ 	}
+ }
+ 
++// bindsAhead tells if a file that was just loaded is bound at once. Files are bound only to be checked or emitted, so the first
++// syntax error ends it, and a trace shows when each file is bound.
++func (p *fileLoader) bindsAhead(file *ast.SourceFile) bool {
++	if file == nil || p.tracing != nil {
++		return false
++	}
++	if len(file.Diagnostics()) != 0 || len(file.JSDiagnostics()) != 0 {
++		p.hasSyntaxError.Store(true)
++	}
++	return !p.hasSyntaxError.Load()
++}
++
+ func (p *fileLoader) parseSourceFile(ctx context.Context, t *parseTask) *ast.SourceFile {
+ 	if ctx.Err() != nil {
+ 		return nil
+diff --git a/internal/compiler/filesparser.go b/internal/compiler/filesparser.go
+index d79eb9c..e3b8eab 100644
+--- a/internal/compiler/filesparser.go
++++ b/internal/compiler/filesparser.go
+@@ -8,6 +8,7 @@ import (
+ 	"sync"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/ast"
++	"github.com/microsoft/TypeScript/tsc/internal/binder"
+ 	"github.com/microsoft/TypeScript/tsc/internal/collections"
+ 	"github.com/microsoft/TypeScript/tsc/internal/core"
+ 	"github.com/microsoft/TypeScript/tsc/internal/diagnostics"
+@@ -357,7 +358,8 @@ func (w *filesParser) start(ctx context.Context, loader *fileLoader, tasks []*pa
+ 					return
+ 				}
+ 				loadSubTasks := startSubtasks
+-				if !taskByFileName.loaded {
++				isNew := !taskByFileName.loaded
++				if isNew {
+ 					taskByFileName.load(ctx, loader)
+ 					if taskByFileName.redirectedParseTask != nil {
+ 						// Always load redirected task
+@@ -369,6 +371,9 @@ func (w *filesParser) start(ctx context.Context, loader *fileLoader, tasks []*pa
+ 					taskByFileName.startedSubTasks = true
+ 					w.start(ctx, loader, taskByFileName.subTasks, data.lowestDepth)
+ 				}
++				if file := taskByFileName.file; isNew && loader.bindsAhead(file) {
++					w.wg.Queue(func() { binder.BindAhead(file) })
++				}
+ 			}
+ 		})
+ 	}
+diff --git a/internal/compiler/program.go b/internal/compiler/program.go
+index 350b461..cbb75fc 100644
+--- a/internal/compiler/program.go
++++ b/internal/compiler/program.go
+@@ -1913,7 +1913,9 @@ func (p *Program) IdentifierCount() int {
+ func (p *Program) SymbolCount() int {
+ 	var count int
+ 	for _, file := range p.files {
+-		count += file.SymbolCount
++		if file.IsBound() {
++			count += file.SymbolCount
++		}
+ 	}
+ 	var val atomic.Uint32
+ 	val.Store(uint32(count))
+diff --git a/internal/parser/parser.go b/internal/parser/parser.go
+index fb985c0..9d545b2 100644
+--- a/internal/parser/parser.go
++++ b/internal/parser/parser.go
+@@ -101,6 +101,7 @@ type Parser struct {
+ 
+ 	commonJSModuleIndicator   *ast.Node
+ 	jsdocHasCommonJSConstruct bool
++	hasPrivateNames           bool
+ }
+ 
+ func newParser() *Parser {
+@@ -487,6 +488,7 @@ func (p *Parser) finishSourceFile(result *ast.SourceFile, isDeclarationFile bool
+ 	result.Flags |= p.sourceFlags
+ 	result.NodeCount = p.factory.NodeCount()
+ 	result.TextCount = p.factory.TextCount()
++	result.HasPrivateNames = p.hasPrivateNames
+ 	result.IdentifierCount = p.identifierCount
+ 	result.SetJSDocCache(p.createJSDocCache())
+ 	// For non-JS files, enable lazy JSDoc parsing on demand
+@@ -3137,6 +3139,7 @@ func (p *Parser) createMissingIdentifierAt(pos int) *ast.Node {
+ func (p *Parser) parsePrivateIdentifier() *ast.Node {
+ 	pos := p.nodePos()
+ 	text := p.scanner.TokenValue()
++	p.hasPrivateNames = true
+ 	p.nextToken()
+ 	return p.finishNode(p.factory.NewPrivateIdentifier(text), pos)
+ }
