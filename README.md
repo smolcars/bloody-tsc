@@ -1,4 +1,5 @@
 <h1>
+  <a name="bloody-tsc"></a>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
     <img src="assets/wordmark.svg" width="320" alt="bloody-tsc">
