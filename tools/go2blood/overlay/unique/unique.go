@@ -7,19 +7,23 @@ type Handle[T comparable] struct{ value *T }
 
 func (h Handle[T]) Value() T { return *h.value }
 
+// A value can be there for more than one type: int(1) for int and for any. None is a nil *T.
+type key struct{ none, value any }
+
 var (
 	lock sync.Mutex
-	all  = map[any]any{}
+	all  = map[key]any{}
 )
 
 func Make[T comparable](value T) Handle[T] {
 	lock.Lock()
 	defer lock.Unlock()
-	if p, ok := all[value]; ok {
+	k := key{(*T)(nil), value}
+	if p, ok := all[k]; ok {
 		return Handle[T]{p.(*T)}
 	}
 	p := new(T)
 	*p = value
-	all[value] = p
+	all[k] = p
 	return Handle[T]{p}
 }

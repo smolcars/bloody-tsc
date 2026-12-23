@@ -44,9 +44,6 @@ func stringOf(bits uint64) string
 //blood:rt.native.str_bits
 func stringBits(s string) uint64
 
-//blood:rt.native.ptr_at
-func pointerAt(at uintptr) unsafe.Pointer
-
 //blood:rt.native.bytes_at
 func bytesAt(at uintptr, size, cap int) []byte
 

@@ -338,7 +338,7 @@ func (v Value) IsZero() bool {
 		return load64(v.at) == 0 && load64(v.at+8) == 0
 	case String:
 		return v.Len() == 0
-	case Func, Interface, Slice:
+	case Func, Interface, Pointer, Slice:
 		return v.IsNil()
 	}
 	return v.word() == 0
@@ -516,7 +516,8 @@ func (v Value) Pointer() uintptr {
 	return 0
 }
 
-func (v Value) UnsafePointer() unsafe.Pointer { return pointerAt(v.Pointer()) }
+// UnsafePointer panics for an address that no pointer can hold.
+func (v Value) UnsafePointer() unsafe.Pointer { return unsafe.Pointer(v.Pointer()) }
 
 // assignTo gives v as a value of type t, which it must be assignable to.
 func (v Value) assignTo(t *rtype, what string) Value {
@@ -882,6 +883,8 @@ func (v Value) Equal(u Value) bool {
 		return v.Complex() == u.Complex()
 	case String:
 		return v.String() == u.String()
+	case Pointer:
+		return v.Pointer() == u.Pointer()
 	case Array:
 		for i := range v.typ.length {
 			if !v.Index(i).Equal(u.Index(i)) {
