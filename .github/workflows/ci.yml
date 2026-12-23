@@ -18,7 +18,8 @@ defaults:
     shell: bash
 
 jobs:
-  test:
+  # The compiler in tsc/gen, as it is in the repo.
+  compiler:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -52,16 +53,133 @@ jobs:
         timeout-minutes: 3
         run: blood check
 
-      - name: Test
+      - name: Test the runtime
         timeout-minutes: 5
         run: blood test
 
       - name: Build
-        timeout-minutes: 5
-        run: blood build tsc.main --release -o out/tsc.exe
+        timeout-minutes: 6
+        run: blood build tsc.main --release --lto thin -o out/tsc.exe
 
-      - name: Run
+      - name: Compile a small project
         timeout-minutes: 1
+        run: tools/ci/smoke.sh out/tsc.exe
+
+  # TypeScript's own compiler tests, translated by the translator as it is in the repo.
+  translate:
+    name: Translate the tests
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+
+      - name: Restore Blood
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 2
+        with:
+          path: ~/blood-toolchain
+          key: blood-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci/blood.sha256', 'tools/ci/install-blood.sh') }}
+
+      - name: Install Blood
+        timeout-minutes: 3
+        run: tools/ci/install-blood.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        timeout-minutes: 2
+        with:
+          go-version: "1.27.0"
+          cache: false
+
+      - name: Restore TypeScript's source and tests
+        id: upstream
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        with:
+          path: ~/.cache/bloody-tsc/upstream-7.1.2
+          key: upstream-${{ runner.os }}-${{ hashFiles('tools/fetch-upstream.sh') }}
+
+      - name: Fetch TypeScript's source and tests
+        if: steps.upstream.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: tools/fetch-upstream.sh --no-oracle
+
+      - name: Translate
+        timeout-minutes: 4
         run: |
-          out/tsc.exe --version
-          test "$(out/tsc.exe --version)" = "Version 7.1.2"
+          FLAGS="-tests internal/testrunner" tools/try.sh testrunner -
+          cd ~/.cache/bloody-tsc/try/testrunner
+          grep '^ok: check' check.txt
+          tar -czf "$RUNNER_TEMP/tests.tar.gz" workspace.blood app rt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 2
+        with:
+          name: tests
+          path: ${{ runner.temp }}/tests.tar.gz
+          retention-days: 3
+
+  suite:
+    name: TypeScript's tests, ${{ matrix.name }}
+    needs: translate
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64, runner: blacksmith-8vcpu-ubuntu-2404 }
+          - { name: macOS arm64, runner: blacksmith-6vcpu-macos-15 }
+          - { name: Windows x64, runner: blacksmith-8vcpu-windows-2025 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+
+      - name: Restore Blood
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 2
+        with:
+          path: ~/blood-toolchain
+          key: blood-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci/blood.sha256', 'tools/ci/install-blood.sh') }}
+
+      - name: Install Blood
+        timeout-minutes: 3
+        run: tools/ci/install-blood.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Restore TypeScript's source and tests
+        id: upstream
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        with:
+          path: ~/.cache/bloody-tsc/upstream-7.1.2
+          key: upstream-${{ runner.os }}-${{ hashFiles('tools/fetch-upstream.sh') }}
+
+      - name: Fetch TypeScript's source and tests
+        if: steps.upstream.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: tools/fetch-upstream.sh --no-oracle
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 2
+        with:
+          name: tests
+          path: tests
+
+      - name: Build
+        timeout-minutes: 6
+        run: |
+          cd tests
+          tar -xzf tests.tar.gz
+          blood build app.main --release --lto thin -o tests.exe
+
+      - name: Test
+        timeout-minutes: 10
+        run: python3 tools/suite.py tests/tests.exe
