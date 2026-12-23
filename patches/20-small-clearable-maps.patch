@@ -1,0 +1,161 @@
+A cleared table starts small again. It kept the size of its largest use, so on VS Code most inferences looked up
+one to three keys in 32,768 slots that were not in the cache.
+
+diff --git a/internal/checker/clearablemap.go b/internal/checker/clearablemap.go
+index 0856421..c0c90e4 100644
+--- a/internal/checker/clearablemap.go
++++ b/internal/checker/clearablemap.go
+@@ -6,10 +6,14 @@ import "math/bits"
+ // is used for short-lived caches that are cleared and reused many times: a Go map takes time
+ // proportional to its capacity to clear, which stays large once it has grown. Here each entry
+ // records the generation it was written in, and clearing starts a new one.
++//
++// A cleared map is small again, whatever it held before: a table of 2**n slots is the part of
++// entries from 2**n to 2**(n+1), so tables of all sizes lie side by side.
+ type clearableMap[V any] struct {
+ 	entries    []clearableMapEntry[V]
+ 	generation uint32
+-	count      int
++	count      int32
++	size       uint32 // slots of the current table, a power of two
+ 	shift      uint8
+ }
+ 
+@@ -19,8 +23,11 @@ type clearableMapEntry[V any] struct {
+ 	generation uint32
+ }
+ 
+-func (m *clearableMap[V]) slot(key CacheHashKey) int {
+-	return int(((key.Lo ^ key.Hi) * 0x9e3779b97f4a7c15) >> m.shift)
++const clearableMapMinSize = 8
++
++// slot returns the index in entries where the search for a key starts.
++func (m *clearableMap[V]) slot(key CacheHashKey) uint32 {
++	return m.size | uint32(((key.Lo^key.Hi)*0x9e3779b97f4a7c15)>>m.shift)
+ }
+ 
+ func (m *clearableMap[V]) get(key CacheHashKey) (V, bool) {
+@@ -28,8 +35,7 @@ func (m *clearableMap[V]) get(key CacheHashKey) (V, bool) {
+ 	if m.count == 0 {
+ 		return zero, false
+ 	}
+-	mask := len(m.entries) - 1
+-	for i := m.slot(key); ; i = (i + 1) & mask {
++	for i := m.slot(key); ; i = m.size | (i+1)&(m.size-1) {
+ 		e := &m.entries[i]
+ 		if e.generation != m.generation {
+ 			return zero, false
+@@ -41,11 +47,10 @@ func (m *clearableMap[V]) get(key CacheHashKey) (V, bool) {
+ }
+ 
+ func (m *clearableMap[V]) set(key CacheHashKey, value V) {
+-	if (m.count+1)*4 > len(m.entries)*3 {
++	if uint32(m.count+1)*4 > m.size*3 {
+ 		m.grow()
+ 	}
+-	mask := len(m.entries) - 1
+-	for i := m.slot(key); ; i = (i + 1) & mask {
++	for i := m.slot(key); ; i = m.size | (i+1)&(m.size-1) {
+ 		e := &m.entries[i]
+ 		if e.generation != m.generation {
+ 			*e = clearableMapEntry[V]{key: key, value: value, generation: m.generation}
+@@ -60,25 +65,33 @@ func (m *clearableMap[V]) set(key CacheHashKey, value V) {
+ }
+ 
+ func (m *clearableMap[V]) grow() {
+-	old := m.entries
+-	oldGeneration := m.generation
+-	size := max(len(old)*2, 8)
+-	m.entries = make([]clearableMapEntry[V], size)
+-	m.shift = uint8(64 - bits.TrailingZeros(uint(size)))
+-	m.generation = 1
++	old := m.entries[m.size : m.size*2]
++	m.setSize(max(m.size*2, clearableMapMinSize))
++	if int(m.size*2) > len(m.entries) {
++		m.entries = make([]clearableMapEntry[V], m.size*2)
++	}
++	if m.generation == 0 {
++		m.generation = 1
++	}
+ 	m.count = 0
+ 	for i := range old {
+-		if e := &old[i]; e.generation == oldGeneration {
++		if e := &old[i]; e.generation == m.generation {
+ 			m.set(e.key, e.value)
+ 		}
+ 	}
+ }
+ 
++func (m *clearableMap[V]) setSize(size uint32) {
++	m.size = size
++	m.shift = uint8(64 - bits.TrailingZeros32(size))
++}
++
+ func (m *clearableMap[V]) clear() {
+ 	if m.count == 0 {
+ 		return
+ 	}
+ 	m.count = 0
++	m.setSize(clearableMapMinSize)
+ 	m.generation++
+ 	if m.generation == 0 {
+ 		clear(m.entries)
+diff --git a/internal/checker/clearablemap_test.go b/internal/checker/clearablemap_test.go
+new file mode 100644
+index 0000000..b992932
+--- /dev/null
++++ b/internal/checker/clearablemap_test.go
+@@ -0,0 +1,30 @@
++package checker
++
++import (
++	"testing"
++
++	"gotest.tools/v3/assert"
++)
++
++// Tables of all sizes share one array, so what a cleared or smaller table left behind must stay invisible.
++func TestClearableMap(t *testing.T) {
++	t.Parallel()
++	var m clearableMap[int]
++	for round, n := range []int{3, 500, 0, 7, 40, 1, 500, 2000, 6} {
++		for i := range n {
++			key := CacheHashKey{Lo: uint64(i) * 7, Hi: uint64(i % 3)}
++			_, ok := m.get(key)
++			assert.Assert(t, !ok, "round %d: %d is there before it was set", round, i)
++			m.set(key, -1)
++			m.set(key, round*10000+i)
++		}
++		for i := range 2100 {
++			value, ok := m.get(CacheHashKey{Lo: uint64(i) * 7, Hi: uint64(i % 3)})
++			assert.Equal(t, ok, i < n)
++			if ok {
++				assert.Equal(t, value, round*10000+i)
++			}
++		}
++		m.clear()
++	}
++}
+diff --git a/internal/checker/inference.go b/internal/checker/inference.go
+index 4cf926f..f0da592 100644
+--- a/internal/checker/inference.go
++++ b/internal/checker/inference.go
+@@ -358,12 +358,14 @@ func (c *Checker) invokeOnce(n *InferenceState, source *Type, target *Type, acti
+ 	// We stop inferring and report a circularity if we encounter duplicate recursion identities on both
+ 	// the source side and the target side.
+ 	saveExpandingFlags := n.expandingFlags
+-	n.sourceStack = append(n.sourceStack, source)
+-	n.targetStack = append(n.targetStack, target)
+-	if c.isDeeplyNestedType(source, n.sourceStack, 2) {
++	sourceStack := append(n.sourceStack, source)
++	targetStack := append(n.targetStack, target)
++	n.sourceStack = sourceStack
++	n.targetStack = targetStack
++	if c.isDeeplyNestedType(source, sourceStack, 2) {
+ 		n.expandingFlags |= ExpandingFlagsSource
+ 	}
+-	if c.isDeeplyNestedType(target, n.targetStack, 2) {
++	if c.isDeeplyNestedType(target, targetStack, 2) {
+ 		n.expandingFlags |= ExpandingFlagsTarget
+ 	}
+ 	if n.expandingFlags != ExpandingFlagsBoth {
