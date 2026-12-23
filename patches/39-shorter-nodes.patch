@@ -1,0 +1,887 @@
+Identifiers are a third of all nodes, and take 32 bytes instead of 40. The name of nearly all of them stands in the file as it is, so
+the node keeps its length in two free bytes beside the kind, and a pointer to the text of the file: the name ends where the node
+ends. Property accesses and calls take 40 bytes instead of 48: only those with `?.` or type arguments have room for these.
+
+diff --git a/internal/api/encoder/decoder_test.go b/internal/api/encoder/decoder_test.go
+index f338d68..082df80 100644
+--- a/internal/api/encoder/decoder_test.go
++++ b/internal/api/encoder/decoder_test.go
+@@ -209,7 +209,7 @@ func TestDecodeSourceFile_VariableDeclaration(t *testing.T) {
+ 
+ 	decl := declList.Declarations.Nodes[0].AsVariableDeclaration()
+ 	assert.Equal(t, decl.Name().Kind, ast.KindIdentifier)
+-	assert.Equal(t, decl.Name().AsIdentifier().Text, "x")
++	assert.Equal(t, decl.Name().AsIdentifier().Text(), "x")
+ 	assert.Assert(t, decl.Initializer != nil)
+ 	assert.Equal(t, decl.Initializer.Kind, ast.KindNumericLiteral)
+ 	assert.Equal(t, decl.Initializer.AsNumericLiteral().Text, "1")
+@@ -256,14 +256,14 @@ func TestDecodeSourceFile_FunctionDeclaration(t *testing.T) {
+ 
+ 	funcDecl := decoded.Statements.Nodes[0].AsFunctionDeclaration()
+ 	assert.Assert(t, funcDecl.Name() != nil)
+-	assert.Equal(t, funcDecl.Name().AsIdentifier().Text, "add")
++	assert.Equal(t, funcDecl.Name().AsIdentifier().Text(), "add")
+ 	assert.Assert(t, funcDecl.Parameters != nil)
+ 	assert.Equal(t, len(funcDecl.Parameters.Nodes), 2)
+ 	assert.Assert(t, funcDecl.Type != nil)
+ 	assert.Assert(t, funcDecl.Body != nil)
+ 
+ 	param0 := funcDecl.Parameters.Nodes[0].AsParameterDeclaration()
+-	assert.Equal(t, param0.Name().AsIdentifier().Text, "a")
++	assert.Equal(t, param0.Name().AsIdentifier().Text(), "a")
+ 	assert.Assert(t, param0.Type != nil)
+ }
+ 
+@@ -287,7 +287,7 @@ func TestDecodeSourceFile_ImportDeclaration(t *testing.T) {
+ 	assert.Assert(t, namedImports.Elements != nil)
+ 	assert.Equal(t, len(namedImports.Elements.Nodes), 1)
+ 	spec := namedImports.Elements.Nodes[0].AsImportSpecifier()
+-	assert.Equal(t, spec.Name().AsIdentifier().Text, "bar")
++	assert.Equal(t, spec.Name().AsIdentifier().Text(), "bar")
+ }
+ 
+ func TestDecodeSourceFile_SourcePhaseImport(t *testing.T) {
+@@ -431,7 +431,7 @@ func TestDecodeSourceFile_ClassDeclaration(t *testing.T) {
+ 
+ 	classDecl := decoded.Statements.Nodes[0].AsClassDeclaration()
+ 	assert.Assert(t, classDecl.Name() != nil)
+-	assert.Equal(t, classDecl.Name().AsIdentifier().Text, "Foo")
++	assert.Equal(t, classDecl.Name().AsIdentifier().Text(), "Foo")
+ 	assert.Assert(t, classDecl.Members != nil)
+ 	assert.Equal(t, len(classDecl.Members.Nodes), 1)
+ 	assert.Equal(t, classDecl.Members.Nodes[0].Kind, ast.KindMethodDeclaration)
+@@ -461,7 +461,7 @@ func TestDecodeNodes_SubtreeRoundTrip(t *testing.T) {
+ 	assert.Equal(t, decoded.Kind, ast.KindFunctionDeclaration)
+ 	funcDecl := decoded.AsFunctionDeclaration()
+ 	assert.Assert(t, funcDecl.Name() != nil)
+-	assert.Equal(t, funcDecl.Name().AsIdentifier().Text, "greet")
++	assert.Equal(t, funcDecl.Name().AsIdentifier().Text(), "greet")
+ 	assert.Assert(t, funcDecl.Parameters != nil)
+ 	assert.Equal(t, len(funcDecl.Parameters.Nodes), 1)
+ 	assert.Assert(t, funcDecl.Body != nil)
+diff --git a/internal/api/encoder/encoder_generated.go b/internal/api/encoder/encoder_generated.go
+index fc5368d..40aa73e 100644
+--- a/internal/api/encoder/encoder_generated.go
++++ b/internal/api/encoder/encoder_generated.go
+@@ -238,13 +238,13 @@ func getChildrenPropertyMask(node *ast.Node) uint8 {
+ 		return (boolToByte(n.Condition != nil) << 0) | (boolToByte(n.QuestionToken != nil) << 1) | (boolToByte(n.WhenTrue != nil) << 2) | (boolToByte(n.ColonToken != nil) << 3) | (boolToByte(n.WhenFalse != nil) << 4)
+ 	case ast.KindPropertyAccessExpression:
+ 		n := node.AsPropertyAccessExpression()
+-		return (boolToByte(n.Expression != nil) << 0) | (boolToByte(n.QuestionDotToken != nil) << 1) | (boolToByte(n.Name() != nil) << 2)
++		return (boolToByte(n.Expression != nil) << 0) | (boolToByte(n.QuestionDotToken() != nil) << 1) | (boolToByte(n.Name() != nil) << 2)
+ 	case ast.KindElementAccessExpression:
+ 		n := node.AsElementAccessExpression()
+ 		return (boolToByte(n.Expression != nil) << 0) | (boolToByte(n.QuestionDotToken != nil) << 1) | (boolToByte(n.ArgumentExpression != nil) << 2)
+ 	case ast.KindCallExpression:
+ 		n := node.AsCallExpression()
+-		return (boolToByte(n.Expression != nil) << 0) | (boolToByte(n.QuestionDotToken != nil) << 1) | (boolToByte(n.TypeArguments != nil) << 2) | (boolToByte(n.Arguments != nil) << 3)
++		return (boolToByte(n.Expression != nil) << 0) | (boolToByte(n.QuestionDotToken() != nil) << 1) | (boolToByte(n.TypeArgumentList() != nil) << 2) | (boolToByte(n.Arguments != nil) << 3)
+ 	case ast.KindNewExpression:
+ 		n := node.AsNewExpression()
+ 		return (boolToByte(n.Expression != nil) << 0) | (boolToByte(n.TypeArguments != nil) << 1) | (boolToByte(n.Arguments != nil) << 2)
+@@ -666,7 +666,7 @@ func getNodeCommonData(node *ast.Node) uint32 {
+ func recordNodeStrings(node *ast.Node, strs *stringTable) uint32 {
+ 	switch node.Kind {
+ 	case ast.KindIdentifier:
+-		return strs.add(node.AsIdentifier().Text, node.Kind, node.Pos(), node.End())
++		return strs.add(node.AsIdentifier().Text(), node.Kind, node.Pos(), node.End())
+ 	case ast.KindPrivateIdentifier:
+ 		return strs.add(node.AsPrivateIdentifier().Text, node.Kind, node.Pos(), node.End())
+ 	case ast.KindJsxText:
+diff --git a/internal/ast/ast.go b/internal/ast/ast.go
+index 58ba851..753c755 100644
+--- a/internal/ast/ast.go
++++ b/internal/ast/ast.go
+@@ -177,7 +177,8 @@ func (list *ModifierList) Clone(f *NodeFactory) *ModifierList {
+ // Kind is set only by newNode; the protectedfield lint rejects other writes.
+ 
+ type Node struct {
+-	Kind   Kind `customlint:"protected"`
++	Kind   Kind   `customlint:"protected"`
++	small  uint16 // For Identifier, PropertyAccessExpression and CallExpression.
+ 	Flags  NodeFlags
+ 	Loc    core.TextRange
+ 	id     uint32 // atomic
+@@ -248,7 +249,7 @@ func (n *Node) Body() *Node {
+ func (n *Node) Text() string {
+ 	switch n.Kind {
+ 	case KindIdentifier:
+-		return n.AsIdentifier().Text
++		return n.AsIdentifier().Text()
+ 	case KindPrivateIdentifier:
+ 		return n.AsPrivateIdentifier().Text
+ 	case KindStringLiteral:
+@@ -470,7 +471,7 @@ func (n *Node) Arguments() []*Node {
+ func (n *Node) TypeArgumentList() *NodeList {
+ 	switch n.Kind {
+ 	case KindCallExpression:
+-		return n.AsCallExpression().TypeArguments
++		return n.AsCallExpression().TypeArgumentList()
+ 	case KindNewExpression:
+ 		return n.AsNewExpression().TypeArguments
+ 	case KindTaggedTemplateExpression:
+@@ -1089,9 +1090,9 @@ func (n *Node) QuestionDotToken() *Node {
+ 	case KindElementAccessExpression:
+ 		return n.AsElementAccessExpression().QuestionDotToken
+ 	case KindPropertyAccessExpression:
+-		return n.AsPropertyAccessExpression().QuestionDotToken
++		return n.AsPropertyAccessExpression().QuestionDotToken()
+ 	case KindCallExpression:
+-		return n.AsCallExpression().QuestionDotToken
++		return n.AsCallExpression().QuestionDotToken()
+ 	case KindTaggedTemplateExpression:
+ 		return n.AsTaggedTemplateExpression().QuestionDotToken
+ 	}
+@@ -2029,7 +2030,7 @@ func (node *PropertyAccessExpression) computeSubtreeFacts() SubtreeFacts {
+ 		privateName = SubtreeContainsPrivateIdentifierInExpression
+ 	}
+ 	return propagateSubtreeFacts(node.Expression) |
+-		propagateSubtreeFacts(node.QuestionDotToken) |
++		propagateSubtreeFacts(node.QuestionDotToken()) |
+ 		propagateSubtreeFacts(node.name) | privateName
+ }
+ 
+@@ -2043,8 +2044,8 @@ func (node *ElementAccessExpression) propagateSubtreeFacts() SubtreeFacts {
+ 
+ func (node *CallExpression) computeSubtreeFacts() SubtreeFacts {
+ 	return propagateSubtreeFacts(node.Expression) |
+-		propagateSubtreeFacts(node.QuestionDotToken) |
+-		propagateEraseableSyntaxListSubtreeFacts(node.TypeArguments) |
++		propagateSubtreeFacts(node.QuestionDotToken()) |
++		propagateEraseableSyntaxListSubtreeFacts(node.TypeArgumentList()) |
+ 		propagateNodeListSubtreeFacts(node.Arguments, propagateSubtreeFacts) |
+ 		core.IfElse(IsImportCall(node.AsNode()), SubtreeContainsDynamicImport, SubtreeFactsNone)
+ }
+diff --git a/internal/ast/ast_generated.go b/internal/ast/ast_generated.go
+index 2ccebe0..623397a 100644
+--- a/internal/ast/ast_generated.go
++++ b/internal/ast/ast_generated.go
+@@ -674,18 +674,51 @@ func IsToken(node *Node) bool {
+ type Identifier struct {
+ 	PrimaryExpressionBase
+ 	FlowNodeBase
+-	Text string
++	text *string // The text of the whole file if small isn't 0, else that of the identifier, nil for "".
+ }
+ 
+ func (f *NodeFactory) NewIdentifier(text string) *Node {
+ 	data := f.identifierArena.New()
+-	data.Text = text
++	if text != "" {
++		own := text
++		data.text = &own
++	}
+ 	f.textCount++
+ 	return f.newNode(KindIdentifier, data.AsNode())
+ }
+ 
++// NewIdentifierInFile is NewIdentifier for a text of 1 to MaxUint16 bytes that is in the file as it is.
++// The node must end where the text ends.
++func (f *NodeFactory) NewIdentifierInFile(fileText *string, length int) *Node {
++	data := f.identifierArena.New()
++	data.text = fileText
++	data.small = uint16(length)
++	f.textCount++
++	return f.newNode(KindIdentifier, data.AsNode())
++}
++
++// KeepText must come before the end of the node moves.
++func (node *Identifier) KeepText() {
++	if node.small != 0 {
++		own := node.Text()
++		node.text = &own
++		node.small = 0
++	}
++}
++
++func (node *Identifier) Text() string {
++	if node.small != 0 {
++		end := node.Loc.End()
++		return (*node.text)[end-int(node.small) : end]
++	}
++	if node.text != nil {
++		return *node.text
++	}
++	return ""
++}
++
+ func (node *Identifier) Clone(f NodeFactoryCoercible) *Node {
+-	return cloneNode(f.AsNodeFactory().NewIdentifier(node.Text), node.AsNode(), f.AsNodeFactory().hooks)
++	return cloneNode(f.AsNodeFactory().NewIdentifier(node.Text()), node.AsNode(), f.AsNodeFactory().hooks)
+ }
+ 
+ func IsIdentifier(node *Node) bool {
+@@ -4276,14 +4309,31 @@ type PropertyAccessExpression struct {
+ 	FlowNodeBase
+ 	Expression *Expression
+ 	CompositeBase
+-	QuestionDotToken *QuestionDotToken // Optional
+-	name             *MemberName
++	name *MemberName
++}
++
++// propertyAccessWithQuestionDot is a PropertyAccessExpression whose small is 1.
++type propertyAccessWithQuestionDot struct {
++	PropertyAccessExpression
++	questionDotToken *QuestionDotToken
++}
++
++func (node *PropertyAccessExpression) QuestionDotToken() *QuestionDotToken {
++	if node.small == 0 {
++		return nil
++	}
++	return (*propertyAccessWithQuestionDot)(unsafe.Pointer(node)).questionDotToken
+ }
+ 
+ func (f *NodeFactory) NewPropertyAccessExpression(expression *Expression, questionDotToken *QuestionDotToken, name *MemberName, flags NodeFlags) *Node {
+-	data := f.propertyAccessExpressionArena.New()
++	var data *PropertyAccessExpression
++	if questionDotToken == nil {
++		data = f.propertyAccessExpressionArena.New()
++	} else {
++		data = &(&propertyAccessWithQuestionDot{questionDotToken: questionDotToken}).PropertyAccessExpression
++		data.small = 1
++	}
+ 	data.Expression = expression
+-	data.QuestionDotToken = questionDotToken
+ 	data.name = name
+ 	node := f.newNode(KindPropertyAccessExpression, data.AsNode())
+ 	node.Flags |= flags & NodeFlagsOptionalChain
+@@ -4291,22 +4341,22 @@ func (f *NodeFactory) NewPropertyAccessExpression(expression *Expression, questi
+ }
+ 
+ func (f *NodeFactory) UpdatePropertyAccessExpression(node *PropertyAccessExpression, expression *Expression, questionDotToken *QuestionDotToken, name *MemberName, flags NodeFlags) *Node {
+-	if expression != node.Expression || questionDotToken != node.QuestionDotToken || name != node.name || flags != node.Flags {
++	if expression != node.Expression || questionDotToken != node.QuestionDotToken() || name != node.name || flags != node.Flags {
+ 		return updateNode(f.NewPropertyAccessExpression(expression, questionDotToken, name, flags), node.AsNode(), f.hooks)
+ 	}
+ 	return node.AsNode()
+ }
+ 
+ func (node *PropertyAccessExpression) ForEachChild(v Visitor) bool {
+-	return visit(v, node.Expression) || visit(v, node.QuestionDotToken) || visit(v, node.name)
++	return visit(v, node.Expression) || visit(v, node.QuestionDotToken()) || visit(v, node.name)
+ }
+ 
+ func (node *PropertyAccessExpression) VisitEachChild(v *NodeVisitor) *Node {
+-	return v.Factory.UpdatePropertyAccessExpression(node, requiredChild(node.Expression, v.visitNode(node.Expression)), v.visitNode(node.QuestionDotToken), requiredChild(node.name, v.visitNode(node.name)), node.Flags)
++	return v.Factory.UpdatePropertyAccessExpression(node, requiredChild(node.Expression, v.visitNode(node.Expression)), v.visitNode(node.QuestionDotToken()), requiredChild(node.name, v.visitNode(node.name)), node.Flags)
+ }
+ 
+ func (node *PropertyAccessExpression) Clone(f NodeFactoryCoercible) *Node {
+-	return cloneNode(f.AsNodeFactory().NewPropertyAccessExpression(node.Expression, node.QuestionDotToken, node.name, node.Flags), node.AsNode(), f.AsNodeFactory().hooks)
++	return cloneNode(f.AsNodeFactory().NewPropertyAccessExpression(node.Expression, node.QuestionDotToken(), node.name, node.Flags), node.AsNode(), f.AsNodeFactory().hooks)
+ }
+ 
+ func (node *PropertyAccessExpression) Name() *DeclarationName {
+@@ -4378,16 +4428,39 @@ type CallExpression struct {
+ 	DeclarationBase
+ 	Expression *Expression
+ 	CompositeBase
+-	QuestionDotToken *QuestionDotToken // Optional
+-	TypeArguments    *TypeList         // Optional
+-	Arguments        *ElementList
++	Arguments *ElementList
++}
++
++// callWithOptionalParts is a CallExpression whose small is 1.
++type callWithOptionalParts struct {
++	CallExpression
++	questionDotToken *QuestionDotToken
++	typeArguments    *TypeList
++}
++
++func (node *CallExpression) QuestionDotToken() *QuestionDotToken {
++	if node.small == 0 {
++		return nil
++	}
++	return (*callWithOptionalParts)(unsafe.Pointer(node)).questionDotToken
++}
++
++func (node *CallExpression) TypeArgumentList() *TypeList {
++	if node.small == 0 {
++		return nil
++	}
++	return (*callWithOptionalParts)(unsafe.Pointer(node)).typeArguments
+ }
+ 
+ func (f *NodeFactory) NewCallExpression(expression *Expression, questionDotToken *QuestionDotToken, typeArguments *TypeList, arguments *ElementList, flags NodeFlags) *Node {
+-	data := f.callExpressionArena.New()
++	var data *CallExpression
++	if questionDotToken == nil && typeArguments == nil {
++		data = f.callExpressionArena.New()
++	} else {
++		data = &(&callWithOptionalParts{questionDotToken: questionDotToken, typeArguments: typeArguments}).CallExpression
++		data.small = 1
++	}
+ 	data.Expression = expression
+-	data.QuestionDotToken = questionDotToken
+-	data.TypeArguments = typeArguments
+ 	data.Arguments = arguments
+ 	node := f.newNode(KindCallExpression, data.AsNode())
+ 	node.Flags |= flags & NodeFlagsOptionalChain
+@@ -4395,7 +4468,7 @@ func (f *NodeFactory) NewCallExpression(expression *Expression, questionDotToken
+ }
+ 
+ func (f *NodeFactory) UpdateCallExpression(node *CallExpression, expression *Expression, questionDotToken *QuestionDotToken, typeArguments *TypeList, arguments *ElementList, flags NodeFlags) *Node {
+-	if expression != node.Expression || questionDotToken != node.QuestionDotToken || typeArguments != node.TypeArguments || arguments != node.Arguments || flags != node.Flags {
++	if expression != node.Expression || questionDotToken != node.QuestionDotToken() || typeArguments != node.TypeArgumentList() || arguments != node.Arguments || flags != node.Flags {
+ 		return updateNode(f.NewCallExpression(expression, questionDotToken, typeArguments, arguments, flags), node.AsNode(), f.hooks)
+ 	}
+ 	return node.AsNode()
+@@ -4403,17 +4476,17 @@ func (f *NodeFactory) UpdateCallExpression(node *CallExpression, expression *Exp
+ 
+ func (node *CallExpression) ForEachChild(v Visitor) bool {
+ 	return visit(v, node.Expression) ||
+-		visit(v, node.QuestionDotToken) ||
+-		visitNodeList(v, node.TypeArguments) ||
++		visit(v, node.QuestionDotToken()) ||
++		visitNodeList(v, node.TypeArgumentList()) ||
+ 		visitNodeList(v, node.Arguments)
+ }
+ 
+ func (node *CallExpression) VisitEachChild(v *NodeVisitor) *Node {
+-	return v.Factory.UpdateCallExpression(node, requiredChild(node.Expression, v.visitNode(node.Expression)), v.visitNode(node.QuestionDotToken), v.visitNodes(node.TypeArguments), requiredChild(node.Arguments, v.visitNodes(node.Arguments)), node.Flags)
++	return v.Factory.UpdateCallExpression(node, requiredChild(node.Expression, v.visitNode(node.Expression)), v.visitNode(node.QuestionDotToken()), v.visitNodes(node.TypeArgumentList()), requiredChild(node.Arguments, v.visitNodes(node.Arguments)), node.Flags)
+ }
+ 
+ func (node *CallExpression) Clone(f NodeFactoryCoercible) *Node {
+-	return cloneNode(f.AsNodeFactory().NewCallExpression(node.Expression, node.QuestionDotToken, node.TypeArguments, node.Arguments, node.Flags), node.AsNode(), f.AsNodeFactory().hooks)
++	return cloneNode(f.AsNodeFactory().NewCallExpression(node.Expression, node.QuestionDotToken(), node.TypeArgumentList(), node.Arguments, node.Flags), node.AsNode(), f.AsNodeFactory().hooks)
+ }
+ 
+ func IsCallExpression(node *Node) bool {
+diff --git a/internal/ast/nodeaccessors_test.go b/internal/ast/nodeaccessors_test.go
+index 245c4db..a27e5ff 100644
+--- a/internal/ast/nodeaccessors_test.go
++++ b/internal/ast/nodeaccessors_test.go
+@@ -216,7 +216,7 @@ func TestNodeHeaderKeepsPayloadAlive(t *testing.T) {
+ 	factory = nil
+ 	runtime.GC()
+ 	assert.Equal(t, root.AsPropertyAccessExpression().Name(), name)
+-	assert.Equal(t, name.AsIdentifier().Text, "property")
++	assert.Equal(t, name.AsIdentifier().Text(), "property")
+ 	assert.Equal(t, name.Parent, root)
+ 	clone := root.Clone(ast.NewNodeFactory(ast.NodeFactoryHooks{}))
+ 	runtime.GC()
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index 3f679cf..ee45585 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -2481,7 +2481,7 @@ func (b *Binder) bindCallExpressionFlow(node *ast.Node) {
+ 		// the current control flow (which includes evaluation of the IIFE arguments).
+ 		expr := ast.SkipParentheses(call.Expression)
+ 		if expr.Kind == ast.KindFunctionExpression || expr.Kind == ast.KindArrowFunction {
+-			b.bindNodeList(call.TypeArguments)
++			b.bindNodeList(call.TypeArgumentList())
+ 			b.bindEach(call.Arguments.Nodes)
+ 			b.bind(call.Expression)
+ 		} else {
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index bb448a7..7368321 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -18936,7 +18936,7 @@ func (c *Checker) reportImplicitAny(declaration *ast.Node, t *Type, wideningKind
+ 			originalKeywordKind := scanner.IdentifierToKeywordKind(name)
+ 			if (ast.IsCallSignatureDeclaration(declaration.Parent) || ast.IsMethodSignatureDeclaration(declaration.Parent) || ast.IsFunctionTypeNode(declaration.Parent)) &&
+ 				slices.Contains(declaration.Parent.Parameters(), declaration) &&
+-				(ast.IsTypeNodeKind(originalKeywordKind) || c.resolveName(declaration, name.Text, ast.SymbolFlagsType, nil /*nameNotFoundMessage*/, true /*isUse*/, false /*excludeGlobals*/) != nil) {
++				(ast.IsTypeNodeKind(originalKeywordKind) || c.resolveName(declaration, name.Text(), ast.SymbolFlagsType, nil /*nameNotFoundMessage*/, true /*isUse*/, false /*excludeGlobals*/) != nil) {
+ 				newName := fmt.Sprintf("arg%v", slices.Index(declaration.Parent.Parameters(), declaration))
+ 				typeName := scanner.DeclarationNameToString(param.Name()) + core.IfElse(param.DotDotDotToken != nil, "[]", "")
+ 				c.errorOrSuggestion(c.noImplicitAny, declaration, diagnostics.Parameter_has_a_name_but_no_type_Did_you_mean_0_Colon_1, newName, typeName)
+@@ -30145,7 +30145,7 @@ func (c *Checker) getEntityNameForDecoratorMetadataFromTypeList(typeNodes []*ast
+ 			// Keep this in sync with serializeUnionOrIntersectionType
+ 			// Verify if they refer to same entity and is identifier
+ 			// return undefined if they dont match because we would emit object
+-			if !ast.IsIdentifier(commonEntityName) || !ast.IsIdentifier(individualEntityName) || commonEntityName.AsIdentifier().Text != individualEntityName.AsIdentifier().Text {
++			if !ast.IsIdentifier(commonEntityName) || !ast.IsIdentifier(individualEntityName) || commonEntityName.AsIdentifier().Text() != individualEntityName.AsIdentifier().Text() {
+ 				return nil
+ 			}
+ 		}
+diff --git a/internal/checker/flow.go b/internal/checker/flow.go
+index e0621db..70cc748 100644
+--- a/internal/checker/flow.go
++++ b/internal/checker/flow.go
+@@ -1617,7 +1617,7 @@ func (c *Checker) isMatchingReference(source *ast.Node, target *ast.Node) bool {
+ 			// A declaration's symbol is named by its identifier, so a reference with a
+ 			// different name cannot resolve to it. Checking names first avoids loading
+ 			// the symbols of every unrelated declaration seen while walking flow nodes.
+-			if name := target.Name(); name != nil && ast.IsIdentifier(name) && name.AsIdentifier().Text != source.Text() {
++			if name := target.Name(); name != nil && ast.IsIdentifier(name) && name.AsIdentifier().Text() != source.Text() {
+ 				return false
+ 			}
+ 			return c.getExportSymbolOfValueSymbolIfExported(c.getResolvedSymbol(source)) == c.getSymbolOfDeclaration(target)
+diff --git a/internal/checker/grammarchecks.go b/internal/checker/grammarchecks.go
+index f3c8dde..2e407f2 100644
+--- a/internal/checker/grammarchecks.go
++++ b/internal/checker/grammarchecks.go
+@@ -160,9 +160,9 @@ func (c *Checker) checkGrammarDecorator(decorator *ast.Decorator) bool {
+ 				if !canHaveCallExpression {
+ 					errorNode = node
+ 				}
+-				if callExpr.QuestionDotToken != nil {
++				if callExpr.QuestionDotToken() != nil {
+ 					// Even if we already have an error node, error at the `?.` token since it appears earlier.
+-					errorNode = callExpr.QuestionDotToken
++					errorNode = callExpr.QuestionDotToken()
+ 				}
+ 				node = callExpr.Expression
+ 				canHaveCallExpression = false
+@@ -176,9 +176,9 @@ func (c *Checker) checkGrammarDecorator(decorator *ast.Decorator) bool {
+ 
+ 			if ast.IsPropertyAccessExpression(node) {
+ 				propertyAccessExpr := node.AsPropertyAccessExpression()
+-				if propertyAccessExpr.QuestionDotToken != nil {
++				if propertyAccessExpr.QuestionDotToken() != nil {
+ 					// Even if we already have an error node, error at the `?.` token since it appears earlier.
+-					errorNode = propertyAccessExpr.QuestionDotToken
++					errorNode = propertyAccessExpr.QuestionDotToken()
+ 				}
+ 				node = propertyAccessExpr.Expression
+ 				canHaveCallExpression = false
+@@ -2235,10 +2235,10 @@ func (c *Checker) checkGrammarImportCallExpression(node *ast.Node) bool {
+ 	}
+ 
+ 	nodeAsCall := node.AsCallExpression()
+-	if ast.IsSourcePhaseImportCall(node) && nodeAsCall.QuestionDotToken != nil {
+-		return c.grammarErrorOnNode(nodeAsCall.QuestionDotToken, diagnostics.Optional_chaining_cannot_be_used_with_import_source)
++	if ast.IsSourcePhaseImportCall(node) && nodeAsCall.QuestionDotToken() != nil {
++		return c.grammarErrorOnNode(nodeAsCall.QuestionDotToken(), diagnostics.Optional_chaining_cannot_be_used_with_import_source)
+ 	}
+-	if nodeAsCall.TypeArguments != nil {
++	if nodeAsCall.TypeArgumentList() != nil {
+ 		return c.grammarErrorOnNode(node, diagnostics.This_use_of_import_is_invalid_import_calls_can_be_written_but_they_must_have_parentheses_and_cannot_have_type_arguments)
+ 	}
+ 
+diff --git a/internal/checker/jsx.go b/internal/checker/jsx.go
+index e0fa779..7883a0e 100644
+--- a/internal/checker/jsx.go
++++ b/internal/checker/jsx.go
+@@ -1440,6 +1440,9 @@ func (c *Checker) parseIsolatedEntityName(name string) *ast.Node {
+ }
+ 
+ func markAsSynthetic(node *ast.Node) bool {
++	if ast.IsIdentifier(node) {
++		node.AsIdentifier().KeepText()
++	}
+ 	node.Loc = core.NewTextRange(-1, -1)
+ 	node.ForEachChild(markAsSynthetic)
+ 	return false
+diff --git a/internal/checker/nodebuilderimpl.go b/internal/checker/nodebuilderimpl.go
+index a69943d..a864952 100644
+--- a/internal/checker/nodebuilderimpl.go
++++ b/internal/checker/nodebuilderimpl.go
+@@ -3609,8 +3609,8 @@ func (b *NodeBuilderImpl) typeToTypeNode(t *Type) *ast.TypeNode {
+ 		}
+ 		if b.ctx.flags&nodebuilder.FlagsGenerateNamesForShadowedTypeParams != 0 && t.flags&TypeFlagsTypeParameter != 0 {
+ 			name := b.typeParameterToName(t)
+-			b.ctx.approximateLength += len(name.Text)
+-			return b.f.NewTypeReferenceNode(b.newIdentifier(name.Text, t.symbol), nil /*typeArguments*/)
++			b.ctx.approximateLength += len(name.Text())
++			return b.f.NewTypeReferenceNode(b.newIdentifier(name.Text(), t.symbol), nil /*typeArguments*/)
+ 		}
+ 		// Ignore constraint/default when creating a usage (as opposed to declaration) of a type parameter.
+ 		if t.symbol != nil {
+diff --git a/internal/checker/nodebuilderscopes.go b/internal/checker/nodebuilderscopes.go
+index 69b3727..cd53873 100644
+--- a/internal/checker/nodebuilderscopes.go
++++ b/internal/checker/nodebuilderscopes.go
+@@ -229,7 +229,7 @@ func (b *NodeBuilderImpl) enterNewScope(declaration *ast.Node, expandedParams []
+ 					if typeParam == nil {
+ 						continue
+ 					}
+-					typeParamName := b.typeParameterToName(typeParam).Text
++					typeParamName := b.typeParameterToName(typeParam).Text()
+ 					add(typeParamName, typeParam.symbol)
+ 				}
+ 			})
+diff --git a/internal/checker/nodecopy.go b/internal/checker/nodecopy.go
+index 913930b..f182d41 100644
+--- a/internal/checker/nodecopy.go
++++ b/internal/checker/nodecopy.go
+@@ -548,7 +548,7 @@ func getExistingNodeTreeVisitor(b *NodeBuilderImpl, bound *recoveryBoundary) *as
+ 		// if node.Kind == ast.KindJSDocFunctionType {} // !!! no longer exists
+ 		// End JSDoc handling
+ 
+-		if ast.IsTypeReferenceNode(node) && ast.IsIdentifier(node.AsTypeReferenceNode().TypeName) && node.AsTypeReferenceNode().TypeName.AsIdentifier().Text == "" {
++		if ast.IsTypeReferenceNode(node) && ast.IsIdentifier(node.AsTypeReferenceNode().TypeName) && node.AsTypeReferenceNode().TypeName.AsIdentifier().Text() == "" {
+ 			replacement := factory.NewKeywordTypeNode(ast.KindAnyKeyword)
+ 			b.e.SetOriginal(replacement, node)
+ 			return replacement
+diff --git a/internal/checker/services.go b/internal/checker/services.go
+index b17863e..865e6ef 100644
+--- a/internal/checker/services.go
++++ b/internal/checker/services.go
+@@ -538,7 +538,7 @@ func (c *Checker) IsDeclarationUsed(
+ 	if jsxElementsPresent && jsxModeNeedsExplicitImport {
+ 		jsxNamespace := c.getJsxNamespace(sourceFile.AsNode())
+ 		jsxFragmentFactory := c.GetJsxFragmentFactory(sourceFile.AsNode())
+-		identifierText := identifier.Text
++		identifierText := identifier.Text()
+ 		if identifierText == jsxNamespace {
+ 			return true
+ 		}
+@@ -562,13 +562,13 @@ func (c *Checker) IsSymbolReferencedInFile(
+ 	definition *ast.Identifier,
+ 	symbol *ast.Symbol,
+ ) bool {
+-	identifierText := definition.Text
++	identifierText := definition.Text()
+ 	for _, token := range astnav.GetPossibleSymbolReferenceNodes(sourceFile, identifierText, sourceFile.AsNode()) {
+ 		if !ast.IsIdentifier(token) {
+ 			continue
+ 		}
+ 		id := token.AsIdentifier()
+-		if id == definition || id.Text != identifierText {
++		if id == definition || id.Text() != identifierText {
+ 			continue
+ 		}
+ 		refSymbol := c.GetSymbolAtLocation(token)
+@@ -603,7 +603,7 @@ func (c *Checker) GetReferencesToSymbolInFile(
+ 			continue
+ 		}
+ 		id := token.AsIdentifier()
+-		if id.Text != identifierText {
++		if id.Text() != identifierText {
+ 			continue
+ 		}
+ 		refSymbol := c.GetSymbolAtLocation(token)
+diff --git a/internal/ls/codeactions_fixmissingtypeannotation.go b/internal/ls/codeactions_fixmissingtypeannotation.go
+index 6e64bf7..80f20b5 100644
+--- a/internal/ls/codeactions_fixmissingtypeannotation.go
++++ b/internal/ls/codeactions_fixmissingtypeannotation.go
+@@ -1138,7 +1138,7 @@ func (f *isolatedDeclarationsFixer) relativeType(node *ast.Node) *ast.TypeNode {
+ 		varDecl := ast.FindAncestorKind(node, ast.KindVariableDeclaration)
+ 		partName := ""
+ 		if varDecl != nil && ast.IsIdentifier(varDecl.Name()) {
+-			partName = varDecl.Name().AsIdentifier().Text
++			partName = varDecl.Name().AsIdentifier().Text()
+ 		}
+ 		return f.typeFromArraySpreadElements(node.AsArrayLiteralExpression(), partName)
+ 	}
+@@ -1146,7 +1146,7 @@ func (f *isolatedDeclarationsFixer) relativeType(node *ast.Node) *ast.TypeNode {
+ 		varDecl := ast.FindAncestorKind(node, ast.KindVariableDeclaration)
+ 		partName := ""
+ 		if varDecl != nil && ast.IsIdentifier(varDecl.Name()) {
+-			partName = varDecl.Name().AsIdentifier().Text
++			partName = varDecl.Name().AsIdentifier().Text()
+ 		}
+ 		return f.typeFromObjectSpreadAssignment(node.AsObjectLiteralExpression(), partName)
+ 	}
+diff --git a/internal/parser/parser.go b/internal/parser/parser.go
+index 9d545b2..33fe0d0 100644
+--- a/internal/parser/parser.go
++++ b/internal/parser/parser.go
+@@ -1,6 +1,7 @@
+ package parser
+ 
+ import (
++	"math"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+@@ -68,6 +69,7 @@ type Parser struct {
+ 
+ 	opts       ast.SourceFileParseOptions
+ 	sourceText string
++	fileText   *string // sourceText, for the identifiers.
+ 
+ 	scriptKind       core.ScriptKind
+ 	languageVariant  core.LanguageVariant
+@@ -303,6 +305,7 @@ func (p *Parser) initializeState(opts ast.SourceFileParseOptions, sourceText str
+ 	}
+ 	p.opts = opts
+ 	p.sourceText = sourceText
++	p.fileText = &sourceText
+ 	p.scriptKind = scriptKind
+ 	p.languageVariant = getLanguageVariant(p.scriptKind)
+ 	switch p.scriptKind {
+@@ -3121,11 +3124,7 @@ func (p *Parser) parseRightSideOfDot(allowIdentifierNames bool, allowPrivateIden
+ 
+ func (p *Parser) newIdentifier(text string) *ast.Node {
+ 	p.identifierCount++
+-	id := p.factory.NewIdentifier(text)
+-	if text == "await" {
+-		p.statementHasAwaitIdentifier = true
+-	}
+-	return id
++	return p.factory.NewIdentifier(text)
+ }
+ 
+ func (p *Parser) createMissingIdentifier() *ast.Node {
+@@ -6089,8 +6088,19 @@ func (p *Parser) createIdentifierWithDiagnostic(isIdentifier bool, diagnosticMes
+ 			pos = p.nodePos()
+ 		}
+ 		text := p.scanner.TokenValue()
++		inFile := len(text) == p.scanner.TokenEnd()-p.scanner.TokenStart() // Without escapes, which are longer than what they stand for.
+ 		p.nextTokenWithoutCheck()
+-		return p.finishNode(p.newIdentifier(text), pos)
++		if text == "await" {
++			p.statementHasAwaitIdentifier = true
++		}
++		var node *ast.Node
++		if inFile && text != "" && len(text) <= math.MaxUint16 {
++			p.identifierCount++
++			node = p.factory.NewIdentifierInFile(p.fileText, len(text))
++		} else {
++			node = p.newIdentifier(text)
++		}
++		return p.finishNode(node, pos)
+ 	}
+ 	if p.token == ast.KindPrivateIdentifier {
+ 		if privateIdentifierDiagnosticMessage != nil {
+diff --git a/internal/parser/reparser.go b/internal/parser/reparser.go
+index 676c586..f4f8ca7 100644
+--- a/internal/parser/reparser.go
++++ b/internal/parser/reparser.go
+@@ -45,7 +45,7 @@ func (p *Parser) checkNonIdentifierName(name *ast.Node) *ast.Node {
+ 	if name == nil {
+ 		return nil
+ 	}
+-	if ast.IsIdentifier(name) && !scanner.IsValidIdentifier(name.AsIdentifier().Text) {
++	if ast.IsIdentifier(name) && !scanner.IsValidIdentifier(name.AsIdentifier().Text()) {
+ 		errLoc := name.Loc
+ 		if errLoc.Len() == 0 { // missing name, emit error on the character before the missing name node
+ 			errLoc = core.NewTextRange(name.Loc.Pos()-1, name.Loc.Pos())
+@@ -199,10 +199,10 @@ func (p *Parser) reparseJSDocSignature(jsSignature *ast.Node, fun *ast.Node, jsD
+ 				}
+ 			}
+ 			name := jsparam.Name()
+-			if ast.IsIdentifier(name) && !scanner.IsValidIdentifier(name.AsIdentifier().Text) {
++			if ast.IsIdentifier(name) && !scanner.IsValidIdentifier(name.AsIdentifier().Text()) {
+ 				// drop invalid chars for _, if empty, write _0, etc., so we have a valid param name to emit later
+ 				result := strings.Builder{}
+-				for i, ch := range name.AsIdentifier().Text {
++				for i, ch := range name.AsIdentifier().Text() {
+ 					if i == 0 {
+ 						if !scanner.IsIdentifierStart(ch) {
+ 							result.WriteRune('_')
+@@ -260,8 +260,8 @@ func (p *Parser) reparseJSDocTypeLiteral(t *ast.TypeNode) *ast.Node {
+ 			if name.Kind == ast.KindQualifiedName {
+ 				name = name.AsQualifiedName().Right
+ 			}
+-			if ast.IsIdentifier(name) && !scanner.IsValidIdentifier(name.AsIdentifier().Text) {
+-				name = p.addTransformedReparse(p.factory.NewStringLiteral(name.AsIdentifier().Text, ast.TokenFlagsNone), name)
++			if ast.IsIdentifier(name) && !scanner.IsValidIdentifier(name.AsIdentifier().Text()) {
++				name = p.addTransformedReparse(p.factory.NewStringLiteral(name.AsIdentifier().Text(), ast.TokenFlagsNone), name)
+ 			} else {
+ 				name = p.addDeepCloneReparse(name)
+ 			}
+diff --git a/internal/printer/printer.go b/internal/printer/printer.go
+index d0cdb0b..529040a 100644
+--- a/internal/printer/printer.go
++++ b/internal/printer/printer.go
+@@ -1168,7 +1168,7 @@ func (p *Printer) emitIdentifierReference(node *ast.Identifier) {
+ 		}
+ 		if p.uniqueHelperNames != nil {
+ 			// Substitute `__helper` with `__helper_1` if there is a conflict in an ES module.
+-			helperName := p.getUniqueHelperName(node.Text)
++			helperName := p.getUniqueHelperName(node.Text())
+ 			p.emitContext.AssignCommentAndSourceMapRanges(helperName, node.AsNode())
+ 			node = helperName.AsIdentifier()
+ 		}
+@@ -1183,7 +1183,7 @@ func (p *Printer) emitBindingIdentifier(node *ast.Identifier) {
+ 	if p.uniqueHelperNames != nil &&
+ 		p.emitContext.EmitFlags(node.AsNode())&EFHelperName != 0 {
+ 		// Substitute `__helper` with `__helper_1` if there is a conflict in an ES module.
+-		helperName := p.getUniqueHelperName(node.Text)
++		helperName := p.getUniqueHelperName(node.Text())
+ 		p.emitContext.AssignCommentAndSourceMapRanges(helperName, node.AsNode())
+ 		node = helperName.AsIdentifier()
+ 	}
+@@ -2519,7 +2519,7 @@ func (p *Printer) mayNeedDotDotForPropertyAccess(expression *ast.Expression) boo
+ func (p *Printer) emitPropertyAccessExpression(node *ast.PropertyAccessExpression) {
+ 	state := p.enterNode(node.AsNode())
+ 	p.emitExpression(node.Expression, core.IfElse(ast.IsOptionalChain(node.AsNode()), ast.OperatorPrecedenceOptionalChain, ast.OperatorPrecedenceMember))
+-	token := node.QuestionDotToken
++	token := node.QuestionDotToken()
+ 	if token == nil {
+ 		token = p.emitContext.Factory.NewToken(ast.KindDotToken)
+ 		token.Loc = core.NewTextRange(node.Expression.End(), node.Name().Pos())
+@@ -2535,7 +2535,7 @@ func (p *Printer) emitPropertyAccessExpression(node *ast.PropertyAccessExpressio
+ 	if shouldEmitDotDot {
+ 		p.writePunctuation(".")
+ 	}
+-	if node.QuestionDotToken != nil {
++	if node.QuestionDotToken() != nil {
+ 		p.emitTokenNode(token)
+ 	} else {
+ 		p.emitToken(ast.KindDotToken, node.Expression.End(), WriteKindPunctuation, node.AsNode())
+@@ -2582,8 +2582,8 @@ func (p *Printer) emitCallee(callee *ast.Expression, parentNode *ast.Node) {
+ func (p *Printer) emitCallExpression(node *ast.CallExpression) {
+ 	state := p.enterNode(node.AsNode())
+ 	p.emitCallee(node.Expression, node.AsNode())
+-	p.emitTokenNode(node.QuestionDotToken)
+-	p.emitTypeArguments(node.AsNode(), node.TypeArguments)
++	p.emitTokenNode(node.QuestionDotToken())
++	p.emitTypeArguments(node.AsNode(), node.TypeArgumentList())
+ 	p.emitList((*Printer).emitArgument, node.AsNode(), node.Arguments, LFCallExpressionArguments)
+ 	p.exitNode(node.AsNode(), state)
+ }
+@@ -3136,7 +3136,7 @@ func (p *Printer) parenthesizeExpressionForNoAsi(node *ast.Expression) *ast.Expr
+ 			return p.emitContext.Factory.UpdatePropertyAccessExpression(
+ 				pae,
+ 				p.parenthesizeExpressionForNoAsi(pae.Expression),
+-				pae.QuestionDotToken,
++				pae.QuestionDotToken(),
+ 				pae.Name(),
+ 				pae.Flags,
+ 			)
+@@ -3154,8 +3154,8 @@ func (p *Printer) parenthesizeExpressionForNoAsi(node *ast.Expression) *ast.Expr
+ 			return p.emitContext.Factory.UpdateCallExpression(
+ 				ce,
+ 				p.parenthesizeExpressionForNoAsi(ce.Expression),
+-				ce.QuestionDotToken,
+-				ce.TypeArguments,
++				ce.QuestionDotToken(),
++				ce.TypeArgumentList(),
+ 				ce.Arguments,
+ 				ce.Flags,
+ 			)
+@@ -3462,8 +3462,8 @@ func (p *Printer) emitIIFEWithParenthesizedCallee(node *ast.Expression) {
+ 	p.writePunctuation("(")
+ 	p.emitExpression(call.Expression, ast.OperatorPrecedenceLowest)
+ 	p.writePunctuation(")")
+-	p.emitTokenNode(call.QuestionDotToken)
+-	p.emitTypeArguments(call.AsNode(), call.TypeArguments)
++	p.emitTokenNode(call.QuestionDotToken())
++	p.emitTypeArguments(call.AsNode(), call.TypeArgumentList())
+ 	p.emitList((*Printer).emitArgument, call.AsNode(), call.Arguments, LFCallExpressionArguments)
+ 	p.exitNode(call.AsNode(), state)
+ }
+diff --git a/internal/printer/utilities.go b/internal/printer/utilities.go
+index 5b7edf2..a7e69d2 100644
+--- a/internal/printer/utilities.go
++++ b/internal/printer/utilities.go
+@@ -503,7 +503,7 @@ func getContainingNodeArray(node *ast.Node) *ast.NodeList {
+ 		p := parent.AsCallExpression()
+ 		switch {
+ 		case ast.IsTypeNode(node):
+-			return p.TypeArguments
++			return p.TypeArgumentList()
+ 		case node != p.Expression:
+ 			return p.Arguments
+ 		}
+diff --git a/internal/pseudochecker/lookup.go b/internal/pseudochecker/lookup.go
+index 6f5d924..bb0ca2f 100644
+--- a/internal/pseudochecker/lookup.go
++++ b/internal/pseudochecker/lookup.go
+@@ -269,7 +269,7 @@ func (ch *PseudoChecker) typeFromExpression(node *ast.Node) *PseudoType {
+ 	case ast.KindIdentifier:
+ 		// !!! TODO: in strada, this uses symbol information to ensure `node` refers to the global `undefined` symbol instead
+ 		// we should probably import `resolveName` and use it here to check for the same; but we have to setup some barebones pseudoglobals for that to work!
+-		if node.AsIdentifier().Text == "undefined" {
++		if node.AsIdentifier().Text() == "undefined" {
+ 			return PseudoTypeUndefined
+ 		}
+ 	case ast.KindNullKeyword:
+diff --git a/internal/scanner/utilities.go b/internal/scanner/utilities.go
+index 04d26e9..7254710 100644
+--- a/internal/scanner/utilities.go
++++ b/internal/scanner/utilities.go
+@@ -16,7 +16,7 @@ func tokenIsIdentifierOrKeyword(token ast.Kind) bool {
+ }
+ 
+ func IdentifierToKeywordKind(node *ast.Identifier) ast.Kind {
+-	return lookupKeyword(node.Text)
++	return lookupKeyword(node.Text())
+ }
+ 
+ func GetSourceTextOfNodeFromSourceFile(sourceFile *ast.SourceFile, node *ast.Node, includeTrivia bool) string {
+diff --git a/internal/transformers/estransforms/classfields.go b/internal/transformers/estransforms/classfields.go
+index 5513ec8..fea544b 100644
+--- a/internal/transformers/estransforms/classfields.go
++++ b/internal/transformers/estransforms/classfields.go
+@@ -1108,7 +1108,7 @@ func (tx *classFieldsTransformer) visitPropertyAccessExpression(node *ast.Proper
+ func (tx *classFieldsTransformer) visitPropertyAccessExpressionForSubstitution(node *ast.PropertyAccessExpression, visitor *ast.NodeVisitor) *ast.Node {
+ 	expression := visitor.VisitNode(node.Expression)
+ 	if expression != node.Expression {
+-		return tx.Factory().UpdatePropertyAccessExpression(node, expression, node.QuestionDotToken, node.Name(), node.Flags)
++		return tx.Factory().UpdatePropertyAccessExpression(node, expression, node.QuestionDotToken(), node.Name(), node.Flags)
+ 	}
+ 	return node.AsNode()
+ }
+@@ -1297,7 +1297,7 @@ func (tx *classFieldsTransformer) visitCallExpression(node *ast.CallExpression)
+ 		if node.Flags&ast.NodeFlagsOptionalChain != 0 {
+ 			return tx.Factory().UpdateCallExpression(
+ 				node,
+-				tx.Factory().NewPropertyAccessExpression(visitedTarget, node.QuestionDotToken, tx.Factory().NewIdentifier("call"), ast.NodeFlagsOptionalChain),
++				tx.Factory().NewPropertyAccessExpression(visitedTarget, node.QuestionDotToken(), tx.Factory().NewIdentifier("call"), ast.NodeFlagsOptionalChain),
+ 				nil, /*questionDotToken*/
+ 				nil, /*typeArguments*/
+ 				tx.Factory().NewNodeList(allArgs),
+diff --git a/internal/transformers/moduletransforms/commonjsmodule.go b/internal/transformers/moduletransforms/commonjsmodule.go
+index 51a6c99..dbf2e31 100644
+--- a/internal/transformers/moduletransforms/commonjsmodule.go
++++ b/internal/transformers/moduletransforms/commonjsmodule.go
+@@ -1842,7 +1842,7 @@ func (tx *CommonJSModuleTransformer) visitCallExpression(node *ast.CallExpressio
+ 		updated := tx.Factory().UpdateCallExpression(
+ 			node,
+ 			expression,
+-			node.QuestionDotToken,
++			node.QuestionDotToken(),
+ 			nil, /*typeArguments*/
+ 			tx.Visitor().VisitNodes(node.Arguments),
+ 			node.Flags,
+@@ -2002,7 +2002,7 @@ func (tx *CommonJSModuleTransformer) shimOrRewriteImportOrRequireCall(node *ast.
+ 	return tx.Factory().UpdateCallExpression(
+ 		node,
+ 		expression,
+-		node.QuestionDotToken,
++		node.QuestionDotToken(),
+ 		nil, /*typeArguments*/
+ 		argumentsList,
+ 		node.Flags,
+diff --git a/internal/transformers/moduletransforms/esmodule.go b/internal/transformers/moduletransforms/esmodule.go
+index 89ce4c8..f445149 100644
+--- a/internal/transformers/moduletransforms/esmodule.go
++++ b/internal/transformers/moduletransforms/esmodule.go
+@@ -287,7 +287,7 @@ func (tx *ESModuleTransformer) visitImportOrRequireCall(node *ast.CallExpression
+ 	return tx.Factory().UpdateCallExpression(
+ 		node,
+ 		expression,
+-		node.QuestionDotToken,
++		node.QuestionDotToken(),
+ 		nil, /*typeArguments*/
+ 		argumentList,
+ 		node.Flags,
+diff --git a/internal/transformers/tstransforms/legacydecorators.go b/internal/transformers/tstransforms/legacydecorators.go
+index 8eaa45e..3c7587d 100644
+--- a/internal/transformers/tstransforms/legacydecorators.go
++++ b/internal/transformers/tstransforms/legacydecorators.go
+@@ -86,7 +86,7 @@ func (tx *LegacyDecoratorsTransformer) visitPropertyAccessExpression(node *ast.P
+ 	// .name of PropertyAccessExpression.
+ 	expression := tx.Visitor().VisitNode(node.Expression)
+ 	if expression != node.Expression {
+-		return tx.Factory().UpdatePropertyAccessExpression(node, expression, node.QuestionDotToken, node.Name(), node.Flags)
++		return tx.Factory().UpdatePropertyAccessExpression(node, expression, node.QuestionDotToken(), node.Name(), node.Flags)
+ 	}
+ 	return node.AsNode()
+ }
+diff --git a/internal/transformers/tstransforms/typeeraser.go b/internal/transformers/tstransforms/typeeraser.go
+index e24e160..dc99fca 100644
+--- a/internal/transformers/tstransforms/typeeraser.go
++++ b/internal/transformers/tstransforms/typeeraser.go
+@@ -261,7 +261,7 @@ func (tx *TypeEraserTransformer) visit(node *ast.Node) *ast.Node {
+ 
+ 	case ast.KindCallExpression:
+ 		n := node.AsCallExpression()
+-		return tx.Factory().UpdateCallExpression(n, tx.Visitor().VisitNode(n.Expression), n.QuestionDotToken, nil, tx.Visitor().VisitNodes(n.Arguments), n.Flags)
++		return tx.Factory().UpdateCallExpression(n, tx.Visitor().VisitNode(n.Expression), n.QuestionDotToken(), nil, tx.Visitor().VisitNodes(n.Arguments), n.Flags)
+ 
+ 	case ast.KindNewExpression:
+ 		n := node.AsNewExpression()
+diff --git a/internal/transformers/tstransforms/typeserializer.go b/internal/transformers/tstransforms/typeserializer.go
+index 26029e3..63a6d86 100644
+--- a/internal/transformers/tstransforms/typeserializer.go
++++ b/internal/transformers/tstransforms/typeserializer.go
+@@ -268,7 +268,7 @@ func (s *metadataSerializer) serializeUnionOrIntersectionConstituents(types []*a
+ 		}
+ 
+ 		serializedConstituent := s.serializeTypeNode(typeNode)
+-		if ast.IsIdentifier(serializedConstituent) && serializedConstituent.AsIdentifier().Text == "Object" {
++		if ast.IsIdentifier(serializedConstituent) && serializedConstituent.AsIdentifier().Text() == "Object" {
+ 			// One of the individual is global object, return immediately
+ 			return serializedConstituent
+ 		}
