@@ -1,0 +1,82 @@
+A union of the same types in the same order as in a recent call is found by one key, without sorting and reducing
+the types again (the idea is from ts-rust).
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index a836397..6181799 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -677,6 +677,9 @@ type Checker struct {
+ 	tupleTypes                                  map[CacheHashKey]*Type
+ 	unionTypes                                  map[CacheHashKey]*Type
+ 	unionOfUnionTypes                           map[UnionOfUnionKey]*Type
++	recentUnions                                []recentUnion
++	uncertainUnionCount                         uint32 // Unions whose next call could do something else
++	unionOriginCount                            uint32 // Origin types made by getUnionTypeWorker
+ 	intersectionTypes                           map[CacheHashKey]*Type
+ 	propertiesTypes                             map[PropertiesTypesKey]*Type
+ 	diagnostics                                 ast.DiagnosticsCollection
+@@ -26688,9 +26691,44 @@ func (c *Checker) getUnionTypeEx(types []*Type, unionReduction UnionReduction, a
+ 		}
+ 		return t
+ 	}
++	if origin == nil && unionReduction != UnionReductionSubtype {
++		return c.getRecentUnionType(types, unionReduction, alias)
++	}
+ 	return c.getUnionTypeWorker(types, unionReduction, alias, origin)
+ }
+ 
++// recentUnion is a call of getUnionTypeWorker that would do the same again: it reads only what never changes once a
++// type exists, and finds the union that it made the first time. The one thing that it makes again is an origin type,
++// which it then drops, and whose id is used up. (The idea is from ts-rust.)
++type recentUnion struct {
++	key         CacheHashKey
++	result      *Type
++	makesOrigin bool
++}
++
++const recentUnionCount = 4096
++
++func (c *Checker) getRecentUnionType(types []*Type, unionReduction UnionReduction, alias *TypeAlias) *Type {
++	if c.recentUnions == nil {
++		c.recentUnions = make([]recentUnion, recentUnionCount)
++	}
++	key := newKey().add(uint64(unionReduction)).addTypes(types).addAlias(alias)
++	recent := &c.recentUnions[(key.Lo^key.Hi)%recentUnionCount]
++	if recent.key == key && !(recent.makesOrigin && c.tracer != nil) {
++		if recent.makesOrigin {
++			c.unionOriginCount++
++			c.TypeCount++
++		}
++		return recent.result
++	}
++	uncertain, origins := c.uncertainUnionCount, c.unionOriginCount
++	result := c.getUnionTypeWorker(types, unionReduction, alias, nil /*origin*/)
++	if c.uncertainUnionCount == uncertain && result != c.errorType {
++		*recent = recentUnion{key: key, result: result, makesOrigin: c.unionOriginCount != origins}
++	}
++	return result
++}
++
+ func (c *Checker) getUnionTypeWorker(types []*Type, unionReduction UnionReduction, alias *TypeAlias, origin *Type) *Type {
+ 	set := c.getTemporaryTypeSet()
+ 	defer c.releaseTemporaryTypeSet(set)
+@@ -26720,9 +26758,11 @@ func (c *Checker) getUnionTypeWorker(types []*Type, unionReduction UnionReductio
+ 			typeSet = c.removeRedundantLiteralTypes(typeSet, includes, unionReduction&UnionReductionSubtype != 0)
+ 		}
+ 		if includes&TypeFlagsStringLiteral != 0 && includes&(TypeFlagsTemplateLiteral|TypeFlagsStringMapping) != 0 {
++			c.uncertainUnionCount++
+ 			typeSet = c.removeStringLiteralsMatchedByTemplateLiterals(typeSet)
+ 		}
+ 		if includes&TypeFlagsIncludesConstrainedTypeVariable != 0 {
++			c.uncertainUnionCount++
+ 			typeSet = c.removeConstrainedTypeVariables(typeSet)
+ 		}
+ 		if unionReduction == UnionReductionSubtype {
+@@ -26775,6 +26815,7 @@ func (c *Checker) getUnionTypeWorker(types []*Type, unionReduction UnionReductio
+ 			for _, t := range namedUnions {
+ 				reducedTypes, _ = insertType(reducedTypes, t)
+ 			}
++			c.unionOriginCount++
+ 			origin = c.newUnionType(ObjectFlagsNone, reducedTypes)
+ 		}
+ 	}
