@@ -39,7 +39,7 @@ type source struct {
 type Program struct {
 	Fset     *token.FileSet
 	Packages map[string]*Package
-	Order    []*Package // dependencies first
+	Order    []*Package // as they are initialized: dependencies first
 	ctx      *types.Context
 	local    localTypes
 	stays    *stays                  // or nil: see escape.go
@@ -299,6 +299,7 @@ func load(o options, skip map[string]string, paths ...string) (*Program, error) 
 		prog.Packages[p.path] = pkg
 		prog.Order = append(prog.Order, pkg)
 	}
+	prog.sortInits()
 	return prog, nil
 }
 

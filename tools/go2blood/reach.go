@@ -298,12 +298,15 @@ func (r *Reach) fn(fn *types.Func, args []types.Type) {
 	}
 }
 
-// packageInits reaches the init functions of a package once something in it is used.
+// packageInits reaches what a package and those that it imports do when the program starts.
 func (r *Reach) packageInits(p *Package) {
 	if r.inits[p] {
 		return
 	}
 	r.inits[p] = true
+	for _, i := range p.Types.Imports() {
+		r.packageInits(r.prog.Packages[i.Path()])
+	}
 	r.work = append(r.work, func() { r.unread(p) })
 	for _, f := range p.Files {
 		for _, d := range f.Decls {
@@ -412,7 +415,8 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 			return false
 		case *ast.CallExpr:
 			r.lookup(p, n)
-			if builtinName(info, n.Fun) == "recover" {
+			switch builtinName(info, n.Fun) {
+			case "recover":
 				r.typ(r.prog.panicError())
 			}
 		case *ast.Ident:

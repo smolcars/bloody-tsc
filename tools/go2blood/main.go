@@ -115,8 +115,15 @@ func (t *Translator) printProblems() int {
 	for _, p := range list {
 		fmt.Fprintf(os.Stderr, "%4d  %s\n", t.problems[p], p)
 	}
+	used := map[*Package]bool{}
+	for _, f := range t.reach.FuncOrder {
+		used[f.Pkg] = true
+	}
+	for _, v := range t.reach.Vars {
+		used[v.Pkg] = true
+	}
 	for _, p := range t.prog.Order {
-		if t.reach.inits[p] {
+		if used[p] {
 			for _, err := range p.Errors {
 				fmt.Fprintln(os.Stderr, "      type error:", err)
 			}
