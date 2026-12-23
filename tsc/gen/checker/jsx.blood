@@ -1312,9 +1312,6 @@ pub fn CheckerPtr_getElaborationElementForJsxChild_f1(env: u32, r#prop: ast.Node
 pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.CheckerPtr, openingLikeElement: ast.NodePtr, checkMode: u32) -> checker.TypePtr needs { rt.Go } {
     let frame_ = rt.frame(9)
     let allAttributesTable: ast.SymbolMapPtr = ast.SymbolMapPtr {}
-    if c.strictNullChecks() {
-        allAttributesTable = ast.NewSymbolTable()
-    }
     let attributesTable = rt.Ptr.at<ast.SymbolMapPtr>(frame_.at, ast.NewSymbolTable())
     let attributesSymbol = rt.Ptr.at<ast.SymbolPtr>(frame_.at + 1, ast.SymbolPtr {})
     let attributeParent = openingLikeElement
@@ -1330,6 +1327,9 @@ pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.Check
         let attributes = openingLikeElement.Attributes()
         attributesSymbol.set(attributes.Symbol())
         attributeParent = attributes
+        if c.strictNullChecks() && core.Some_NodePtr_with89(attributes.Properties(), rt.Func.of(89, 0)) {
+            allAttributesTable = ast.NewSymbolTable()
+        }
         let contextualType = c.getContextualType(attributes, checker.ContextFlagsNone)
         // Create anonymous type from given attributes symbol table.
         // @param symbol a symbol of JsxAttributes containing attributes corresponding to attributesTable
@@ -1403,7 +1403,7 @@ pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.Check
             }
         }
     }
-    let parentHasSemanticJsxChildren = rt.Func.of(89, 0)
+    let parentHasSemanticJsxChildren = rt.Func.of(90, 0)
     if gen.call_NodePtr__bool(parentHasSemanticJsxChildren, openingLikeElement) {
         let childTypes: rt.Slice<checker.TypePtr> = c.checkJsxChildren(openingLikeElement.Parent(), checkMode)
         if (!hasSpreadAnyType) && !rt.Str.eq(jsxChildrenPropertyName, lit.s__missing) && !rt.Str.eq(jsxChildrenPropertyName, rt.Str { v: 0 }) {
@@ -1470,7 +1470,7 @@ pub fn CheckerPtr.createJsxAttributesTypeFromAttributesProperty(c: checker.Check
     return spread
 }
 
-// Go: line 723
+// Go: line 720
 @overflow(wrap)
 pub fn CheckerPtr_createJsxAttributesTypeFromAttributesProperty_f1(env: u32) -> checker.TypePtr needs { rt.Go } {
     let objectFlags = rt.load<rt.Ptr<u32>>(rt.addr(env))
@@ -1639,7 +1639,7 @@ pub fn CheckerPtr.discriminateContextualTypeByJSXAttributes(c: checker.CheckerPt
         }
     }
     let jsxChildrenPropertyName = c.getJsxElementChildrenPropertyName(c.getJsxNamespaceAt(node))
-    let discriminantProperties = core.Filter_NodePtr_with157(node.Properties(), rt.Func.of(157, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ }))
+    let discriminantProperties = core.Filter_NodePtr_with158(node.Properties(), rt.Func.of(158, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ }))
     let discriminantMembers = c.getAbsentDiscriminants(contextualType, c.getPropertiesOfType(contextualType), rt.Func.of(9, { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), node); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsxChildrenPropertyName); new_env_ }))
     let discriminator = checker.ObjectLiteralDiscriminatorPtr.new_(checker.ObjectLiteralDiscriminator { c: c, props: discriminantProperties, members: discriminantMembers })
     let discriminated = c.discriminateTypeByDiscriminableItems(contextualType, rt.Iface { t: 165, d: discriminator.h.to_u64() })

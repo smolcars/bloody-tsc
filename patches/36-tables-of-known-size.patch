@@ -1,0 +1,260 @@
+A symbol table grew from 2 entries by doubling, and each step left the old entries behind. Where the number of members is known
+it is made with room for all: for the members of a class, an interface, a type or an object literal, and for types made from
+another type's properties.
+The check of an object literal filled two more tables that nearly nothing asked for: all properties before a spread, also without
+a spread, and a map of the names to find duplicates, which is a short list now.
+
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index 6d108e2..3f679cf 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -432,7 +432,23 @@ func (b *Binder) declareClassMember(node *ast.Node, symbolFlags ast.SymbolFlags,
+ 	if ast.IsStatic(node) {
+ 		return b.declareSymbol(ast.GetExports(b.container.Symbol(), &b.symbolExtraArena), b.container.Symbol(), node, symbolFlags, symbolExcludes)
+ 	}
+-	return b.declareSymbol(ast.GetMembers(b.container.Symbol(), &b.symbolExtraArena), b.container.Symbol(), node, symbolFlags, symbolExcludes)
++	return b.declareSymbol(b.membersOfContainer(), b.container.Symbol(), node, symbolFlags, symbolExcludes)
++}
++
++// membersOfContainer returns the table for the members of the container. A new one has room for all of them.
++func (b *Binder) membersOfContainer() ast.SymbolTable {
++	symbol := b.container.Symbol()
++	if symbol.Members() == nil {
++		var members []*ast.Node
++		switch b.container.Kind {
++		case ast.KindObjectLiteralExpression, ast.KindJsxAttributes:
++			members = b.container.Properties()
++		default:
++			members = b.container.Members()
++		}
++		symbol.SetMembers(ast.NewSymbolTableWithCapacity(len(members)), &b.symbolExtraArena)
++	}
++	return symbol.Members()
+ }
+ 
+ func (b *Binder) declareSourceFileMember(node *ast.Node, symbolFlags ast.SymbolFlags, symbolExcludes ast.SymbolFlags) *ast.Symbol {
+@@ -453,7 +469,7 @@ func (b *Binder) declareSymbolAndAddToSymbolTable(node *ast.Node, symbolFlags as
+ 	case ast.KindEnumDeclaration:
+ 		return b.declareSymbol(ast.GetExports(b.container.Symbol(), &b.symbolExtraArena), b.container.Symbol(), node, symbolFlags, symbolExcludes)
+ 	case ast.KindTypeLiteral, ast.KindObjectLiteralExpression, ast.KindInterfaceDeclaration, ast.KindJsxAttributes:
+-		return b.declareSymbol(ast.GetMembers(b.container.Symbol(), &b.symbolExtraArena), b.container.Symbol(), node, symbolFlags, symbolExcludes)
++		return b.declareSymbol(b.membersOfContainer(), b.container.Symbol(), node, symbolFlags, symbolExcludes)
+ 	case ast.KindFunctionType, ast.KindConstructorType, ast.KindCallSignature, ast.KindConstructSignature,
+ 		ast.KindIndexSignature, ast.KindMethodDeclaration, ast.KindMethodSignature, ast.KindConstructor, ast.KindGetAccessor,
+ 		ast.KindSetAccessor, ast.KindFunctionDeclaration, ast.KindFunctionExpression, ast.KindArrowFunction,
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 4a197a4..ba2aa40 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -13460,12 +13460,6 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type
+ 	inDestructuringPattern := ast.IsAssignmentTarget(node)
+ 	// Grammar checking
+ 	c.checkGrammarObjectLiteralExpression(node.AsObjectLiteralExpression(), inDestructuringPattern)
+-	var allPropertiesTable ast.SymbolTable
+-	if c.strictNullChecks {
+-		allPropertiesTable = ast.NewSymbolTable()
+-	}
+-	propertiesTable := ast.NewSymbolTable()
+-	var propertiesArray []*ast.Symbol
+ 	spread := c.emptyObjectType
+ 	c.pushCachedContextualType(node)
+ 	contextualType := c.getApparentTypeOfContextualType(node, ContextFlagsNone)
+@@ -13485,14 +13479,30 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type
+ 	hasComputedStringProperty := false
+ 	hasComputedNumberProperty := false
+ 	hasComputedSymbolProperty := false
++	hasSpread := false
++	hasComputedName := false
+ 	// Spreads may cause an early bail; ensure computed names are always checked (this is cached)
+ 	// As otherwise they may not be checked until exports for the type at this position are retrieved,
+ 	// which may never occur.
+ 	for _, elem := range node.Properties() {
+-		if elem.Name() != nil && ast.IsComputedPropertyName(elem.Name()) {
++		if elem.Kind == ast.KindSpreadAssignment {
++			hasSpread = true
++		} else if elem.Name() != nil && ast.IsComputedPropertyName(elem.Name()) {
++			hasComputedName = true
+ 			c.checkComputedPropertyName(elem.Name())
+ 		}
+ 	}
++	// Only a spread asks for all properties before it, and only a spread or a computed name for the list of them.
++	var allPropertiesTable, propertiesTable ast.SymbolTable
++	if !hasSpread {
++		propertiesTable = ast.NewSymbolTableWithCapacity(len(node.Properties()))
++	} else {
++		propertiesTable = ast.NewSymbolTable()
++		if c.strictNullChecks {
++			allPropertiesTable = ast.NewSymbolTable()
++		}
++	}
++	var propertiesArray []*ast.Symbol
+ 	offset := 0
+ 	createObjectLiteralType := func() *Type {
+ 		var indexInfos []*IndexInfo
+@@ -13632,7 +13642,9 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type
+ 		} else {
+ 			propertiesTable.Set(member.Name(), member)
+ 		}
+-		propertiesArray = append(propertiesArray, member)
++		if hasSpread || hasComputedName {
++			propertiesArray = append(propertiesArray, member)
++		}
+ 	}
+ 	c.popContextualType()
+ 	if c.isErrorType(spread) {
+@@ -13750,7 +13762,6 @@ func (c *Checker) getSpreadType(left *Type, right *Type, symbol *ast.Symbol, obj
+ 		}
+ 		return c.getIntersectionType([]*Type{left, right})
+ 	}
+-	members := ast.NewSymbolTable()
+ 	var skippedPrivateMembers collections.Set[string]
+ 	var indexInfos []*IndexInfo
+ 	if left == c.emptyObjectType {
+@@ -13758,7 +13769,9 @@ func (c *Checker) getSpreadType(left *Type, right *Type, symbol *ast.Symbol, obj
+ 	} else {
+ 		indexInfos = c.getUnionIndexInfos([]*Type{left, right})
+ 	}
+-	for _, rightProp := range c.getPropertiesOfType(right) {
++	rightProps := c.getPropertiesOfType(right)
++	members := ast.NewSymbolTableWithCapacity(len(rightProps))
++	for _, rightProp := range rightProps {
+ 		if getDeclarationModifierFlagsFromSymbol(rightProp)&(ast.ModifierFlagsPrivate|ast.ModifierFlagsProtected) != 0 {
+ 			skippedPrivateMembers.Add(rightProp.Name())
+ 		} else if c.isSpreadableProperty(rightProp) {
+@@ -18458,7 +18471,7 @@ func (c *Checker) getRestType(source *Type, properties []*ast.Node, symbol *ast.
+ 		}
+ 		return c.getTypeAliasInstantiation(omitTypeAlias, []*Type{source, omitKeyType}, nil)
+ 	}
+-	members := ast.NewSymbolTable()
++	members := ast.NewSymbolTableWithCapacity(len(spreadableProperties))
+ 	for _, prop := range spreadableProperties {
+ 		members.Set(prop.Name(), c.getSpreadSymbol(prop, false /*readonly*/))
+ 	}
+@@ -19039,8 +19052,9 @@ func (c *Checker) getWidenedTypeOfObjectLiteral(t *Type, context *WideningContex
+ 			return cached
+ 		}
+ 	}
+-	members := ast.NewSymbolTable()
+-	for _, prop := range c.getPropertiesOfObjectType(t) {
++	properties := c.getPropertiesOfObjectType(t)
++	members := ast.NewSymbolTableWithCapacity(len(properties))
++	for _, prop := range properties {
+ 		members.Set(prop.Name(), c.getWidenedProperty(prop, context))
+ 	}
+ 	if context != nil {
+@@ -25911,7 +25925,7 @@ func (c *Checker) createTupleTargetType(elementInfos []TupleElementInfo, readonl
+ 		return e.flags&(ElementFlagsRequired|ElementFlagsVariadic) != 0
+ 	})
+ 	var typeParameters []*Type
+-	members := ast.NewSymbolTable()
++	members := ast.NewSymbolTableWithCapacity(arity + 1)
+ 	combinedFlags := ElementFlagsNone
+ 	if arity != 0 {
+ 		typeParameters = make([]*Type, 0, arity)
+@@ -29514,8 +29528,9 @@ func (c *Checker) getRegularTypeOfObjectLiteral(t *Type) *Type {
+ }
+ 
+ func (c *Checker) transformTypeOfMembers(t *Type, f func(propertyType *Type) *Type) ast.SymbolTable {
+-	members := ast.NewSymbolTable()
+-	for _, property := range c.getPropertiesOfObjectType(t) {
++	properties := c.getPropertiesOfObjectType(t)
++	members := ast.NewSymbolTableWithCapacity(len(properties))
++	for _, property := range properties {
+ 		original := c.getTypeOfSymbol(property)
+ 		updated := f(original)
+ 		if updated != original {
+diff --git a/internal/checker/grammarchecks.go b/internal/checker/grammarchecks.go
+index 7f391c7..f3c8dde 100644
+--- a/internal/checker/grammarchecks.go
++++ b/internal/checker/grammarchecks.go
+@@ -1001,8 +1001,44 @@ func (c *Checker) checkGrammarForInvalidExclamationToken(postfixToken *ast.Token
+ 	return postfixToken != nil && postfixToken.Kind == ast.KindExclamationToken && c.grammarErrorOnNode(postfixToken, message)
+ }
+ 
++// meaningByName has the meaning of each property name of an object literal. Most literals have few names, which need no map.
++type meaningByName struct {
++	count    int
++	names    [8]string
++	meanings [8]DeclarationMeaning
++	more     map[string]DeclarationMeaning
++}
++
++func (m *meaningByName) get(name string) DeclarationMeaning {
++	for i := range m.count {
++		if m.names[i] == name {
++			return m.meanings[i]
++		}
++	}
++	return m.more[name]
++}
++
++// set may be called again for the name that was just added or found.
++func (m *meaningByName) set(name string, meaning DeclarationMeaning) {
++	for i := range m.count {
++		if m.names[i] == name {
++			m.meanings[i] = meaning
++			return
++		}
++	}
++	if m.count < len(m.names) {
++		m.names[m.count], m.meanings[m.count] = name, meaning
++		m.count++
++		return
++	}
++	if m.more == nil {
++		m.more = make(map[string]DeclarationMeaning)
++	}
++	m.more[name] = meaning
++}
++
+ func (c *Checker) checkGrammarObjectLiteralExpression(node *ast.ObjectLiteralExpression, inDestructuring bool) bool {
+-	seen := make(map[string]DeclarationMeaning)
++	var seen meaningByName
+ 
+ 	var properties []*ast.Node
+ 	if node.Properties != nil {
+@@ -1116,9 +1152,9 @@ func (c *Checker) checkGrammarObjectLiteralExpression(node *ast.ObjectLiteralExp
+ 				continue
+ 			}
+ 
+-			existingKind := seen[effectiveName]
++			existingKind := seen.get(effectiveName)
+ 			if existingKind == 0 {
+-				seen[effectiveName] = currentKind
++				seen.set(effectiveName, currentKind)
+ 			} else {
+ 				if (currentKind&DeclarationMeaningMethod != 0) && (existingKind&DeclarationMeaningMethod != 0) {
+ 					c.grammarErrorOnNode(name, diagnostics.Duplicate_identifier_0, scanner.GetTextOfNode(name))
+@@ -1126,7 +1162,7 @@ func (c *Checker) checkGrammarObjectLiteralExpression(node *ast.ObjectLiteralExp
+ 					c.grammarErrorOnNode(name, diagnostics.An_object_literal_cannot_have_multiple_properties_with_the_same_name, scanner.GetTextOfNode(name))
+ 				} else if (currentKind&DeclarationMeaningGetOrSetAccessor != 0) && (existingKind&DeclarationMeaningGetOrSetAccessor != 0) {
+ 					if existingKind != DeclarationMeaningGetOrSetAccessor && currentKind != existingKind {
+-						seen[effectiveName] = currentKind | existingKind
++						seen.set(effectiveName, currentKind|existingKind)
+ 					} else {
+ 						return c.grammarErrorOnNode(name, diagnostics.An_object_literal_cannot_have_multiple_get_Slashset_accessors_with_the_same_name)
+ 					}
+diff --git a/internal/checker/jsx.go b/internal/checker/jsx.go
+index 1cdc052..e0fa779 100644
+--- a/internal/checker/jsx.go
++++ b/internal/checker/jsx.go
+@@ -709,9 +709,6 @@ func (c *Checker) checkApplicableSignatureForJsxCallLikeElement(node *ast.Node,
+ // which also calls getSpreadType.
+ func (c *Checker) createJsxAttributesTypeFromAttributesProperty(openingLikeElement *ast.Node, checkMode CheckMode) *Type {
+ 	var allAttributesTable ast.SymbolTable
+-	if c.strictNullChecks {
+-		allAttributesTable = ast.NewSymbolTable()
+-	}
+ 	attributesTable := ast.NewSymbolTable()
+ 	var attributesSymbol *ast.Symbol
+ 	attributeParent := openingLikeElement
+@@ -732,6 +729,9 @@ func (c *Checker) createJsxAttributesTypeFromAttributesProperty(openingLikeEleme
+ 		attributes := openingLikeElement.Attributes()
+ 		attributesSymbol = attributes.Symbol()
+ 		attributeParent = attributes
++		if c.strictNullChecks && core.Some(attributes.Properties(), ast.IsJsxSpreadAttribute) {
++			allAttributesTable = ast.NewSymbolTable()
++		}
+ 		contextualType := c.getContextualType(attributes, ContextFlagsNone)
+ 		// Create anonymous type from given attributes symbol table.
+ 		// @param symbol a symbol of JsxAttributes containing attributes corresponding to attributesTable
