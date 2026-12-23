@@ -6,13 +6,14 @@ import (
 	"strings"
 )
 
-// localTypes are the instances of types declared inside of generic functions. Such a type can use the
-// type parameters of the function without having any itself, so go/types knows nothing about instances.
+// localTypes are the instances of types declared inside of generic functions. Such a type has
+// no type parameters itself, but each instance of the function has its own, also if the type doesn't use them.
+// go/types knows nothing about these.
 type localTypes struct {
 	instances map[string]*types.Named
 	keys      map[*types.Named]string             // sets the instances apart in typeKey
 	origins   map[*types.Var]*types.Var           // the field in the source, for a field with another type
-	generic   map[*types.Named][]*types.TypeParam // the parameters that a local type mentions
+	generic   map[*types.Named][]*types.TypeParam // the parameters of the functions around a local type
 }
 
 func newLocalTypes() localTypes {
@@ -35,14 +36,13 @@ func (p *Program) applyLocal(s Subst, t *types.Named) types.Type {
 	}
 	params, ok := p.local.generic[t]
 	if !ok {
-		seen := map[types.Type]bool{}
-		mentioned(t, seen)
-		for typ := range seen {
-			if param, ok := typ.(*types.TypeParam); ok {
-				params = append(params, param)
+		for scope := obj.Parent(); scope != obj.Pkg().Scope(); scope = scope.Parent() {
+			for _, name := range scope.Names() {
+				if param, ok := scope.Lookup(name).Type().(*types.TypeParam); ok {
+					params = append(params, param)
+				}
 			}
 		}
-		sortParams(params)
 		p.local.generic[t] = params
 	}
 	if len(params) == 0 {
@@ -61,35 +61,4 @@ func (p *Program) applyLocal(s Subst, t *types.Named) types.Type {
 	p.local.keys[n] = key
 	n.SetUnderlying(p.apply(s, t.Underlying()))
 	return n
-}
-
-// mentioned collects t and all types in it.
-func mentioned(t types.Type, seen map[types.Type]bool) {
-	t = types.Unalias(t)
-	if seen[t] {
-		return
-	}
-	seen[t] = true
-	if n, ok := t.(*types.Named); ok {
-		for a := range n.TypeArgs().Types() {
-			mentioned(a, seen)
-		}
-		if n.TypeArgs().Len() > 0 || n.Obj().Pkg() == nil || n.Obj().Parent() == n.Obj().Pkg().Scope() {
-			return
-		}
-	}
-	if _, ok := t.(*types.TypeParam); ok {
-		return
-	}
-	for _, p := range parts(t) {
-		mentioned(p, seen)
-	}
-}
-
-func sortParams(list []*types.TypeParam) {
-	for i := range list {
-		for j := i; j > 0 && list[j].Obj().Pos() < list[j-1].Obj().Pos(); j-- {
-			list[j], list[j-1] = list[j-1], list[j]
-		}
-	}
 }
