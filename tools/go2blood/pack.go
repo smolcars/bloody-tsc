@@ -34,7 +34,7 @@ func (t *Translator) writeFile(v *types.Var) {
 	name := t.globals[v]
 	name = name[strings.LastIndexByte(name, '.')+1:]
 	ns := namespace(v.Pkg().Path())
-	words := t.names.get(ns, name+"_file", "file "+t.globals[v])
+	words := t.names.get(ns, strings.TrimPrefix(name, "r#")+"_file", "file "+t.globals[v])
 	out := t.file(ns, "files")
 	fmt.Fprintf(&out.body, "\n@inline(never)\npub fn %s() -> rt.Str needs { rt.Go } { rt.file(%d, %s, %d, %v) }\nconst %s: [u64; %d] = [",
 		name, t.static.varHandle(v)*8, words, len(f.text), packed, words, len(data)/8)

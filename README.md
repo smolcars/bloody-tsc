@@ -24,9 +24,9 @@ It does what `tsc` does and gives the same answers. We made it to find out how f
 | ✅ **`tsc`** | Checks types and writes `.js`, `.d.ts` and source maps. `--build` and `--watch` work too |
 | ✅ **Tests** | All 139,974 of TypeScript's own compiler tests pass on Linux, macOS and Windows. We skip only the 1,729 that TypeScript skips |
 | ✅ **Real projects** | Same messages and same files as `tsc` 7.1.2 for VS Code, Sentry, Playwright, TypeORM, Excalidraw, tRPC, T3 Code, TanStack Query and Effect |
+| ✅ **Downloads** | [For Linux, macOS and Windows](https://github.com/smolcars/bloody-tsc/releases), 13 MB without anything else to install. No npm package yet |
 | 🚧 **Speed** | More than twice as fast as `tsc`, but 1.7 times slower than tsc-rs, the fastest one we know |
-| ⏳ **Editor support** | None yet. It comes last |
-| ⏳ **Downloads** | None yet, and no npm package. You have to build it |
+| 🚧 **Editor support** | In progress. The language server passes all 4,338 of TypeScript's editor tests, but it uses too much memory, so it isn't in the downloads yet |
 
 ## Speed
 
@@ -45,18 +45,32 @@ Seconds to check a project, lower is better:
 
 ## Try it
 
+On Linux, or on a Mac with `macos-arm64` instead of `linux-x64`:
+
+```sh
+curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.1.0/bloody-tsc-v0.1.0-linux-x64.tar.gz | tar xz
+bloody-tsc-v0.1.0-linux-x64/bloody-tsc --noEmit -p path/to/your/project
+```
+
+For Windows, unpack `windows-x64.zip` from the [releases](https://github.com/smolcars/bloody-tsc/releases).
+
+- **Linux** needs glibc 2.34 or later and an Intel or AMD processor from about 2015 or later (x86-64-v3).
+- **macOS** needs Apple silicon and version 15 or later. It blocks the program if you download it with a browser: use `curl`.
+- **Windows** needs the same kind of processor as Linux.
+
+It takes the same options as `tsc`. If its answer differs from `tsc` 7.1.2, that's a bug:
+[tell us](https://github.com/smolcars/bloody-tsc/issues).
+
+### Build it yourself
+
 You need [Blood](https://github.com/anomalyco/blood) 0.0.19, Clang 16 or later, and about 4 GB of free memory.
 
 ```sh
 blood build tsc.main --release --lto thin -o out/tsc
-out/tsc --noEmit -p path/to/your/project
 ```
 
-[`tools/pgo.sh`](tools/pgo.sh) builds one that is about 25% faster: it learns from a few real projects which code runs often. That is the one in
-the table above.
-
-It takes the same options as `tsc`. If its answer differs from `tsc` 7.1.2, that's a bug:
-[tell us](https://github.com/smolcars/bloody-tsc/issues).
+The downloads are about 25% faster than that. [`tools/pgo.sh`](tools/pgo.sh) builds them: it learns from a few real projects which
+code runs often. They are also the ones in the table above.
 
 ## How it works
 

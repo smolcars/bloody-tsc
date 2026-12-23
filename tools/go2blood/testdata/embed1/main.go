@@ -15,7 +15,9 @@ var mixed_file = 4 // The name of nothing else
 var noise string
 
 //go:embed short.txt
-var short string
+var from string // A keyword of Blood
+
+var from_file = 5
 
 //go:embed empty.txt
 var empty string
@@ -39,8 +41,8 @@ func main() {
 	for range 2 {
 		show("mixed", mixed)
 		show("noise", noise)
-		show("short", short)
+		show("short", from)
 		show("empty", empty)
 	}
-	println(short+empty == "abc", mixed[300:310], mixed_file)
+	println(from+empty == "abc", mixed[300:310], mixed_file, from_file)
 }
