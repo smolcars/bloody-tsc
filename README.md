@@ -1,6 +1,9 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
-# bloody-tsc
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
+    <img src="assets/wordmark.svg" width="320" alt="bloody-tsc">
+  </picture>
+</h1>
 
 The TypeScript 7 compiler, ported to [Blood](https://github.com/anomalyco/blood). An experiment in how fast a type
 checker can get.
