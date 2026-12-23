@@ -1,0 +1,102 @@
+Keeps the answers of typesDefinitelyUnrelated. Inference asks for the same two types again and again (75% of the calls in a
+large React project), and each answer reads the properties of both by name. A type's properties don't change once they are known, so
+an answer is kept unless it was found while a type or its members were being resolved. The Rust port keeps them too, but
+only within one inference.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 6181799..f35c961 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -678,6 +678,9 @@ type Checker struct {
+ 	unionTypes                                  map[CacheHashKey]*Type
+ 	unionOfUnionTypes                           map[UnionOfUnionKey]*Type
+ 	recentUnions                                []recentUnion
++	unrelatedAnswers                            []unrelatedAnswer
++	typeCircularityCount                        uint32
++	memberResolutionDepth                       uint32
+ 	uncertainUnionCount                         uint32 // Unions whose next call could do something else
+ 	unionOriginCount                            uint32 // Origin types made by getUnionTypeWorker
+ 	intersectionTypes                           map[CacheHashKey]*Type
+@@ -19322,6 +19325,7 @@ func (c *Checker) pushTypeResolution(target TypeSystemEntity, propertyName TypeS
+ 		for i := resolutionCycleStartIndex; i < len(c.typeResolutions); i++ {
+ 			c.typeResolutions[i].result = false
+ 		}
++		c.typeCircularityCount++
+ 		return false
+ 	}
+ 	c.typeResolutions = append(c.typeResolutions, TypeResolution{target: target, propertyName: propertyName, result: true})
+@@ -19734,6 +19738,7 @@ func (c *Checker) isApplicableIndexType(source *Type, target *Type) bool {
+ 
+ func (c *Checker) resolveStructuredTypeMembers(t *Type) *StructuredType {
+ 	if t.objectFlags&ObjectFlagsMembersResolved == 0 {
++		c.memberResolutionDepth++
+ 		switch {
+ 		case t.flags&TypeFlagsObject != 0:
+ 			switch {
+@@ -19755,6 +19760,7 @@ func (c *Checker) resolveStructuredTypeMembers(t *Type) *StructuredType {
+ 		default:
+ 			panic("Unhandled case in resolveStructuredTypeMembers")
+ 		}
++		c.memberResolutionDepth--
+ 	}
+ 	return t.AsStructuredType()
+ }
+@@ -19957,7 +19963,10 @@ func (c *Checker) getBaseTypes(t *Type) []*Type {
+ 		// for resolution of type parameter defaults to cause circularity errors, possibly leaving
+ 		// members partially resolved. Here we ensure any such partial resolution is reset.
+ 		// See https://github.com/microsoft/TypeScript/issues/16861 for an example.
+-		t.objectFlags &^= ObjectFlagsMembersResolved
++		if t.objectFlags&ObjectFlagsMembersResolved != 0 {
++			t.objectFlags &^= ObjectFlagsMembersResolved
++			c.unrelatedAnswers = nil
++		}
+ 		data.baseTypesResolved = true
+ 	}
+ 	return data.resolvedBaseTypes
+diff --git a/internal/checker/inference.go b/internal/checker/inference.go
+index f0da592..4d956fc 100644
+--- a/internal/checker/inference.go
++++ b/internal/checker/inference.go
+@@ -1207,10 +1207,41 @@ func (c *Checker) typesDefinitelyUnrelated(source *Type, target *Type) bool {
+ 	if isTupleType(source) && isTupleType(target) {
+ 		return tupleTypesDefinitelyUnrelated(source, target)
+ 	}
+-	return c.getUnmatchedProperty(source, target, false /*requireOptionalProperties*/, true /*matchDiscriminantProperties*/) != nil &&
++	if c.unrelatedAnswers == nil {
++		c.unrelatedAnswers = make([]unrelatedAnswer, unrelatedAnswerCount)
++	}
++	answer := &c.unrelatedAnswers[(uint32(source.id)*0x9E3779B1^uint32(target.id)*0x85EBCA6B)>>(32-unrelatedAnswerBits)]
++	if answer.source == source && answer.target == target {
++		return answer.unrelated
++	}
++	effects := c.effectCount()
++	unrelated := c.getUnmatchedProperty(source, target, false /*requireOptionalProperties*/, true /*matchDiscriminantProperties*/) != nil &&
+ 		c.getUnmatchedProperty(target, source, false /*requireOptionalProperties*/, false /*matchDiscriminantProperties*/) != nil
++	if c.effectCount() == effects && c.memberResolutionDepth == 0 {
++		*answer = unrelatedAnswer{source, target, unrelated}
++	}
++	return unrelated
++}
++
++// effectCount changes when the checker makes or instantiates something, or finds a circularity. An answer that was found
++// without that can be kept if it depends only on what doesn't change any more: finding it again would do nothing else.
++func (c *Checker) effectCount() uint64 {
++	return uint64(c.TypeCount) + uint64(c.SymbolCount) + uint64(c.TotalInstantiationCount) + uint64(c.typeCircularityCount)
+ }
+ 
++// unrelatedAnswer is an answer of typesDefinitelyUnrelated. The properties of a type and their types never change once they
++// are known, so it holds for the whole program, unless it was found while one of them was still being resolved.
++type unrelatedAnswer struct {
++	source    *Type
++	target    *Type
++	unrelated bool
++}
++
++const (
++	unrelatedAnswerBits  = 12
++	unrelatedAnswerCount = 1 << unrelatedAnswerBits
++)
++
+ func tupleTypesDefinitelyUnrelated(source *Type, target *Type) bool {
+ 	s := source.TargetTupleType()
+ 	t := target.TargetTupleType()

@@ -3,10 +3,10 @@ reads one address less, and links of 8 bytes take 8 bytes instead of 12. A bit f
 symbol of a node is only a pointer, so its page has just that. The signature of a decorator is rare and has links of its own.
 
 diff --git a/internal/checker/checker.go b/internal/checker/checker.go
-index 6181799..c3dad13 100644
+index d3e97d1..0db31a1 100644
 --- a/internal/checker/checker.go
 +++ b/internal/checker/checker.go
-@@ -715,7 +715,8 @@ type Checker struct {
+@@ -731,7 +731,8 @@ type Checker struct {
  	factory                                     ast.NodeFactory
  	nodeLinks                                   core.LinkStore[*ast.Node, NodeLinks]
  	signatureLinks                              nodeLinkStore[SignatureLinks]
@@ -16,7 +16,7 @@ index 6181799..c3dad13 100644
  	typeNodeLinks                               nodeLinkStore[TypeNodeLinks]
  	enumMemberLinks                             core.LinkStore[*ast.Node, EnumMemberLinks]
  	assertionLinks                              core.LinkStore[*ast.Node, AssertionLinks]
-@@ -8073,11 +8074,12 @@ func (c *Checker) checkPrivateIdentifierExpression(node *ast.Node) *Type {
+@@ -8089,11 +8090,12 @@ func (c *Checker) checkPrivateIdentifierExpression(node *ast.Node) *Type {
  }
  
  func (c *Checker) getSymbolForPrivateIdentifierExpression(node *ast.Node) *ast.Symbol {
@@ -33,7 +33,7 @@ index 6181799..c3dad13 100644
  }
  
  func (c *Checker) checkSuperExpression(node *ast.Node) *Type {
-@@ -11649,7 +11651,7 @@ func (c *Checker) checkPropertyAccessExpressionOrQualifiedName(node *ast.Node, l
+@@ -11665,7 +11667,7 @@ func (c *Checker) checkPropertyAccessExpressionOrQualifiedName(node *ast.Node, l
  		}
  		c.checkPropertyNotUsedBeforeDeclaration(prop, node, right)
  		c.markPropertyAsReferenced(prop, node, c.isSelfTypeAccess(left, parentSymbol))
@@ -42,7 +42,7 @@ index 6181799..c3dad13 100644
  		c.checkPropertyAccessibility(node, left.Kind == ast.KindSuperKeyword, ast.IsWriteAccess(node), apparentType, prop)
  		if c.isAssignmentToReadonlyEntity(node, prop, assignmentKind) {
  			c.error(right, diagnostics.Cannot_assign_to_0_because_it_is_a_read_only_property, right.Text())
-@@ -13044,7 +13046,7 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
+@@ -13060,7 +13062,7 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
  	if ast.IsAssignmentOperator(operator) {
  		// We ignore assignments of undefined to CommonJS exports when there are multiple assignment declarations
  		if ast.IsDeclarationNode(left.Parent) && ast.GetAssignmentDeclarationKind(left.Parent) == ast.JSDeclarationKindExportsProperty {
@@ -51,7 +51,7 @@ index 6181799..c3dad13 100644
  				return
  			}
  		}
-@@ -13372,7 +13374,7 @@ func (c *Checker) checkInExpression(left *ast.Expression, right *ast.Expression,
+@@ -13388,7 +13390,7 @@ func (c *Checker) checkInExpression(left *ast.Expression, right *ast.Expression,
  		}
  		// Unlike in 'checkPrivateIdentifierExpression' we now have access to the RHS type
  		// which provides us with the opportunity to emit more detailed errors
@@ -60,7 +60,7 @@ index 6181799..c3dad13 100644
  			isUncheckedJS := c.isUncheckedJSSuggestion(left, rightType.symbol, true /*excludeClasses*/)
  			c.reportNonexistentProperty(left, rightType, isUncheckedJS)
  		}
-@@ -14201,24 +14203,24 @@ func (c *Checker) checkExpressionForMutableLocation(node *ast.Node, checkMode Ch
+@@ -14271,24 +14273,24 @@ func (c *Checker) checkExpressionForMutableLocation(node *ast.Node, checkMode Ch
  }
  
  func (c *Checker) getResolvedSymbol(node *ast.Node) *ast.Symbol {
@@ -92,7 +92,7 @@ index 6181799..c3dad13 100644
  	if resolvedSymbol != nil && resolvedSymbol != c.unknownSymbol {
  		return resolvedSymbol
  	}
-@@ -16519,11 +16521,10 @@ func (c *Checker) getResolvedMembersOrExportsOfSymbol(symbol *ast.Symbol, resolu
+@@ -16589,11 +16591,10 @@ func (c *Checker) getResolvedMembersOrExportsOfSymbol(symbol *ast.Symbol, resolu
  // @param decl The member to bind.
  func (c *Checker) lateBindMember(parent *ast.Symbol, earlySymbols ast.SymbolTable, lateSymbols ast.SymbolTable, decl *ast.Node) *ast.Symbol {
  	debug.Assert(decl.Symbol() != nil, "The member is expected to have a symbol.")
@@ -106,7 +106,7 @@ index 6181799..c3dad13 100644
  		var declName *ast.Node
  		if ast.IsBinaryExpression(decl) {
  			declName = decl.AsBinaryExpression().Left
-@@ -16574,10 +16575,10 @@ func (c *Checker) lateBindMember(parent *ast.Symbol, earlySymbols ast.SymbolTabl
+@@ -16644,10 +16645,10 @@ func (c *Checker) lateBindMember(parent *ast.Symbol, earlySymbols ast.SymbolTabl
  			if lateSymbol.Parent() == nil {
  				lateSymbol.SetParent(parent)
  			}
@@ -119,7 +119,7 @@ index 6181799..c3dad13 100644
  }
  
  func (c *Checker) lateBindIndexSignature(parent *ast.Symbol, earlySymbols ast.SymbolTable, lateSymbols ast.SymbolTable, decl *ast.Node) {
-@@ -16986,7 +16987,7 @@ func (c *Checker) GetTypeOfSymbolAtLocation(symbol *ast.Symbol, location *ast.No
+@@ -17056,7 +17057,7 @@ func (c *Checker) GetTypeOfSymbolAtLocation(symbol *ast.Symbol, location *ast.No
  				} else {
  					t = c.getTypeOfExpression(location)
  				}
@@ -128,7 +128,7 @@ index 6181799..c3dad13 100644
  					return c.removeOptionalTypeMarker(t)
  				}
  			}
-@@ -24058,13 +24059,14 @@ func (c *Checker) getIntendedTypeFromJSDocTypeReference(node *ast.Node) *Type {
+@@ -24157,13 +24158,14 @@ func (c *Checker) getIntendedTypeFromJSDocTypeReference(node *ast.Node) *Type {
  }
  
  func (c *Checker) getSymbolFromTypeReference(node *ast.Node) *ast.Symbol {
@@ -147,7 +147,7 @@ index 6181799..c3dad13 100644
  }
  
  func (c *Checker) resolveTypeReferenceName(typeReference *ast.Node, meaning ast.SymbolFlags, ignoreErrors bool) *ast.Symbol {
-@@ -25583,7 +25585,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+@@ -25704,7 +25706,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
  		n := node.AsImportTypeNode()
  		if !ast.IsLiteralImportTypeNode(node) {
  			c.error(n.Argument, diagnostics.String_literal_expected)
@@ -156,7 +156,7 @@ index 6181799..c3dad13 100644
  			links.resolvedType = c.errorType
  			return links.resolvedType
  		}
-@@ -25591,7 +25593,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+@@ -25712,7 +25714,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
  		// TODO: Future work: support unions/generics/whatever via a deferred import-type
  		innerModuleSymbol := c.resolveExternalModuleName(node, n.Argument.AsLiteralTypeNode().Literal, false /*ignoreErrors*/, c.getTypeFromImportAttributes(ast.GetImportAttributes(node)))
  		if innerModuleSymbol == nil {
@@ -165,7 +165,7 @@ index 6181799..c3dad13 100644
  			links.resolvedType = c.errorType
  			return links.resolvedType
  		}
-@@ -25631,8 +25633,8 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+@@ -25752,8 +25754,8 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
  					links.resolvedType = c.errorType
  					return links.resolvedType
  				}
@@ -176,7 +176,7 @@ index 6181799..c3dad13 100644
  				currentNamespace = next
  			}
  			links.resolvedType = c.resolveImportSymbolType(node, currentNamespace, targetMeaning)
-@@ -25644,7 +25646,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
+@@ -25765,7 +25767,7 @@ func (c *Checker) getTypeFromImportTypeNode(node *ast.Node) *Type {
  					diagnostics.Module_0_does_not_refer_to_a_value_but_is_used_as_a_value_here,
  					diagnostics.Module_0_does_not_refer_to_a_type_but_is_used_as_a_type_here_Did_you_mean_typeof_import_0)
  				c.error(node, message, n.Argument.AsLiteralTypeNode().Literal.Text())
@@ -185,7 +185,7 @@ index 6181799..c3dad13 100644
  				links.resolvedType = c.errorType
  			}
  		}
-@@ -25661,7 +25663,7 @@ func (c *Checker) getIdentifierChain(node *ast.Node) []*ast.Node {
+@@ -25782,7 +25784,7 @@ func (c *Checker) getIdentifierChain(node *ast.Node) []*ast.Node {
  
  func (c *Checker) resolveImportSymbolType(node *ast.Node, symbol *ast.Symbol, meaning ast.SymbolFlags) *Type {
  	resolvedSymbol := c.resolveSymbol(symbol)
@@ -194,7 +194,7 @@ index 6181799..c3dad13 100644
  	if meaning == ast.SymbolFlagsValue {
  		// intentionally doesn't use resolved symbol so type is cached as expected on the alias
  		return c.getInstantiationExpressionType(c.getTypeOfSymbol(symbol), node)
-@@ -28176,7 +28178,7 @@ func (c *Checker) getPropertyTypeForIndexType(originalObjectType *Type, objectTy
+@@ -28328,7 +28330,7 @@ func (c *Checker) getPropertyTypeForIndexType(originalObjectType *Type, objectTy
  					return nil
  				}
  				if accessFlags&AccessFlagsCacheSymbol != 0 {
@@ -203,7 +203,7 @@ index 6181799..c3dad13 100644
  				}
  				if c.isThisPropertyAccessInConstructor(accessExpression, prop) {
  					return c.autoType
-@@ -31361,7 +31363,7 @@ func (c *Checker) getDecoratorCallSignature(decorator *ast.Node) *Signature {
+@@ -31513,7 +31515,7 @@ func (c *Checker) getDecoratorCallSignature(decorator *ast.Node) *Signature {
  
  func (c *Checker) getLegacyDecoratorCallSignature(decorator *ast.Node) *Signature {
  	node := decorator.Parent
@@ -212,7 +212,7 @@ index 6181799..c3dad13 100644
  	if links.decoratorSignature == nil {
  		links.decoratorSignature = c.anySignature
  		switch node.Kind {
-@@ -31508,7 +31510,7 @@ func (c *Checker) getESDecoratorCallSignature(decorator *ast.Node) *Signature {
+@@ -31660,7 +31662,7 @@ func (c *Checker) getESDecoratorCallSignature(decorator *ast.Node) *Signature {
  	// return value similarly corresponds to the "output type" (though if the "output type" is `void` or
  	// `undefined` then the "output type" is the "input type").
  	node := decorator.Parent
@@ -221,7 +221,7 @@ index 6181799..c3dad13 100644
  	if links.decoratorSignature == nil {
  		links.decoratorSignature = c.anySignature
  		switch node.Kind {
-@@ -33087,25 +33089,25 @@ func (c *Checker) getSymbolOfNameOrPropertyAccessExpression(name *ast.Node) *ast
+@@ -33239,25 +33241,25 @@ func (c *Checker) getSymbolOfNameOrPropertyAccessExpression(name *ast.Node) *ast
  		} else if ast.IsPrivateIdentifier(name) {
  			return c.getSymbolForPrivateIdentifierExpression(name)
  		} else if ast.IsPropertyAccessExpression(name) || ast.IsQualifiedName(name) {
@@ -423,7 +423,7 @@ index d602beb..96213c6 100644
  				candidates = append(candidates, sym)
  			}
 diff --git a/internal/checker/types.go b/internal/checker/types.go
-index b8ce86c..e3f7dc4 100644
+index 3a19d95..7d8dcd9 100644
 --- a/internal/checker/types.go
 +++ b/internal/checker/types.go
 @@ -440,10 +440,6 @@ type NodeLinks struct {
