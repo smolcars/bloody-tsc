@@ -1,0 +1,82 @@
+Remembers the last calls of getIntersectionTypeEx, as patch 22 does for unions: three of four calls repeat an earlier one
+and only find the same type again. A call is not kept when its answer can depend on something that changes later: members
+that are not resolved yet, constraints, and comparisons.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index d8a34d8..01872da 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -679,11 +679,13 @@ type Checker struct {
+ 	unionTypes                                  map[CacheHashKey]*Type
+ 	unionOfUnionTypes                           map[UnionOfUnionKey]*Type
+ 	recentUnions                                []recentUnion
++	recentIntersections                         []recentIntersection
+ 	unrelatedAnswers                            []unrelatedAnswer
+ 	typeCircularityCount                        uint32
+ 	memberResolutionDepth                       uint32
+ 	uncertainUnionCount                         uint32 // Unions whose next call could do something else
+ 	unionOriginCount                            uint32 // Origin types made by getUnionTypeWorker
++	uncertainIntersectionCount                  uint32 // Intersections whose next call could do something else
+ 	intersectionTypes                           map[CacheHashKey]*Type
+ 	propertiesTypes                             map[PropertiesTypesKey]*Type
+ 	diagnostics                                 ast.DiagnosticsCollection
+@@ -27178,7 +27180,32 @@ func (c *Checker) getIntersectionType(types []*Type) *Type {
+ 	return c.getIntersectionTypeEx(types, IntersectionFlagsNone, nil /*alias*/)
+ }
+ 
++// recentIntersection is a call of getIntersectionTypeWorker that would do the same again, like a recentUnion.
++type recentIntersection struct {
++	key    CacheHashKey
++	result *Type
++}
++
++const recentIntersectionCount = 4096
++
+ func (c *Checker) getIntersectionTypeEx(types []*Type, flags IntersectionFlags, alias *TypeAlias) *Type {
++	if c.recentIntersections == nil {
++		c.recentIntersections = make([]recentIntersection, recentIntersectionCount)
++	}
++	key := newKey().add(uint64(flags)).addTypes(types).addAlias(alias)
++	recent := &c.recentIntersections[(key.Lo^key.Hi)%recentIntersectionCount]
++	if recent.key == key {
++		return recent.result
++	}
++	uncertain := c.uncertainIntersectionCount
++	result := c.getIntersectionTypeWorker(types, flags, alias)
++	if c.uncertainIntersectionCount == uncertain && result != c.errorType {
++		*recent = recentIntersection{key: key, result: result}
++	}
++	return result
++}
++
++func (c *Checker) getIntersectionTypeWorker(types []*Type, flags IntersectionFlags, alias *TypeAlias) *Type {
+ 	set := c.getTemporaryTypeSet()
+ 	defer c.releaseTemporaryTypeSet(set)
+ 	includes := c.addTypesToIntersection(&set.orderedSet, 0, types)
+@@ -27210,6 +27237,7 @@ func (c *Checker) getIntersectionTypeEx(types []*Type, flags IntersectionFlags,
+ 	}
+ 	if includes&(TypeFlagsTemplateLiteral|TypeFlagsStringMapping) != 0 && includes&TypeFlagsStringLiteral != 0 {
+ 		var isEmptySet bool
++		c.uncertainIntersectionCount++
+ 		typeSet, isEmptySet = c.extractRedundantTemplateLiterals(typeSet)
+ 		if isEmptySet {
+ 			return c.neverType
+@@ -27262,6 +27290,7 @@ func (c *Checker) getIntersectionTypeEx(types []*Type, flags IntersectionFlags,
+ 		if typeVariable.flags&TypeFlagsTypeVariable != 0 && (primitiveType.flags&(TypeFlagsPrimitive|TypeFlagsNonPrimitive) != 0 && !c.isGenericStringLikeType(primitiveType) ||
+ 			includes&TypeFlagsIncludesEmptyObject != 0) {
+ 			// We have an intersection T & P or P & T, where T is a type variable and P is a primitive type, the object type, or {}.
++			c.uncertainIntersectionCount++
+ 			constraint := c.getBaseConstraintOfType(typeVariable)
+ 			// Check that T's constraint is similarly composed of primitive types, the object type, or {}.
+ 			if constraint != nil && everyType(constraint, c.isPrimitiveOrObjectOrEmptyType) {
+@@ -27385,6 +27414,10 @@ func (c *Checker) addTypeToIntersection(typeSet *orderedSet[*Type], includes Typ
+ 	if flags&TypeFlagsIntersection != 0 {
+ 		return c.addTypesToIntersection(typeSet, includes, t.Types())
+ 	}
++	if t.objectFlags&ObjectFlagsAnonymous != 0 && (t.objectFlags&ObjectFlagsMembersResolved == 0 || c.memberResolutionDepth != 0) {
++		// It may turn out to be empty later.
++		c.uncertainIntersectionCount++
++	}
+ 	if c.IsEmptyAnonymousObjectType(t) {
+ 		if includes&TypeFlagsIncludesEmptyObject == 0 {
+ 			includes |= TypeFlagsIncludesEmptyObject
