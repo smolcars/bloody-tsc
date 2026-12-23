@@ -41,7 +41,7 @@ pub fn ReadAtLeast(r: rt.Iface, r#buf: rt.Slice<u8>, min: i64) -> (i64, rt.Iface
     }
     if n >= min {
         err = rt.Iface {}
-    } else if n > 0 && gen.iface_eq(err, go.io.EOF.get()) {
+    } else if n > 0 && rt.iface_eq(err, go.io.EOF.get()) {
         err = go.io.ErrUnexpectedEOF.get()
     }
     return (n, err)
@@ -99,7 +99,7 @@ pub fn copyBuffer(dst: rt.Iface, src: rt.Iface, r#buf: rt.Slice<u8>) -> (i64, rt
     if r#buf.is_nil() {
         let size = 32768i64
         {
-            let (l, ok) = { if src.t == 361 { (go.io.LimitedReaderPtr { h: src.d.to_u32() }, true) } else { (go.io.LimitedReaderPtr {}, false) } }
+            let (l, ok) = { if src.t == 382 { (go.io.LimitedReaderPtr { h: src.d.to_u32() }, true) } else { (go.io.LimitedReaderPtr {}, false) } }
             if ok && size > l.N() {
                 if l.N() < 1 {
                     size = 1
@@ -131,7 +131,7 @@ pub fn copyBuffer(dst: rt.Iface, src: rt.Iface, r#buf: rt.Slice<u8>) -> (i64, rt
             }
         }
         if !er.is_nil() {
-            if !gen.iface_eq(er, go.io.EOF.get()) {
+            if !rt.iface_eq(er, go.io.EOF.get()) {
                 err = er
             }
             break
@@ -159,12 +159,18 @@ pub fn LimitedReaderPtr.Read(l: go.io.LimitedReaderPtr, p: rt.Slice<u8>) -> (i64
     return (n, err)
 }
 
+// Go: io.go:651
+@overflow(wrap)
+pub fn Discard_.WriteString(recv_: go.io.Discard_, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    return (s.len(), rt.Iface {})
+}
+
 // Go: io.go:662
 @overflow(wrap)
 pub fn Discard_.ReadFrom(recv_: go.io.Discard_, r: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
     let n: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
-    let bufp = rt.Ptr<rt.Slice<u8>> { h: gen.expect(go.io.blackHolePool.Get(), 167).d.to_u32() }
+    let bufp = rt.Ptr<rt.Slice<u8>> { h: gen.expect(go.io.blackHolePool.Get(), 323).d.to_u32() }
     let readSize = 0i64
     while true {
         let (t1_, t2_) = gen.m_Read(r, bufp.get())
@@ -172,20 +178,14 @@ pub fn Discard_.ReadFrom(recv_: go.io.Discard_, r: rt.Iface) -> (i64, rt.Iface) 
         err = t2_
         n += readSize
         if !err.is_nil() {
-            go.io.blackHolePool.Put(rt.Iface { t: 167, d: bufp.h.to_u64() })
-            if gen.iface_eq(err, go.io.EOF.get()) {
+            go.io.blackHolePool.Put(rt.Iface { t: 323, d: bufp.h.to_u64() })
+            if rt.iface_eq(err, go.io.EOF.get()) {
                 return (n, rt.Iface {})
             }
             return (n, err)
         }
     }
     (0i64, rt.Iface {})
-}
-
-// Go: io.go:651
-@overflow(wrap)
-pub fn Discard_.WriteString(recv_: go.io.Discard_, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    return (s.len(), rt.Iface {})
 }
 
 // Go: io.go:314

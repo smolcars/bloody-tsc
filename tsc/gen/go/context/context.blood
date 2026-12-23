@@ -38,8 +38,10 @@ pub fn WithDeadline(parent: rt.Iface, d: go.time.Time) -> (rt.Iface, rt.Func) ne
 // not set the cause.
 @overflow(wrap)
 pub fn WithDeadlineCause(parent: rt.Iface, d: go.time.Time, cause: rt.Iface) -> (rt.Iface, rt.Func) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if parent.is_nil() {
-        rt.panic(lit.s_cannot_create_context_from_nil_parent)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_cannot_create_context_from_nil_parent.v })
     }
     {
         let (cur, ok) = gen.m_Deadline(parent)
@@ -49,19 +51,19 @@ pub fn WithDeadlineCause(parent: rt.Iface, d: go.time.Time, cause: rt.Iface) -> 
         }
     }
     let c = go.context.TimerCtxPtr.new_(go.context.TimerCtx { deadline: d })
-    (go.context.CancelCtxPtr { h: c.h + 0 }).propagateCancel(parent, rt.Iface { t: 258, d: c.h.to_u64() })
+    (go.context.CancelCtxPtr { h: c.h + 0 }).propagateCancel(parent, rt.Iface { t: 257, d: c.h.to_u64() })
     let dur = go.time.Until(d)
     if dur <= 0 {
         c.cancel(true, go.context.DeadlineExceeded.get(), cause)
         // deadline has already passed
-        return (rt.Iface { t: 258, d: c.h.to_u64() }, rt.Func { id: 83, env: c.h })
+        return (rt.Iface { t: 257, d: c.h.to_u64() }, rt.Func { id: 197, env: c.h })
     }
     (go.sync.MutexPtr { h: c.h + 2 }).Lock()
-    defer { (go.sync.MutexPtr { h: c.h + 2 }).Unlock() }
+    rt.defer_call(rt.Func { id: 198, env: (go.sync.MutexPtr { h: c.h + 2 }).h })
     if (go.sync.atomic.ValuePtr { h: c.h + 5 }).Load().is_nil() {
-        c.set_timer(go.time.AfterFunc(dur, rt.Func { id: 84, env: { let new_env_ = rt.alloc(24); rt.store<go.context.TimerCtxPtr>(rt.addr(new_env_), c); rt.store<rt.Iface>(rt.addr(new_env_) + 8, cause); new_env_ } }))
+        c.set_timer(go.time.AfterFunc(dur, rt.Func { id: 199, env: { let new_env_ = rt.alloc(24); rt.store<go.context.TimerCtxPtr>(rt.addr(new_env_), c); rt.store<rt.Iface>(rt.addr(new_env_) + 8, cause); new_env_ } }))
     }
-    return (rt.Iface { t: 258, d: c.h.to_u64() }, rt.Func { id: 85, env: c.h })
+    return (rt.Iface { t: 257, d: c.h.to_u64() }, rt.Func { id: 200, env: c.h })
 }
 
 // Go: line 648
@@ -71,9 +73,15 @@ pub fn WithDeadlineCause_f1(env: u32) needs { rt.Go } {
     c.cancel(false, go.context.Canceled.get(), rt.Iface {})
 }
 
+@overflow(wrap)
+pub fn WithDeadlineCause_go2(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: line 653
 @overflow(wrap)
-pub fn WithDeadlineCause_f2(env: u32) needs { rt.Go } {
+pub fn WithDeadlineCause_f3(env: u32) needs { rt.Go } {
     let c = rt.load<go.context.TimerCtxPtr>(rt.addr(env))
     let cause = rt.load<rt.Iface>(rt.addr(env) + 8)
     c.cancel(true, go.context.DeadlineExceeded.get(), cause)
@@ -81,7 +89,7 @@ pub fn WithDeadlineCause_f2(env: u32) needs { rt.Go } {
 
 // Go: line 657
 @overflow(wrap)
-pub fn WithDeadlineCause_f3(env: u32) needs { rt.Go } {
+pub fn WithDeadlineCause_f4(env: u32) needs { rt.Go } {
     let c = go.context.TimerCtxPtr { h: env }
     c.cancel(true, go.context.Canceled.get(), rt.Iface {})
 }
@@ -99,7 +107,7 @@ pub fn WithCancel(parent: rt.Iface) -> (rt.Iface, rt.Func) needs { rt.Go } {
     let ctx: rt.Iface = rt.Iface {}
     let cancel: rt.Func = rt.Func {}
     let c = go.context.withCancel(parent)
-    return (rt.Iface { t: 259, d: c.h.to_u64() }, rt.Func { id: 86, env: c.h })
+    return (rt.Iface { t: 258, d: c.h.to_u64() }, rt.Func { id: 201, env: c.h })
 }
 
 // Go: line 243
@@ -123,7 +131,7 @@ pub fn CancelCtxPtr.propagateCancel(c: go.context.CancelCtxPtr, parent: rt.Iface
     {
         let t1_ = done
         let t2_: i64 = -1
-        let t3_: (anon.S158, bool) = (anon.S158 {}, false)
+        let t3_: (anon.S140, bool) = (anon.S140 {}, false)
         loop {
             let seen_ = rt.chan_ticket()
             let (ready_, value_, ok_) = t1_.try_receive(); if ready_ { t3_ = (value_, ok_); t2_ = 0 }
@@ -152,9 +160,9 @@ pub fn CancelCtxPtr.propagateCancel(c: go.context.CancelCtxPtr, parent: rt.Iface
                     gen.m_cancel(child, false, { let t5_ = err; if !gen.is_Error(t5_.t) { gen.bad_type(t5_.t, 0) }; t5_ }, p.cause())
                 } else {
                     if p.children().is_nil() {
-                        p.set_children(rt.Map.make<rt.Iface, anon.S158>(0))
+                        p.set_children(rt.Map.make<rt.Iface, anon.S140>(0))
                     }
-                    p.children().set(child, anon.S158 {})
+                    p.children().set(child, anon.S140 {})
                 }
             }
             (go.sync.MutexPtr { h: p.h + 2 }).Unlock()
@@ -166,14 +174,14 @@ pub fn CancelCtxPtr.propagateCancel(c: go.context.CancelCtxPtr, parent: rt.Iface
         if ok {
             // parent implements an AfterFunc method.
             (go.sync.MutexPtr { h: c.h + 2 }).Lock()
-            let stop = gen.m_AfterFunc(a, rt.Func { id: 87, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), child); rt.store<rt.Iface>(rt.addr(new_env_) + 16, parent); new_env_ } })
-            c.set_Context(rt.Iface { t: 260, k: 3, d: rt.Ptr.new<go.context.StopCtx>(go.context.StopCtx { Context: parent, stop: stop }).h.to_u64() })
+            let stop = gen.m_AfterFunc(a, rt.Func { id: 202, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), child); rt.store<rt.Iface>(rt.addr(new_env_) + 16, parent); new_env_ } })
+            c.set_Context(rt.Iface { t: 259, k: 3, d: rt.Ptr.new<go.context.StopCtx>(go.context.StopCtx { Context: parent, stop: stop }).h.to_u64() })
             (go.sync.MutexPtr { h: c.h + 2 }).Unlock()
             return
         }
     }
     let _ = go.context.goroutines.Add(1)
-    rt.go(rt.Func { id: 88, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), parent); rt.store<rt.Iface>(rt.addr(new_env_) + 16, child); new_env_ } })
+    rt.go(rt.Func { id: 203, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), parent); rt.store<rt.Iface>(rt.addr(new_env_) + 16, child); new_env_ } })
 }
 
 // Go: line 511
@@ -193,8 +201,8 @@ pub fn CancelCtxPtr_propagateCancel_f2(env: u32) needs { rt.Go } {
         let t6_ = gen.m_Done(parent)
         let t7_ = gen.m_Done_2(child)
         let t8_: i64 = -1
-        let t9_: (anon.S158, bool) = (anon.S158 {}, false)
-        let t10_: (anon.S158, bool) = (anon.S158 {}, false)
+        let t9_: (anon.S140, bool) = (anon.S140 {}, false)
+        let t10_: (anon.S140, bool) = (anon.S140 {}, false)
         let t11_ = rt.select_first(2)
         loop {
             let seen_ = rt.chan_ticket()
@@ -227,7 +235,7 @@ pub fn TimerCtxPtr.cancel(c: go.context.TimerCtxPtr, removeFromParent: bool, err
     (go.context.CancelCtxPtr { h: c.h + 0 }).cancel(false, err, cause)
     if removeFromParent {
         // Remove this timerCtx from its parent cancelCtx's children.
-        go.context.removeChild(c.Context(), rt.Iface { t: 258, d: c.h.to_u64() })
+        go.context.removeChild(c.Context(), rt.Iface { t: 257, d: c.h.to_u64() })
     }
     (go.sync.MutexPtr { h: c.h + 2 }).Lock()
     if !c.timer().is_nil() {
@@ -245,7 +253,7 @@ pub fn TimerCtxPtr.cancel(c: go.context.TimerCtxPtr, removeFromParent: bool, err
 pub fn CancelCtxPtr.cancel(c: go.context.CancelCtxPtr, removeFromParent: bool, err: rt.Iface, cause: rt.Iface) needs { rt.Go } {
     let cause = cause
     if err.is_nil() {
-        rt.panic(lit.s_context__internal_error__missing_cancel_)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_context__internal_error__missing_cancel_.v })
     }
     if cause.is_nil() {
         cause = err
@@ -258,9 +266,9 @@ pub fn CancelCtxPtr.cancel(c: go.context.CancelCtxPtr, removeFromParent: bool, e
     }
     (go.sync.atomic.ValuePtr { h: c.h + 5 }).Store(err)
     c.set_cause(cause)
-    let (d, _) = { let t1_ = (go.sync.atomic.ValuePtr { h: c.h + 3 }).Load(); if t1_.t == 261 { (rt.Chan<anon.S158> { h: t1_.d.to_u32() }, true) } else { (rt.Chan<anon.S158> {}, false) } }
+    let (d, _) = { let t1_ = (go.sync.atomic.ValuePtr { h: c.h + 3 }).Load(); if t1_.t == 260 { (rt.Chan<anon.S140> { h: t1_.d.to_u32() }, true) } else { (rt.Chan<anon.S140> {}, false) } }
     if d.is_nil() {
-        (go.sync.atomic.ValuePtr { h: c.h + 3 }).Store(rt.Iface { t: 261, d: go.context.closedchan.get().h.to_u64() })
+        (go.sync.atomic.ValuePtr { h: c.h + 3 }).Store(rt.Iface { t: 260, d: go.context.closedchan.get().h.to_u64() })
     } else {
         d.close()
     }
@@ -274,10 +282,10 @@ pub fn CancelCtxPtr.cancel(c: go.context.CancelCtxPtr, removeFromParent: bool, e
             t3_ = t2_.next(t3_)
         }
     }
-    c.set_children(rt.Map<rt.Iface, anon.S158> {})
+    c.set_children(rt.Map<rt.Iface, anon.S140> {})
     (go.sync.MutexPtr { h: c.h + 2 }).Unlock()
     if removeFromParent {
-        go.context.removeChild(c.Context(), rt.Iface { t: 259, d: c.h.to_u64() })
+        go.context.removeChild(c.Context(), rt.Iface { t: 258, d: c.h.to_u64() })
     }
 }
 
@@ -286,7 +294,7 @@ pub fn CancelCtxPtr.cancel(c: go.context.CancelCtxPtr, removeFromParent: bool, e
 @overflow(wrap)
 pub fn removeChild(parent: rt.Iface, child: rt.Iface) needs { rt.Go } {
     {
-        let (s, ok) = { if parent.t == 260 { (rt.load<go.context.StopCtx>(parent.d * 8), true) } else { (go.context.StopCtx {}, false) } }
+        let (s, ok) = { if parent.t == 259 { (rt.load<go.context.StopCtx>(parent.d * 8), true) } else { (go.context.StopCtx {}, false) } }
         if ok {
             let _ = gen.call__bool(s.stop)
             return
@@ -316,11 +324,11 @@ pub fn parentCancelCtx(parent: rt.Iface) -> (go.context.CancelCtxPtr, bool) need
     if done == go.context.closedchan.get() || done.is_nil() {
         return (go.context.CancelCtxPtr {}, false)
     }
-    let (p, ok) = { let t1_ = gen.m_Value(parent, rt.Iface { t: 262, d: go.context.cancelCtxKey.h.to_u64() }); if t1_.t == 259 { (go.context.CancelCtxPtr { h: t1_.d.to_u32() }, true) } else { (go.context.CancelCtxPtr {}, false) } }
+    let (p, ok) = { let t1_ = gen.m_Value(parent, rt.Iface { t: 261, d: go.context.cancelCtxKey.h.to_u64() }); if t1_.t == 258 { (go.context.CancelCtxPtr { h: t1_.d.to_u32() }, true) } else { (go.context.CancelCtxPtr {}, false) } }
     if !ok {
         return (go.context.CancelCtxPtr {}, false)
     }
-    let (pdone, _) = { let t2_ = (go.sync.atomic.ValuePtr { h: p.h + 3 }).Load(); if t2_.t == 261 { (rt.Chan<anon.S158> { h: t2_.d.to_u32() }, true) } else { (rt.Chan<anon.S158> {}, false) } }
+    let (pdone, _) = { let t2_ = (go.sync.atomic.ValuePtr { h: p.h + 3 }).Load(); if t2_.t == 260 { (rt.Chan<anon.S140> { h: t2_.d.to_u32() }, true) } else { (rt.Chan<anon.S140> {}, false) } }
     if pdone != done {
         return (go.context.CancelCtxPtr {}, false)
     }
@@ -341,7 +349,7 @@ pub fn Cause(c: rt.Iface) -> rt.Iface needs { rt.Go } {
         return rt.Iface {}
     }
     {
-        let (cc, ok) = { let t1_ = gen.m_Value(c, rt.Iface { t: 262, d: go.context.cancelCtxKey.h.to_u64() }); if t1_.t == 259 { (go.context.CancelCtxPtr { h: t1_.d.to_u32() }, true) } else { (go.context.CancelCtxPtr {}, false) } }
+        let (cc, ok) = { let t1_ = gen.m_Value(c, rt.Iface { t: 261, d: go.context.cancelCtxKey.h.to_u64() }); if t1_.t == 258 { (go.context.CancelCtxPtr { h: t1_.d.to_u32() }, true) } else { (go.context.CancelCtxPtr {}, false) } }
         if ok {
             (go.sync.MutexPtr { h: cc.h + 2 }).Lock()
             let cause = cc.cause()
@@ -362,10 +370,10 @@ pub fn Cause(c: rt.Iface) -> rt.Iface needs { rt.Go } {
 @overflow(wrap)
 pub fn withCancel(parent: rt.Iface) -> go.context.CancelCtxPtr needs { rt.Go } {
     if parent.is_nil() {
-        rt.panic(lit.s_cannot_create_context_from_nil_parent)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_cannot_create_context_from_nil_parent.v })
     }
     let c = go.context.CancelCtxPtr.new_(go.context.CancelCtx {})
-    c.propagateCancel(parent, rt.Iface { t: 259, d: c.h.to_u64() })
+    c.propagateCancel(parent, rt.Iface { t: 258, d: c.h.to_u64() })
     return c
 }
 
@@ -391,7 +399,7 @@ pub fn withCancel(parent: rt.Iface) -> go.context.CancelCtxPtr needs { rt.Go } {
 pub fn AfterFunc(ctx: rt.Iface, f: rt.Func) -> rt.Func needs { rt.Go } {
     let stop: rt.Func = rt.Func {}
     let a = go.context.AfterFuncCtxPtr.new_(go.context.AfterFuncCtx { f: f })
-    (go.context.CancelCtxPtr { h: a.h + 0 }).propagateCancel(ctx, rt.Iface { t: 266, d: a.h.to_u64() })
+    (go.context.CancelCtxPtr { h: a.h + 0 }).propagateCancel(ctx, rt.Iface { t: 265, d: a.h.to_u64() })
     return rt.Func { id: 3, env: a.h }
 }
 
@@ -409,7 +417,7 @@ pub fn AfterFunc_f1(env: u32) -> bool needs { rt.Go } {
     defer { rt.unframe(frame_) }
     let a = go.context.AfterFuncCtxPtr { h: env }
     let stopped = rt.Ptr.at<bool>(frame_.at, false)
-    (go.sync.OncePtr { h: a.h + 8 }).Do(rt.Func { id: 95, env: stopped.h })
+    (go.sync.OncePtr { h: a.h + 8 }).Do(rt.Func { id: 215, env: stopped.h })
     if stopped.get() {
         a.cancel(true, go.context.Canceled.get(), rt.Iface {})
     }
@@ -421,9 +429,9 @@ pub fn AfterFunc_f1(env: u32) -> bool needs { rt.Go } {
 pub fn AfterFuncCtxPtr.cancel(a: go.context.AfterFuncCtxPtr, removeFromParent: bool, err: rt.Iface, cause: rt.Iface) needs { rt.Go } {
     (go.context.CancelCtxPtr { h: a.h + 0 }).cancel(false, err, cause)
     if removeFromParent {
-        go.context.removeChild(a.Context(), rt.Iface { t: 266, d: a.h.to_u64() })
+        go.context.removeChild(a.Context(), rt.Iface { t: 265, d: a.h.to_u64() })
     }
-    (go.sync.OncePtr { h: a.h + 8 }).Do(rt.Func { id: 97, env: a.h })
+    (go.sync.OncePtr { h: a.h + 8 }).Do(rt.Func { id: 218, env: a.h })
 }
 
 @overflow(wrap)
@@ -436,7 +444,7 @@ pub fn AfterFuncCtxPtr_cancel_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn AfterFuncCtxPtr_cancel_f1(env: u32) needs { rt.Go } {
     let a = go.context.AfterFuncCtxPtr { h: env }
-    rt.go(rt.Func { id: 96, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), a.f()); new_env_ } })
+    rt.go(rt.Func { id: 217, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), a.f()); new_env_ } })
 }
 
 // Go: context.go:224
@@ -446,7 +454,7 @@ pub fn AfterFuncCtxPtr_cancel_f1(env: u32) needs { rt.Go } {
 // parameter).
 @overflow(wrap)
 pub fn TODO() -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 269, k: 3, d: rt.Ptr.new<go.context.TodoCtx>(go.context.TodoCtx {}).h.to_u64() }
+    return rt.Iface { t: 268, k: 3, d: rt.Ptr.new<go.context.TodoCtx>(go.context.TodoCtx {}).h.to_u64() }
 }
 
 // Go: context.go:216
@@ -456,7 +464,7 @@ pub fn TODO() -> rt.Iface needs { rt.Go } {
 // requests.
 @overflow(wrap)
 pub fn Background() -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 306, k: 3, d: rt.Ptr.new<go.context.BackgroundCtx>(go.context.BackgroundCtx {}).h.to_u64() }
+    return rt.Iface { t: 302, k: 3, d: rt.Ptr.new<go.context.BackgroundCtx>(go.context.BackgroundCtx {}).h.to_u64() }
 }
 
 // Go: context.go:176
@@ -528,32 +536,40 @@ pub fn EmptyCtx.Deadline(recv_: go.context.EmptyCtx) -> (go.time.Time, bool) nee
 
 // Go: context.go:449
 @overflow(wrap)
-pub fn CancelCtxPtr.Done(c: go.context.CancelCtxPtr) -> rt.Chan<anon.S158> needs { rt.Go } {
+pub fn CancelCtxPtr.Done(c: go.context.CancelCtxPtr) -> rt.Chan<anon.S140> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let d = (go.sync.atomic.ValuePtr { h: c.h + 3 }).Load()
     if !d.is_nil() {
-        return rt.Chan<anon.S158> { h: gen.expect(d, 261).d.to_u32() }
+        return rt.Chan<anon.S140> { h: gen.expect(d, 260).d.to_u32() }
     }
     (go.sync.MutexPtr { h: c.h + 2 }).Lock()
-    defer { (go.sync.MutexPtr { h: c.h + 2 }).Unlock() }
+    rt.defer_call(rt.Func { id: 312, env: (go.sync.MutexPtr { h: c.h + 2 }).h })
     d = (go.sync.atomic.ValuePtr { h: c.h + 3 }).Load()
     if d.is_nil() {
-        d = rt.Iface { t: 261, d: rt.Chan.make<anon.S158>(0).h.to_u64() }
+        d = rt.Iface { t: 260, d: rt.Chan.make<anon.S140>(0).h.to_u64() }
         (go.sync.atomic.ValuePtr { h: c.h + 3 }).Store(d)
     }
-    return rt.Chan<anon.S158> { h: gen.expect(d, 261).d.to_u32() }
+    return rt.Chan<anon.S140> { h: gen.expect(d, 260).d.to_u32() }
+}
+
+@overflow(wrap)
+pub fn CancelCtxPtr_Done_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: context.go:188
 @overflow(wrap)
-pub fn EmptyCtx.Done(recv_: go.context.EmptyCtx) -> rt.Chan<anon.S158> needs { rt.Go } {
-    return rt.Chan<anon.S158> {}
+pub fn EmptyCtx.Done(recv_: go.context.EmptyCtx) -> rt.Chan<anon.S140> needs { rt.Go } {
+    return rt.Chan<anon.S140> {}
 }
 
 // Go: context.go:442
 @overflow(wrap)
 pub fn CancelCtxPtr.Value(c: go.context.CancelCtxPtr, key: rt.Iface) -> rt.Iface needs { rt.Go } {
-    if gen.iface_eq(key, rt.Iface { t: 262, d: go.context.cancelCtxKey.h.to_u64() }) {
-        return rt.Iface { t: 259, d: c.h.to_u64() }
+    if rt.iface_eq(key, rt.Iface { t: 261, d: go.context.cancelCtxKey.h.to_u64() }) {
+        return rt.Iface { t: 258, d: c.h.to_u64() }
     }
     return go.context.value(c.Context(), key)
 }
@@ -572,37 +588,37 @@ pub fn value(c: rt.Iface, key: rt.Iface) -> rt.Iface needs { rt.Go } {
         {
             let t1_ = c
             match t1_.t {
-                354 => {
+                375 => {
                     let ctx = go.context.ValueCtxPtr { h: t1_.d.to_u32() }
-                    if gen.iface_eq(key, ctx.key()) {
+                    if rt.iface_eq(key, ctx.key()) {
                         return ctx.val()
                     }
                     c = ctx.Context()
                 }
-                259 => {
+                258 => {
                     let ctx = go.context.CancelCtxPtr { h: t1_.d.to_u32() }
-                    if gen.iface_eq(key, rt.Iface { t: 262, d: go.context.cancelCtxKey.h.to_u64() }) {
+                    if rt.iface_eq(key, rt.Iface { t: 261, d: go.context.cancelCtxKey.h.to_u64() }) {
                         return c
                     }
                     c = ctx.Context()
                 }
-                355 => {
+                376 => {
                     let ctx = rt.load<go.context.WithoutCancelCtx>(t1_.d * 8)
-                    if gen.iface_eq(key, rt.Iface { t: 262, d: go.context.cancelCtxKey.h.to_u64() }) {
+                    if rt.iface_eq(key, rt.Iface { t: 261, d: go.context.cancelCtxKey.h.to_u64() }) {
                         // This implements Cause(ctx) == nil
                         // when ctx is created using WithoutCancel.
                         return rt.Iface {}
                     }
                     c = ctx.c
                 }
-                258 => {
+                257 => {
                     let ctx = go.context.TimerCtxPtr { h: t1_.d.to_u32() }
-                    if gen.iface_eq(key, rt.Iface { t: 262, d: go.context.cancelCtxKey.h.to_u64() }) {
-                        return rt.Iface { t: 259, d: (go.context.CancelCtxPtr { h: ctx.h + 0 }).h.to_u64() }
+                    if rt.iface_eq(key, rt.Iface { t: 261, d: go.context.cancelCtxKey.h.to_u64() }) {
+                        return rt.Iface { t: 258, d: (go.context.CancelCtxPtr { h: ctx.h + 0 }).h.to_u64() }
                     }
                     c = ctx.Context()
                 }
-                306 | 269 => {
+                302 | 268 => {
                     return rt.Iface {}
                 }
                 _ => {
@@ -654,14 +670,14 @@ pub fn WithoutCancelCtx.Deadline(recv_: go.context.WithoutCancelCtx) -> (go.time
 
 // Go: context.go:601
 @overflow(wrap)
-pub fn WithoutCancelCtx.Done(recv_: go.context.WithoutCancelCtx) -> rt.Chan<anon.S158> needs { rt.Go } {
-    return rt.Chan<anon.S158> {}
+pub fn WithoutCancelCtx.Done(recv_: go.context.WithoutCancelCtx) -> rt.Chan<anon.S140> needs { rt.Go } {
+    return rt.Chan<anon.S140> {}
 }
 
 // Go: context.go:769
 @overflow(wrap)
 pub fn ValueCtxPtr.Value(c: go.context.ValueCtxPtr, key: rt.Iface) -> rt.Iface needs { rt.Go } {
-    if gen.iface_eq(c.key(), key) {
+    if rt.iface_eq(c.key(), key) {
         return c.val()
     }
     return go.context.value(c.Context(), key)
@@ -670,7 +686,7 @@ pub fn ValueCtxPtr.Value(c: go.context.ValueCtxPtr, key: rt.Iface) -> rt.Iface n
 // Go: context.go:609
 @overflow(wrap)
 pub fn WithoutCancelCtx.Value(c: go.context.WithoutCancelCtx, key: rt.Iface) -> rt.Iface needs { rt.Go } {
-    return go.context.value(rt.Iface { t: 355, k: 3, d: rt.Ptr.new<go.context.WithoutCancelCtx>(c).h.to_u64() }, key)
+    return go.context.value(rt.Iface { t: 376, k: 3, d: rt.Ptr.new<go.context.WithoutCancelCtx>(c).h.to_u64() }, key)
 }
 
 // Go: context.go:751
@@ -684,7 +700,7 @@ pub fn stringify(v: rt.Iface) -> rt.Str needs { rt.Go } {
         if gen.is_String(t1_.t) {
             let s = t1_
             return gen.m_String_2(s)
-        } else if t1_.t == 9 {
+        } else if t1_.t == 7 {
             let s = rt.Str { v: t1_.d }
             return s
         } else if t1_.is_nil() {

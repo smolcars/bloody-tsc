@@ -4595,7 +4595,10 @@ pub fn Arena_DeclarationFileLinksPtr.new_(v: core.Arena_DeclarationFileLinks) ->
 pub struct ParallelWorkGroup {
     done: go.sync.atomic.Bool = go.sync.atomic.Bool {},
     wg: go.sync.WaitGroup = go.sync.WaitGroup {},
-    semaphore: rt.Iface = rt.Iface {},
+    limit: i64 = 0,
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    running: i64 = 0,
+    waiting: rt.Slice<rt.Func> = rt.Slice<rt.Func> {},
 }
 /// `*ParallelWorkGroup`
 @repr(C)
@@ -4609,37 +4612,27 @@ pub fn ParallelWorkGroupPtr.get_(p: ParallelWorkGroupPtr) -> core.ParallelWorkGr
 pub fn ParallelWorkGroupPtr.set_(p: ParallelWorkGroupPtr, v: core.ParallelWorkGroup) needs { rt.Go } { rt.store<core.ParallelWorkGroup>(rt.addr(p.h), v) }
 @inline(always)
 pub fn ParallelWorkGroupPtr.new_(v: core.ParallelWorkGroup) -> ParallelWorkGroupPtr needs { rt.Go } {
-    let p = ParallelWorkGroupPtr { h: rt.alloc(32) }
+    let p = ParallelWorkGroupPtr { h: rt.alloc(56) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn ParallelWorkGroupPtr.semaphore(p: ParallelWorkGroupPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 16) }
+pub fn ParallelWorkGroupPtr.limit(p: ParallelWorkGroupPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn ParallelWorkGroupPtr.running(p: ParallelWorkGroupPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 32) }
+@inline(always)
+@overflow(wrap)
+pub fn ParallelWorkGroupPtr.set_running(p: ParallelWorkGroupPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 32, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ParallelWorkGroupPtr.waiting(p: ParallelWorkGroupPtr) -> rt.Slice<rt.Func> needs { rt.Go } { rt.load<rt.Slice<rt.Func>>(rt.addr(p.h) + 40) }
+@inline(always)
+@overflow(wrap)
+pub fn ParallelWorkGroupPtr.set_waiting(p: ParallelWorkGroupPtr, v: rt.Slice<rt.Func>) needs { rt.Go } { rt.store<rt.Slice<rt.Func>>(rt.addr(p.h) + 40, v) }
 
-// Go: semaphore.go:12
-@repr(C)
-@derive(Copy)
-pub struct UnlimitedSemaphore {
-}
-/// `*UnlimitedSemaphore`
-@repr(C)
-@derive(Copy, Eq)
-pub struct UnlimitedSemaphorePtr { h: u32 = 0 }
-@inline(always)
-pub fn UnlimitedSemaphorePtr.is_nil(p: UnlimitedSemaphorePtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn UnlimitedSemaphorePtr.get_(p: UnlimitedSemaphorePtr) -> core.UnlimitedSemaphore needs { rt.Go } { rt.load<core.UnlimitedSemaphore>(rt.addr(p.h)) }
-@inline(always)
-pub fn UnlimitedSemaphorePtr.set_(p: UnlimitedSemaphorePtr, v: core.UnlimitedSemaphore) needs { rt.Go } { rt.store<core.UnlimitedSemaphore>(rt.addr(p.h), v) }
-@inline(always)
-pub fn UnlimitedSemaphorePtr.new_(v: core.UnlimitedSemaphore) -> UnlimitedSemaphorePtr needs { rt.Go } {
-    let p = UnlimitedSemaphorePtr { h: rt.alloc(0) }
-    p.set_(v)
-    p
-}
-
-// Go: workgroup.go:63
+// Go: workgroup.go:91
 @repr(C)
 @derive(Copy)
 pub struct SingleThreadedWorkGroup {
@@ -4669,40 +4662,6 @@ pub fn SingleThreadedWorkGroupPtr.fns(p: SingleThreadedWorkGroupPtr) -> rt.Slice
 @inline(always)
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.set_fns(p: SingleThreadedWorkGroupPtr, v: rt.Slice<rt.Func>) needs { rt.Go } { rt.store<rt.Slice<rt.Func>>(rt.addr(p.h) + 16, v) }
-
-// Go: semaphore.go:24
-@repr(C)
-@derive(Copy)
-pub struct LimitedSemaphore {
-    ch: rt.Chan<anon.S158> = rt.Chan<anon.S158> {},
-    release: rt.Func = rt.Func {},
-    pad0_: [u8; 4] = [0; 4],
-}
-/// `*LimitedSemaphore`
-@repr(C)
-@derive(Copy, Eq)
-pub struct LimitedSemaphorePtr { h: u32 = 0 }
-@inline(always)
-pub fn LimitedSemaphorePtr.is_nil(p: LimitedSemaphorePtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn LimitedSemaphorePtr.get_(p: LimitedSemaphorePtr) -> core.LimitedSemaphore needs { rt.Go } { rt.load<core.LimitedSemaphore>(rt.addr(p.h)) }
-@inline(always)
-pub fn LimitedSemaphorePtr.set_(p: LimitedSemaphorePtr, v: core.LimitedSemaphore) needs { rt.Go } { rt.store<core.LimitedSemaphore>(rt.addr(p.h), v) }
-@inline(always)
-pub fn LimitedSemaphorePtr.new_(v: core.LimitedSemaphore) -> LimitedSemaphorePtr needs { rt.Go } {
-    let p = LimitedSemaphorePtr { h: rt.alloc(16) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn LimitedSemaphorePtr.ch(p: LimitedSemaphorePtr) -> rt.Chan<anon.S158> needs { rt.Go } { rt.load<rt.Chan<anon.S158>>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn LimitedSemaphorePtr.release(p: LimitedSemaphorePtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 4) }
-@inline(always)
-@overflow(wrap)
-pub fn LimitedSemaphorePtr.set_release(p: LimitedSemaphorePtr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 4, v) }
 
 // Go: pattern.go:5
 @repr(C)
@@ -5162,6 +5121,40 @@ pub fn TypeAcquisitionPtr.Enable(p: TypeAcquisitionPtr) -> u8 needs { rt.Go } { 
 @inline(always)
 @overflow(wrap)
 pub fn TypeAcquisitionPtr.set_Enable(p: TypeAcquisitionPtr, v: u8) needs { rt.Go } { rt.store<u8>(rt.addr(p.h), v) }
+
+// Go: semaphore.go:24
+@repr(C)
+@derive(Copy)
+pub struct LimitedSemaphore {
+    ch: rt.Chan<anon.S140> = rt.Chan<anon.S140> {},
+    release: rt.Func = rt.Func {},
+    pad0_: [u8; 4] = [0; 4],
+}
+/// `*LimitedSemaphore`
+@repr(C)
+@derive(Copy, Eq)
+pub struct LimitedSemaphorePtr { h: u32 = 0 }
+@inline(always)
+pub fn LimitedSemaphorePtr.is_nil(p: LimitedSemaphorePtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn LimitedSemaphorePtr.get_(p: LimitedSemaphorePtr) -> core.LimitedSemaphore needs { rt.Go } { rt.load<core.LimitedSemaphore>(rt.addr(p.h)) }
+@inline(always)
+pub fn LimitedSemaphorePtr.set_(p: LimitedSemaphorePtr, v: core.LimitedSemaphore) needs { rt.Go } { rt.store<core.LimitedSemaphore>(rt.addr(p.h), v) }
+@inline(always)
+pub fn LimitedSemaphorePtr.new_(v: core.LimitedSemaphore) -> LimitedSemaphorePtr needs { rt.Go } {
+    let p = LimitedSemaphorePtr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn LimitedSemaphorePtr.ch(p: LimitedSemaphorePtr) -> rt.Chan<anon.S140> needs { rt.Go } { rt.load<rt.Chan<anon.S140>>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn LimitedSemaphorePtr.release(p: LimitedSemaphorePtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 4) }
+@inline(always)
+@overflow(wrap)
+pub fn LimitedSemaphorePtr.set_release(p: LimitedSemaphorePtr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 4, v) }
 impl rt.Key for TextRange {
     @inline(always) fn parts(_k: Self) -> u64 { 2 }
     @inline(always) fn part(k: Self, i: u64) -> rt.Part {

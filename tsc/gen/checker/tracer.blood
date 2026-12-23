@@ -22,7 +22,13 @@ pub fn TracerPtr.Push(t: checker.TracerPtr, phase: rt.Str, name: rt.Str, args: r
     let restore = t3_
     let pop = t.tracing().Push(phase, name, args.get(), separateBeginAndEnd)
     gen.call(restore)
-    return rt.Func { id: 35, env: { let new_env_ = rt.alloc(16); rt.store<checker.TracerPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Func>(rt.addr(new_env_) + 8, pop); new_env_ } }
+    return rt.Func { id: 81, env: { let new_env_ = rt.alloc(16); rt.store<checker.TracerPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Func>(rt.addr(new_env_) + 8, pop); new_env_ } }
+}
+
+@overflow(wrap)
+pub fn TracerPtr_Push_go2(env: u32) needs { rt.Go } {
+    let t4_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t4_)
 }
 
 // Go: line 38
@@ -31,9 +37,10 @@ pub fn TracerPtr_Push_f1(env: u32) needs { rt.Go } {
     let t = rt.load<checker.TracerPtr>(rt.addr(env))
     let args = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(env) + 4)
     let pop = rt.load<rt.Func>(rt.addr(env) + 8)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let (_, restoreEndArgs) = t.temporarilyAddCheckerIndex(args.get())
-    let t4_ = restoreEndArgs
-    defer { gen.call(t4_) }
+    rt.defer_call(rt.Func { id: 80, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), restoreEndArgs); new_env_ } })
     gen.call(pop)
 }
 
@@ -50,7 +57,7 @@ pub fn wrapType(t: checker.TypePtr) -> rt.Iface needs { rt.Go } {
     if t.is_nil() {
         return rt.Iface {}
     }
-    return rt.Iface { t: 171, d: checker.TracedTypeAdapterPtr.new_(checker.TracedTypeAdapter { t: t, checker: t.checker() }).h.to_u64() }
+    return rt.Iface { t: 158, d: checker.TracedTypeAdapterPtr.new_(checker.TracedTypeAdapter { t: t, checker: t.checker() }).h.to_u64() }
 }
 
 // Go: tracer.go:45
@@ -65,7 +72,7 @@ pub fn TracerPtr.Instant(t: checker.TracerPtr, phase: rt.Str, name: rt.Str, args
 pub fn TracerPtr.copyWithCheckerIndex(t: checker.TracerPtr, args: rt.Map<rt.Str, rt.Iface>) -> rt.Map<rt.Str, rt.Iface> needs { rt.Go } {
     let withCheckerIndex = rt.Map.make<rt.Str, rt.Iface>(args.len() + 1)
     go.maps.Copy_Map_Str_Iface_Map_Str_Iface_Str_Iface(withCheckerIndex, args)
-    withCheckerIndex.set(lit.s_checkerId, rt.Iface { t: 27, d: t.checkerIndex().to_u64() })
+    withCheckerIndex.set(lit.s_checkerId, rt.Iface { t: 20, d: t.checkerIndex().to_u64() })
     return withCheckerIndex
 }
 
@@ -78,8 +85,8 @@ pub fn TracerPtr.temporarilyAddCheckerIndex(t: checker.TracerPtr, args: rt.Map<r
 t1_ })
     }
     let (previous, hadPrevious) = args.get().get2(lit.s_checkerId)
-    args.get().set(lit.s_checkerId, rt.Iface { t: 27, d: t.checkerIndex().to_u64() })
-    return (args.get(), rt.Func { id: 58, env: { let new_env_ = rt.alloc(24); rt.store<bool>(rt.addr(new_env_), hadPrevious); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Iface>(rt.addr(new_env_) + 8, previous); new_env_ } })
+    args.get().set(lit.s_checkerId, rt.Iface { t: 20, d: t.checkerIndex().to_u64() })
+    return (args.get(), rt.Func { id: 141, env: { let new_env_ = rt.alloc(24); rt.store<bool>(rt.addr(new_env_), hadPrevious); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Iface>(rt.addr(new_env_) + 8, previous); new_env_ } })
 }
 
 // Go: line 64
@@ -416,13 +423,15 @@ pub fn TracedTypeAdapterPtr_Display_run(env: u32) needs { rt.Go } {
 pub fn TracedTypeAdapterPtr.Display(a: checker.TracedTypeAdapterPtr) -> rt.Str needs { rt.Go } {
     let t1__res_out = rt.Ptr.new<rt.Str>(rt.Str {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 132, env: { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<checker.TracedTypeAdapterPtr>(rt.addr(new_env_) + 8, a); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 12, t1__res_out); new_env_ } })
+    rt.go(rt.Func { id: 301, env: { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<checker.TracedTypeAdapterPtr>(rt.addr(new_env_) + 8, a); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 12, t1__res_out); new_env_ } })
     rt.catch_wait(catch_)
     return t1__res_out.get()
 }
 
 @overflow(wrap)
 pub fn TracedTypeAdapterPtr_Display_body(a: checker.TracedTypeAdapterPtr, t1__res: rt.Ptr<rt.Str>) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // Compute display text only for Anonymous|Literal types, matching TypeScript.
     // Printing a type is not free: it resolves parts of the type that checking
     // never needed, which creates new types. For unions, intersections, and
@@ -435,7 +444,7 @@ pub fn TracedTypeAdapterPtr_Display_body(a: checker.TracedTypeAdapterPtr, t1__re
         return
     }
     if (a.t().objectFlags() & checker.ObjectFlagsAnonymous) != 0 || (a.t().flags() & checker.TypeFlagsLiteral) != 0 {
-        rt.catch_defer(rt.Func { id: 131, env: 0 })
+        rt.defer_call(rt.recovering(rt.Func { id: 300, env: 0 }))
         t1__res.set(a.checker().TypeToString(a.t()))
         return
     }
@@ -446,7 +455,8 @@ pub fn TracedTypeAdapterPtr_Display_body(a: checker.TracedTypeAdapterPtr, t1__re
 // Go: line 341
 @overflow(wrap)
 pub fn TracedTypeAdapterPtr_Display_f1(env: u32) needs { rt.Go } {
-    let _ = gen.recovered()
+    let direct_ = rt.direct()
+    let _ = gen.recovered(direct_)
 }
 
 // Go: tracer.go:356

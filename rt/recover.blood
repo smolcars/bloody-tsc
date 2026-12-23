@@ -119,7 +119,6 @@ pub fn catch_begin(c: u32) needs { Go } {
     store<u32>(tb(TB_DIRECT), load<u32>(addr(c) + AT_DIRECT))
 }
 pub fn catch_end() needs { Go } {
-    run_calls(0, 0)
     let c = load<u32>(tb(TB_CATCH))
     store<u32>(tb(TB_CATCH), 0)
     atomic_store_u32(addr(c), 1)
@@ -163,9 +162,3 @@ pub fn is_own_error(text: Str) -> bool needs { Go } {
     let other = Str.of("sync: ")
     text.len() < other.len() || !text.sub(0, other.len()).eq(other)
 }
-
-// tsc/gen still uses these: remove them when it is generated again. Then catch_end needs no run_calls, and
-// the table in box_parts always has its number of types.
-pub fn catch_defer(f: Func) needs { Go } { defer_call(recovering(f)) }
-pub fn recovered() -> (bool, Iface, Str) needs { Go } { recover_from(direct()) }
-pub fn has_box_parts(_t: u32) -> bool { true }

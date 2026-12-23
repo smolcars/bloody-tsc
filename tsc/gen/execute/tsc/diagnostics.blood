@@ -21,8 +21,8 @@ pub fn CreateDiagnosticReporter_f1(env: u32, diagnostic: ast.DiagnosticPtr) need
     defer { rt.unframe(frame_) }
     let w = rt.load<rt.Iface>(rt.addr(env))
     let formatOpts = rt.load<diagnosticwriter.FormattingOptionsPtr>(rt.addr(env) + 16)
-    diagnosticwriter.FormatDiagnosticWithColorAndContext(w, rt.Iface { t: 66, d: diagnosticwriter.WrapASTDiagnostic(diagnostic).h.to_u64() }, formatOpts)
-    let _ = go.fmt.Fprint(w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: formatOpts.NewLine().v }]))
+    diagnosticwriter.FormatDiagnosticWithColorAndContext(w, rt.Iface { t: 63, d: diagnosticwriter.WrapASTDiagnostic(diagnostic).h.to_u64() }, formatOpts)
+    let _ = go.fmt.Fprint(w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: formatOpts.NewLine().v }]))
 }
 
 // Go: line 38
@@ -30,7 +30,7 @@ pub fn CreateDiagnosticReporter_f1(env: u32, diagnostic: ast.DiagnosticPtr) need
 pub fn CreateDiagnosticReporter_f2(env: u32, diagnostic: ast.DiagnosticPtr) needs { rt.Go } {
     let w = rt.load<rt.Iface>(rt.addr(env))
     let formatOpts = rt.load<diagnosticwriter.FormattingOptionsPtr>(rt.addr(env) + 16)
-    diagnosticwriter.WriteFormatDiagnostic(w, rt.Iface { t: 66, d: diagnosticwriter.WrapASTDiagnostic(diagnostic).h.to_u64() }, formatOpts)
+    diagnosticwriter.WriteFormatDiagnostic(w, rt.Iface { t: 63, d: diagnosticwriter.WrapASTDiagnostic(diagnostic).h.to_u64() }, formatOpts)
 }
 
 // Go: diagnostics.go:140
@@ -59,6 +59,12 @@ pub fn CreateWatchStatusReporter(sys: rt.Iface, locale_: locale.Locale, options:
     return rt.Func { id: 4, env: { let new_env_ = rt.alloc(48); rt.store<rt.Iface>(rt.addr(new_env_), sys); rt.store<rt.Iface>(rt.addr(new_env_) + 16, testing); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 32, options); rt.store<rt.Func>(rt.addr(new_env_) + 36, writeStatus); rt.store<diagnosticwriter.FormattingOptionsPtr>(rt.addr(new_env_) + 44, formatOpts); new_env_ } }
 }
 
+@overflow(wrap)
+pub fn CreateWatchStatusReporter_go2(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Iface>(rt.addr(env))
+    gen.m_OnWatchStatusReportEnd(t1_)
+}
+
 // Go: line 171
 @overflow(wrap)
 pub fn CreateWatchStatusReporter_f1(env: u32, diagnostic: ast.DiagnosticPtr) needs { rt.Go } {
@@ -69,19 +75,17 @@ pub fn CreateWatchStatusReporter_f1(env: u32, diagnostic: ast.DiagnosticPtr) nee
     let options = rt.load<core.CompilerOptionsPtr>(rt.addr(env) + 32)
     let writeStatus = rt.load<rt.Func>(rt.addr(env) + 36)
     let formatOpts = rt.load<diagnosticwriter.FormattingOptionsPtr>(rt.addr(env) + 44)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let writerDiagnostic = diagnosticwriter.WrapASTDiagnostic(diagnostic)
     let writer = gen.m_Writer(sys)
-    let t2_ = false
-    let t1_: rt.Iface = rt.Iface {}
-    defer { if t2_ { gen.m_OnWatchStatusReportEnd(t1_) } }
     if !testing.is_nil() {
         gen.m_OnWatchStatusReportStart(testing)
-        t1_ = testing
-        t2_ = true
+        rt.defer_call(rt.Func { id: 230, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), testing); new_env_ } })
     }
-    let _ = diagnosticwriter.TryClearScreen(writer, rt.Iface { t: 66, d: writerDiagnostic.h.to_u64() }, options)
-    gen.call_Writer_Str_Diagnostic_FormattingOptionsPtr(writeStatus, writer, gen.m_Now(sys).Format(lit.s_03_04_05_PM), rt.Iface { t: 66, d: writerDiagnostic.h.to_u64() }, formatOpts)
-    let _ = go.fmt.Fprint(writer, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: formatOpts.NewLine().v }, rt.Iface { t: 9, k: 1, d: formatOpts.NewLine().v }]))
+    let _ = diagnosticwriter.TryClearScreen(writer, rt.Iface { t: 63, d: writerDiagnostic.h.to_u64() }, options)
+    gen.call_Writer_Str_Diagnostic_FormattingOptionsPtr(writeStatus, writer, gen.m_Now(sys).Format(lit.s_03_04_05_PM), rt.Iface { t: 63, d: writerDiagnostic.h.to_u64() }, formatOpts)
+    let _ = go.fmt.Fprint(writer, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: formatOpts.NewLine().v }, rt.Iface { t: 7, k: 1, d: formatOpts.NewLine().v }]))
 }
 
 // Go: diagnostics.go:14
@@ -210,6 +214,13 @@ pub fn CreateBuilderStatusReporter(sys: rt.Iface, w: rt.Iface, locale_: locale.L
     return rt.Func { id: 6, env: { let new_env_ = rt.alloc(60); rt.store<rt.Iface>(rt.addr(new_env_), testing); rt.store<rt.Iface>(rt.addr(new_env_) + 16, w); rt.store<rt.Func>(rt.addr(new_env_) + 32, writeStatus); rt.store<rt.Iface>(rt.addr(new_env_) + 40, sys); rt.store<diagnosticwriter.FormattingOptionsPtr>(rt.addr(new_env_) + 56, formatOpts); new_env_ } }
 }
 
+@overflow(wrap)
+pub fn CreateBuilderStatusReporter_go2(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Iface>(rt.addr(env))
+    let t2_ = rt.load<rt.Iface>(rt.addr(env) + 16)
+    gen.m_OnBuildStatusReportEnd(t1_, t2_)
+}
+
 // Go: line 157
 @overflow(wrap)
 pub fn CreateBuilderStatusReporter_f1(env: u32, diagnostic: ast.DiagnosticPtr) needs { rt.Go } {
@@ -220,17 +231,13 @@ pub fn CreateBuilderStatusReporter_f1(env: u32, diagnostic: ast.DiagnosticPtr) n
     let writeStatus = rt.load<rt.Func>(rt.addr(env) + 32)
     let sys = rt.load<rt.Iface>(rt.addr(env) + 40)
     let formatOpts = rt.load<diagnosticwriter.FormattingOptionsPtr>(rt.addr(env) + 56)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let writerDiagnostic = diagnosticwriter.WrapASTDiagnostic(diagnostic)
-    let t3_ = false
-    let t1_: rt.Iface = rt.Iface {}
-    let t2_: rt.Iface = rt.Iface {}
-    defer { if t3_ { gen.m_OnBuildStatusReportEnd(t1_, t2_) } }
     if !testing.is_nil() {
         gen.m_OnBuildStatusReportStart(testing, w)
-        t1_ = testing
-        t2_ = w
-        t3_ = true
+        rt.defer_call(rt.Func { id: 245, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), testing); rt.store<rt.Iface>(rt.addr(new_env_) + 16, w); new_env_ } })
     }
-    gen.call_Writer_Str_Diagnostic_FormattingOptionsPtr(writeStatus, w, gen.m_Now(sys).Format(lit.s_03_04_05_PM), rt.Iface { t: 66, d: writerDiagnostic.h.to_u64() }, formatOpts)
-    let _ = go.fmt.Fprint(w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: formatOpts.NewLine().v }, rt.Iface { t: 9, k: 1, d: formatOpts.NewLine().v }]))
+    gen.call_Writer_Str_Diagnostic_FormattingOptionsPtr(writeStatus, w, gen.m_Now(sys).Format(lit.s_03_04_05_PM), rt.Iface { t: 63, d: writerDiagnostic.h.to_u64() }, formatOpts)
+    let _ = go.fmt.Fprint(w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: formatOpts.NewLine().v }, rt.Iface { t: 7, k: 1, d: formatOpts.NewLine().v }]))
 }

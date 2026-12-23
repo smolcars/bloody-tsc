@@ -144,11 +144,11 @@ pub fn NodeBuilderImplPtr.getNameOfSymbolFromNameType(b: checker.NodeBuilderImpl
             {
                 let t1_ = nameType.AsLiteralType().value()
                 match t1_.t {
-                    9 => {
+                    7 => {
                         let v = rt.Str { v: t1_.d }
                         name = v
                     }
-                    86 => {
+                    74 => {
                         let v = std.f64.from_bits(t1_.d)
                         name = jsnum.Number_String(v)
                     }
@@ -160,13 +160,13 @@ pub fn NodeBuilderImplPtr.getNameOfSymbolFromNameType(b: checker.NodeBuilderImpl
                 return b.ch().valueToString(t2_.value())
             }
             if jsnum.IsNumericLiteralName(name) && go.strings.HasPrefix(name, lit.s_x2d) {
-                return go.fmt.Sprintf(lit.s___s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: name.v }]))
+                return go.fmt.Sprintf(lit.s___s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: name.v }]))
             }
             return name
         }
         if (nameType.flags() & checker.TypeFlagsUniqueESSymbol) != 0 {
             let text = b.getNameOfSymbolAsWritten(nameType.AsUniqueESSymbolType().symbol())
-            return go.fmt.Sprintf(lit.s___s_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: text.v }]))
+            return go.fmt.Sprintf(lit.s___s_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: text.v }]))
         }
     }
     return rt.Str { v: 0 }
@@ -318,9 +318,9 @@ pub fn NodeBuilderImplPtr.getSpecifierForModuleSymbol(b: checker.NodeBuilderImpl
     let contextFile = b.ctx().enclosingFile()
     let resolutionMode = overrideImportMode
     if resolutionMode == core.ResolutionModeNone && !originalModuleSpecifier.is_nil() {
-        resolutionMode = gen.m_GetModeForUsageLocation(b.ch().program(), rt.Iface { t: 90, d: contextFile.h.to_u64() }, originalModuleSpecifier)
+        resolutionMode = gen.m_GetModeForUsageLocation(b.ch().program(), rt.Iface { t: 78, d: contextFile.h.to_u64() }, originalModuleSpecifier)
     } else if resolutionMode == core.ResolutionModeNone && !contextFile.is_nil() {
-        resolutionMode = gen.m_GetDefaultResolutionModeForFile(b.ch().program(), rt.Iface { t: 90, d: contextFile.h.to_u64() })
+        resolutionMode = gen.m_GetDefaultResolutionModeForFile(b.ch().program(), rt.Iface { t: 78, d: contextFile.h.to_u64() })
     }
     let cacheKey = module.ModeAwareCacheKey { Name: contextFile.PathKey(), Mode: resolutionMode }
     let links = (core.LinkStore_SymbolPtr_NodeBuilderSymbolLinksPtr { h: b.h + 3 }).Get(symbol)
@@ -342,7 +342,7 @@ pub fn NodeBuilderImplPtr.getSpecifierForModuleSymbol(b: checker.NodeBuilderImpl
     if resolutionMode == core.ResolutionModeESM {
         endingPref = lit.s_js
     }
-    let moduleSpecifiersResult = modulespecifiers.GetModuleSpecifiers(symbol, rt.Iface { t: 168, d: b.ch().h.to_u64() }, specifierCompilerOptions, rt.Iface { t: 90, d: contextFile.h.to_u64() }, host, modulespecifiers.UserPreferences { ImportModuleSpecifierPreference: specifierPref, ImportModuleSpecifierEnding: endingPref }, modulespecifiers.ModuleSpecifierOptions { OverrideImportMode: overrideImportMode }, false)
+    let moduleSpecifiersResult = modulespecifiers.GetModuleSpecifiers(symbol, rt.Iface { t: 155, d: b.ch().h.to_u64() }, specifierCompilerOptions, rt.Iface { t: 78, d: contextFile.h.to_u64() }, host, modulespecifiers.UserPreferences { ImportModuleSpecifierPreference: specifierPref, ImportModuleSpecifierEnding: endingPref }, modulespecifiers.ModuleSpecifierOptions { OverrideImportMode: overrideImportMode }, false)
     // forAutoImports
     debug.Assert(moduleSpecifiersResult.Specifiers.len() > 0, rt.Slice<rt.Iface> {})
     result = checker.ModuleSpecifierResult { specifier: moduleSpecifiersResult.Specifiers.at(0) }
@@ -389,6 +389,8 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
     let frame_ = rt.frame(5)
     defer { rt.unframe(frame_) }
     let t = t
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let inTypeAlias = b.ctx().flags() & nodebuilder.FlagsInTypeAlias
     let t1_ = b.ctx()
     t1_.set_flags(t1_.flags() & ~nodebuilder.FlagsInTypeAlias)
@@ -403,15 +405,11 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
         return b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
     }
     t = checker.getNonDistributedTypeParameter(t)
-    let t5_ = false
-    let t4_: u32 = 0u32
-    defer { if t5_ { NodeBuilderImplPtr_typeToTypeNode_f1(t4_) } }
     // Push type onto typeStack for expansion depth tracking
     if b.ctx().maxExpansionDepth() >= 0 {
         let t3_ = b.ctx().typeStack().push(t)
         b.ctx().set_typeStack(t3_)
-        t4_ = b.h
-        t5_ = true
+        rt.defer_call(rt.Func { id: 87, env: b.h })
     }
     if (b.ctx().flags() & nodebuilder.FlagsNoTypeReduction) == 0 {
         t = b.ch().getReducedType(t)
@@ -421,36 +419,36 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
             return t.alias().ToTypeReferenceNode(b)
         }
         if t == b.ch().unresolvedType() {
-            let t6_ = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
-            return b.e().AddSyntheticLeadingComment(t6_, ast.KindMultiLineCommentTrivia, lit.s_unresolved, false)
+            let t4_ = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+            return b.e().AddSyntheticLeadingComment(t4_, ast.KindMultiLineCommentTrivia, lit.s_unresolved, false)
             // hasTrailingNewLine
         }
-        let t7_ = b.ctx()
-        t7_.set_approximateLength(t7_.approximateLength() + 3)
-        let t8_ = core.IfElse_Kind(t == b.ch().intrinsicMarkerType(), ast.KindIntrinsicKeyword, ast.KindAnyKeyword)
-        return b.f().NewKeywordTypeNode(t8_)
+        let t5_ = b.ctx()
+        t5_.set_approximateLength(t5_.approximateLength() + 3)
+        let t6_ = core.IfElse_Kind(t == b.ch().intrinsicMarkerType(), ast.KindIntrinsicKeyword, ast.KindAnyKeyword)
+        return b.f().NewKeywordTypeNode(t6_)
     }
     if (t.flags() & checker.TypeFlagsUnknown) != 0 {
         return b.f().NewKeywordTypeNode(ast.KindUnknownKeyword)
     }
     if (t.flags() & checker.TypeFlagsString) != 0 {
-        let t9_ = b.ctx()
-        t9_.set_approximateLength(t9_.approximateLength() + 6)
+        let t7_ = b.ctx()
+        t7_.set_approximateLength(t7_.approximateLength() + 6)
         return b.f().NewKeywordTypeNode(ast.KindStringKeyword)
     }
     if (t.flags() & checker.TypeFlagsNumber) != 0 {
-        let t10_ = b.ctx()
-        t10_.set_approximateLength(t10_.approximateLength() + 6)
+        let t8_ = b.ctx()
+        t8_.set_approximateLength(t8_.approximateLength() + 6)
         return b.f().NewKeywordTypeNode(ast.KindNumberKeyword)
     }
     if (t.flags() & checker.TypeFlagsBigInt) != 0 {
-        let t11_ = b.ctx()
-        t11_.set_approximateLength(t11_.approximateLength() + 6)
+        let t9_ = b.ctx()
+        t9_.set_approximateLength(t9_.approximateLength() + 6)
         return b.f().NewKeywordTypeNode(ast.KindBigIntKeyword)
     }
     if (t.flags() & checker.TypeFlagsBoolean) != 0 && t.alias().is_nil() {
-        let t12_ = b.ctx()
-        t12_.set_approximateLength(t12_.approximateLength() + 7)
+        let t10_ = b.ctx()
+        t10_.set_approximateLength(t10_.approximateLength() + 7)
         return b.f().NewKeywordTypeNode(ast.KindBooleanKeyword)
     }
     let expandingEnum = false
@@ -463,25 +461,25 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
             }
             let memberName = ast.SymbolName(t.symbol())
             if scanner.IsIdentifierText(memberName, core.LanguageVariantStandard) {
-                let t13_ = b.f().NewIdentifier(memberName)
-                return b.appendReferenceToType(parentName, b.f().NewTypeReferenceNode(t13_, ast.NodeListPtr {}))
+                let t11_ = b.f().NewIdentifier(memberName)
+                return b.appendReferenceToType(parentName, b.f().NewTypeReferenceNode(t11_, ast.NodeListPtr {}))
                 // as TypeReference | ImportTypeNode
                 // typeArguments
             }
             if ast.IsImportTypeNode(parentName) {
                 parentName.AsImportTypeNode().set_IsTypeOf(true)
                 // mutably update, node is freshly manufactured anyhow
-                let t14_ = b.newStringLiteral(memberName)
-                let t15_ = b.f().NewLiteralTypeNode(t14_)
-                return b.f().NewIndexedAccessTypeNode(parentName, t15_)
+                let t12_ = b.newStringLiteral(memberName)
+                let t13_ = b.f().NewLiteralTypeNode(t12_)
+                return b.f().NewIndexedAccessTypeNode(parentName, t13_)
             } else if ast.IsTypeReferenceNode(parentName) {
-                let t16_ = parentName.AsTypeReferenceNode()
-                let t17_ = b.f().NewTypeQueryNode(t16_.TypeName(), ast.NodeListPtr {})
-                let t18_ = b.newStringLiteral(memberName)
-                let t19_ = b.f().NewLiteralTypeNode(t18_)
-                return b.f().NewIndexedAccessTypeNode(t17_, t19_)
+                let t14_ = parentName.AsTypeReferenceNode()
+                let t15_ = b.f().NewTypeQueryNode(t14_.TypeName(), ast.NodeListPtr {})
+                let t16_ = b.newStringLiteral(memberName)
+                let t17_ = b.f().NewLiteralTypeNode(t16_)
+                return b.f().NewIndexedAccessTypeNode(t15_, t17_)
             } else {
-                rt.panic(lit.s_Unhandled_type_node_kind_returned_from__)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_type_node_kind_returned_from__.v })
             }
         }
         if (t.flags() & checker.TypeFlagsUnion) == 0 || (!b.shouldExpandType(t, false)) {
@@ -491,95 +489,95 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
         expandingEnum = true
     }
     if (t.flags() & checker.TypeFlagsStringLiteral) != 0 {
-        let t20_ = t.AsLiteralType()
-        let t21_ = b.ctx()
-        t21_.set_approximateLength(t21_.approximateLength() + ((rt.Str { v: gen.expect(t20_.value(), 9).d }).len() + 2))
-        let lit_ = b.newStringLiteral(rt.Str { v: gen.expect(t.AsLiteralType().value(), 9).d })
+        let t18_ = t.AsLiteralType()
+        let t19_ = b.ctx()
+        t19_.set_approximateLength(t19_.approximateLength() + ((rt.Str { v: gen.expect(t18_.value(), 7).d }).len() + 2))
+        let lit_ = b.newStringLiteral(rt.Str { v: gen.expect(t.AsLiteralType().value(), 7).d })
         b.e().AddEmitFlags(lit_, printer.EFNoAsciiEscaping)
         return b.f().NewLiteralTypeNode(lit_)
     }
     if (t.flags() & checker.TypeFlagsNumberLiteral) != 0 {
-        let value = std.f64.from_bits(gen.expect(t.AsLiteralType().value(), 86).d)
-        let t22_ = jsnum.Number_String(value)
-        let t23_ = b.ctx()
-        t23_.set_approximateLength(t23_.approximateLength() + t22_.len())
+        let value = std.f64.from_bits(gen.expect(t.AsLiteralType().value(), 74).d)
+        let t20_ = jsnum.Number_String(value)
+        let t21_ = b.ctx()
+        t21_.set_approximateLength(t21_.approximateLength() + t20_.len())
         if value < 0.0 {
-            let t24_ = jsnum.Number_String(value)
-            let t25_ = b.f().NewNumericLiteral(t24_.from(1), ast.TokenFlagsNone)
-            let t26_ = b.f().NewPrefixUnaryExpression(ast.KindMinusToken, t25_)
-            return b.f().NewLiteralTypeNode(t26_)
+            let t22_ = jsnum.Number_String(value)
+            let t23_ = b.f().NewNumericLiteral(t22_.from(1), ast.TokenFlagsNone)
+            let t24_ = b.f().NewPrefixUnaryExpression(ast.KindMinusToken, t23_)
+            return b.f().NewLiteralTypeNode(t24_)
         } else {
-            let t27_ = jsnum.Number_String(value)
-            let t28_ = b.f().NewNumericLiteral(t27_, ast.TokenFlagsNone)
-            return b.f().NewLiteralTypeNode(t28_)
+            let t25_ = jsnum.Number_String(value)
+            let t26_ = b.f().NewNumericLiteral(t25_, ast.TokenFlagsNone)
+            return b.f().NewLiteralTypeNode(t26_)
         }
     }
     if (t.flags() & checker.TypeFlagsBigIntLiteral) != 0 {
-        let t29_ = checker.getBigIntLiteralValue(t)
-        let t30_ = checker.pseudoBigIntToString(t29_)
-        let t31_ = b.ctx()
-        t31_.set_approximateLength(t31_.approximateLength() + (t30_.len() + 1))
-        let t32_ = checker.getBigIntLiteralValue(t)
-        let t33_ = checker.pseudoBigIntToString(t32_)
-        let t34_ = b.f().NewBigIntLiteral(t33_.concat(lit.s_n), ast.TokenFlagsNone)
-        return b.f().NewLiteralTypeNode(t34_)
+        let t27_ = checker.getBigIntLiteralValue(t)
+        let t28_ = checker.pseudoBigIntToString(t27_)
+        let t29_ = b.ctx()
+        t29_.set_approximateLength(t29_.approximateLength() + (t28_.len() + 1))
+        let t30_ = checker.getBigIntLiteralValue(t)
+        let t31_ = checker.pseudoBigIntToString(t30_)
+        let t32_ = b.f().NewBigIntLiteral(t31_.concat(lit.s_n), ast.TokenFlagsNone)
+        return b.f().NewLiteralTypeNode(t32_)
     }
     if (t.flags() & checker.TypeFlagsBooleanLiteral) != 0 {
-        if gen.expect(t.AsLiteralType().value(), 4).d != 0 {
-            let t35_ = b.ctx()
-            t35_.set_approximateLength(t35_.approximateLength() + 4)
-            let t36_ = b.f().NewKeywordExpression(ast.KindTrueKeyword)
-            return b.f().NewLiteralTypeNode(t36_)
+        if gen.expect(t.AsLiteralType().value(), 6).d != 0 {
+            let t33_ = b.ctx()
+            t33_.set_approximateLength(t33_.approximateLength() + 4)
+            let t34_ = b.f().NewKeywordExpression(ast.KindTrueKeyword)
+            return b.f().NewLiteralTypeNode(t34_)
         } else {
-            let t37_ = b.ctx()
-            t37_.set_approximateLength(t37_.approximateLength() + 5)
-            let t38_ = b.f().NewKeywordExpression(ast.KindFalseKeyword)
-            return b.f().NewLiteralTypeNode(t38_)
+            let t35_ = b.ctx()
+            t35_.set_approximateLength(t35_.approximateLength() + 5)
+            let t36_ = b.f().NewKeywordExpression(ast.KindFalseKeyword)
+            return b.f().NewLiteralTypeNode(t36_)
         }
     }
     if (t.flags() & checker.TypeFlagsUniqueESSymbol) != 0 {
         if (b.ctx().flags() & nodebuilder.FlagsAllowUniqueESSymbolType) == 0 {
             if b.ch().IsValueSymbolAccessible(t.symbol(), b.ctx().enclosingDeclaration()) {
-                let t39_ = b.ctx()
-                t39_.set_approximateLength(t39_.approximateLength() + 6)
+                let t37_ = b.ctx()
+                t37_.set_approximateLength(t37_.approximateLength() + 6)
                 return b.symbolToTypeNode(t.symbol(), ast.SymbolFlagsValue, ast.NodeListPtr {})
             }
             gen.m_ReportInaccessibleUniqueSymbolError(b.ctx().tracker())
         }
-        let t40_ = b.ctx()
-        t40_.set_approximateLength(t40_.approximateLength() + 13)
-        let t41_ = b.f().NewKeywordTypeNode(ast.KindSymbolKeyword)
-        return b.f().NewTypeOperatorNode(ast.KindUniqueKeyword, t41_)
+        let t38_ = b.ctx()
+        t38_.set_approximateLength(t38_.approximateLength() + 13)
+        let t39_ = b.f().NewKeywordTypeNode(ast.KindSymbolKeyword)
+        return b.f().NewTypeOperatorNode(ast.KindUniqueKeyword, t39_)
     }
     if (t.flags() & checker.TypeFlagsVoid) != 0 {
-        let t42_ = b.ctx()
-        t42_.set_approximateLength(t42_.approximateLength() + 4)
+        let t40_ = b.ctx()
+        t40_.set_approximateLength(t40_.approximateLength() + 4)
         return b.f().NewKeywordTypeNode(ast.KindVoidKeyword)
     }
     if (t.flags() & checker.TypeFlagsUndefined) != 0 {
-        let t43_ = b.ctx()
-        t43_.set_approximateLength(t43_.approximateLength() + 9)
+        let t41_ = b.ctx()
+        t41_.set_approximateLength(t41_.approximateLength() + 9)
         return b.f().NewKeywordTypeNode(ast.KindUndefinedKeyword)
     }
     if (t.flags() & checker.TypeFlagsNull) != 0 {
-        let t44_ = b.ctx()
-        t44_.set_approximateLength(t44_.approximateLength() + 4)
-        let t45_ = b.f().NewKeywordExpression(ast.KindNullKeyword)
-        return b.f().NewLiteralTypeNode(t45_)
+        let t42_ = b.ctx()
+        t42_.set_approximateLength(t42_.approximateLength() + 4)
+        let t43_ = b.f().NewKeywordExpression(ast.KindNullKeyword)
+        return b.f().NewLiteralTypeNode(t43_)
     }
     if (t.flags() & checker.TypeFlagsNever) != 0 {
-        let t46_ = b.ctx()
-        t46_.set_approximateLength(t46_.approximateLength() + 5)
+        let t44_ = b.ctx()
+        t44_.set_approximateLength(t44_.approximateLength() + 5)
         return b.f().NewKeywordTypeNode(ast.KindNeverKeyword)
     }
     if (t.flags() & checker.TypeFlagsESSymbol) != 0 {
-        let t47_ = b.ctx()
-        t47_.set_approximateLength(t47_.approximateLength() + 6)
+        let t45_ = b.ctx()
+        t45_.set_approximateLength(t45_.approximateLength() + 6)
         return b.f().NewKeywordTypeNode(ast.KindSymbolKeyword)
     }
     if (t.flags() & checker.TypeFlagsNonPrimitive) != 0 {
-        let t48_ = b.ctx()
-        t48_.set_approximateLength(t48_.approximateLength() + 6)
+        let t46_ = b.ctx()
+        t46_.set_approximateLength(t46_.approximateLength() + 6)
         return b.f().NewKeywordTypeNode(ast.KindObjectKeyword)
     }
     if checker.isThisTypeParameter(t) {
@@ -589,14 +587,11 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
             }
             gen.m_ReportInaccessibleThisError(b.ctx().tracker())
         }
-        let t49_ = b.ctx()
-        t49_.set_approximateLength(t49_.approximateLength() + 4)
+        let t47_ = b.ctx()
+        t47_.set_approximateLength(t47_.approximateLength() + 4)
         return b.f().NewThisTypeNode()
     }
-    let t55_ = false
-    let t54_: u32 = 0u32
-    defer { if t55_ { NodeBuilderImplPtr_typeToTypeNode_f2(t54_) } }
-    if inTypeAlias == 0 && !t.alias().is_nil() && ((b.ctx().flags() & nodebuilder.FlagsUseAliasDefinedOutsideCurrentScope) != 0 || { let t50_ = t.alias().Symbol(); b.ch().IsTypeSymbolAccessible(t50_, b.ctx().enclosingDeclaration()) }) {
+    if inTypeAlias == 0 && !t.alias().is_nil() && ((b.ctx().flags() & nodebuilder.FlagsUseAliasDefinedOutsideCurrentScope) != 0 || { let t48_ = t.alias().Symbol(); b.ch().IsTypeSymbolAccessible(t48_, b.ctx().enclosingDeclaration()) }) {
         // If we should expand this type alias, skip the alias and fall through to expand the underlying type
         if !b.shouldExpandType(t, true) {
             // isAlias
@@ -604,8 +599,8 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
             let typeArgumentNodes = b.mapToTypeNodes(t.alias().TypeArguments(), false)
             // isBareList
             if checker.isReservedMemberName(sym.Name()) && (sym.Flags() & ast.SymbolFlagsClass) == 0 {
-                let t51_ = b.f().NewIdentifier(rt.Str { v: 0 })
-                return b.f().NewTypeReferenceNode(t51_, typeArgumentNodes)
+                let t49_ = b.f().NewIdentifier(rt.Str { v: 0 })
+                return b.f().NewTypeReferenceNode(t49_, typeArgumentNodes)
             }
             if !typeArgumentNodes.is_nil() && typeArgumentNodes.Nodes().len() == 1 && sym == b.ch().globalArrayType().symbol() {
                 return b.f().NewArrayTypeNode(typeArgumentNodes.Nodes().at(0))
@@ -613,10 +608,9 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
             return b.symbolToTypeNode(sym, ast.SymbolFlagsType, typeArgumentNodes)
         }
         // Expanding: increment depth and process the underlying type
-        let t52_ = b.ctx()
-        t52_.set_depth(t52_.depth() + 1)
-        t54_ = b.h
-        t55_ = true
+        let t50_ = b.ctx()
+        t50_.set_depth(t50_.depth() + 1)
+        rt.defer_call(rt.Func { id: 88, env: b.h })
     }
     let objectFlags = t.objectFlags()
     if (objectFlags & checker.ObjectFlagsReference) != 0 {
@@ -624,13 +618,13 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
         // When expanding, expand type references to their structural form
         if b.shouldExpandType(t, false) {
             // isAlias
-            let t56_ = b.ctx()
-            t56_.set_depth(t56_.depth() + 1)
+            let t52_ = b.ctx()
+            t52_.set_depth(t52_.depth() + 1)
             let result = b.createAnonymousTypeNodeEx(t, true, true)
             // forceClassExpansion
             // forceExpansion
-            let t57_ = b.ctx()
-            t57_.set_depth(t57_.depth() - 1)
+            let t53_ = b.ctx()
+            t53_.set_depth(t53_.depth() - 1)
             return result
         }
         if b.ch().isArrayOrTupleType(t) {
@@ -645,19 +639,19 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
         // When expanding class or interface types, show their structural form
         if (objectFlags & checker.ObjectFlagsClassOrInterface) != 0 && b.shouldExpandType(t, false) {
             // isAlias
-            let t58_ = b.ctx()
-            t58_.set_depth(t58_.depth() + 1)
+            let t54_ = b.ctx()
+            t54_.set_depth(t54_.depth() + 1)
             let result = b.createAnonymousTypeNodeEx(t, true, true)
             // forceClassExpansion
             // forceExpansion
-            let t59_ = b.ctx()
-            t59_.set_depth(t59_.depth() - 1)
+            let t55_ = b.ctx()
+            t55_.set_depth(t55_.depth() - 1)
             return result
         }
         if (t.flags() & checker.TypeFlagsTypeParameter) != 0 && go.slices.Contains_Slice_TypePtr_TypePtr(b.ctx().inferTypeParameters(), t) {
-            let t60_ = ast.SymbolName(t.symbol())
-            let t61_ = b.ctx()
-            t61_.set_approximateLength(t61_.approximateLength() + (t60_.len() + 6))
+            let t56_ = ast.SymbolName(t.symbol())
+            let t57_ = b.ctx()
+            t57_.set_approximateLength(t57_.approximateLength() + (t56_.len() + 6))
             let constraintNode: ast.NodePtr = ast.NodePtr {}
             let constraint = b.ch().getConstraintOfTypeParameter(t)
             if !constraint.is_nil() {
@@ -668,20 +662,20 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
                 let inferredConstraint = b.ch().getInferredTypeParameterConstraint(t, true)
                 // omitTypeReferences
                 if !(!inferredConstraint.is_nil() && b.ch().isTypeIdenticalTo(constraint, inferredConstraint)) {
-                    let t62_ = b.ctx()
-                    t62_.set_approximateLength(t62_.approximateLength() + 9)
+                    let t58_ = b.ctx()
+                    t58_.set_approximateLength(t58_.approximateLength() + 9)
                     constraintNode = b.typeToTypeNode(constraint)
                 }
             }
-            let t63_ = b.typeParameterToDeclarationWithConstraint(t, constraintNode)
-            return b.f().NewInferTypeNode(t63_)
+            let t59_ = b.typeParameterToDeclarationWithConstraint(t, constraintNode)
+            return b.f().NewInferTypeNode(t59_)
         }
         if (b.ctx().flags() & nodebuilder.FlagsGenerateNamesForShadowedTypeParams) != 0 && (t.flags() & checker.TypeFlagsTypeParameter) != 0 {
             let name = b.typeParameterToName(t)
-            let t64_ = b.ctx()
-            t64_.set_approximateLength(t64_.approximateLength() + name.Text().len())
-            let t65_ = b.newIdentifier(name.Text(), t.symbol())
-            return b.f().NewTypeReferenceNode(t65_, ast.NodeListPtr {})
+            let t60_ = b.ctx()
+            t60_.set_approximateLength(t60_.approximateLength() + name.Text().len())
+            let t61_ = b.newIdentifier(name.Text(), t.symbol())
+            return b.f().NewTypeReferenceNode(t61_, ast.NodeListPtr {})
             // typeArguments
         }
         // Ignore constraint/default when creating a usage (as opposed to declaration) of a type parameter.
@@ -694,8 +688,8 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
         } else {
             name = lit.s_x3f
         }
-        let t66_ = b.newIdentifier(name, ast.SymbolPtr {})
-        return b.f().NewTypeReferenceNode(t66_, ast.NodeListPtr {})
+        let t62_ = b.newIdentifier(name, ast.SymbolPtr {})
+        return b.f().NewTypeReferenceNode(t62_, ast.NodeListPtr {})
         // symbol
         // typeArguments
     }
@@ -705,8 +699,8 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
     if (t.flags() & 402653184) != 0 {
         let types: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
         if (t.flags() & checker.TypeFlagsUnion) != 0 {
-            let t67_ = t.AsUnionType()
-            types = b.ch().formatUnionTypes(t67_.types(), expandingEnum)
+            let t63_ = t.AsUnionType()
+            types = b.ch().formatUnionTypes(t63_.types(), expandingEnum)
         } else {
             types = t.AsIntersectionType().types()
         }
@@ -736,8 +730,8 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
     }
     if (t.flags() & checker.TypeFlagsIndex) != 0 {
         let indexedType = t.Target()
-        let t68_ = b.ctx()
-        t68_.set_approximateLength(t68_.approximateLength() + 6)
+        let t64_ = b.ctx()
+        t64_.set_approximateLength(t64_.approximateLength() + 6)
         let indexTypeNode = b.typeToTypeNode(indexedType)
         return b.f().NewTypeOperatorNode(ast.KindKeyOfKeyword, indexTypeNode)
     }
@@ -746,23 +740,23 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
         let types = t.AsTemplateLiteralType().types()
         let templateHead = b.f().NewTemplateHead(texts.at(0), rt.Str { v: 0 }, ast.TokenFlagsNone)
         b.e().AddEmitFlags(templateHead, printer.EFNoAsciiEscaping)
-        let t70_ = core.MapIndex_TypePtr_NodePtr(types, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), types); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 16, b); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 24, texts); new_env_ } })
-        let templateSpans = b.f().NewNodeList(t70_)
-        let t71_ = b.ctx()
-        t71_.set_approximateLength(t71_.approximateLength() + 2)
+        let t66_ = core.MapIndex_TypePtr_NodePtr(types, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Slice<checker.TypePtr>>(rt.addr(new_env_), types); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 16, b); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 24, texts); new_env_ } })
+        let templateSpans = b.f().NewNodeList(t66_)
+        let t67_ = b.ctx()
+        t67_.set_approximateLength(t67_.approximateLength() + 2)
         return b.f().NewTemplateLiteralTypeNode(templateHead, templateSpans)
     }
     if (t.flags() & checker.TypeFlagsStringMapping) != 0 {
         let typeNode = b.typeToTypeNode(t.Target())
-        let t72_ = t.AsStringMappingType()
-        let t73_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([typeNode]))
-        return b.symbolToTypeNode(t72_.symbol(), ast.SymbolFlagsType, t73_)
+        let t68_ = t.AsStringMappingType()
+        let t69_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([typeNode]))
+        return b.symbolToTypeNode(t68_.symbol(), ast.SymbolFlagsType, t69_)
     }
     if (t.flags() & checker.TypeFlagsIndexedAccess) != 0 {
         let objectTypeNode = b.typeToTypeNode(t.AsIndexedAccessType().objectType())
         let indexTypeNode = b.typeToTypeNode(t.AsIndexedAccessType().indexType())
-        let t74_ = b.ctx()
-        t74_.set_approximateLength(t74_.approximateLength() + 2)
+        let t70_ = b.ctx()
+        t70_.set_approximateLength(t70_.approximateLength() + 2)
         return b.f().NewIndexedAccessTypeNode(objectTypeNode, indexTypeNode)
     }
     if (t.flags() & checker.TypeFlagsConditional) != 0 {
@@ -780,7 +774,7 @@ pub fn NodeBuilderImplPtr.typeToTypeNode(b: checker.NodeBuilderImplPtr, t: check
             return typeNode
         }
     }
-    rt.panic(lit.s_Should_be_unreachable_)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Should_be_unreachable_.v })
     (ast.NodePtr {})
 }
 
@@ -795,8 +789,8 @@ pub fn NodeBuilderImplPtr_typeToTypeNode_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn NodeBuilderImplPtr_typeToTypeNode_f2(env: u32) needs { rt.Go } {
     let b = checker.NodeBuilderImplPtr { h: env }
-    let t53_ = b.ctx()
-    t53_.set_depth(t53_.depth() - 1)
+    let t51_ = b.ctx()
+    t51_.set_depth(t51_.depth() - 1)
 }
 
 // Go: line 3675
@@ -812,8 +806,8 @@ pub fn NodeBuilderImplPtr_typeToTypeNode_f3(env: u32, t: checker.TypePtr, i: i64
         res = b.f().NewTemplateTail(texts.at(i + 1), rt.Str { v: 0 }, ast.TokenFlagsNone)
     }
     b.e().AddEmitFlags(res, printer.EFNoAsciiEscaping)
-    let t69_ = b.typeToTypeNode(t)
-    return b.f().NewTemplateLiteralTypeSpan(t69_, res)
+    let t65_ = b.typeToTypeNode(t)
+    return b.f().NewTemplateLiteralTypeSpan(t65_, res)
 }
 
 // Go: nodebuilderimpl.go:3732
@@ -856,7 +850,7 @@ pub fn NodeBuilderImplPtr.symbolToTypeNode(b: checker.NodeBuilderImplPtr, symbol
         let importModeOverride: i32 = 0i32
         if b.ch().compilerOptions().GetModuleResolutionKind() == core.ModuleResolutionKindNode16 || b.ch().compilerOptions().GetModuleResolutionKind() == core.ModuleResolutionKindNodeNext {
             // An `import` type directed at an esm format file is only going to resolve in esm mode - set the esm mode assertion
-            if !targetFile.is_nil() && !contextFile.is_nil() && gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 90, d: targetFile.h.to_u64() }) == core.ModuleKindESNext && gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 90, d: targetFile.h.to_u64() }) != gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 90, d: contextFile.h.to_u64() }) {
+            if !targetFile.is_nil() && !contextFile.is_nil() && gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 78, d: targetFile.h.to_u64() }) == core.ModuleKindESNext && gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 78, d: targetFile.h.to_u64() }) != gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 78, d: contextFile.h.to_u64() }) {
                 specifierResult = b.getSpecifierForModuleSymbol(chain.at(0), core.ModuleKindESNext)
                 importModeOverride = core.ModuleKindESNext
             }
@@ -870,7 +864,7 @@ pub fn NodeBuilderImplPtr.symbolToTypeNode(b: checker.NodeBuilderImplPtr, symbol
             if b.ch().compilerOptions().GetModuleResolutionKind() == core.ModuleResolutionKindNode16 || b.ch().compilerOptions().GetModuleResolutionKind() == core.ModuleResolutionKindNodeNext {
                 // We might be able to write a portable import type using a mode override; try specifier generation again, but with a different mode set
                 let swappedMode = core.ModuleKindESNext
-                if gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 90, d: contextFile.h.to_u64() }) == core.ModuleKindESNext {
+                if gen.m_GetEmitModuleFormatOfFile(b.ch().program(), rt.Iface { t: 78, d: contextFile.h.to_u64() }) == core.ModuleKindESNext {
                     swappedMode = core.ModuleKindCommonJS
                 }
                 specifierResult = b.getSpecifierForModuleSymbol(chain.at(0), swappedMode)
@@ -1006,7 +1000,7 @@ pub fn NodeBuilderImplPtr.appendReferenceToType(b: checker.NodeBuilderImplPtr, r
         let t7_ = ref.TypeArgumentList()
         return b.f().UpdateTypeReferenceNode(typeRef, typeName, t7_)
     }
-    debug.FailBadSyntaxKind(rt.Iface { t: 92, d: root.h.to_u64() }, rt.Slice<rt.Iface> {})
+    debug.FailBadSyntaxKind(rt.Iface { t: 80, d: root.h.to_u64() }, rt.Slice<rt.Iface> {})
     return ast.NodePtr {}
 }
 
@@ -1067,11 +1061,11 @@ pub fn NodeBuilderImplPtr.mapToTypeNodes(b: checker.NodeBuilderImplPtr, list: rt
             let nodes = rt.slice_of<ast.NodePtr>([b.typeToTypeNode(list.at(0)), ast.NodePtr {}, b.typeToTypeNode(list.at(list.len() - 1))])
             if (b.ctx().flags() & nodebuilder.FlagsNoTruncation) != 0 {
                 let t3_ = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
-                let t4_ = go.fmt.Sprintf(lit.s______d_more_elided____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: (list.len() - 2).to_u64() }]))
+                let t4_ = go.fmt.Sprintf(lit.s______d_more_elided____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: (list.len() - 2).to_u64() }]))
                 nodes.set(1, b.e().AddSyntheticLeadingComment(t3_, ast.KindMultiLineCommentTrivia, t4_, false))
                 // hasTrailingNewLine
             } else {
-                let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 27, d: (list.len() - 2).to_u64() }]))
+                let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 20, d: (list.len() - 2).to_u64() }]))
                 let t5_ = b.f().NewIdentifier(text)
                 nodes.set(1, b.f().NewTypeReferenceNode(t5_, ast.NodeListPtr {}))
                 // typeArguments
@@ -1094,12 +1088,12 @@ pub fn NodeBuilderImplPtr.mapToTypeNodes(b: checker.NodeBuilderImplPtr, list: rt
             if b.checkTruncationLength() && (displayIndex + 2) < (list.len() - 1) {
                 if (b.ctx().flags() & nodebuilder.FlagsNoTruncation) != 0 {
                     let t8_ = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
-                    let t9_ = go.fmt.Sprintf(lit.s______d_more_elided____, rt.slice_at<rt.Iface>(frame_.at + 5, [rt.Iface { t: 27, d: (list.len() - displayIndex).to_u64() }]))
+                    let t9_ = go.fmt.Sprintf(lit.s______d_more_elided____, rt.slice_at<rt.Iface>(frame_.at + 5, [rt.Iface { t: 20, d: (list.len() - displayIndex).to_u64() }]))
                     let t10_ = b.e().AddSyntheticLeadingComment(t8_, ast.KindMultiLineCommentTrivia, t9_, false)
                     result.set(result.get().push(t10_))
                     // hasTrailingNewLine
                 } else {
-                    let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at + 7, [rt.Iface { t: 27, d: (list.len() - displayIndex).to_u64() }]))
+                    let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at + 7, [rt.Iface { t: 20, d: (list.len() - displayIndex).to_u64() }]))
                     let t11_ = b.f().NewIdentifier(text)
                     let t12_ = b.f().NewTypeReferenceNode(t11_, ast.NodeListPtr {})
                     result.set(result.get().push(t12_))
@@ -1138,7 +1132,6 @@ pub fn NodeBuilderImplPtr.mapToTypeNodes(b: checker.NodeBuilderImplPtr, list: rt
         {
             let t15_ = seenNames.Values()
             let t16_ = rt.Ptr.new<i64>(0)
-            let t17_ = rt.Ptr.new<ast.NodeListPtr>(ast.NodeListPtr {})
             gen.call_Func_7(t15_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), result); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_) + 4, b); new_env_ } })
         }
         gen.call(restoreFlags)
@@ -1160,13 +1153,13 @@ pub fn NodeBuilderImplPtr_mapToTypeNodes_f1(env: u32, p0_: rt.Slice<checker.Seen
     let types = p0_
     if !checker.arrayIsHomogeneous_SeenName(types, rt.Func { id: 1, env: 0 }) {
         {
-            let t18_ = types
-            let t19_: i64 = 0
-            while t19_ < t18_.len() {
-                let seen = t18_.at(t19_)
-                let t20_ = b.typeToTypeNode(seen.t)
-                result.get().set(seen.i, t20_)
-                t19_ += 1
+            let t17_ = types
+            let t18_: i64 = 0
+            while t18_ < t17_.len() {
+                let seen = t17_.at(t18_)
+                let t19_ = b.typeToTypeNode(seen.t)
+                result.get().set(seen.i, t19_)
+                t18_ += 1
             }
         }
     }
@@ -1263,6 +1256,8 @@ pub fn NodeBuilderImplPtr.createAnonymousTypeNodeEx(b: checker.NodeBuilderImplPt
 pub fn NodeBuilderImplPtr.visitAndTransformType(b: checker.NodeBuilderImplPtr, t: checker.TypePtr, transform: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(14)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if b.checkTruncationLength() {
         return b.createElidedInformationPlaceholder()
     }
@@ -1326,9 +1321,6 @@ pub fn NodeBuilderImplPtr.visitAndTransformType(b: checker.NodeBuilderImplPtr, t
             return b.f().DeepCloneNode(cachedResult.node())
         }
     }
-    let t10_ = false
-    let t9_: u32 = 0u32
-    defer { if t10_ { NodeBuilderImplPtr_visitAndTransformType_f1(t9_) } }
     if (t.objectFlags() & checker.ObjectFlagsReverseMapped) != 0 {
         // Growing type arguments can prevent a reverse mapped type from repeating.
         // Bound expansion by its mapped declaration as well as its type identity.
@@ -1339,8 +1331,7 @@ pub fn NodeBuilderImplPtr.visitAndTransformType(b: checker.NodeBuilderImplPtr, t
             return b.createElidedInformationPlaceholder()
         }
         b.ctx().symbolDepth().set(origin, depth + 1)
-        t9_ = { let new_env_ = frame_.at + 9; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<checker.CompositeSymbolIdentity>(rt.addr(new_env_) + 8, origin); rt.store<i64>(rt.addr(new_env_) + 32, depth); new_env_ }
-        t10_ = true
+        rt.defer_call(rt.Func { id: 89, env: { let new_env_ = frame_.at + 9; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<checker.CompositeSymbolIdentity>(rt.addr(new_env_) + 8, origin); rt.store<i64>(rt.addr(new_env_) + 32, depth); new_env_ } })
     }
     let depth: i64 = 0i64
     if !id.is_nil() {
@@ -1638,7 +1629,7 @@ pub fn NodeBuilderImplPtr.typeParameterToName(b: checker.NodeBuilderImplPtr, typ
                 break
             }
             i += 1
-            text = go.fmt.Sprintf(lit.s__s__d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: rawText.v }, rt.Iface { t: 27, d: i.to_u64() }]))
+            text = go.fmt.Sprintf(lit.s__s__d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: rawText.v }, rt.Iface { t: 20, d: i.to_u64() }]))
         }
         if !rt.Str.eq(text, rawText) {
             // !!! TODO: smuggle type arguments out
@@ -1701,11 +1692,11 @@ pub fn NodeBuilderImplPtr.conditionalTypeToTypeNode(b: checker.NodeBuilderImplPt
         // On the other hand,
         // checkType extends infer T extends checkType ? T extends extendsType<T> ? trueType<T> : falseType<T> : never;
         // may also work with `infer ... extends ...` in, but would produce declarations only compatible with the latest TS.
-        let newId = newTypeVariable.AsTypeReferenceNode().TypeName().AsIdentifier().Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+        let newId = newTypeVariable.AsTypeReferenceNode().TypeName().AsIdentifier().Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
         let t7_ = b.f().NewTypeParameterDeclaration(ast.ModifierListPtr {}, newId, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
         let syntheticExtendsNode = b.f().NewInferTypeNode(t7_)
         let innerCheckConditionalNode = b.f().NewConditionalTypeNode(newTypeVariable, extendsTypeNode, trueTypeNode, falseTypeNode)
-        let t8_ = name.Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+        let t8_ = name.Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
         let t9_ = b.f().NewTypeReferenceNode(t8_, ast.NodeListPtr {})
         let t10_ = b.f().DeepCloneNode(checkTypeNode)
         let t11_ = b.f().NewKeywordTypeNode(ast.KindNeverKeyword)
@@ -1932,7 +1923,7 @@ pub fn NodeBuilderImplPtr.signatureToSignatureDeclarationHelper(b: checker.NodeB
         // fullSignature
         // equalsGreaterThanToken
     } else {
-        rt.panic(lit.s_Unhandled_kind_in_signatureToSignatureDe)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_kind_in_signatureToSignatureDe.v })
     }
     if typeArguments.len() != 0 {
         // The printer shows these in place of the type parameters.
@@ -1975,7 +1966,7 @@ pub fn NodeBuilderImplPtr.saveRestoreFlags(b: checker.NodeBuilderImplPtr) -> rt.
     let flags = b.ctx().flags()
     let internalFlags = b.ctx().internalFlags()
     let depth = b.ctx().depth()
-    return rt.Func { id: 38, env: { let new_env_ = rt.alloc(24); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<u32>(rt.addr(new_env_) + 4, flags); rt.store<i32>(rt.addr(new_env_) + 8, internalFlags); rt.store<i64>(rt.addr(new_env_) + 16, depth); new_env_ } }
+    return rt.Func { id: 103, env: { let new_env_ = rt.alloc(24); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<u32>(rt.addr(new_env_) + 4, flags); rt.store<i32>(rt.addr(new_env_) + 8, internalFlags); rt.store<i64>(rt.addr(new_env_) + 16, depth); new_env_ } }
 }
 
 // Go: line 141
@@ -1999,7 +1990,7 @@ pub fn NodeBuilderImplPtr.symbolToParameterDeclaration(b: checker.NodeBuilderImp
     let modifiers: ast.ModifierListPtr = ast.ModifierListPtr {}
     if (b.ctx().flags() & nodebuilder.FlagsOmitParameterModifiers) == 0 && preserveModifierFlags && !parameterDeclaration.is_nil() && ast.CanHaveModifiers(parameterDeclaration) {
         let originals = core.Filter_NodePtr(parameterDeclaration.ModifierNodes(), rt.Func { id: 4 })
-        let clones = core.Map_NodePtr_NodePtr(originals, rt.Func { id: 7, env: b.h })
+        let clones = core.Map_NodePtr_NodePtr(originals, rt.Func { id: 3, env: b.h })
         if clones.len() > 0 {
             modifiers = b.f().NewModifierList(clones)
         }
@@ -2027,7 +2018,7 @@ pub fn NodeBuilderImplPtr.symbolToParameterDeclaration(b: checker.NodeBuilderImp
 @overflow(wrap)
 pub fn NodeBuilderImplPtr_symbolToParameterDeclaration_f1(env: u32, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let b = checker.NodeBuilderImplPtr { h: env }
-    return node.Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+    return node.Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
 }
 
 // Go: nodebuilderimpl.go:2109
@@ -2232,7 +2223,7 @@ pub fn NodeBuilderImplPtr.serializeTypeForDeclaration(b: checker.NodeBuilderImpl
         t = b.ch().getOptionalType(t, false)
     }
     let restoreFlags = b.saveRestoreFlags()
-    if (t.flags() & checker.TypeFlagsUniqueESSymbol) != 0 && t.symbol() == symbol && (b.ctx().enclosingDeclaration().is_nil() || core.Some_NodePtr(symbol.Declarations(), rt.Func { id: 66, env: b.h })) {
+    if (t.flags() & checker.TypeFlagsUniqueESSymbol) != 0 && t.symbol() == symbol && (b.ctx().enclosingDeclaration().is_nil() || core.Some_NodePtr(symbol.Declarations(), rt.Func { id: 54, env: b.h })) {
         let t5_ = b.ctx()
         t5_.set_flags(t5_.flags() | nodebuilder.FlagsAllowUniqueESSymbolType)
     }
@@ -2252,7 +2243,7 @@ pub fn NodeBuilderImplPtr.serializeTypeForDeclaration(b: checker.NodeBuilderImpl
         }
         if (pt.is_nil() || pt.Kind() == pseudochecker.PseudoTypeKindNoResult) && ast.IsBinaryExpression(declaration) && !symbol.is_nil() {
             {
-                let decl = core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 67 })
+                let decl = core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 55 })
                 if !decl.is_nil() {
                     // Binary expressions have a first-in-wins type annotation system. The first one with an annotation supplies the type for the rest.
                     pt = b.pc().GetTypeOfDeclaration(decl)
@@ -2385,7 +2376,7 @@ pub fn CheckerPtr_getExpandedParameters_f1(env: u32, t: checker.TypePtr, restSym
                 }
                 let name: rt.Str = rt.Str {}
                 while true {
-                    name = go.fmt.Sprintf(lit.s__s__d, rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 9, k: 1, d: names.at(i).v }, rt.Iface { t: 27, d: counter.to_u64() }]))
+                    name = go.fmt.Sprintf(lit.s__s__d, rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 7, k: 1, d: names.at(i).v }, rt.Iface { t: 20, d: counter.to_u64() }]))
                     let (_, ok) = uniqueNames.get2(name)
                     if ok {
                         counter += 1
@@ -2569,7 +2560,7 @@ pub fn NodeBuilderImplPtr.setTextRange(b: checker.NodeBuilderImplPtr, range_: as
     }
     if ((!ast.NodeIsSynthesized(range_)) || (range_.Flags() & ast.NodeFlagsSynthesized) == 0 || b.ctx().enclosingFile().is_nil() || { let t1_ = b.e().MostOriginal(range_); let t2_ = ast.GetSourceFileOfNode(t1_); b.ctx().enclosingFile() != t2_ }) {
         let original = range_
-        range_ = range_.Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+        range_ = range_.Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
         // if `range` is synthesized or originates in another file, copy it so it definitely has synthetic positions
         range_.set_Loc(core.NewTextRange(-1, -1))
         {
@@ -2674,14 +2665,15 @@ pub fn hasTypeAnnotation(declaration: ast.NodePtr) -> bool needs { rt.Go } {
 // of reference types (e.g., Apple inside Promise<Apple>).
 @overflow(wrap)
 pub fn NodeBuilderImplPtr.checkTypeExpandability(b: checker.NodeBuilderImplPtr, t: checker.TypePtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if b.ctx().maxExpansionDepth() < 0 || t.is_nil() || b.ctx().canIncreaseExpansionDepth() {
         return
     }
     // Push t onto the type stack so shouldExpandType's cycle detection works correctly.
     let t1_ = b.ctx().typeStack().push(t)
     b.ctx().set_typeStack(t1_)
-    let t2_ = b.h
-    defer { NodeBuilderImplPtr_checkTypeExpandability_f1(t2_) }
+    rt.defer_call(rt.Func { id: 116, env: b.h })
     // If t is an ancestor in the current expansion, return early to avoid unbounded recursion.
     if b.isTypeOnStack(t) {
         return
@@ -2698,15 +2690,15 @@ pub fn NodeBuilderImplPtr.checkTypeExpandability(b: checker.NodeBuilderImplPtr, 
     // Recurse into type arguments (e.g., check Apple in Promise<Apple>).
     if (t.objectFlags() & checker.ObjectFlagsReference) != 0 {
         {
-            let t3_ = b.ch().getTypeArguments(t)
-            let t4_: i64 = 0
-            while t4_ < t3_.len() {
-                let arg = t3_.at(t4_)
+            let t2_ = b.ch().getTypeArguments(t)
+            let t3_: i64 = 0
+            while t3_ < t2_.len() {
+                let arg = t2_.at(t3_)
                 b.checkTypeExpandability(arg)
                 if b.ctx().canIncreaseExpansionDepth() {
                     return
                 }
-                t4_ += 1
+                t3_ += 1
             }
         }
     }
@@ -2830,7 +2822,7 @@ pub fn TryGetModuleSpecifierFromDeclaration(node: ast.NodePtr) -> ast.NodePtr ne
 pub fn tryGetModuleSpecifierFromDeclarationWorker(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     match node.Kind() {
         ast.KindVariableDeclaration | ast.KindBindingElement => {
-            let moduleCall = ast.FindAncestor(node.Initializer(), rt.Func { id: 119, env: 0 })
+            let moduleCall = ast.FindAncestor(node.Initializer(), rt.Func { id: 107, env: 0 })
             if moduleCall.is_nil() {
                 return ast.NodePtr {}
             }
@@ -2877,7 +2869,7 @@ pub fn tryGetModuleSpecifierFromDeclarationWorker(node: ast.NodePtr) -> ast.Node
             return ast.NodePtr {}
         }
         _ => {
-            debug.AssertNever(rt.Iface { t: 92, d: node.h.to_u64() }, rt.Slice<rt.Iface> {})
+            debug.AssertNever(rt.Iface { t: 80, d: node.h.to_u64() }, rt.Slice<rt.Iface> {})
             return ast.NodePtr {}
         }
     }
@@ -3055,7 +3047,7 @@ pub fn getTypeAliasForTypeLiteral(c: checker.CheckerPtr, t: checker.TypePtr) -> 
 pub fn NodeBuilderImplPtr.shouldWriteTypeOfFunctionSymbol(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr, typeId: u32) -> (bool, ast.SymbolPtr) needs { rt.Go } {
     let symbol = symbol
     // `typeof C.name` can only be written when the member name is a valid identifier
-    let isStaticMethodSymbol = (symbol.Flags() & ast.SymbolFlagsMethod) != 0 && scanner.IsIdentifierText(symbol.Name(), core.LanguageVariantStandard) && core.Some_NodePtr(symbol.Declarations(), rt.Func { id: 158, env: b.h })
+    let isStaticMethodSymbol = (symbol.Flags() & ast.SymbolFlagsMethod) != 0 && scanner.IsIdentifierText(symbol.Name(), core.LanguageVariantStandard) && core.Some_NodePtr(symbol.Declarations(), rt.Func { id: 146, env: b.h })
     let isNonLocalFunctionSymbol = false
     let isFunctionExpressionSymbol = false
     if (symbol.Flags() & ast.SymbolFlagsFunction) != 0 {
@@ -3189,7 +3181,7 @@ pub fn NodeBuilderImplPtr.createMappedTypeNodeFromType(b: checker.NodeBuilderImp
         let t12_ = b.ch().getModifiersTypeFromMappedType(t)
         let t13_ = b.typeToTypeNode(t12_)
         let t14_ = newTypeVariable.AsTypeReferenceNode()
-        let t15_ = t14_.TypeName().Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+        let t15_ = t14_.TypeName().Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
         let t16_ = b.f().NewTypeParameterDeclaration(ast.ModifierListPtr {}, t15_, originalConstraintNode, ast.NodePtr {}, ast.NodePtr {})
         let t17_ = b.f().NewInferTypeNode(t16_)
         let t18_ = b.f().NewKeywordTypeNode(ast.KindNeverKeyword)
@@ -3202,7 +3194,7 @@ pub fn NodeBuilderImplPtr.createMappedTypeNodeFromType(b: checker.NodeBuilderImp
         let t19_ = b.ch().getConstraintTypeFromMappedType(t)
         let t20_ = b.typeToTypeNode(t19_)
         let t21_ = newTypeVariable.AsTypeReferenceNode()
-        let t22_ = t21_.TypeName().Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+        let t22_ = t21_.TypeName().Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
         let t23_ = b.ch().getModifiersTypeFromMappedType(t)
         let t24_ = b.typeToTypeNode(t23_)
         let t25_ = b.f().NewTypeOperatorNode(ast.KindKeyOfKeyword, t24_)
@@ -3329,12 +3321,12 @@ pub fn NodeBuilderImplPtr.createTypeNodesFromResolvedType(b: checker.NodeBuilder
             }
             if b.checkTruncationLength() && (i + 2) < (properties.len() - 1) {
                 if (b.ctx().flags() & nodebuilder.FlagsNoTruncation) != 0 {
-                    let t14_ = go.fmt.Sprintf(lit.s______d_more_elided____, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 27, d: (properties.len() - i).to_u64() }]))
+                    let t14_ = go.fmt.Sprintf(lit.s______d_more_elided____, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 20, d: (properties.len() - i).to_u64() }]))
                     let t15_ = b.e().AddSyntheticTrailingComment(typeElements.at(typeElements.len() - 1), ast.KindMultiLineCommentTrivia, t14_, false)
                     typeElements.set(typeElements.len() - 1, t15_)
                     // hasTrailingNewLine
                 } else {
-                    let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 27, d: (properties.len() - i).to_u64() }]))
+                    let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 20, d: (properties.len() - i).to_u64() }]))
                     let t16_ = b.f().NewIdentifier(text)
                     typeElements = typeElements.push(b.f().NewPropertySignatureDeclaration(ast.ModifierListPtr {}, t16_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {}))
                 }
@@ -3360,12 +3352,12 @@ pub fn NodeBuilderImplPtr.indexInfoToObjectComputedNamesOrSignatureDeclaration(b
     defer { rt.unframe(frame_) }
     if indexInfo.components().len() > 0 {
         // Index info is derived from object or class computed property names (plus explicit named members) - we can clone those instead of writing out the result computed index signature
-        let allComponentComputedNamesSerializable = !b.ctx().enclosingDeclaration().is_nil() && core.Every_NodePtr(indexInfo.components(), rt.Func { id: 159, env: b.h })
+        let allComponentComputedNamesSerializable = !b.ctx().enclosingDeclaration().is_nil() && core.Every_NodePtr(indexInfo.components(), rt.Func { id: 147, env: b.h })
         if allComponentComputedNamesSerializable {
             // Only use computed name serialization form if all components are visible and take the `a.b.c` form
-            let newComponents = core.Filter_NodePtr(indexInfo.components(), rt.Func { id: 160, env: b.h })
+            let newComponents = core.Filter_NodePtr(indexInfo.components(), rt.Func { id: 148, env: b.h })
             let bailed = rt.Ptr.at<bool>(frame_.at, false)
-            let results = core.Map_NodePtr_NodePtr(newComponents, rt.Func { id: 17, env: { let new_env_ = frame_.at + 1; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<checker.IndexInfoPtr>(rt.addr(new_env_) + 4, indexInfo); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, typeNode); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, bailed); new_env_ } })
+            let results = core.Map_NodePtr_NodePtr(newComponents, rt.Func { id: 16, env: { let new_env_ = frame_.at + 1; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<checker.IndexInfoPtr>(rt.addr(new_env_) + 4, indexInfo); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, typeNode); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, bailed); new_env_ } })
             if !bailed.get() {
                 return results
             }
@@ -3400,7 +3392,7 @@ pub fn NodeBuilderImplPtr_indexInfoToObjectComputedNamesOrSignatureDeclaration_f
         }
         let postfixToken: ast.NodePtr = ast.NodePtr {}
         if !e.PostfixToken().is_nil() {
-            postfixToken = e.PostfixToken().Clone(rt.Iface { t: 174, d: b.f().h.to_u64() })
+            postfixToken = e.PostfixToken().Clone(rt.Iface { t: 161, d: b.f().h.to_u64() })
         }
         let currentTypeNode: ast.NodePtr = ast.NodePtr {}
         if !typeNode.is_nil() {
@@ -3496,7 +3488,7 @@ pub fn NodeBuilderImplPtr.addPropertyToElementList(b: checker.NodeBuilderImplPtr
                     }
                 }
                 return typeElements
-            } else if !propertySymbol.Parent().is_nil() && (propertySymbol.Parent().Flags() & ast.SymbolFlagsClass) != 0 && !propDeclaration.is_nil() && !core.Find_NodePtr(propDeclaration.ModifierNodes(), rt.Func { id: 161, env: 0 }).is_nil() {
+            } else if !propertySymbol.Parent().is_nil() && (propertySymbol.Parent().Flags() & ast.SymbolFlagsClass) != 0 && !propDeclaration.is_nil() && !core.Find_NodePtr(propDeclaration.ModifierNodes(), rt.Func { id: 149, env: 0 }).is_nil() {
                 let fakeGetterSignature = b.ch().newSignature(checker.SignatureFlagsNone, ast.NodePtr {}, rt.Slice<checker.TypePtr> {}, ast.SymbolPtr {}, rt.Slice<ast.SymbolPtr> {}, propertyType, checker.TypePredicatePtr {}, 0)
                 let fakeGetterDeclaration = b.signatureToSignatureDeclarationHelper(fakeGetterSignature, ast.KindGetAccessor, { let t8_ = checker.SignatureToSignatureDeclarationOptionsPtr { h: frame_.at + 6 }; t8_.set_(checker.SignatureToSignatureDeclarationOptions { name: propertyName }); t8_ })
                 b.setCommentRange(fakeGetterDeclaration, propDeclaration)
@@ -3658,8 +3650,8 @@ pub fn NodeBuilderImplPtr.getPropertyNameNodeForSymbol(b: checker.NodeBuilderImp
             return b.f().DeepCloneNode(declName)
         }
     }
-    let stringNamed = symbol.Declarations().len() != 0 && core.Every_NodePtr(symbol.Declarations(), rt.Func { id: 162, env: b.h })
-    let singleQuote = symbol.Declarations().len() != 0 && core.Every_NodePtr(symbol.Declarations(), rt.Func { id: 163, env: b.h })
+    let stringNamed = symbol.Declarations().len() != 0 && core.Every_NodePtr(symbol.Declarations(), rt.Func { id: 150, env: b.h })
+    let singleQuote = symbol.Declarations().len() != 0 && core.Every_NodePtr(symbol.Declarations(), rt.Func { id: 151, env: b.h })
     let isMethod = (symbol.Flags() & ast.SymbolFlagsMethod) != 0
     let fromNameType = b.getPropertyNameNodeForSymbolFromNameType(symbol, enclosingDeclaration, singleQuote, stringNamed, isMethod)
     if !fromNameType.is_nil() {
@@ -3736,11 +3728,11 @@ pub fn NodeBuilderImplPtr.getPropertyNameNodeForSymbolFromNameType(b: checker.No
         {
             let t2_ = nameType.AsLiteralType().value()
             match t2_.t {
-                86 => {
-                    name = jsnum.Number_String(std.f64.from_bits(gen.expect(nameType.AsLiteralType().value(), 86).d))
+                74 => {
+                    name = jsnum.Number_String(std.f64.from_bits(gen.expect(nameType.AsLiteralType().value(), 74).d))
                 }
-                9 => {
-                    name = rt.Str { v: gen.expect(nameType.AsLiteralType().value(), 9).d }
+                7 => {
+                    name = rt.Str { v: gen.expect(nameType.AsLiteralType().value(), 7).d }
                 }
                 _ => {}
             }
@@ -4196,7 +4188,6 @@ pub fn NodeBuilderImplPtr.createAccessFromSymbolChain(b: checker.NodeBuilderImpl
                     {
                         let t4_ = exports.All()
                         let t5_ = rt.Ptr.new<i64>(0)
-                        let t6_ = rt.Ptr.new<ast.NodePtr>(ast.NodePtr {})
                         gen.call_Func_4(t4_, rt.Func { id: 16, env: { let new_env_ = rt.alloc(12); rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, symbol); rt.store<rt.Map<ast.SymbolPtr, rt.Str>>(rt.addr(new_env_) + 8, results); new_env_ } })
                     }
                     let resultSymbols = go.slices.Collect_SymbolPtr(go.maps.Keys_Map_SymbolPtr_Str_SymbolPtr_Str(results))
@@ -4212,67 +4203,67 @@ pub fn NodeBuilderImplPtr.createAccessFromSymbolChain(b: checker.NodeBuilderImpl
     if symbolName.len() == 0 {
         let name: ast.NodePtr = ast.NodePtr {}
         {
-            let t7_ = symbol.Declarations()
-            let t8_: i64 = 0
-            while t8_ < t7_.len() {
-                let d = t7_.at(t8_)
+            let t6_ = symbol.Declarations()
+            let t7_: i64 = 0
+            while t7_ < t6_.len() {
+                let d = t6_.at(t7_)
                 name = ast.GetNameOfDeclaration(d)
                 if !name.is_nil() {
                     break
                 }
-                t8_ += 1
+                t7_ += 1
             }
         }
         if !name.is_nil() && ast.IsComputedPropertyName(name) && ast.IsEntityName(name.Expression()) {
             let lhs = b.createAccessFromSymbolChain(chain, index - 1, stopper, overrideTypeArguments)
             if ast.IsEntityName(lhs) {
-                let t9_ = b.f().NewTypeQueryNode(lhs, ast.NodeListPtr {})
-                let t10_ = b.f().NewParenthesizedTypeNode(t9_)
-                let t11_ = name.Expression()
-                let t12_ = b.f().NewTypeQueryNode(t11_, ast.NodeListPtr {})
-                return b.f().NewIndexedAccessTypeNode(t10_, t12_)
+                let t8_ = b.f().NewTypeQueryNode(lhs, ast.NodeListPtr {})
+                let t9_ = b.f().NewParenthesizedTypeNode(t8_)
+                let t10_ = name.Expression()
+                let t11_ = b.f().NewTypeQueryNode(t10_, ast.NodeListPtr {})
+                return b.f().NewIndexedAccessTypeNode(t9_, t11_)
             }
             return lhs
         }
         symbolName = b.getNameOfSymbolAsWritten(symbol)
         exportName = symbol.Name()
     }
-    let t13_ = b.ctx()
-    t13_.set_approximateLength(t13_.approximateLength() + (symbolName.len() + 1))
-    if ((b.ctx().flags() & nodebuilder.FlagsForbidIndexedAccessSymbolReferences) == 0 && !parent.is_nil() && !b.ch().getMembersOfSymbol(parent).is_nil() && !b.ch().getMembersOfSymbol(parent).Get(symbol.Name()).is_nil() && { let t14_ = b.ch().getMembersOfSymbol(parent); let t15_ = symbol.Name(); let t16_ = t14_.Get(t15_); !b.ch().getSymbolIfSameReference(t16_, symbol).is_nil() }) {
+    let t12_ = b.ctx()
+    t12_.set_approximateLength(t12_.approximateLength() + (symbolName.len() + 1))
+    if ((b.ctx().flags() & nodebuilder.FlagsForbidIndexedAccessSymbolReferences) == 0 && !parent.is_nil() && !b.ch().getMembersOfSymbol(parent).is_nil() && !b.ch().getMembersOfSymbol(parent).Get(symbol.Name()).is_nil() && { let t13_ = b.ch().getMembersOfSymbol(parent); let t14_ = symbol.Name(); let t15_ = t13_.Get(t14_); !b.ch().getSymbolIfSameReference(t15_, symbol).is_nil() }) {
         // Should use an indexed access
         let lhs = b.createAccessFromSymbolChain(chain, index - 1, stopper, overrideTypeArguments)
         if ast.IsIndexedAccessTypeNode(lhs) {
-            let t17_ = b.newStringLiteral(symbolName)
-            let t18_ = b.f().NewLiteralTypeNode(t17_)
-            return b.f().NewIndexedAccessTypeNode(lhs, t18_)
+            let t16_ = b.newStringLiteral(symbolName)
+            let t17_ = b.f().NewLiteralTypeNode(t16_)
+            return b.f().NewIndexedAccessTypeNode(lhs, t17_)
         }
-        let t19_ = b.referenceTypeArguments(lhs, typeParameterNodes)
-        let t20_ = b.f().NewTypeReferenceNode(lhs, t19_)
-        let t21_ = b.newStringLiteral(symbolName)
-        let t22_ = b.f().NewLiteralTypeNode(t21_)
-        return b.f().NewIndexedAccessTypeNode(t20_, t22_)
+        let t18_ = b.referenceTypeArguments(lhs, typeParameterNodes)
+        let t19_ = b.f().NewTypeReferenceNode(lhs, t18_)
+        let t20_ = b.newStringLiteral(symbolName)
+        let t21_ = b.f().NewLiteralTypeNode(t20_)
+        return b.f().NewIndexedAccessTypeNode(t19_, t21_)
     }
     if index > stopper && (!scanner.IsIdentifierText(exportName, core.LanguageVariantStandard)) {
         // Type names can't reference exports with string literal names, so these
         // chains reach a value, as in (typeof ns)["a b"]
         let lhs = b.createAccessFromSymbolChain(chain, index - 1, stopper, overrideTypeArguments)
         if !ast.IsIndexedAccessTypeNode(lhs) {
-            let t23_ = b.f().NewTypeQueryNode(lhs, ast.NodeListPtr {})
-            lhs = b.f().NewParenthesizedTypeNode(t23_)
+            let t22_ = b.f().NewTypeQueryNode(lhs, ast.NodeListPtr {})
+            lhs = b.f().NewParenthesizedTypeNode(t22_)
         }
-        let t24_ = b.newStringLiteral(exportName)
-        let t25_ = b.f().NewLiteralTypeNode(t24_)
-        return b.f().NewIndexedAccessTypeNode(lhs, t25_)
+        let t23_ = b.newStringLiteral(exportName)
+        let t24_ = b.f().NewLiteralTypeNode(t23_)
+        return b.f().NewIndexedAccessTypeNode(lhs, t24_)
     }
     let identifier = b.newIdentifier(symbolName, symbol)
     b.e().AddEmitFlags(identifier, printer.EFNoAsciiEscaping)
     if index > stopper {
         let lhs = b.createAccessFromSymbolChain(chain, index - 1, stopper, overrideTypeArguments)
         if ast.IsIndexedAccessTypeNode(lhs) {
-            let t26_ = b.newStringLiteral(exportName)
-            let t27_ = b.f().NewLiteralTypeNode(t26_)
-            return b.f().NewIndexedAccessTypeNode(lhs, t27_)
+            let t25_ = b.newStringLiteral(exportName)
+            let t26_ = b.f().NewLiteralTypeNode(t25_)
+            return b.f().NewIndexedAccessTypeNode(lhs, t26_)
         }
         if (b.ctx().flags() & nodebuilder.FlagsUseInstantiationExpressions) != 0 && index < (chain.len() - 1) && !typeParameterNodes.is_nil() && typeParameterNodes.Nodes().len() != 0 {
             b.e().SetDisplayTypeArguments(identifier, typeParameterNodes)
@@ -4397,7 +4388,7 @@ pub fn NodeBuilderImplPtr_createImportAttributesForModuleSpecifier_f1(env: u32, 
 // name's last identifier, and the reference gets no type arguments.
 @overflow(wrap)
 pub fn NodeBuilderImplPtr.referenceTypeArguments(b: checker.NodeBuilderImplPtr, name: ast.NodePtr, typeArguments: ast.NodeListPtr) -> ast.NodeListPtr needs { rt.Go } {
-    if typeArguments.is_nil() || (!core.Some_NodePtr(typeArguments.Nodes(), rt.Func { id: 164 })) {
+    if typeArguments.is_nil() || (!core.Some_NodePtr(typeArguments.Nodes(), rt.Func { id: 152 })) {
         return typeArguments
     }
     let t1_ = checker.getLastIdentifier(name)
@@ -4494,7 +4485,7 @@ pub fn newNodeBuilderImpl(ch: checker.CheckerPtr, e: printer.EmitContextPtr, idT
         idToSymbol = rt.Map.make<ast.NodePtr, ast.SymbolPtr>(0)
     }
     let b = checker.NodeBuilderImplPtr.new_(checker.NodeBuilderImpl { f: (ast.NodeFactoryPtr { h: e.Factory().h + 0 }).AsNodeFactory(), ch: ch, e: e, idToSymbol: idToSymbol, pc: pseudochecker.NewPseudoChecker(ch.strictNullChecks(), ch.exactOptionalPropertyTypes()) })
-    b.set_cloneBindingNameVisitor(ast.NewNodeVisitor(rt.Func { id: 18, env: b.h }, b.f(), ast.NodeVisitorHooks {}))
+    b.set_cloneBindingNameVisitor(ast.NewNodeVisitor(rt.Func { id: 17, env: b.h }, b.f(), ast.NodeVisitorHooks {}))
     return b
 }
 

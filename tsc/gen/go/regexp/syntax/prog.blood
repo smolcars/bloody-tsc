@@ -175,14 +175,13 @@ pub fn IsWordChar(r: i32) -> bool needs { rt.Go } {
     return (97i32 <= r && r <= 122) || (65i32 <= r && r <= 90) || (48i32 <= r && r <= 57) || r == 95
 }
 
-// Go: prog.go:122
+// Go: prog.go:55
 @overflow(wrap)
-pub fn ProgPtr.String(p: go.regexp.syntax.ProgPtr) -> rt.Str needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
-    go.regexp.syntax.dumpProg(b, p)
-    return b.String()
+pub fn InstOp_String(i: u8) -> rt.Str needs { rt.Go } {
+    if i.to_u64() >= go.regexp.syntax.instOpNames.get().len().to_u64() {
+        return rt.Str { v: 0 }
+    }
+    return go.regexp.syntax.instOpNames.get().at(i.to_i64())
 }
 
 // Go: prog.go:284
@@ -195,13 +194,53 @@ pub fn InstPtr.String(i: go.regexp.syntax.InstPtr) -> rt.Str needs { rt.Go } {
     return b.String()
 }
 
-// Go: prog.go:55
+// Go: prog.go:122
 @overflow(wrap)
-pub fn InstOp_String(i: u8) -> rt.Str needs { rt.Go } {
-    if i.to_u64() >= go.regexp.syntax.instOpNames.get().len().to_u64() {
-        return rt.Str { v: 0 }
+pub fn ProgPtr.String(p: go.regexp.syntax.ProgPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
+    go.regexp.syntax.dumpProg(b, p)
+    return b.String()
+}
+
+// Go: prog.go:296
+@overflow(wrap)
+pub fn dumpProg(b: go.strings.BuilderPtr, p: go.regexp.syntax.ProgPtr) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    defer { rt.unframe(frame_) }
+    {
+        let t1_ = p.Inst()
+        let j: i64 = 0
+        while j < t1_.len() {
+            let i = go.regexp.syntax.InstPtr { h: rt.handle(p.Inst().addr(j)) }
+            let pc = go.strconv.Itoa(j)
+            if pc.len() < 3 {
+                let _ = b.WriteString(lit.s_x202020.from(pc.len()))
+            }
+            if j == p.Start() {
+                pc = pc.concat(lit.s_x2a)
+            }
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at, [pc, lit.s_x09]))
+            go.regexp.syntax.dumpInst(b, i)
+            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 2, [lit.s_x0a]))
+            j += 1
+        }
     }
-    return go.regexp.syntax.instOpNames.get().at(i.to_i64())
+}
+
+// Go: prog.go:290
+@overflow(wrap)
+pub fn bw(b: go.strings.BuilderPtr, args: rt.Slice<rt.Str>) needs { rt.Go } {
+    {
+        let t1_ = args
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let s = t1_.at(t2_)
+            let _ = b.WriteString(s)
+            t2_ += 1
+        }
+    }
 }
 
 // Go: prog.go:316
@@ -255,47 +294,8 @@ pub fn dumpInst(b: go.strings.BuilderPtr, i: go.regexp.syntax.InstPtr) needs { r
     }
 }
 
-// Go: prog.go:290
-@overflow(wrap)
-pub fn bw(b: go.strings.BuilderPtr, args: rt.Slice<rt.Str>) needs { rt.Go } {
-    {
-        let t1_ = args
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let s = t1_.at(t2_)
-            let _ = b.WriteString(s)
-            t2_ += 1
-        }
-    }
-}
-
 // Go: prog.go:312
 @overflow(wrap)
 pub fn u32(i: u32) -> rt.Str needs { rt.Go } {
     return go.strconv.FormatUint(i.to_u64(), 10)
-}
-
-// Go: prog.go:296
-@overflow(wrap)
-pub fn dumpProg(b: go.strings.BuilderPtr, p: go.regexp.syntax.ProgPtr) needs { rt.Go } {
-    let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
-    {
-        let t1_ = p.Inst()
-        let j: i64 = 0
-        while j < t1_.len() {
-            let i = go.regexp.syntax.InstPtr { h: rt.handle(p.Inst().addr(j)) }
-            let pc = go.strconv.Itoa(j)
-            if pc.len() < 3 {
-                let _ = b.WriteString(lit.s_x202020.from(pc.len()))
-            }
-            if j == p.Start() {
-                pc = pc.concat(lit.s_x2a)
-            }
-            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at, [pc, lit.s_x09]))
-            go.regexp.syntax.dumpInst(b, i)
-            go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at + 2, [lit.s_x0a]))
-            j += 1
-        }
-    }
 }

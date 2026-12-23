@@ -393,10 +393,9 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNodeWithCheckerFallback(b: checker.NodeBui
 pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pseudochecker.PseudoTypePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(10)
     defer { rt.unframe(frame_) }
-    debug.Assert(!t.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Attempted_to_serialize_nil_pseudotype.v }]))
-    let t15_ = false
-    let t14_: rt.Func = rt.Func {}
-    defer { if t15_ { gen.call(t14_) } }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    debug.Assert(!t.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Attempted_to_serialize_nil_pseudotype.v }]))
     match t.Kind() {
         pseudochecker.PseudoTypeKindDirect => {
             return b.reuseTypeNode(t.AsPseudoTypeDirect().TypeNode())
@@ -552,18 +551,17 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             // skipUnionExpanding
             let t13_ = signature.TypeParameters()
             let cleanup = b.enterNewScope(d.Signature(), expandedParams, t13_, signature.parameters(), signature.mapper())
-            t14_ = cleanup
-            t15_ = true
+            rt.defer_call(rt.Func { id: 105, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cleanup); new_env_ } })
             let typeParams: ast.NodeListPtr = ast.NodeListPtr {}
             if d.TypeParameters().len() > 0 {
                 let res = rt.Slice.make<ast.NodePtr>(0, d.TypeParameters().len())
                 {
-                    let t16_ = d.TypeParameters()
-                    let t17_: i64 = 0
-                    while t17_ < t16_.len() {
-                        let tp = t16_.at(t17_)
+                    let t15_ = d.TypeParameters()
+                    let t16_: i64 = 0
+                    while t16_ < t15_.len() {
+                        let tp = t15_.at(t16_)
                         res = res.push(b.reuseNode((ast.NodePtr { h: tp.h + 0 }).AsNode()))
-                        t17_ += 1
+                        t16_ += 1
                     }
                 }
                 typeParams = b.f().NewNodeList(res)
@@ -576,26 +574,26 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             let res: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
             let elements = t.AsPseudoTypeTuple().Elements()
             {
-                let t18_ = elements
-                let t19_: i64 = 0
-                while t19_ < t18_.len() {
-                    let e = t18_.at(t19_)
+                let t17_ = elements
+                let t18_: i64 = 0
+                while t18_ < t17_.len() {
+                    let e = t17_.at(t18_)
                     res = res.push(b.pseudoTypeToNode(e))
-                    t19_ += 1
+                    t18_ += 1
                 }
             }
             // pseudo-tuples are implicitly `readonly` since they originate from `as const` contexts
             // but strada *sometimes* fails to add the `readonly` modifier to the generated node.
-            let t20_ = b.f().NewNodeList(res)
-            let result = b.f().NewTupleTypeNode(t20_)
+            let t19_ = b.f().NewNodeList(res)
+            let result = b.f().NewTupleTypeNode(t19_)
             b.e().AddEmitFlags(result, printer.EFSingleLine)
             return b.f().NewTypeOperatorNode(ast.KindReadonlyKeyword, result)
         }
         pseudochecker.PseudoTypeKindObjectLiteral => {
             let elements = t.AsPseudoTypeObjectLiteral().Elements()
             if elements.len() == 0 {
-                let t21_ = b.f().NewNodeList(rt.Slice<ast.NodePtr> {})
-                let result = b.f().NewTypeLiteralNode(t21_)
+                let t20_ = b.f().NewNodeList(rt.Slice<ast.NodePtr> {})
+                let result = b.f().NewTypeLiteralNode(t20_)
                 b.e().AddEmitFlags(result, printer.EFSingleLine)
                 return result
             }
@@ -611,22 +609,22 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             // corresponding flag to mirror createTypeNodeFromObjectType. This ensures
             // inaccessible `this` references inside the members are reported (TS2527).
             let restoreObjectLiteralFlags = b.saveRestoreFlags()
-            let t22_ = b.ctx()
-            t22_.set_flags(t22_.flags() | nodebuilder.FlagsInObjectTypeLiteral)
+            let t21_ = b.ctx()
+            t21_.set_flags(t21_.flags() | nodebuilder.FlagsInObjectTypeLiteral)
             {
-                let t23_ = elements
-                let t24_: i64 = 0
-                while t24_ < t23_.len() {
-                    let e = t23_.at(t24_)
+                let t22_ = elements
+                let t23_: i64 = 0
+                while t23_ < t22_.len() {
+                    let e = t22_.at(t23_)
                     let modifiers: ast.ModifierListPtr = ast.ModifierListPtr {}
                     if isConst || (e.Kind() == pseudochecker.PseudoObjectElementKindPropertyAssignment && e.AsPseudoPropertyAssignment().Readonly()) {
-                        let t25_ = b.f().NewModifier(ast.KindReadonlyKeyword)
-                        modifiers = b.f().NewModifierList(rt.slice_of<ast.NodePtr>([t25_]))
+                        let t24_ = b.f().NewModifier(ast.KindReadonlyKeyword)
+                        modifiers = b.f().NewModifierList(rt.slice_of<ast.NodePtr>([t24_]))
                     }
                     let cleanup: rt.Func = rt.Func {}
                     if e.Kind() != pseudochecker.PseudoObjectElementKindPropertyAssignment {
-                        let t26_ = e.Signature()
-                        let signature = b.ch().getSignatureFromDeclaration(t26_)
+                        let t25_ = e.Signature()
+                        let signature = b.ch().getSignatureFromDeclaration(t25_)
                         let expandedParams = b.ch().getExpandedParameters(signature, true).at(0)
                         // skipUnionExpanding
                         cleanup = b.enterNewScope(e.Signature(), expandedParams, signature.TypeParameters(), signature.parameters(), signature.mapper())
@@ -640,71 +638,71 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
                                 if d.TypeParameters().len() > 0 {
                                     let res = rt.Slice.make<ast.NodePtr>(0, d.TypeParameters().len())
                                     {
-                                        let t27_ = d.TypeParameters()
-                                        let t28_: i64 = 0
-                                        while t28_ < t27_.len() {
-                                            let tp = t27_.at(t28_)
+                                        let t26_ = d.TypeParameters()
+                                        let t27_: i64 = 0
+                                        while t27_ < t26_.len() {
+                                            let tp = t26_.at(t27_)
                                             res = res.push(b.reuseNode((ast.NodePtr { h: tp.h + 0 }).AsNode()))
-                                            t28_ += 1
+                                            t27_ += 1
                                         }
                                     }
                                     typeParams = b.f().NewNodeList(res)
                                 }
                                 if isConst {
-                                    let t29_ = b.reuseName(e.Name(), false)
-                                    let t30_ = b.pseudoParametersToNodeList(d.Parameters())
-                                    let t31_ = b.pseudoTypeToNode(d.ReturnType())
-                                    let t32_ = b.f().NewFunctionTypeNode(typeParams, t30_, t31_)
-                                    newProp = b.f().NewPropertySignatureDeclaration(modifiers, t29_, ast.NodePtr {}, t32_, ast.NodePtr {})
+                                    let t28_ = b.reuseName(e.Name(), false)
+                                    let t29_ = b.pseudoParametersToNodeList(d.Parameters())
+                                    let t30_ = b.pseudoTypeToNode(d.ReturnType())
+                                    let t31_ = b.f().NewFunctionTypeNode(typeParams, t29_, t30_)
+                                    newProp = b.f().NewPropertySignatureDeclaration(modifiers, t28_, ast.NodePtr {}, t31_, ast.NodePtr {})
                                     // isMethod
                                     break
                                 }
-                                let t33_ = b.reuseName(e.Name(), true)
-                                let t34_ = b.pseudoParametersToNodeList(d.Parameters())
-                                let t35_ = b.pseudoTypeToNode(d.ReturnType())
-                                newProp = b.f().NewMethodSignatureDeclaration(modifiers, t33_, ast.NodePtr {}, typeParams, t34_, t35_)
+                                let t32_ = b.reuseName(e.Name(), true)
+                                let t33_ = b.pseudoParametersToNodeList(d.Parameters())
+                                let t34_ = b.pseudoTypeToNode(d.ReturnType())
+                                newProp = b.f().NewMethodSignatureDeclaration(modifiers, t32_, ast.NodePtr {}, typeParams, t33_, t34_)
                                 // isMethod
                             }
                             pseudochecker.PseudoObjectElementKindPropertyAssignment => {
                                 let d = e.AsPseudoPropertyAssignment()
-                                let t36_ = b.reuseName(e.Name(), false)
-                                let t37_ = b.pseudoTypeToNode(d.Type())
-                                newProp = b.f().NewPropertySignatureDeclaration(modifiers, t36_, ast.NodePtr {}, t37_, ast.NodePtr {})
+                                let t35_ = b.reuseName(e.Name(), false)
+                                let t36_ = b.pseudoTypeToNode(d.Type())
+                                newProp = b.f().NewPropertySignatureDeclaration(modifiers, t35_, ast.NodePtr {}, t36_, ast.NodePtr {})
                                 // isMethod
                             }
                             pseudochecker.PseudoObjectElementKindSetAccessor => {
                                 let d = e.AsPseudoSetAccessor()
-                                let t38_ = b.reuseName(e.Name(), false)
-                                let t39_ = b.pseudoParameterToNode(d.Parameter())
-                                let t40_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([t39_]))
-                                newProp = b.f().NewSetAccessorDeclaration(ast.ModifierListPtr {}, t38_, ast.NodeListPtr {}, t40_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
+                                let t37_ = b.reuseName(e.Name(), false)
+                                let t38_ = b.pseudoParameterToNode(d.Parameter())
+                                let t39_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([t38_]))
+                                newProp = b.f().NewSetAccessorDeclaration(ast.ModifierListPtr {}, t37_, ast.NodeListPtr {}, t39_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
                                 // isMethod
                             }
                             pseudochecker.PseudoObjectElementKindGetAccessor => {
                                 let d = e.AsPseudoGetAccessor()
-                                let t41_ = b.reuseName(e.Name(), false)
-                                let t42_ = b.pseudoTypeToNode(d.Type())
-                                newProp = b.f().NewGetAccessorDeclaration(ast.ModifierListPtr {}, t41_, ast.NodeListPtr {}, ast.NodeListPtr {}, t42_, ast.NodePtr {}, ast.NodePtr {})
+                                let t40_ = b.reuseName(e.Name(), false)
+                                let t41_ = b.pseudoTypeToNode(d.Type())
+                                newProp = b.f().NewGetAccessorDeclaration(ast.ModifierListPtr {}, t40_, ast.NodeListPtr {}, ast.NodeListPtr {}, t41_, ast.NodePtr {}, ast.NodePtr {})
                                 // isMethod
                             }
                             _ => {}
                         }
                         break
                     }
-                    let t43_ = ast.GetSourceFileOfNode(e.Name())
-                    if b.ctx().enclosingFile() == t43_ {
+                    let t42_ = ast.GetSourceFileOfNode(e.Name())
+                    if b.ctx().enclosingFile() == t42_ {
                         b.e().SetCommentRange(newProp, e.Name().Parent().Loc())
                     }
                     newElements = newElements.push(newProp)
                     if !cleanup.is_nil() {
                         gen.call(cleanup)
                     }
-                    t24_ += 1
+                    t23_ += 1
                 }
             }
             gen.call(restoreObjectLiteralFlags)
-            let t44_ = b.f().NewNodeList(newElements)
-            let result = b.f().NewTypeLiteralNode(t44_)
+            let t43_ = b.f().NewNodeList(newElements)
+            let result = b.f().NewTypeLiteralNode(t43_)
             if (b.ctx().flags() & nodebuilder.FlagsMultilineObjectLiterals) == 0 {
                 b.e().AddEmitFlags(result, printer.EFSingleLine)
             }
@@ -712,11 +710,11 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
         }
         pseudochecker.PseudoTypeKindStringLiteral | pseudochecker.PseudoTypeKindNumericLiteral | pseudochecker.PseudoTypeKindBigIntLiteral => {
             let source = t.AsPseudoTypeLiteral().Node()
-            let t45_ = b.reuseNode(source)
-            return b.f().NewLiteralTypeNode(t45_)
+            let t44_ = b.reuseNode(source)
+            return b.f().NewLiteralTypeNode(t44_)
         }
         _ => {
-            debug.AssertNever(rt.Iface { t: 181, d: t.Kind().to_u64() }, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: lit.s_Unhandled_pseudotype_kind_in_pseudotype_.v }]))
+            debug.AssertNever(rt.Iface { t: 167, d: t.Kind().to_u64() }, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_pseudotype_kind_in_pseudotype_.v }]))
             return ast.NodePtr {}
         }
     }
@@ -750,6 +748,12 @@ pub fn NodeBuilderImplPtr_pseudoTypeToNode_f1(env: u32, node: ast.NodePtr) needs
     res.set(res.get().push(node))
 }
 
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_pseudoTypeToNode_go2(env: u32) needs { rt.Go } {
+    let t14_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t14_)
+}
+
 // Go: pseudotypenodebuilder.go:689
 @overflow(wrap)
 pub fn NodeBuilderImplPtr.pseudoTypeToType(b: checker.NodeBuilderImplPtr, t: pseudochecker.PseudoTypePtr) -> checker.TypePtr needs { rt.Go } {
@@ -757,7 +761,7 @@ pub fn NodeBuilderImplPtr.pseudoTypeToType(b: checker.NodeBuilderImplPtr, t: pse
     defer { rt.unframe(frame_) }
     // !!! TODO: only literal types currently mapped because this is only used to determine if literal contextual typing need apply to the pseudotype
     // If this is used more broadly, the implementation needs to be filled out more to handle the structural pseudotypes - signatures, objects, tuples, etc
-    debug.Assert(!t.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Attempted_to_realize_nil_pseudotype.v }]))
+    debug.Assert(!t.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Attempted_to_realize_nil_pseudotype.v }]))
     match t.Kind() {
         pseudochecker.PseudoTypeKindDirect => {
             let t1_ = t.AsPseudoTypeDirect()

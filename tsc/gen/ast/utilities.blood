@@ -11,7 +11,7 @@ pub fn PositionIsSynthesized(pos: i64) -> bool needs { rt.Go } {
 // Go: utilities.go:3885
 @overflow(wrap)
 pub fn NewHasFileName(fileName: rt.Str, path: rt.Str) -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 78, d: ast.HasFileNameImplPtr.new_(ast.HasFileNameImpl { fileName: fileName, path: path }).h.to_u64() }
+    return rt.Iface { t: 73, d: ast.HasFileNameImplPtr.new_(ast.HasFileNameImpl { fileName: fileName, path: path }).h.to_u64() }
 }
 
 // Go: utilities.go:1727
@@ -294,7 +294,7 @@ pub fn GetExternalModuleName(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
         }
         _ => {}
     }
-    rt.panic(lit.s_Unhandled_case_in_getExternalModuleName)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_getExternalModuleName.v })
     (ast.NodePtr {})
 }
 
@@ -622,7 +622,7 @@ pub fn GetImportAttributes(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
         }
         _ => {}
     }
-    rt.panic(lit.s_Unhandled_case_in_getImportAttributes__.concat(ast.Kind_String(node.Kind())))
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_getImportAttributes__.concat(ast.Kind_String(node.Kind())).v })
     (ast.NodePtr {})
 }
 
@@ -719,7 +719,7 @@ pub fn GetFirstIdentifier(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
         }
         _ => {}
     }
-    rt.panic(lit.s_Unhandled_case_in_GetFirstIdentifier)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_GetFirstIdentifier.v })
     (ast.NodePtr {})
 }
 
@@ -1186,7 +1186,7 @@ pub fn GetPropertyNameForPropertyNameNode(name: ast.NodePtr) -> rt.Str needs { r
         }
         _ => {}
     }
-    rt.panic(lit.s_Unhandled_case_in_getPropertyNameForProp)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_getPropertyNameForProp.v })
     (rt.Str {})
 }
 
@@ -1224,7 +1224,7 @@ pub fn EntityNameToString(name: ast.NodePtr, getTextOfNode: rt.Func) -> rt.Str n
         }
         _ => {}
     }
-    rt.panic(lit.s_Unhandled_case_in_EntityNameToString)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_EntityNameToString.v })
     (rt.Str {})
 }
 
@@ -1723,305 +1723,6 @@ pub fn IsKeyword(token: i16) -> bool needs { rt.Go } {
     return ast.KindFirstKeyword <= token && token <= ast.KindLastKeyword
 }
 
-// Go: utilities.go:460
-// Determines whether a node is a LeftHandSideExpression based only on its kind.
-@overflow(wrap)
-pub fn IsLeftHandSideExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.isLeftHandSideExpressionKind(ast.SkipPartiallyEmittedExpressions(node).Kind())
-}
-
-// Go: utilities.go:120
-// Determines if a node is present
-@overflow(wrap)
-pub fn NodeIsPresent(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !ast.NodeIsMissing(node)
-}
-
-// Go: utilities.go:1594
-@overflow(wrap)
-pub fn GetAssignmentDeclarationKind(node: ast.NodePtr) -> i64 needs { rt.Go } {
-    match node.Kind() {
-        ast.KindBinaryExpression => {
-            let bin = node.AsBinaryExpression()
-            if bin.OperatorToken().Kind() == ast.KindEqualsToken && ast.IsAccessExpression(bin.Left()) {
-                if ast.IsInJSFile(bin.Left()) {
-                    if ast.IsModuleExportsAccessExpression(bin.Left()) && (!ast.IsExportsIdentifier(bin.Right())) {
-                        return ast.JSDeclarationKindModuleExports
-                    }
-                    if (ast.IsModuleExportsAccessExpression(bin.Left().Expression()) || ast.IsExportsIdentifier(bin.Left().Expression())) && !ast.GetElementOrPropertyAccessName(bin.Left()).is_nil() {
-                        return ast.JSDeclarationKindExportsProperty
-                    }
-                    if bin.Left().Expression().Kind() == ast.KindThisKeyword {
-                        return ast.JSDeclarationKindThisProperty
-                    }
-                }
-                if (bin.Left().Kind() == ast.KindPropertyAccessExpression && ast.IsEntityNameExpressionEx(bin.Left().Expression(), ast.IsInJSFile(bin.Left())) && ast.IsIdentifier(bin.Left().Name())) || (bin.Left().Kind() == ast.KindElementAccessExpression && ast.IsEntityNameExpressionEx(bin.Left().Expression(), ast.IsInJSFile(bin.Left()))) {
-                    return ast.JSDeclarationKindProperty
-                }
-            }
-        }
-        ast.KindCallExpression => {
-            if ast.IsInJSFile(node) && ast.IsBindableObjectDefinePropertyCall(node) {
-                let entityName = node.Arguments().at(0)
-                if ast.IsExportsIdentifier(entityName) || ast.IsModuleExportsAccessExpression(entityName) {
-                    return ast.JSDeclarationKindObjectDefinePropertyExports
-                }
-                return ast.JSDeclarationKindObjectDefinePropertyValue
-            }
-        }
-        _ => {}
-    }
-    return ast.JSDeclarationKindNone
-}
-
-// Go: utilities.go:2984
-@overflow(wrap)
-pub fn IsModuleExportsAccessExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
-    if ast.IsAccessExpression(node) && ast.IsModuleIdentifier(node.Expression()) {
-        {
-            let name = ast.GetElementOrPropertyAccessName(node)
-            if !name.is_nil() {
-                return rt.Str.eq(name.Text(), lit.s_exports)
-            }
-        }
-    }
-    return false
-}
-
-// Go: utilities.go:1406
-@overflow(wrap)
-pub fn IsExportsIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsIdentifier(node) && rt.Str.eq(node.Text(), lit.s_exports)
-}
-
-// Go: utilities.go:1454
-// Does not handle signed numeric names like `a[+0]` - handling those would require handling prefix unary expressions
-// throughout late binding handling as well, which is awkward (but ultimately probably doable if there is demand)
-@overflow(wrap)
-pub fn GetElementOrPropertyAccessName(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    match node.Kind() {
-        ast.KindPropertyAccessExpression => {
-            if ast.IsIdentifier(node.Name()) {
-                return node.Name()
-            }
-            return ast.NodePtr {}
-        }
-        ast.KindElementAccessExpression => {
-            {
-                let arg = ast.SkipParentheses(node.AsElementAccessExpression().ArgumentExpression())
-                if ast.IsStringOrNumericLiteralLike(arg) {
-                    return arg
-                }
-            }
-            return ast.NodePtr {}
-        }
-        _ => {}
-    }
-    rt.panic(lit.s_Unhandled_case_in_GetElementOrPropertyAc)
-    (ast.NodePtr {})
-}
-
-// Go: utilities.go:876
-// Skips past the parentheses of an expression
-@overflow(wrap)
-pub fn SkipParentheses(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.SkipOuterExpressions(node, ast.OEKParentheses)
-}
-
-// Go: utilities.go:1410
-@overflow(wrap)
-pub fn IsModuleIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsIdentifier(node) && rt.Str.eq(node.Text(), lit.s_module)
-}
-
-// Go: utilities.go:1075
-@overflow(wrap)
-pub fn ModifiersToFlags(modifiers: rt.Slice<ast.NodePtr>) -> u32 needs { rt.Go } {
-    let flags: u32 = 0u32
-    {
-        let t1_ = modifiers
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let modifier = t1_.at(t2_)
-            flags |= ast.ModifierToFlag(modifier.Kind())
-            t2_ += 1
-        }
-    }
-    return flags
-}
-
-// Go: utilities.go:1037
-@overflow(wrap)
-pub fn ModifierToFlag(token: i16) -> u32 needs { rt.Go } {
-    match token {
-        ast.KindStaticKeyword => {
-            return ast.ModifierFlagsStatic
-        }
-        ast.KindPublicKeyword => {
-            return ast.ModifierFlagsPublic
-        }
-        ast.KindProtectedKeyword => {
-            return ast.ModifierFlagsProtected
-        }
-        ast.KindPrivateKeyword => {
-            return ast.ModifierFlagsPrivate
-        }
-        ast.KindAbstractKeyword => {
-            return ast.ModifierFlagsAbstract
-        }
-        ast.KindAccessorKeyword => {
-            return ast.ModifierFlagsAccessor
-        }
-        ast.KindExportKeyword => {
-            return ast.ModifierFlagsExport
-        }
-        ast.KindDeclareKeyword => {
-            return ast.ModifierFlagsAmbient
-        }
-        ast.KindConstKeyword => {
-            return ast.ModifierFlagsConst
-        }
-        ast.KindDefaultKeyword => {
-            return ast.ModifierFlagsDefault
-        }
-        ast.KindAsyncKeyword => {
-            return ast.ModifierFlagsAsync
-        }
-        ast.KindReadonlyKeyword => {
-            return ast.ModifierFlagsReadonly
-        }
-        ast.KindOverrideKeyword => {
-            return ast.ModifierFlagsOverride
-        }
-        ast.KindInKeyword => {
-            return ast.ModifierFlagsIn
-        }
-        ast.KindOutKeyword => {
-            return ast.ModifierFlagsOut
-        }
-        ast.KindDecorator => {
-            return ast.ModifierFlagsDecorator
-        }
-        _ => {}
-    }
-    return ast.ModifierFlagsNone
-}
-
-// Go: utilities.go:174
-@overflow(wrap)
-pub fn GetRightMostAssignedExpression(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let node = node
-    while ast.IsAssignmentExpression(node, false) {
-        // excludeCompoundAssignment
-        node = node.AsBinaryExpression().Right()
-    }
-    return node
-}
-
-// Go: utilities.go:165
-@overflow(wrap)
-pub fn IsAssignmentExpression(node: ast.NodePtr, excludeCompoundAssignment: bool) -> bool needs { rt.Go } {
-    if node.Kind() == ast.KindBinaryExpression {
-        let expr = node.AsBinaryExpression()
-        return (expr.OperatorToken().Kind() == ast.KindEqualsToken || ((!excludeCompoundAssignment) && ast.IsAssignmentOperator(expr.OperatorToken().Kind()))) && ast.IsLeftHandSideExpression(expr.Left())
-    }
-    return false
-}
-
-// Go: utilities.go:946
-@overflow(wrap)
-pub fn SetParentInChildren(node: ast.NodePtr) needs { rt.Go } {
-    let r#fn = rt.load<rt.Func>(gen.expect(ast.setParentInChildrenPool.Get(), 177).d * 8)
-    let t1_ = rt.Iface { t: 177, k: 3, d: rt.Ptr.new<rt.Func>(r#fn).h.to_u64() }
-    defer { ast.setParentInChildrenPool.Put(t1_) }
-    let _ = gen.call_NodePtr__bool(r#fn, node)
-}
-
-// Go: utilities.go:924
-@overflow(wrap)
-pub fn newParentInChildrenSetter() -> rt.Func needs { rt.Go } {
-    // Consolidate state into one allocation.
-    // Similar to https://go.dev/cl/552375.
-    let state = anon.S891Ptr.new_(anon.S891 {})
-    state.set_visit(rt.Func { id: 51, env: state.h })
-    return state.visit()
-}
-
-// Go: line 932
-@overflow(wrap)
-pub fn newParentInChildrenSetter_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
-    let state = anon.S891Ptr { h: env }
-    if !state.parent().is_nil() {
-        node.set_Parent(state.parent())
-    }
-    let saveParent = state.parent()
-    state.set_parent(node)
-    let _ = node.ForEachChild(state.visit())
-    state.set_parent(saveParent)
-    return false
-}
-
-// Go: utilities.go:1119
-@overflow(wrap)
-pub fn CanHaveIllegalDecorators(node: ast.NodePtr) -> bool needs { rt.Go } {
-    match node.Kind() {
-        ast.KindPropertyAssignment | ast.KindShorthandPropertyAssignment | ast.KindFunctionDeclaration | ast.KindConstructor | ast.KindIndexSignature | ast.KindClassStaticBlockDeclaration | ast.KindMissingDeclaration | ast.KindVariableStatement | ast.KindInterfaceDeclaration | ast.KindTypeAliasDeclaration | ast.KindEnumDeclaration | ast.KindModuleDeclaration | ast.KindImportEqualsDeclaration | ast.KindImportDeclaration | ast.KindJSImportDeclaration | ast.KindNamespaceExportDeclaration | ast.KindExportDeclaration | ast.KindExportAssignment => {
-            return true
-        }
-        _ => {}
-    }
-    return false
-}
-
-// Go: utilities.go:1180
-@overflow(wrap)
-pub fn CanHaveDecorators(node: ast.NodePtr) -> bool needs { rt.Go } {
-    match node.Kind() {
-        ast.KindParameter | ast.KindPropertyDeclaration | ast.KindMethodDeclaration | ast.KindGetAccessor | ast.KindSetAccessor | ast.KindClassExpression | ast.KindClassDeclaration => {
-            return true
-        }
-        _ => {}
-    }
-    return false
-}
-
-// Go: utilities.go:4572
-@overflow(wrap)
-pub fn TagNamesAreEquivalent(lhs: ast.NodePtr, rhs: ast.NodePtr) -> bool needs { rt.Go } {
-    if lhs.Kind() != rhs.Kind() {
-        return false
-    }
-    match lhs.Kind() {
-        ast.KindIdentifier => {
-            return rt.Str.eq(lhs.Text(), rhs.Text())
-        }
-        ast.KindThisKeyword => {
-            return true
-        }
-        ast.KindJsxNamespacedName => {
-            return rt.Str.eq(lhs.AsJsxNamespacedName().Namespace().Text(), rhs.AsJsxNamespacedName().Namespace().Text()) && rt.Str.eq(lhs.AsJsxNamespacedName().Name().Text(), rhs.AsJsxNamespacedName().Name().Text())
-        }
-        ast.KindPropertyAccessExpression => {
-            return rt.Str.eq(lhs.AsPropertyAccessExpression().Name().Text(), rhs.AsPropertyAccessExpression().Name().Text()) && ast.TagNamesAreEquivalent(lhs.Expression(), rhs.Expression())
-        }
-        _ => {}
-    }
-    rt.panic(lit.s_Unhandled_case_in_TagNamesAreEquivalent)
-    (false)
-}
-
-// Go: utilities.go:3113
-@overflow(wrap)
-pub fn IsClassMemberModifier(token: i16) -> bool needs { rt.Go } {
-    return ast.IsParameterPropertyModifier(token) || token == ast.KindStaticKeyword || token == ast.KindOverrideKeyword || token == ast.KindAccessorKeyword
-}
-
-// Go: utilities.go:3118
-@overflow(wrap)
-pub fn IsParameterPropertyModifier(kind: i16) -> bool needs { rt.Go } {
-    return (ast.ModifierToFlag(kind) & ast.ModifierFlagsParameterPropertyModifier) != 0
-}
-
 // Go: utilities.go:95
 @overflow(wrap)
 pub fn GetSymbolTable(data: rt.Ptr<ast.SymbolMapPtr>) -> ast.SymbolMapPtr needs { rt.Go } {
@@ -2092,6 +1793,22 @@ pub fn IsObjectLiteralElement(node: ast.NodePtr) -> bool needs { rt.Go } {
     return false
 }
 
+// Go: utilities.go:1075
+@overflow(wrap)
+pub fn ModifiersToFlags(modifiers: rt.Slice<ast.NodePtr>) -> u32 needs { rt.Go } {
+    let flags: u32 = 0u32
+    {
+        let t1_ = modifiers
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let modifier = t1_.at(t2_)
+            flags |= ast.ModifierToFlag(modifier.Kind())
+            t2_ += 1
+        }
+    }
+    return flags
+}
+
 // Go: utilities.go:3357
 @overflow(wrap)
 pub fn CreateModifiersFromModifierFlags(flags: u32, createModifier: rt.Func) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
@@ -2144,6 +1861,63 @@ pub fn CreateModifiersFromModifierFlags(flags: u32, createModifier: rt.Func) -> 
     return result
 }
 
+// Go: utilities.go:1037
+@overflow(wrap)
+pub fn ModifierToFlag(token: i16) -> u32 needs { rt.Go } {
+    match token {
+        ast.KindStaticKeyword => {
+            return ast.ModifierFlagsStatic
+        }
+        ast.KindPublicKeyword => {
+            return ast.ModifierFlagsPublic
+        }
+        ast.KindProtectedKeyword => {
+            return ast.ModifierFlagsProtected
+        }
+        ast.KindPrivateKeyword => {
+            return ast.ModifierFlagsPrivate
+        }
+        ast.KindAbstractKeyword => {
+            return ast.ModifierFlagsAbstract
+        }
+        ast.KindAccessorKeyword => {
+            return ast.ModifierFlagsAccessor
+        }
+        ast.KindExportKeyword => {
+            return ast.ModifierFlagsExport
+        }
+        ast.KindDeclareKeyword => {
+            return ast.ModifierFlagsAmbient
+        }
+        ast.KindConstKeyword => {
+            return ast.ModifierFlagsConst
+        }
+        ast.KindDefaultKeyword => {
+            return ast.ModifierFlagsDefault
+        }
+        ast.KindAsyncKeyword => {
+            return ast.ModifierFlagsAsync
+        }
+        ast.KindReadonlyKeyword => {
+            return ast.ModifierFlagsReadonly
+        }
+        ast.KindOverrideKeyword => {
+            return ast.ModifierFlagsOverride
+        }
+        ast.KindInKeyword => {
+            return ast.ModifierFlagsIn
+        }
+        ast.KindOutKeyword => {
+            return ast.ModifierFlagsOut
+        }
+        ast.KindDecorator => {
+            return ast.ModifierFlagsDecorator
+        }
+        _ => {}
+    }
+    return ast.ModifierFlagsNone
+}
+
 // Go: utilities.go:1349
 @overflow(wrap)
 pub fn IsDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
@@ -2156,7 +1930,7 @@ pub fn IsDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:4257
 @overflow(wrap)
 pub fn GetContainingFunction(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 65 })
+    return ast.FindAncestor(node.Parent(), rt.Func { id: 53 })
 }
 
 // Go: utilities.go:2248
@@ -2177,6 +1951,32 @@ pub fn TryGetTextOfPropertyName(name: ast.NodePtr) -> (rt.Str, bool) needs { rt.
         _ => {}
     }
     return (rt.Str { v: 0 }, false)
+}
+
+// Go: utilities.go:1406
+@overflow(wrap)
+pub fn IsExportsIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsIdentifier(node) && rt.Str.eq(node.Text(), lit.s_exports)
+}
+
+// Go: utilities.go:2984
+@overflow(wrap)
+pub fn IsModuleExportsAccessExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
+    if ast.IsAccessExpression(node) && ast.IsModuleIdentifier(node.Expression()) {
+        {
+            let name = ast.GetElementOrPropertyAccessName(node)
+            if !name.is_nil() {
+                return rt.Str.eq(name.Text(), lit.s_exports)
+            }
+        }
+    }
+    return false
+}
+
+// Go: utilities.go:1410
+@overflow(wrap)
+pub fn IsModuleIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsIdentifier(node) && rt.Str.eq(node.Text(), lit.s_module)
 }
 
 // Go: utilities.go:1850
@@ -2203,6 +2003,13 @@ pub fn IsDeclarationName(name: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsConstTypeReference(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsTypeReferenceNode(node) && node.TypeArguments().len() == 0 && ast.IsIdentifier(node.AsTypeReferenceNode().TypeName()) && rt.Str.eq(node.AsTypeReferenceNode().TypeName().Text(), lit.s_const)
+}
+
+// Go: utilities.go:876
+// Skips past the parentheses of an expression
+@overflow(wrap)
+pub fn SkipParentheses(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return ast.SkipOuterExpressions(node, ast.OEKParentheses)
 }
 
 // Go: utilities.go:1649
@@ -2330,7 +2137,7 @@ pub fn IsImplicitlyExportedJSDocDeclaration(node: ast.NodePtr) -> bool needs { r
 // Go: utilities.go:2705
 @overflow(wrap)
 pub fn GetDeclarationContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(ast.GetRootDeclaration(node), rt.Func { id: 73, env: 0 }).Parent()
+    return ast.FindAncestor(ast.GetRootDeclaration(node), rt.Func { id: 61, env: 0 }).Parent()
 }
 
 // Go: line 2706
@@ -2383,6 +2190,33 @@ pub fn IsModuleAugmentationExternal(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsExternalModule(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
     return !file.ExternalModuleIndicator().is_nil()
+}
+
+// Go: utilities.go:1454
+// Does not handle signed numeric names like `a[+0]` - handling those would require handling prefix unary expressions
+// throughout late binding handling as well, which is awkward (but ultimately probably doable if there is demand)
+@overflow(wrap)
+pub fn GetElementOrPropertyAccessName(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    match node.Kind() {
+        ast.KindPropertyAccessExpression => {
+            if ast.IsIdentifier(node.Name()) {
+                return node.Name()
+            }
+            return ast.NodePtr {}
+        }
+        ast.KindElementAccessExpression => {
+            {
+                let arg = ast.SkipParentheses(node.AsElementAccessExpression().ArgumentExpression())
+                if ast.IsStringOrNumericLiteralLike(arg) {
+                    return arg
+                }
+            }
+            return ast.NodePtr {}
+        }
+        _ => {}
+    }
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_GetElementOrPropertyAc.v })
+    (ast.NodePtr {})
 }
 
 // Go: utilities.go:3801
@@ -2439,6 +2273,43 @@ pub fn HasInferredType(node: ast.NodePtr) -> bool needs { rt.Go } {
     (false)
 }
 
+// Go: utilities.go:1594
+@overflow(wrap)
+pub fn GetAssignmentDeclarationKind(node: ast.NodePtr) -> i64 needs { rt.Go } {
+    match node.Kind() {
+        ast.KindBinaryExpression => {
+            let bin = node.AsBinaryExpression()
+            if bin.OperatorToken().Kind() == ast.KindEqualsToken && ast.IsAccessExpression(bin.Left()) {
+                if ast.IsInJSFile(bin.Left()) {
+                    if ast.IsModuleExportsAccessExpression(bin.Left()) && (!ast.IsExportsIdentifier(bin.Right())) {
+                        return ast.JSDeclarationKindModuleExports
+                    }
+                    if (ast.IsModuleExportsAccessExpression(bin.Left().Expression()) || ast.IsExportsIdentifier(bin.Left().Expression())) && !ast.GetElementOrPropertyAccessName(bin.Left()).is_nil() {
+                        return ast.JSDeclarationKindExportsProperty
+                    }
+                    if bin.Left().Expression().Kind() == ast.KindThisKeyword {
+                        return ast.JSDeclarationKindThisProperty
+                    }
+                }
+                if (bin.Left().Kind() == ast.KindPropertyAccessExpression && ast.IsEntityNameExpressionEx(bin.Left().Expression(), ast.IsInJSFile(bin.Left())) && ast.IsIdentifier(bin.Left().Name())) || (bin.Left().Kind() == ast.KindElementAccessExpression && ast.IsEntityNameExpressionEx(bin.Left().Expression(), ast.IsInJSFile(bin.Left()))) {
+                    return ast.JSDeclarationKindProperty
+                }
+            }
+        }
+        ast.KindCallExpression => {
+            if ast.IsInJSFile(node) && ast.IsBindableObjectDefinePropertyCall(node) {
+                let entityName = node.Arguments().at(0)
+                if ast.IsExportsIdentifier(entityName) || ast.IsModuleExportsAccessExpression(entityName) {
+                    return ast.JSDeclarationKindObjectDefinePropertyExports
+                }
+                return ast.JSDeclarationKindObjectDefinePropertyValue
+            }
+        }
+        _ => {}
+    }
+    return ast.JSDeclarationKindNone
+}
+
 // Go: utilities.go:4185
 @overflow(wrap)
 pub fn IsPrimitiveLiteralValue(node: ast.NodePtr, includeBigInt: bool) -> bool needs { rt.Go } {
@@ -2474,7 +2345,7 @@ pub fn GetAllAccessorDeclarationsForDeclaration(accessor: ast.NodePtr, declarati
     } else if accessor.Kind() == ast.KindGetAccessor {
         otherKind = ast.KindSetAccessor
     } else {
-        rt.panic(go.fmt.Sprintf(lit.s_Unexpected_node_kind__q, rt.slice_of<rt.Iface>([rt.Iface { t: 89, d: accessor.Kind().to_u64() }])))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Unexpected_node_kind__q, rt.slice_of<rt.Iface>([rt.Iface { t: 77, d: accessor.Kind().to_u64() }])).v })
     }
     // otherAccessor := GetDeclarationOfKind(c.getSymbolOfDeclaration(accessor), otherKind)
     let otherAccessor: ast.NodePtr = ast.NodePtr {}
@@ -2606,6 +2477,16 @@ pub fn IsPushOrUnshiftIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
     return rt.Str.eq(text, lit.s_push) || rt.Str.eq(text, lit.s_unshift)
 }
 
+// Go: utilities.go:165
+@overflow(wrap)
+pub fn IsAssignmentExpression(node: ast.NodePtr, excludeCompoundAssignment: bool) -> bool needs { rt.Go } {
+    if node.Kind() == ast.KindBinaryExpression {
+        let expr = node.AsBinaryExpression()
+        return (expr.OperatorToken().Kind() == ast.KindEqualsToken || ((!excludeCompoundAssignment) && ast.IsAssignmentOperator(expr.OperatorToken().Kind()))) && ast.IsLeftHandSideExpression(expr.Left())
+    }
+    return false
+}
+
 // Go: utilities.go:575
 @overflow(wrap)
 pub fn IsFunctionOrSourceFile(node: ast.NodePtr) -> bool needs { rt.Go } {
@@ -2615,7 +2496,7 @@ pub fn IsFunctionOrSourceFile(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:2286
 @overflow(wrap)
 pub fn GetEnclosingBlockScopeContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 88, env: 0 })
+    return ast.FindAncestor(node.Parent(), rt.Func { id: 76, env: 0 })
 }
 
 // Go: line 2287
@@ -2627,7 +2508,7 @@ pub fn GetEnclosingBlockScopeContainer_f1(env: u32, current: ast.NodePtr) -> boo
 // Go: utilities.go:1775
 @overflow(wrap)
 pub fn GetContainingClass(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 90 })
+    return ast.FindAncestor(node.Parent(), rt.Func { id: 78 })
 }
 
 // Go: utilities.go:1014
@@ -2688,6 +2569,13 @@ pub fn IsFunctionLikeOrClassStaticBlockDeclaration(node: ast.NodePtr) -> bool ne
     return !node.is_nil() && (ast.IsFunctionLike(node) || ast.IsClassStaticBlockDeclaration(node))
 }
 
+// Go: utilities.go:460
+// Determines whether a node is a LeftHandSideExpression based only on its kind.
+@overflow(wrap)
+pub fn IsLeftHandSideExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.isLeftHandSideExpressionKind(ast.SkipPartiallyEmittedExpressions(node).Kind())
+}
+
 // Go: utilities.go:432
 // Determines whether a node is the expression preceding an optional chain (i.e. `a` in `a?.b`).
 @overflow(wrap)
@@ -2714,7 +2602,7 @@ pub fn GetClassExtendsHeritageElement(node: ast.NodePtr) -> ast.NodePtr needs { 
 // Go: utilities.go:3060
 @overflow(wrap)
 pub fn GetClassLikeDeclarationOfSymbol(symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 90 })
+    return core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 78 })
 }
 
 // Go: utilities.go:1866
@@ -2724,7 +2612,7 @@ pub fn GetThisContainer(node: ast.NodePtr, includeArrowFunctions: bool, includeC
     while true {
         node = node.Parent()
         if node.is_nil() {
-            rt.panic(lit.s_nil_parent_in_getThisContainer)
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_nil_parent_in_getThisContainer.v })
         }
         match node.Kind() {
             ast.KindComputedPropertyName => {
@@ -2788,6 +2676,13 @@ pub fn IsVarConstLike(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsFunctionOrModuleBlock(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsSourceFile(node) || ast.IsModuleBlock(node) || (ast.IsBlock(node) && ast.IsFunctionLike(node.Parent()))
+}
+
+// Go: utilities.go:120
+// Determines if a node is present
+@overflow(wrap)
+pub fn NodeIsPresent(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return !ast.NodeIsMissing(node)
 }
 
 // Go: utilities.go:368
@@ -2898,7 +2793,7 @@ pub fn IsSuperProperty(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3900
 @overflow(wrap)
 pub fn GetSemanticJsxChildren(children: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    return core.Filter_NodePtr(children, rt.Func { id: 100, env: 0 })
+    return core.Filter_NodePtr(children, rt.Func { id: 88, env: 0 })
 }
 
 // Go: line 3901
@@ -2928,6 +2823,18 @@ pub fn IsCallOrNewExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsAutoAccessorPropertyDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsPropertyDeclaration(node) && ast.HasAccessorModifier(node)
+}
+
+// Go: utilities.go:1180
+@overflow(wrap)
+pub fn CanHaveDecorators(node: ast.NodePtr) -> bool needs { rt.Go } {
+    match node.Kind() {
+        ast.KindParameter | ast.KindPropertyDeclaration | ast.KindMethodDeclaration | ast.KindGetAccessor | ast.KindSetAccessor | ast.KindClassExpression | ast.KindClassDeclaration => {
+            return true
+        }
+        _ => {}
+    }
+    return false
 }
 
 // Go: utilities.go:3876
@@ -3276,10 +3183,10 @@ pub fn ChildIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: as
     defer { rt.unframe(frame_) }
     match node.Kind() {
         ast.KindClassDeclaration | ast.KindClassExpression => {
-            return core.Some_NodePtr(node.Members(), rt.Func { id: 113, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ } })
+            return core.Some_NodePtr(node.Members(), rt.Func { id: 101, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ } })
         }
         ast.KindMethodDeclaration | ast.KindSetAccessor | ast.KindConstructor => {
-            return core.Some_NodePtr(node.Parameters(), rt.Func { id: 114, env: { let new_env_ = frame_.at + 2; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ } })
+            return core.Some_NodePtr(node.Parameters(), rt.Func { id: 102, env: { let new_env_ = frame_.at + 2; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ } })
         }
         _ => {
             return false
@@ -3335,6 +3242,18 @@ pub fn HasAbstractModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn HasAmbientModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.HasSyntacticModifier(node, ast.ModifierFlagsAmbient)
+}
+
+// Go: utilities.go:1119
+@overflow(wrap)
+pub fn CanHaveIllegalDecorators(node: ast.NodePtr) -> bool needs { rt.Go } {
+    match node.Kind() {
+        ast.KindPropertyAssignment | ast.KindShorthandPropertyAssignment | ast.KindFunctionDeclaration | ast.KindConstructor | ast.KindIndexSignature | ast.KindClassStaticBlockDeclaration | ast.KindMissingDeclaration | ast.KindVariableStatement | ast.KindInterfaceDeclaration | ast.KindTypeAliasDeclaration | ast.KindEnumDeclaration | ast.KindModuleDeclaration | ast.KindImportEqualsDeclaration | ast.KindImportDeclaration | ast.KindJSImportDeclaration | ast.KindNamespaceExportDeclaration | ast.KindExportDeclaration | ast.KindExportAssignment => {
+            return true
+        }
+        _ => {}
+    }
+    return false
 }
 
 // Go: utilities.go:3044
@@ -3480,7 +3399,7 @@ pub fn getModuleInstanceStateWorker(node: ast.NodePtr, ancestors: rt.Slice<ast.N
         ast.KindModuleBlock => {
             let state = rt.Ptr.at<i32>(frame_.at + 2, ast.ModuleInstanceStateNonInstantiated)
             ancestors.set(ast.pushAncestor(ancestors.get(), node))
-            let _ = node.ForEachChild(rt.Func { id: 120, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), ancestors); rt.store<rt.Map<u64, i32>>(rt.addr(new_env_) + 4, visited); rt.store<rt.Ptr<i32>>(rt.addr(new_env_) + 8, state); new_env_ } })
+            let _ = node.ForEachChild(rt.Func { id: 108, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), ancestors); rt.store<rt.Map<u64, i32>>(rt.addr(new_env_) + 4, visited); rt.store<rt.Ptr<i32>>(rt.addr(new_env_) + 8, state); new_env_ } })
             return state.get()
         }
         ast.KindModuleDeclaration => {
@@ -3512,7 +3431,7 @@ pub fn getModuleInstanceStateWorker_f1(env: u32, n: ast.NodePtr) -> bool needs {
         }
         _ => {}
     }
-    rt.panic(lit.s_Unhandled_case_in_getModuleInstanceState)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_getModuleInstanceState.v })
     (false)
 }
 
@@ -3588,7 +3507,7 @@ pub fn NodeHasName(statement: ast.NodePtr, id: ast.NodePtr) -> bool needs { rt.G
     }
     if ast.IsVariableStatement(statement) {
         let declarations = statement.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes()
-        return core.Some_NodePtr(declarations, rt.Func { id: 121, env: id.h })
+        return core.Some_NodePtr(declarations, rt.Func { id: 109, env: id.h })
     }
     return false
 }
@@ -3619,7 +3538,7 @@ pub fn IsJsonSourceFile(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3687
 @overflow(wrap)
 pub fn GetNonAugmentationDeclaration(symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 123, env: 0 })
+    return core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 111, env: 0 })
 }
 
 // Go: line 3688
@@ -3729,7 +3648,7 @@ pub fn IsLogicalBinaryOperator(token: i16) -> bool needs { rt.Go } {
 // Go: utilities.go:4124
 @overflow(wrap)
 pub fn IsJSDocNameReferenceContext(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return (node.Flags() & ast.NodeFlagsJSDoc) != 0 && !ast.FindAncestor(node, rt.Func { id: 139, env: 0 }).is_nil()
+    return (node.Flags() & ast.NodeFlagsJSDoc) != 0 && !ast.FindAncestor(node, rt.Func { id: 127, env: 0 }).is_nil()
 }
 
 // Go: line 4125
@@ -3834,7 +3753,7 @@ pub fn IsPotentiallyExecutableNode(node: ast.NodePtr) -> bool needs { rt.Go } {
                 return true
             }
             let declarations = declarationList.AsVariableDeclarationList().Declarations().Nodes()
-            return core.Some_NodePtr(declarations, rt.Func { id: 153, env: 0 })
+            return core.Some_NodePtr(declarations, rt.Func { id: 141, env: 0 })
         }
         return true
     }
@@ -3894,7 +3813,7 @@ pub fn GetJSDocHost(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
 // GetJSDocRoot returns the containing JSDoc node for a node inside a JSDoc comment.
 @overflow(wrap)
 pub fn GetJSDocRoot(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 154, env: 0 })
+    return ast.FindAncestor(node.Parent(), rt.Func { id: 142, env: 0 })
 }
 
 // Go: line 4132
@@ -4010,6 +3929,17 @@ pub fn TryGetClassExtendingExpressionWithTypeArguments(node: ast.NodePtr) -> ast
 @overflow(wrap)
 pub fn IsTypeReferenceType(node: ast.NodePtr) -> bool needs { rt.Go } {
     return node.Kind() == ast.KindTypeReference || node.Kind() == ast.KindExpressionWithTypeArguments
+}
+
+// Go: utilities.go:174
+@overflow(wrap)
+pub fn GetRightMostAssignedExpression(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while ast.IsAssignmentExpression(node, false) {
+        // excludeCompoundAssignment
+        node = node.AsBinaryExpression().Right()
+    }
+    return node
 }
 
 // Go: utilities.go:508
@@ -4132,7 +4062,7 @@ pub fn GetNamespaceDeclarationNode(node: ast.NodePtr) -> ast.NodePtr needs { rt.
             }
         }
         _ => {
-            rt.panic(lit.s_Unhandled_case_in_getNamespaceDeclaratio)
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_getNamespaceDeclaratio.v })
         }
     }
     return ast.NodePtr {}
@@ -4202,7 +4132,7 @@ pub fn findCloneInNode(node: ast.NodePtr, original: ast.NodePtr) -> ast.NodePtr 
         if node.get().Kind() == original.Kind() && core.TextRange.same(node.get().Loc(), original.Loc()) {
             return node.get()
         }
-        let foundContainingChild = node.get().ForEachChild(rt.Func { id: 179, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), original); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, node); new_env_ } })
+        let foundContainingChild = node.get().ForEachChild(rt.Func { id: 167, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), original); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, node); new_env_ } })
         if !foundContainingChild {
             return ast.NodePtr {}
         }
@@ -4616,6 +4546,43 @@ pub fn IsAnyImportSyntax(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindImportDeclaration, ast.KindImportEqualsDeclaration]))
 }
 
+// Go: utilities.go:3113
+@overflow(wrap)
+pub fn IsClassMemberModifier(token: i16) -> bool needs { rt.Go } {
+    return ast.IsParameterPropertyModifier(token) || token == ast.KindStaticKeyword || token == ast.KindOverrideKeyword || token == ast.KindAccessorKeyword
+}
+
+// Go: utilities.go:3118
+@overflow(wrap)
+pub fn IsParameterPropertyModifier(kind: i16) -> bool needs { rt.Go } {
+    return (ast.ModifierToFlag(kind) & ast.ModifierFlagsParameterPropertyModifier) != 0
+}
+
+// Go: utilities.go:4572
+@overflow(wrap)
+pub fn TagNamesAreEquivalent(lhs: ast.NodePtr, rhs: ast.NodePtr) -> bool needs { rt.Go } {
+    if lhs.Kind() != rhs.Kind() {
+        return false
+    }
+    match lhs.Kind() {
+        ast.KindIdentifier => {
+            return rt.Str.eq(lhs.Text(), rhs.Text())
+        }
+        ast.KindThisKeyword => {
+            return true
+        }
+        ast.KindJsxNamespacedName => {
+            return rt.Str.eq(lhs.AsJsxNamespacedName().Namespace().Text(), rhs.AsJsxNamespacedName().Namespace().Text()) && rt.Str.eq(lhs.AsJsxNamespacedName().Name().Text(), rhs.AsJsxNamespacedName().Name().Text())
+        }
+        ast.KindPropertyAccessExpression => {
+            return rt.Str.eq(lhs.AsPropertyAccessExpression().Name().Text(), rhs.AsPropertyAccessExpression().Name().Text()) && ast.TagNamesAreEquivalent(lhs.Expression(), rhs.Expression())
+        }
+        _ => {}
+    }
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_TagNamesAreEquivalent.v })
+    (false)
+}
+
 // Go: utilities.go:4080
 // *
 // * Walk an AssignmentPattern to determine if it contains object rest (`...`) syntax. We cannot rely on
@@ -4774,6 +4741,198 @@ pub fn IsImportMeta(node: ast.NodePtr) -> bool needs { rt.Go } {
         return node.AsMetaProperty().KeywordToken() == ast.KindImportKeyword && rt.Str.eq(node.AsMetaProperty().Name().Text(), lit.s_meta)
     }
     return false
+}
+
+// Go: utilities.go:946
+@overflow(wrap)
+pub fn SetParentInChildren(node: ast.NodePtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    let r#fn = rt.load<rt.Func>(gen.expect(ast.setParentInChildrenPool.Get(), 239).d * 8)
+    rt.defer_call(rt.Func { id: 182, env: { let new_env_ = rt.alloc(24); rt.store<go.sync.PoolPtr>(rt.addr(new_env_), ast.setParentInChildrenPool); rt.store<rt.Iface>(rt.addr(new_env_) + 8, rt.Iface { t: 239, k: 3, d: rt.Ptr.new<rt.Func>(r#fn).h.to_u64() }); new_env_ } })
+    let _ = gen.call_NodePtr__bool(r#fn, node)
+}
+
+@overflow(wrap)
+pub fn SetParentInChildren_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.sync.PoolPtr>(rt.addr(env))
+    let t2_ = rt.load<rt.Iface>(rt.addr(env) + 8)
+    t1_.Put(t2_)
+}
+
+// Go: utilities.go:924
+@overflow(wrap)
+pub fn newParentInChildrenSetter() -> rt.Func needs { rt.Go } {
+    // Consolidate state into one allocation.
+    // Similar to https://go.dev/cl/552375.
+    let state = anon.S1058Ptr.new_(anon.S1058 {})
+    state.set_visit(rt.Func { id: 191, env: state.h })
+    return state.visit()
+}
+
+// Go: line 932
+@overflow(wrap)
+pub fn newParentInChildrenSetter_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let state = anon.S1058Ptr { h: env }
+    if !state.parent().is_nil() {
+        node.set_Parent(state.parent())
+    }
+    let saveParent = state.parent()
+    state.set_parent(node)
+    let _ = node.ForEachChild(state.visit())
+    state.set_parent(saveParent)
+    return false
+}
+
+// Go: utilities.go:2378
+@overflow(wrap)
+pub fn IsLabelName(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsLabelOfLabeledStatement(node) || ast.IsJumpStatementTarget(node)
+}
+
+// Go: utilities.go:2382
+@overflow(wrap)
+pub fn IsLabelOfLabeledStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
+    if !ast.IsIdentifier(node) {
+        return false
+    }
+    if !ast.IsLabeledStatement(node.Parent()) {
+        return false
+    }
+    return node == node.Parent().Label()
+}
+
+// Go: utilities.go:2392
+@overflow(wrap)
+pub fn IsJumpStatementTarget(node: ast.NodePtr) -> bool needs { rt.Go } {
+    if !ast.IsIdentifier(node) {
+        return false
+    }
+    if !ast.IsBreakOrContinueStatement(node.Parent()) {
+        return false
+    }
+    return node == node.Parent().Label()
+}
+
+// Go: utilities.go:2402
+@overflow(wrap)
+pub fn IsBreakOrContinueStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    defer { rt.unframe(frame_) }
+    return ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindBreakStatement, ast.KindContinueStatement]))
+}
+
+// Go: utilities.go:4112
+@overflow(wrap)
+pub fn GetRestIndicatorOfBindingOrAssignmentElement(bindingElement: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    match bindingElement.Kind() {
+        ast.KindParameter => {
+            return bindingElement.AsParameterDeclaration().DotDotDotToken()
+        }
+        ast.KindBindingElement => {
+            return bindingElement.AsBindingElement().DotDotDotToken()
+        }
+        ast.KindSpreadElement | ast.KindSpreadAssignment => {
+            return bindingElement
+        }
+        _ => {}
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:4027
+@overflow(wrap)
+pub fn TryGetPropertyNameOfBindingOrAssignmentElement(bindingElement: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    match bindingElement.Kind() {
+        ast.KindBindingElement => {
+            // `a` in `let { a: b } = ...`
+            // `[a]` in `let { [a]: b } = ...`
+            // `"a"` in `let { "a": b } = ...`
+            // `1` in `let { 1: b } = ...`
+            if !bindingElement.PropertyName().is_nil() {
+                let propertyName = bindingElement.PropertyName()
+                // if IsPrivateIdentifier(propertyName) {
+                // 	return Debug.failBadSyntaxKind(propertyName) // !!!
+                // }
+                if ast.IsComputedPropertyName(propertyName) && ast.IsStringOrNumericLiteralLike(propertyName.Expression()) {
+                    return propertyName.Expression()
+                }
+                return propertyName
+            }
+        }
+        ast.KindPropertyAssignment => {
+            // `a` in `({ a: b } = ...)`
+            // `[a]` in `({ [a]: b } = ...)`
+            // `"a"` in `({ "a": b } = ...)`
+            // `1` in `({ 1: b } = ...)`
+            if !bindingElement.Name().is_nil() {
+                let propertyName = bindingElement.Name()
+                // if IsPrivateIdentifier(propertyName) {
+                // 	return Debug.failBadSyntaxKind(propertyName) // !!!
+                // }
+                if ast.IsComputedPropertyName(propertyName) && ast.IsStringOrNumericLiteralLike(propertyName.Expression()) {
+                    return propertyName.Expression()
+                }
+                return propertyName
+            }
+        }
+        ast.KindSpreadAssignment => {
+            // `a` in `({ ...a } = ...)`
+            // if IsPrivateIdentifier(bindingElement.Name()) {
+            // 	return Debug.failBadSyntaxKind(bindingElement.Name()) // !!!
+            // }
+            return bindingElement.Name()
+        }
+        _ => {}
+    }
+    let target = ast.GetTargetOfBindingOrAssignmentElement(bindingElement)
+    if !target.is_nil() && ast.IsPropertyName(target) {
+        return target
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:4108
+@overflow(wrap)
+pub fn IsEmptyArrayLiteral(expression: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsArrayLiteralExpression(expression) && expression.Elements().len() == 0
+}
+
+// Go: utilities.go:4104
+@overflow(wrap)
+pub fn IsEmptyObjectLiteral(expression: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsObjectLiteralExpression(expression) && expression.Properties().len() == 0
+}
+
+// Go: utilities.go:129
+@overflow(wrap)
+pub fn RangeIsSynthesized(loc: core.TextRange) -> bool needs { rt.Go } {
+    return ast.PositionIsSynthesized(loc.Pos()) || ast.PositionIsSynthesized(loc.End())
+}
+
+// Go: utilities.go:200
+@overflow(wrap)
+pub fn IsArrayBindingOrAssignmentElement(node: ast.NodePtr) -> bool needs { rt.Go } {
+    match node.Kind() {
+        ast.KindBindingElement | ast.KindOmittedExpression | ast.KindSpreadElement | ast.KindArrayLiteralExpression | ast.KindObjectLiteralExpression | ast.KindIdentifier | ast.KindPropertyAccessExpression | ast.KindElementAccessExpression => {
+            return true
+        }
+        _ => {}
+    }
+    return ast.IsAssignmentExpression(node, true)
+    // excludeCompoundAssignment
+}
+
+// Go: utilities.go:157
+@overflow(wrap)
+pub fn IsModifierLike(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsModifier(node) || ast.IsDecorator(node)
+}
+
+// Go: utilities.go:2176
+@overflow(wrap)
+pub fn IsSuperCall(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsCallExpression(node) && node.Expression().Kind() == ast.KindSuperKeyword
 }
 
 // Go: utilities.go:3896
@@ -4961,7 +5120,7 @@ pub fn ReplaceModifiers(factory: ast.NodeFactoryPtr, node: ast.NodePtr, modifier
         }
         _ => {}
     }
-    rt.panic(go.fmt.Sprintf(lit.s_Node_that_does_not_have_modifiers_tried_, rt.slice_of<rt.Iface>([rt.Iface { t: 89, d: node.Kind().to_u64() }])))
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Node_that_does_not_have_modifiers_tried_, rt.slice_of<rt.Iface>([rt.Iface { t: 77, d: node.Kind().to_u64() }])).v })
     (ast.NodePtr {})
 }
 
@@ -4982,88 +5141,6 @@ pub fn IsContextualKeyword(token: i16) -> bool needs { rt.Go } {
 pub fn IsExternalModuleIndicator(node: ast.NodePtr) -> bool needs { rt.Go } {
     // Exported top-level member indicates moduleness
     return ast.IsAnyImportOrReExport(node) || ast.IsExportAssignment(node) || ast.HasSyntacticModifier(node, ast.ModifierFlagsExport)
-}
-
-// Go: utilities.go:4108
-@overflow(wrap)
-pub fn IsEmptyArrayLiteral(expression: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsArrayLiteralExpression(expression) && expression.Elements().len() == 0
-}
-
-// Go: utilities.go:4104
-@overflow(wrap)
-pub fn IsEmptyObjectLiteral(expression: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsObjectLiteralExpression(expression) && expression.Properties().len() == 0
-}
-
-// Go: utilities.go:4112
-@overflow(wrap)
-pub fn GetRestIndicatorOfBindingOrAssignmentElement(bindingElement: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    match bindingElement.Kind() {
-        ast.KindParameter => {
-            return bindingElement.AsParameterDeclaration().DotDotDotToken()
-        }
-        ast.KindBindingElement => {
-            return bindingElement.AsBindingElement().DotDotDotToken()
-        }
-        ast.KindSpreadElement | ast.KindSpreadAssignment => {
-            return bindingElement
-        }
-        _ => {}
-    }
-    return ast.NodePtr {}
-}
-
-// Go: utilities.go:4027
-@overflow(wrap)
-pub fn TryGetPropertyNameOfBindingOrAssignmentElement(bindingElement: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    match bindingElement.Kind() {
-        ast.KindBindingElement => {
-            // `a` in `let { a: b } = ...`
-            // `[a]` in `let { [a]: b } = ...`
-            // `"a"` in `let { "a": b } = ...`
-            // `1` in `let { 1: b } = ...`
-            if !bindingElement.PropertyName().is_nil() {
-                let propertyName = bindingElement.PropertyName()
-                // if IsPrivateIdentifier(propertyName) {
-                // 	return Debug.failBadSyntaxKind(propertyName) // !!!
-                // }
-                if ast.IsComputedPropertyName(propertyName) && ast.IsStringOrNumericLiteralLike(propertyName.Expression()) {
-                    return propertyName.Expression()
-                }
-                return propertyName
-            }
-        }
-        ast.KindPropertyAssignment => {
-            // `a` in `({ a: b } = ...)`
-            // `[a]` in `({ [a]: b } = ...)`
-            // `"a"` in `({ "a": b } = ...)`
-            // `1` in `({ 1: b } = ...)`
-            if !bindingElement.Name().is_nil() {
-                let propertyName = bindingElement.Name()
-                // if IsPrivateIdentifier(propertyName) {
-                // 	return Debug.failBadSyntaxKind(propertyName) // !!!
-                // }
-                if ast.IsComputedPropertyName(propertyName) && ast.IsStringOrNumericLiteralLike(propertyName.Expression()) {
-                    return propertyName.Expression()
-                }
-                return propertyName
-            }
-        }
-        ast.KindSpreadAssignment => {
-            // `a` in `({ ...a } = ...)`
-            // if IsPrivateIdentifier(bindingElement.Name()) {
-            // 	return Debug.failBadSyntaxKind(bindingElement.Name()) // !!!
-            // }
-            return bindingElement.Name()
-        }
-        _ => {}
-    }
-    let target = ast.GetTargetOfBindingOrAssignmentElement(bindingElement)
-    if !target.is_nil() && ast.IsPropertyName(target) {
-        return target
-    }
-    return ast.NodePtr {}
 }
 
 // Go: utilities.go:2658
@@ -5088,75 +5165,6 @@ pub fn IsExportNamespaceAsDefaultDeclaration(node: ast.NodePtr) -> bool needs { 
         return ast.IsNamespaceExport(decl.ExportClause()) && ast.ModuleExportNameIsDefault(decl.ExportClause().Name())
     }
     return false
-}
-
-// Go: utilities.go:2378
-@overflow(wrap)
-pub fn IsLabelName(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsLabelOfLabeledStatement(node) || ast.IsJumpStatementTarget(node)
-}
-
-// Go: utilities.go:2382
-@overflow(wrap)
-pub fn IsLabelOfLabeledStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
-    if !ast.IsIdentifier(node) {
-        return false
-    }
-    if !ast.IsLabeledStatement(node.Parent()) {
-        return false
-    }
-    return node == node.Parent().Label()
-}
-
-// Go: utilities.go:2392
-@overflow(wrap)
-pub fn IsJumpStatementTarget(node: ast.NodePtr) -> bool needs { rt.Go } {
-    if !ast.IsIdentifier(node) {
-        return false
-    }
-    if !ast.IsBreakOrContinueStatement(node.Parent()) {
-        return false
-    }
-    return node == node.Parent().Label()
-}
-
-// Go: utilities.go:2402
-@overflow(wrap)
-pub fn IsBreakOrContinueStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
-    let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindBreakStatement, ast.KindContinueStatement]))
-}
-
-// Go: utilities.go:129
-@overflow(wrap)
-pub fn RangeIsSynthesized(loc: core.TextRange) -> bool needs { rt.Go } {
-    return ast.PositionIsSynthesized(loc.Pos()) || ast.PositionIsSynthesized(loc.End())
-}
-
-// Go: utilities.go:200
-@overflow(wrap)
-pub fn IsArrayBindingOrAssignmentElement(node: ast.NodePtr) -> bool needs { rt.Go } {
-    match node.Kind() {
-        ast.KindBindingElement | ast.KindOmittedExpression | ast.KindSpreadElement | ast.KindArrayLiteralExpression | ast.KindObjectLiteralExpression | ast.KindIdentifier | ast.KindPropertyAccessExpression | ast.KindElementAccessExpression => {
-            return true
-        }
-        _ => {}
-    }
-    return ast.IsAssignmentExpression(node, true)
-    // excludeCompoundAssignment
-}
-
-// Go: utilities.go:157
-@overflow(wrap)
-pub fn IsModifierLike(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsModifier(node) || ast.IsDecorator(node)
-}
-
-// Go: utilities.go:2176
-@overflow(wrap)
-pub fn IsSuperCall(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsCallExpression(node) && node.Expression().Kind() == ast.KindSuperKeyword
 }
 
 // Go: utilities.go:1952

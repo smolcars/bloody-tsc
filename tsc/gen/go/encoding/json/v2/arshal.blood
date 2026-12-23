@@ -100,12 +100,12 @@ namespace go.encoding.json.v2
 // JSON cannot represent cyclic data structures and Marshal does not handle them.
 @overflow(wrap)
 pub fn Marshal(r#in: rt.Iface, opts: rt.Slice<rt.Iface>) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let out: rt.Slice<u8> = rt.Slice<u8> {}
     let err: rt.Iface = rt.Iface {}
     let enc = go.encoding.json.v2.export.get_().GetBufferedEncoder(opts)
-    let t1_ = go.encoding.json.v2.export.get_()
-    let t2_ = enc
-    defer { t1_.PutBufferedEncoder(t2_) }
+    rt.defer_call(rt.Func { id: 53, env: { let new_env_ = rt.alloc(4); rt.store<go.encoding.json.jsontext.Export>(rt.addr(new_env_), go.encoding.json.v2.export.get_()); rt.store<go.encoding.json.jsontext.EncoderPtr>(rt.addr(new_env_), enc); new_env_ } })
     let xe = go.encoding.json.v2.export.get_().Encoder(enc)
     (go.encoding.json.internal.jsonflags.FlagsPtr { h: xe.h + 19 }).Set(17)
     err = go.encoding.json.v2.marshalEncode(enc, r#in, go.encoding.json.internal.jsonopts.StructPtr { h: xe.h + 19 })
@@ -113,6 +113,13 @@ pub fn Marshal(r#in: rt.Iface, opts: rt.Slice<rt.Iface>) -> (rt.Slice<u8>, rt.If
         return (rt.Slice<u8> {}, gen.call_Iface_error__error(go.encoding.json.internal.TransformMarshalError.get(), r#in, err))
     }
     return (go.bytes.Clone(xe.Buf()), err)
+}
+
+@overflow(wrap)
+pub fn Marshal_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.encoding.json.jsontext.Export>(rt.addr(env))
+    let t2_ = rt.load<go.encoding.json.jsontext.EncoderPtr>(rt.addr(env))
+    t1_.PutBufferedEncoder(t2_)
 }
 
 // Go: arshal.go:227
@@ -137,7 +144,7 @@ pub fn marshalEncode(out: go.encoding.json.jsontext.EncoderPtr, r#in: rt.Iface, 
     // Lookup and call the marshal function for this type.
     let marshal = go.encoding.json.v2.lookupArshaler(t).marshal()
     if !mo.Marshalers().is_nil() {
-        let (t1_, _) = (go.encoding.json.v2.TypedArshalers_EncoderPtr { h: gen.expect(mo.Marshalers(), 109).d.to_u32() }).lookup(marshal, t)
+        let (t1_, _) = (go.encoding.json.v2.TypedArshalers_EncoderPtr { h: gen.expect(mo.Marshalers(), 97).d.to_u32() }).lookup(marshal, t)
         marshal = t1_
     }
     {
@@ -158,15 +165,15 @@ pub fn lookupArshaler(t: rt.Iface) -> go.encoding.json.v2.ArshalerPtr needs { rt
     {
         let (v, ok) = go.encoding.json.v2.lookupArshalerCache.Load(t)
         if ok {
-            return go.encoding.json.v2.ArshalerPtr { h: gen.expect(v, 110).d.to_u32() }
+            return go.encoding.json.v2.ArshalerPtr { h: gen.expect(v, 98).d.to_u32() }
         }
     }
     let fncs = go.encoding.json.v2.makeDefaultArshaler(t)
     fncs = go.encoding.json.v2.makeMethodArshaler(fncs, t)
     fncs = go.encoding.json.v2.makeTimeArshaler(fncs, t)
     // Use the last stored so that duplicate arshalers can be garbage collected.
-    let (v, _) = go.encoding.json.v2.lookupArshalerCache.LoadOrStore(t, rt.Iface { t: 110, d: fncs.h.to_u64() })
-    return go.encoding.json.v2.ArshalerPtr { h: gen.expect(v, 110).d.to_u32() }
+    let (v, _) = go.encoding.json.v2.lookupArshalerCache.LoadOrStore(t, rt.Iface { t: 98, d: fncs.h.to_u64() })
+    return go.encoding.json.v2.ArshalerPtr { h: gen.expect(v, 98).d.to_u32() }
 }
 
 // Go: arshal.go:503
@@ -180,7 +187,7 @@ pub fn newAddressableValue(t: rt.Iface) -> go.encoding.json.v2.AddressableValue 
 // getStrings returns a non-nil pointer to a slice with length n.
 @overflow(wrap)
 pub fn getStrings(n: i64) -> rt.Ptr<rt.Slice<rt.Str>> needs { rt.Go } {
-    let s = rt.Ptr<rt.Slice<rt.Str>> { h: gen.expect(go.encoding.json.v2.stringsPools.get().Get(), 157).d.to_u32() }
+    let s = rt.Ptr<rt.Slice<rt.Str>> { h: gen.expect(go.encoding.json.v2.stringsPools.get().Get(), 145).d.to_u32() }
     if s.get().cap() < n {
         s.set(rt.Slice.make<rt.Str>(n, n))
     }
@@ -197,7 +204,7 @@ pub fn putStrings(s: rt.Ptr<rt.Slice<rt.Str>>) needs { rt.Go } {
     }
     s.get().clear()
     // avoid pinning a reference to each string
-    go.encoding.json.v2.stringsPools.get().Put(rt.Iface { t: 157, d: s.h.to_u64() })
+    go.encoding.json.v2.stringsPools.get().Put(rt.Iface { t: 145, d: s.h.to_u64() })
 }
 
 // Go: arshal.go:179
@@ -207,11 +214,11 @@ pub fn putStrings(s: rt.Ptr<rt.Slice<rt.Str>>) needs { rt.Go } {
 // See [Marshal] for details about the conversion of a Go value into JSON.
 @overflow(wrap)
 pub fn MarshalWrite(out: rt.Iface, r#in: rt.Iface, opts: rt.Slice<rt.Iface>) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let err: rt.Iface = rt.Iface {}
     let enc = go.encoding.json.v2.export.get_().GetStreamingEncoder(out, opts)
-    let t1_ = go.encoding.json.v2.export.get_()
-    let t2_ = enc
-    defer { t1_.PutStreamingEncoder(t2_) }
+    rt.defer_call(rt.Func { id: 132, env: { let new_env_ = rt.alloc(4); rt.store<go.encoding.json.jsontext.Export>(rt.addr(new_env_), go.encoding.json.v2.export.get_()); rt.store<go.encoding.json.jsontext.EncoderPtr>(rt.addr(new_env_), enc); new_env_ } })
     let xe = go.encoding.json.v2.export.get_().Encoder(enc)
     (go.encoding.json.internal.jsonflags.FlagsPtr { h: xe.h + 19 }).Set(17)
     err = go.encoding.json.v2.marshalEncode(enc, r#in, go.encoding.json.internal.jsonopts.StructPtr { h: xe.h + 19 })
@@ -219,6 +226,13 @@ pub fn MarshalWrite(out: rt.Iface, r#in: rt.Iface, opts: rt.Slice<rt.Iface>) -> 
         return gen.call_Iface_error__error(go.encoding.json.internal.TransformMarshalError.get(), r#in, err)
     }
     return err
+}
+
+@overflow(wrap)
+pub fn MarshalWrite_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.encoding.json.jsontext.Export>(rt.addr(env))
+    let t2_ = rt.load<go.encoding.json.jsontext.EncoderPtr>(rt.addr(env))
+    t1_.PutStreamingEncoder(t2_)
 }
 
 // Go: arshal.go:403
@@ -230,11 +244,11 @@ pub fn MarshalWrite(out: rt.Iface, r#in: rt.Iface, opts: rt.Slice<rt.Iface>) -> 
 // See [Unmarshal] for details about the conversion of JSON into a Go value.
 @overflow(wrap)
 pub fn UnmarshalRead(r#in: rt.Iface, out: rt.Iface, opts: rt.Slice<rt.Iface>) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let err: rt.Iface = rt.Iface {}
     let dec = go.encoding.json.v2.export.get_().GetStreamingDecoder(r#in, opts)
-    let t1_ = go.encoding.json.v2.export.get_()
-    let t2_ = dec
-    defer { t1_.PutStreamingDecoder(t2_) }
+    rt.defer_call(rt.Func { id: 153, env: { let new_env_ = rt.alloc(4); rt.store<go.encoding.json.jsontext.Export>(rt.addr(new_env_), go.encoding.json.v2.export.get_()); rt.store<go.encoding.json.jsontext.DecoderPtr>(rt.addr(new_env_), dec); new_env_ } })
     let xd = go.encoding.json.v2.export.get_().Decoder(dec)
     err = go.encoding.json.v2.unmarshalDecode(dec, out, go.encoding.json.internal.jsonopts.StructPtr { h: xd.h + 19 }, true)
     if !err.is_nil() && xd.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics) {
@@ -243,13 +257,20 @@ pub fn UnmarshalRead(r#in: rt.Iface, out: rt.Iface, opts: rt.Slice<rt.Iface>) ->
     return err
 }
 
+@overflow(wrap)
+pub fn UnmarshalRead_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.encoding.json.jsontext.Export>(rt.addr(env))
+    let t2_ = rt.load<go.encoding.json.jsontext.DecoderPtr>(rt.addr(env))
+    t1_.PutStreamingDecoder(t2_)
+}
+
 // Go: arshal.go:446
 @overflow(wrap)
 pub fn unmarshalDecode(r#in: go.encoding.json.jsontext.DecoderPtr, out: rt.Iface, uo: go.encoding.json.internal.jsonopts.StructPtr, last: bool) -> rt.Iface needs { rt.Go } {
     let err: rt.Iface = rt.Iface {}
     let v = go.reflect.ValueOf(out)
     if v.Kind() != go.reflect.Pointer || v.IsNil() {
-        return rt.Iface { t: 115, d: go.encoding.json.v2.SemanticErrorPtr.new_(go.encoding.json.v2.SemanticError { action: lit.s_unmarshal, GoType: go.reflect.TypeOf(out), Err: go.encoding.json.internal.ErrNonNilReference.get() }).h.to_u64() }
+        return rt.Iface { t: 103, d: go.encoding.json.v2.SemanticErrorPtr.new_(go.encoding.json.v2.SemanticError { action: lit.s_unmarshal, GoType: go.reflect.TypeOf(out), Err: go.encoding.json.internal.ErrNonNilReference.get() }).h.to_u64() }
     }
     let va = go.encoding.json.v2.AddressableValue { Value: v.Elem(), forcedAddr: false }
     // dereferenced pointer is always addressable
@@ -260,9 +281,9 @@ pub fn unmarshalDecode(r#in: go.encoding.json.jsontext.DecoderPtr, out: rt.Iface
         {
             let err = go.encoding.json.v2.export.get_().Decoder(r#in).CheckNextValue(last)
             if !err.is_nil() {
-                if gen.iface_eq(err, go.io.EOF.get()) && last {
+                if rt.iface_eq(err, go.io.EOF.get()) && last {
                     let offset = r#in.InputOffset() + r#in.UnreadBuffer().len()
-                    return rt.Iface { t: 117, d: go.encoding.json.jsontext.SyntacticErrorPtr.new_(go.encoding.json.jsontext.SyntacticError { ByteOffset: offset, Err: go.io.ErrUnexpectedEOF.get() }).h.to_u64() }
+                    return rt.Iface { t: 105, d: go.encoding.json.jsontext.SyntacticErrorPtr.new_(go.encoding.json.jsontext.SyntacticError { ByteOffset: offset, Err: go.io.ErrUnexpectedEOF.get() }).h.to_u64() }
                 }
                 return err
             }
@@ -271,7 +292,7 @@ pub fn unmarshalDecode(r#in: go.encoding.json.jsontext.DecoderPtr, out: rt.Iface
     // Lookup and call the unmarshal function for this type.
     let unmarshal = go.encoding.json.v2.lookupArshaler(t).unmarshal()
     if !uo.Unmarshalers().is_nil() {
-        let (t1_, _) = (go.encoding.json.v2.TypedArshalers_DecoderPtr { h: gen.expect(uo.Unmarshalers(), 143).d.to_u32() }).lookup(unmarshal, t)
+        let (t1_, _) = (go.encoding.json.v2.TypedArshalers_DecoderPtr { h: gen.expect(uo.Unmarshalers(), 131).d.to_u32() }).lookup(unmarshal, t)
         unmarshal = t1_
     }
     {
@@ -280,9 +301,9 @@ pub fn unmarshalDecode(r#in: go.encoding.json.jsontext.DecoderPtr, out: rt.Iface
             if !uo.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {
                 (go.encoding.json.jsontext.StateMachinePtr { h: go.encoding.json.v2.export.get_().Decoder(r#in).h + 0 }).InvalidateDisabledNamespaces()
             }
-            if gen.iface_eq(err, go.io.EOF.get()) && last {
+            if rt.iface_eq(err, go.io.EOF.get()) && last {
                 let offset = r#in.InputOffset() + r#in.UnreadBuffer().len()
-                return rt.Iface { t: 117, d: go.encoding.json.jsontext.SyntacticErrorPtr.new_(go.encoding.json.jsontext.SyntacticError { ByteOffset: offset, Err: go.io.ErrUnexpectedEOF.get() }).h.to_u64() }
+                return rt.Iface { t: 105, d: go.encoding.json.jsontext.SyntacticErrorPtr.new_(go.encoding.json.jsontext.SyntacticError { ByteOffset: offset, Err: go.io.ErrUnexpectedEOF.get() }).h.to_u64() }
             }
             return err
         }
@@ -425,17 +446,24 @@ pub fn unmarshalDecode(r#in: go.encoding.json.jsontext.DecoderPtr, out: rt.Iface
 // where matching object members recursively apply merge semantics.
 @overflow(wrap)
 pub fn Unmarshal(r#in: rt.Slice<u8>, out: rt.Iface, opts: rt.Slice<rt.Iface>) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let err: rt.Iface = rt.Iface {}
     let dec = go.encoding.json.v2.export.get_().GetBufferedDecoder(r#in, opts)
-    let t1_ = go.encoding.json.v2.export.get_()
-    let t2_ = dec
-    defer { t1_.PutBufferedDecoder(t2_) }
+    rt.defer_call(rt.Func { id: 184, env: { let new_env_ = rt.alloc(4); rt.store<go.encoding.json.jsontext.Export>(rt.addr(new_env_), go.encoding.json.v2.export.get_()); rt.store<go.encoding.json.jsontext.DecoderPtr>(rt.addr(new_env_), dec); new_env_ } })
     let xd = go.encoding.json.v2.export.get_().Decoder(dec)
     err = go.encoding.json.v2.unmarshalDecode(dec, out, go.encoding.json.internal.jsonopts.StructPtr { h: xd.h + 19 }, true)
     if !err.is_nil() && xd.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics) {
         return gen.call_Iface_error__error(go.encoding.json.internal.TransformUnmarshalError.get(), out, err)
     }
     return err
+}
+
+@overflow(wrap)
+pub fn Unmarshal_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.encoding.json.jsontext.Export>(rt.addr(env))
+    let t2_ = rt.load<go.encoding.json.jsontext.DecoderPtr>(rt.addr(env))
+    t1_.PutBufferedDecoder(t2_)
 }
 
 // Go: arshal.go:424
@@ -453,15 +481,13 @@ pub fn Unmarshal(r#in: rt.Slice<u8>, out: rt.Iface, opts: rt.Slice<rt.Iface>) ->
 pub fn UnmarshalDecode(r#in: go.encoding.json.jsontext.DecoderPtr, out: rt.Iface, opts: rt.Slice<rt.Iface>) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(12)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let err: rt.Iface = rt.Iface {}
     let xd = go.encoding.json.v2.export.get_().Decoder(r#in)
-    let t2_ = false
-    let t1_: u32 = 0u32
-    defer { if t2_ { UnmarshalDecode_f1(t1_) } }
     if opts.len() > 0 {
         let optsOriginal = xd.Struct()
-        t1_ = { let new_env_ = frame_.at; rt.store<go.encoding.json.jsontext.DecoderStatePtr>(rt.addr(new_env_), xd); rt.store<go.encoding.json.internal.jsonopts.Struct>(rt.addr(new_env_) + 8, optsOriginal); new_env_ }
-        t2_ = true
+        rt.defer_call(rt.Func { id: 414, env: { let new_env_ = frame_.at; rt.store<go.encoding.json.jsontext.DecoderStatePtr>(rt.addr(new_env_), xd); rt.store<go.encoding.json.internal.jsonopts.Struct>(rt.addr(new_env_) + 8, optsOriginal); new_env_ } })
         (go.encoding.json.internal.jsonopts.StructPtr { h: xd.h + 19 }).Join(opts)
         if go.encoding.json.jsontext.stateEntry_NeedObjectName(xd.Tokens_Last()) {
             if go.encoding.json.internal.jsonflags.Flags.Get(optsOriginal.Flags, go.encoding.json.internal.jsonflags.AllowDuplicateNames) != xd.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {
@@ -498,15 +524,13 @@ pub fn UnmarshalDecode_f1(env: u32) needs { rt.Go } {
 pub fn MarshalEncode(out: go.encoding.json.jsontext.EncoderPtr, r#in: rt.Iface, opts: rt.Slice<rt.Iface>) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(12)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let err: rt.Iface = rt.Iface {}
     let xe = go.encoding.json.v2.export.get_().Encoder(out)
-    let t2_ = false
-    let t1_: u32 = 0u32
-    defer { if t2_ { MarshalEncode_f1(t1_) } }
     if opts.len() > 0 {
         let optsOriginal = xe.Struct()
-        t1_ = { let new_env_ = frame_.at; rt.store<go.encoding.json.jsontext.EncoderStatePtr>(rt.addr(new_env_), xe); rt.store<go.encoding.json.internal.jsonopts.Struct>(rt.addr(new_env_) + 8, optsOriginal); new_env_ }
-        t2_ = true
+        rt.defer_call(rt.Func { id: 416, env: { let new_env_ = frame_.at; rt.store<go.encoding.json.jsontext.EncoderStatePtr>(rt.addr(new_env_), xe); rt.store<go.encoding.json.internal.jsonopts.Struct>(rt.addr(new_env_) + 8, optsOriginal); new_env_ } })
         (go.encoding.json.internal.jsonopts.StructPtr { h: xe.h + 19 }).Join(opts)
         if go.encoding.json.jsontext.stateEntry_NeedObjectName(xe.Tokens_Last()) {
             if go.encoding.json.internal.jsonflags.Flags.Get(optsOriginal.Flags, go.encoding.json.internal.jsonflags.AllowDuplicateNames) != xe.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {

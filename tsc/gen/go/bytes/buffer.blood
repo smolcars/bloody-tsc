@@ -77,7 +77,7 @@ pub fn BufferPtr.Available(b: go.bytes.BufferPtr) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn BufferPtr.Grow(b: go.bytes.BufferPtr, n: i64) needs { rt.Go } {
     if n < 0 {
-        rt.panic(lit.s_bytes_Buffer_Grow__negative_count)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_bytes_Buffer_Grow__negative_count.v })
     }
     let m = b.grow(n)
     b.set_buf(b.r#buf().sub(0, m))
@@ -123,7 +123,7 @@ pub fn BufferPtr.grow(b: go.bytes.BufferPtr, n: i64) -> i64 needs { rt.Go } {
         // don't spend all our time copying.
         let _ = rt.Slice.copy_from<u8>(b.r#buf(), b.r#buf().from(b.off()))
     } else if c > ((go.bytes.maxInt - c) - n) {
-        gen.panic_value(go.bytes.ErrTooLarge.get())
+        gen.panic_value({ let v_ = go.bytes.ErrTooLarge.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
     } else {
         // Add b.off to account for b.buf[:b.off] being sliced off the front.
         b.set_buf(go.bytes.growSlice(b.r#buf().from(b.off()), b.off() + n))
@@ -179,14 +179,16 @@ pub fn growSlice_run(env: u32) needs { rt.Go } {
 pub fn growSlice(b: rt.Slice<u8>, n: i64) -> rt.Slice<u8> needs { rt.Go } {
     let t1__res_out = rt.Ptr.new<rt.Slice<u8>>(rt.Slice<u8> {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 27, env: { let new_env_ = rt.alloc(36); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<rt.Slice<u8>>(rt.addr(new_env_) + 8, b); rt.store<i64>(rt.addr(new_env_) + 24, n); rt.store<rt.Ptr<rt.Slice<u8>>>(rt.addr(new_env_) + 32, t1__res_out); new_env_ } })
+    rt.go(rt.Func { id: 61, env: { let new_env_ = rt.alloc(36); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<rt.Slice<u8>>(rt.addr(new_env_) + 8, b); rt.store<i64>(rt.addr(new_env_) + 24, n); rt.store<rt.Ptr<rt.Slice<u8>>>(rt.addr(new_env_) + 32, t1__res_out); new_env_ } })
     rt.catch_wait(catch_)
     return t1__res_out.get()
 }
 
 @overflow(wrap)
 pub fn growSlice_body(b: rt.Slice<u8>, n: i64, t1__res: rt.Ptr<rt.Slice<u8>>) needs { rt.Go } {
-    rt.catch_defer(rt.Func { id: 26, env: 0 })
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    rt.defer_call(rt.recovering(rt.Func { id: 60, env: 0 }))
     // TODO(http://golang.org/issue/51462): We should rely on the append-make
     // pattern so that the compiler can call runtime.growslice. For example:
     //	return append(b, make([]byte, n)...)
@@ -211,8 +213,9 @@ pub fn growSlice_body(b: rt.Slice<u8>, n: i64, t1__res: rt.Ptr<rt.Slice<u8>>) ne
 // Go: line 248
 @overflow(wrap)
 pub fn growSlice_f1(env: u32) needs { rt.Go } {
-    if !gen.recovered().is_nil() {
-        gen.panic_value(go.bytes.ErrTooLarge.get())
+    let direct_ = rt.direct()
+    if !gen.recovered(direct_).is_nil() {
+        gen.panic_value({ let v_ = go.bytes.ErrTooLarge.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
     }
 }
 
@@ -296,6 +299,22 @@ pub fn BufferPtr.empty(b: go.bytes.BufferPtr) -> bool needs { rt.Go } {
     return b.r#buf().len() <= b.off()
 }
 
+// Go: buffer.go:205
+// WriteString appends the contents of s to the buffer, growing the buffer as
+// needed. The return value n is the length of s; err is always nil. If the
+// buffer becomes too large, WriteString will panic with [ErrTooLarge].
+@overflow(wrap)
+pub fn BufferPtr.WriteString(b: go.bytes.BufferPtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    let n: i64 = 0i64
+    let err: rt.Iface = rt.Iface {}
+    b.set_lastRead(go.bytes.opInvalid)
+    let (m, ok) = b.tryGrowByReslice(s.len())
+    if !ok {
+        m = b.grow(s.len())
+    }
+    return (rt.copy_str(b.r#buf().from(m), s), rt.Iface {})
+}
+
 // Go: buffer.go:276
 // WriteTo writes data to w until the buffer is drained or an error occurs.
 // The return value n is the number of bytes written; it always fits into an
@@ -311,7 +330,7 @@ pub fn BufferPtr.WriteTo(b: go.bytes.BufferPtr, w: rt.Iface) -> (i64, rt.Iface) 
         if nBytes > 0 {
             let (m, e) = gen.m_Write(w, b.r#buf().from(b.off()))
             if m > nBytes {
-                rt.panic(lit.s_bytes_Buffer_WriteTo__invalid_Write_coun)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_bytes_Buffer_WriteTo__invalid_Write_coun.v })
             }
             b.set_off(b.off() + m)
             n = m
@@ -345,11 +364,11 @@ pub fn BufferPtr.ReadFrom(b: go.bytes.BufferPtr, r: rt.Iface) -> (i64, rt.Iface)
         b.set_buf(b.r#buf().sub(0, i))
         let (m, e) = gen.m_Read(r, b.r#buf().sub(i, b.r#buf().cap()))
         if m < 0 {
-            gen.panic_value(go.bytes.errNegativeRead.get())
+            gen.panic_value({ let v_ = go.bytes.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
         }
         b.set_buf(b.r#buf().sub(0, i + m))
         n += m
-        if gen.iface_eq(e, go.io.EOF.get()) {
+        if rt.iface_eq(e, go.io.EOF.get()) {
             return (n, rt.Iface {})
             // e is EOF, so return nil explicitly
         }
@@ -404,20 +423,4 @@ pub fn BufferPtr.WriteByte(b: go.bytes.BufferPtr, c: u8) -> rt.Iface needs { rt.
     }
     b.r#buf().set(m, c)
     return rt.Iface {}
-}
-
-// Go: buffer.go:205
-// WriteString appends the contents of s to the buffer, growing the buffer as
-// needed. The return value n is the length of s; err is always nil. If the
-// buffer becomes too large, WriteString will panic with [ErrTooLarge].
-@overflow(wrap)
-pub fn BufferPtr.WriteString(b: go.bytes.BufferPtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    let n: i64 = 0i64
-    let err: rt.Iface = rt.Iface {}
-    b.set_lastRead(go.bytes.opInvalid)
-    let (m, ok) = b.tryGrowByReslice(s.len())
-    if !ok {
-        m = b.grow(s.len())
-    }
-    return (rt.copy_str(b.r#buf().from(m), s), rt.Iface {})
 }

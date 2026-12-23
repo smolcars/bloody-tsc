@@ -12,7 +12,7 @@ pub fn AppendFloat(dst: rt.Slice<u8>, f: f64, fmt: u8, prec: i64, bitSize: i64) 
     if bitSize == 64 {
         return go.int.strconv.ftoa64(dst, f, fmt, prec)
     }
-    rt.panic(lit.s_strconv__illegal_AppendFloat_bitSize)
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_strconv__illegal_AppendFloat_bitSize.v })
     (rt.Slice<u8> {})
 }
 
@@ -574,4 +574,41 @@ pub fn fmtEFG(dst: rt.Slice<u8>, neg: bool, s: rt.Slice<u8>, dp: i64, nd: i64, p
     }
     // unknown format
     return dst.push2(37, fmt)
+}
+
+// Go: ftoa.go:59
+// FormatFloat converts the floating-point number f to a string,
+// according to the format fmt and precision prec. It rounds the
+// result assuming that the original was obtained from a floating-point
+// value of bitSize bits (32 for float32, 64 for float64).
+//
+// The format fmt is one of
+//   - 'b' (-ddddp±ddd, a binary exponent),
+//   - 'e' (-d.dddde±dd, a decimal exponent),
+//   - 'E' (-d.ddddE±dd, a decimal exponent),
+//   - 'f' (-ddd.dddd, no exponent),
+//   - 'g' ('e' for large exponents, 'f' otherwise),
+//   - 'G' ('E' for large exponents, 'f' otherwise),
+//   - 'x' (-0xd.ddddp±ddd, a hexadecimal fraction and binary exponent), or
+//   - 'X' (-0Xd.ddddP±ddd, a hexadecimal fraction and binary exponent).
+//
+// The precision prec controls the number of digits (excluding the exponent)
+// printed by the 'e', 'E', 'f', 'g', 'G', 'x', and 'X' formats.
+// For 'e', 'E', 'f', 'x', and 'X', it is the number of digits after the decimal point.
+// For 'g' and 'G' it is the maximum number of significant digits (trailing
+// zeros are removed).
+// The special precision -1 uses the smallest number of digits
+// necessary such that ParseFloat will return f exactly.
+// The exponent is written as a decimal integer;
+// for all formats other than 'b', it will be at least two digits.
+@overflow(wrap)
+pub fn FormatFloat(f: f64, fmt: u8, prec: i64, bitSize: i64) -> rt.Str needs { rt.Go } {
+    if bitSize == 32 {
+        return rt.Str.from_bytes(go.int.strconv.ftoa32(rt.Slice.make<u8>(0, rt.max_i64(prec + 4, 24i64)), f.to_f32(), fmt, prec))
+    }
+    if bitSize == 64 {
+        return rt.Str.from_bytes(go.int.strconv.ftoa64(rt.Slice.make<u8>(0, rt.max_i64(prec + 4, 24i64)), f, fmt, prec))
+    }
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_strconv__illegal_FormatFloat_bitSize.v })
+    (rt.Str {})
 }

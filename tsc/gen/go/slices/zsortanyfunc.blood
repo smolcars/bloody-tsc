@@ -7986,6 +7986,430 @@ pub fn swapRangeCmpFunc_ScheduleEntry(data: rt.Slice<execute.build.ScheduleEntry
 // Rust implementation: https://docs.rs/pdqsort/latest/pdqsort/
 // limit is the number of allowed bad (very unbalanced) pivots before falling back to heapsort.
 @overflow(wrap)
+pub fn pdqsortCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, limit: i64, cmp: rt.Func) needs { rt.Go } {
+    let a = a
+    let b = b
+    let limit = limit
+    let wasBalanced: bool = true
+    // whether the last partitioning was reasonably balanced
+    let wasPartitioned: bool = true
+    // whether the slice was already partitioned
+    while true {
+        let length = b - a
+        if length <= 12 {
+            go.slices.insertionSortCmpFunc_FlagPtr(data, a, b, cmp)
+            return
+        }
+        // Fall back to heapsort if too many bad choices were made.
+        if limit == 0 {
+            go.slices.heapSortCmpFunc_FlagPtr(data, a, b, cmp)
+            return
+        }
+        // If the last partitioning was imbalanced, we need to breaking patterns.
+        if !wasBalanced {
+            go.slices.breakPatternsCmpFunc_FlagPtr(data, a, b, cmp)
+            limit -= 1
+        }
+        let (pivot, hint) = go.slices.choosePivotCmpFunc_FlagPtr(data, a, b, cmp)
+        if hint == go.slices.decreasingHint {
+            go.slices.reverseRangeCmpFunc_FlagPtr(data, a, b, cmp)
+            // The chosen pivot was pivot-a elements after the start of the array.
+            // After reversing it is pivot-a elements before the end of the array.
+            // The idea came from Rust's implementation.
+            pivot = (b - 1) - (pivot - a)
+            hint = go.slices.increasingHint
+        }
+        // The slice is likely already sorted.
+        if wasBalanced && wasPartitioned && hint == go.slices.increasingHint {
+            if go.slices.partialInsertionSortCmpFunc_FlagPtr(data, a, b, cmp) {
+                return
+            }
+        }
+        // Probably the slice contains many duplicate elements, partition the slice into
+        // elements equal to and elements greater than the pivot.
+        if a > 0 && (!(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(a - 1), data.at(pivot)) < 0)) {
+            let mid = go.slices.partitionEqualCmpFunc_FlagPtr(data, a, b, pivot, cmp)
+            a = mid
+            continue
+        }
+        let (mid, alreadyPartitioned) = go.slices.partitionCmpFunc_FlagPtr(data, a, b, pivot, cmp)
+        wasPartitioned = alreadyPartitioned
+        let leftLen = mid - a
+        let rightLen = b - mid
+        let balanceThreshold = length / 8
+        if leftLen < rightLen {
+            wasBalanced = leftLen >= balanceThreshold
+            go.slices.pdqsortCmpFunc_FlagPtr(data, a, mid, limit, cmp)
+            a = mid + 1
+        } else {
+            wasBalanced = rightLen >= balanceThreshold
+            go.slices.pdqsortCmpFunc_FlagPtr(data, mid + 1, b, limit, cmp)
+            b = mid
+        }
+    }
+}
+
+// Go: zsortanyfunc.go:10
+// insertionSortCmpFunc sorts data[a:b] using insertion sort.
+@overflow(wrap)
+pub fn insertionSortCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, cmp: rt.Func) needs { rt.Go } {
+    {
+        let i = a + 1
+        while i < b {
+            {
+                let j = i
+                while j > a && gen.call_FlagPtr_FlagPtr__int(cmp, data.at(j), data.at(j - 1)) < 0 {
+                    let t1_ = j - 1
+                    let t2_ = data.at(j - 1)
+                    let t3_ = data.at(j)
+                    data.set(j, t2_)
+                    data.set(t1_, t3_)
+                    j -= 1
+                }
+            }
+            i += 1
+        }
+    }
+}
+
+// Go: zsortanyfunc.go:38
+@overflow(wrap)
+pub fn heapSortCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, cmp: rt.Func) needs { rt.Go } {
+    let first = a
+    let lo = 0i64
+    let hi = b - a
+    // Build heap with greatest element at top.
+    {
+        let i = (hi - 1) / 2
+        while i >= 0 {
+            go.slices.siftDownCmpFunc_FlagPtr(data, i, hi, first, cmp)
+            i -= 1
+        }
+    }
+    // Pop elements, largest first, into end of data.
+    {
+        let i = hi - 1
+        while i >= 0 {
+            let t1_ = first + i
+            let t2_ = data.at(first + i)
+            let t3_ = data.at(first)
+            data.set(first, t2_)
+            data.set(t1_, t3_)
+            go.slices.siftDownCmpFunc_FlagPtr(data, lo, i, first, cmp)
+            i -= 1
+        }
+    }
+}
+
+// Go: zsortanyfunc.go:240
+// breakPatternsCmpFunc scatters some elements around in an attempt to break some patterns
+// that might cause imbalanced partitions in quicksort.
+@overflow(wrap)
+pub fn breakPatternsCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, cmp: rt.Func) needs { rt.Go } {
+    let length = b - a
+    if length >= 8 {
+        let random = rt.Ptr.new<u64>(length.to_u64())
+        let modulus = go.slices.nextPowerOfTwo(length)
+        {
+            let idx = (a + ((length / 4) * 2)) - 1
+            while idx <= ((a + ((length / 4) * 2)) + 1) {
+                let other = (go.slices.Ptr_xorshift_Next(random) & (modulus - 1)).to_i64()
+                if other >= length {
+                    other -= length
+                }
+                let t1_ = a + other
+                let t2_ = data.at(a + other)
+                let t3_ = data.at(idx)
+                data.set(idx, t2_)
+                data.set(t1_, t3_)
+                idx += 1
+            }
+        }
+    }
+}
+
+// Go: zsortanyfunc.go:261
+// choosePivotCmpFunc chooses a pivot in data[a:b].
+//
+// [0,8): chooses a static pivot.
+// [8,shortestNinther): uses the simple median-of-three method.
+// [shortestNinther,∞): uses the Tukey ninther method.
+@overflow(wrap)
+pub fn choosePivotCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, cmp: rt.Func) -> (i64, i64) needs { rt.Go } {
+    let pivot: i64 = 0i64
+    let hint: i64 = 0i64
+    let l = b - a
+    let swaps = rt.Ptr.new<i64>(0i64)
+    let i: i64 = a + ((l / 4) * 1)
+    let j: i64 = a + ((l / 4) * 2)
+    let k: i64 = a + ((l / 4) * 3)
+    if l >= 8 {
+        if l >= 50 {
+            // Tukey ninther method, the idea came from Rust's implementation.
+            i = go.slices.medianAdjacentCmpFunc_FlagPtr(data, i, swaps, cmp)
+            j = go.slices.medianAdjacentCmpFunc_FlagPtr(data, j, swaps, cmp)
+            k = go.slices.medianAdjacentCmpFunc_FlagPtr(data, k, swaps, cmp)
+        }
+        // Find the median among i, j, k and stores it into j.
+        j = go.slices.medianCmpFunc_FlagPtr(data, i, j, k, swaps, cmp)
+    }
+    match swaps.get() {
+        0 => {
+            return (j, go.slices.increasingHint)
+        }
+        12 => {
+            return (j, go.slices.decreasingHint)
+        }
+        _ => {
+            return (j, go.slices.unknownHint)
+        }
+    }
+    (0i64, 0i64)
+}
+
+// Go: zsortanyfunc.go:319
+@overflow(wrap)
+pub fn reverseRangeCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, cmp: rt.Func) needs { rt.Go } {
+    let i = a
+    let j = b - 1
+    while i < j {
+        let t1_ = data.at(j)
+        let t2_ = data.at(i)
+        data.set(i, t1_)
+        data.set(j, t2_)
+        i += 1
+        j -= 1
+    }
+}
+
+// Go: zsortanyfunc.go:195
+// partialInsertionSortCmpFunc partially sorts a slice, returns true if the slice is sorted at the end.
+@overflow(wrap)
+pub fn partialInsertionSortCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, cmp: rt.Func) -> bool needs { rt.Go } {
+    // maximum number of adjacent out-of-order pairs that will get shifted
+    // don't shift any elements on short arrays
+    let i = a + 1
+    {
+        let j = 0i64
+        while j < 5 {
+            while i < b && (!(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(i), data.at(i - 1)) < 0)) {
+                i += 1
+            }
+            if i == b {
+                return true
+            }
+            if (b - a) < 50 {
+                return false
+            }
+            let t1_ = i - 1
+            let t2_ = data.at(i - 1)
+            let t3_ = data.at(i)
+            data.set(i, t2_)
+            data.set(t1_, t3_)
+            // Shift the smaller one to the left.
+            if (i - a) >= 2 {
+                {
+                    let jt4_ = i - 1
+                    while jt4_ >= 1 {
+                        if !(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(jt4_), data.at(jt4_ - 1)) < 0) {
+                            break
+                        }
+                        let t5_ = jt4_ - 1
+                        let t6_ = data.at(jt4_ - 1)
+                        let t7_ = data.at(jt4_)
+                        data.set(jt4_, t6_)
+                        data.set(t5_, t7_)
+                        jt4_ -= 1
+                    }
+                }
+            }
+            // Shift the greater one to the right.
+            if (b - i) >= 2 {
+                {
+                    let jt8_ = i + 1
+                    while jt8_ < b {
+                        if !(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(jt8_), data.at(jt8_ - 1)) < 0) {
+                            break
+                        }
+                        let t9_ = jt8_ - 1
+                        let t10_ = data.at(jt8_ - 1)
+                        let t11_ = data.at(jt8_)
+                        data.set(jt8_, t10_)
+                        data.set(t9_, t11_)
+                        jt8_ += 1
+                    }
+                }
+            }
+            j += 1
+        }
+    }
+    return false
+}
+
+// Go: zsortanyfunc.go:173
+// partitionEqualCmpFunc partitions data[a:b] into elements equal to data[pivot] followed by elements greater than data[pivot].
+// It assumed that data[a:b] does not contain elements smaller than the data[pivot].
+@overflow(wrap)
+pub fn partitionEqualCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, pivot: i64, cmp: rt.Func) -> i64 needs { rt.Go } {
+    let newpivot: i64 = 0i64
+    let t1_ = data.at(pivot)
+    let t2_ = data.at(a)
+    data.set(a, t1_)
+    data.set(pivot, t2_)
+    let i = a + 1
+    let j = b - 1
+    // i and j are inclusive of the elements remaining to be partitioned
+    while true {
+        while i <= j && (!(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(a), data.at(i)) < 0)) {
+            i += 1
+        }
+        while i <= j && gen.call_FlagPtr_FlagPtr__int(cmp, data.at(a), data.at(j)) < 0 {
+            j -= 1
+        }
+        if i > j {
+            break
+        }
+        let t3_ = data.at(j)
+        let t4_ = data.at(i)
+        data.set(i, t3_)
+        data.set(j, t4_)
+        i += 1
+        j -= 1
+    }
+    return i
+}
+
+// Go: zsortanyfunc.go:135
+// partitionCmpFunc does one quicksort partition.
+// Let p = data[pivot]
+// Moves elements in data[a:b] around, so that data[i]<p and data[j]>=p for i<newpivot and j>newpivot.
+// On return, data[newpivot] = p
+@overflow(wrap)
+pub fn partitionCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, pivot: i64, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let newpivot: i64 = 0i64
+    let alreadyPartitioned: bool = false
+    let t1_ = data.at(pivot)
+    let t2_ = data.at(a)
+    data.set(a, t1_)
+    data.set(pivot, t2_)
+    let i = a + 1
+    let j = b - 1
+    // i and j are inclusive of the elements remaining to be partitioned
+    while i <= j && gen.call_FlagPtr_FlagPtr__int(cmp, data.at(i), data.at(a)) < 0 {
+        i += 1
+    }
+    while i <= j && (!(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(j), data.at(a)) < 0)) {
+        j -= 1
+    }
+    if i > j {
+        let t3_ = data.at(a)
+        let t4_ = data.at(j)
+        data.set(j, t3_)
+        data.set(a, t4_)
+        return (j, true)
+    }
+    let t5_ = data.at(j)
+    let t6_ = data.at(i)
+    data.set(i, t5_)
+    data.set(j, t6_)
+    i += 1
+    j -= 1
+    while true {
+        while i <= j && gen.call_FlagPtr_FlagPtr__int(cmp, data.at(i), data.at(a)) < 0 {
+            i += 1
+        }
+        while i <= j && (!(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(j), data.at(a)) < 0)) {
+            j -= 1
+        }
+        if i > j {
+            break
+        }
+        let t7_ = data.at(j)
+        let t8_ = data.at(i)
+        data.set(i, t7_)
+        data.set(j, t8_)
+        i += 1
+        j -= 1
+    }
+    let t9_ = data.at(a)
+    let t10_ = data.at(j)
+    data.set(j, t9_)
+    data.set(a, t10_)
+    return (j, false)
+}
+
+// Go: zsortanyfunc.go:315
+// medianAdjacentCmpFunc finds the median of data[a - 1], data[a], data[a + 1] and stores the index into a.
+@overflow(wrap)
+pub fn medianAdjacentCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, swaps: rt.Ptr<i64>, cmp: rt.Func) -> i64 needs { rt.Go } {
+    return go.slices.medianCmpFunc_FlagPtr(data, a - 1, a, a + 1, swaps, cmp)
+}
+
+// Go: zsortanyfunc.go:307
+// medianCmpFunc returns x where data[x] is the median of data[a],data[b],data[c], where x is a, b, or c.
+@overflow(wrap)
+pub fn medianCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, c: i64, swaps: rt.Ptr<i64>, cmp: rt.Func) -> i64 needs { rt.Go } {
+    let a = a
+    let b = b
+    let c = c
+    let (t1_, t2_) = go.slices.order2CmpFunc_FlagPtr(data, a, b, swaps, cmp)
+    a = t1_
+    b = t2_
+    let (t3_, t4_) = go.slices.order2CmpFunc_FlagPtr(data, b, c, swaps, cmp)
+    b = t3_
+    c = t4_
+    let (t5_, t6_) = go.slices.order2CmpFunc_FlagPtr(data, a, b, swaps, cmp)
+    a = t5_
+    b = t6_
+    return b
+}
+
+// Go: zsortanyfunc.go:298
+// order2CmpFunc returns x,y where data[x] <= data[y], where x,y=a,b or x,y=b,a.
+@overflow(wrap)
+pub fn order2CmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, a: i64, b: i64, swaps: rt.Ptr<i64>, cmp: rt.Func) -> (i64, i64) needs { rt.Go } {
+    if gen.call_FlagPtr_FlagPtr__int(cmp, data.at(b), data.at(a)) < 0 {
+        swaps.set(swaps.get() + 1)
+        return (b, a)
+    }
+    return (a, b)
+}
+
+// Go: zsortanyfunc.go:20
+// siftDownCmpFunc implements the heap property on data[lo:hi].
+// first is an offset into the array where the root of the heap lies.
+@overflow(wrap)
+pub fn siftDownCmpFunc_FlagPtr(data: rt.Slice<go.flag.FlagPtr>, lo: i64, hi: i64, first: i64, cmp: rt.Func) needs { rt.Go } {
+    let root = lo
+    while true {
+        let child = (2i64 * root) + 1
+        if child >= hi {
+            break
+        }
+        if (child + 1) < hi && gen.call_FlagPtr_FlagPtr__int(cmp, data.at(first + child), data.at((first + child) + 1)) < 0 {
+            child += 1
+        }
+        if !(gen.call_FlagPtr_FlagPtr__int(cmp, data.at(first + root), data.at(first + child)) < 0) {
+            return
+        }
+        let t1_ = first + root
+        let t2_ = first + child
+        let t3_ = data.at(first + child)
+        let t4_ = data.at(first + root)
+        data.set(t1_, t3_)
+        data.set(t2_, t4_)
+        root = child
+    }
+}
+
+// Go: zsortanyfunc.go:61
+// pdqsortCmpFunc sorts data[a:b].
+// The algorithm based on pattern-defeating quicksort(pdqsort), but without the optimizations from BlockQuicksort.
+// pdqsort paper: https://arxiv.org/pdf/2106.05123.pdf
+// C++ implementation: https://github.com/orlp/pdqsort
+// Rust implementation: https://docs.rs/pdqsort/latest/pdqsort/
+// limit is the number of allowed bad (very unbalanced) pivots before falling back to heapsort.
+@overflow(wrap)
 pub fn pdqsortCmpFunc_DirEntry(data: rt.Slice<rt.Iface>, a: i64, b: i64, limit: i64, cmp: rt.Func) needs { rt.Go } {
     let a = a
     let b = b

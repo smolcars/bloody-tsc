@@ -93,7 +93,7 @@ pub fn ToProgramSnapshotPtr.computeProgramFileChanges(t: execute.incremental.ToP
         let t4_: i64 = 0
         while t4_ < t3_.len() {
             let file = t3_.at(t4_)
-            gen.m_Queue(wg, rt.Func { id: 98, env: { let new_env_ = rt.alloc(12); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), file); rt.store<execute.incremental.ToProgramSnapshotPtr>(rt.addr(new_env_) + 4, t); rt.store<bool>(rt.addr(new_env_) + 8, canCopySemanticDiagnostics); rt.store<bool>(rt.addr(new_env_) + 9, copyLibFileDiagnostics); rt.store<bool>(rt.addr(new_env_) + 10, copyDeclarationFileDiagnostics); rt.store<bool>(rt.addr(new_env_) + 11, canCopyEmitSignatures); new_env_ } })
+            gen.m_Queue(wg, rt.Func { id: 219, env: { let new_env_ = rt.alloc(12); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), file); rt.store<execute.incremental.ToProgramSnapshotPtr>(rt.addr(new_env_) + 4, t); rt.store<bool>(rt.addr(new_env_) + 8, canCopySemanticDiagnostics); rt.store<bool>(rt.addr(new_env_) + 9, copyLibFileDiagnostics); rt.store<bool>(rt.addr(new_env_) + 10, copyDeclarationFileDiagnostics); rt.store<bool>(rt.addr(new_env_) + 11, canCopyEmitSignatures); new_env_ } })
             t4_ += 1
         }
     }
@@ -447,13 +447,14 @@ pub fn fileAffectsGlobalScope_f2(env: u32, stmt: ast.NodePtr) -> bool needs { rt
 // Gets the referenced files for a file from the program with values for the keys as referenced file's path to be true
 @overflow(wrap)
 pub fn getReferencedFiles(program: compiler.ProgramPtr, file: ast.SourceFilePtr) -> collections.Set_PathKeyPtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let referencedFiles = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
     // We need to use a set here since the code can contain the same import twice,
     // but that will only be one dependency.
     // To avoid invernal conversion, the key of the referencedFiles map must be of type Path
     let (checker_, done) = program.GetTypeCheckerForFileExclusive(go.context.TODO(), file)
-    let t1_ = done
-    defer { gen.call(t1_) }
+    rt.defer_call(rt.Func { id: 220, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), done); new_env_ } })
     {
         let t2_ = file.Imports()
         let t3_: i64 = 0
@@ -516,6 +517,12 @@ pub fn getReferencedFiles(program: compiler.ProgramPtr, file: ast.SourceFilePtr)
         }
     }
     return core.IfElse_Set_PathKeyPtr(referencedFiles.Len() > 0, referencedFiles, collections.Set_PathKeyPtr {})
+}
+
+@overflow(wrap)
+pub fn getReferencedFiles_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
 }
 
 // Go: programtosnapshot.go:404

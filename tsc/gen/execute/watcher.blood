@@ -22,41 +22,39 @@ pub fn createWatcher(sys: rt.Iface, configParseResult: tsoptions.ParsedCommandLi
 // Go: watcher.go:139
 @overflow(wrap)
 pub fn WatcherPtr.start(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let t1_ = w.config().CompilerOptions()
     w.set_contentMapperHost(execute.tsc.NewContentMapperHost(ctx, w.sys(), t1_))
-    let t3_ = false
-    let t2_: rt.Iface = rt.Iface {}
-    defer { if t3_ { let _ = gen.m_Close(t2_) } }
     if !w.contentMapperHost().is_nil() && w.testing().is_nil() {
-        t2_ = w.contentMapperHost()
-        t3_ = true
+        rt.defer_call(rt.Func { id: 22, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), w.contentMapperHost()); new_env_ } })
     }
     w.replaceContentMapperProject(w.config())
     w.wm().Lock()
     w.set_extendedConfigCache(execute.tsc.ExtendedConfigCachePtr.new_(execute.tsc.ExtendedConfigCache {}))
-    let t4_ = gen.m_FS(w.sys())
-    let t5_ = gen.m_DefaultLibraryPath(w.sys())
-    let t6_ = w.config().Locale()
-    let t7_ = execute.getTraceFromSys(w.sys(), t6_, w.testing())
-    let host = compiler.NewCompilerHost(t4_, t5_, rt.Iface { t: 44, d: w.extendedConfigCache().h.to_u64() }, t7_, w.contentMapperProject())
-    let t8_ = execute.incremental.NewBuildInfoReader(host)
-    w.set_program(execute.incremental.ReadBuildInfoProgram(w.config(), t8_, host))
+    let t3_ = gen.m_FS(w.sys())
+    let t4_ = gen.m_DefaultLibraryPath(w.sys())
+    let t5_ = w.config().Locale()
+    let t6_ = execute.getTraceFromSys(w.sys(), t5_, w.testing())
+    let host = compiler.NewCompilerHost(t3_, t4_, rt.Iface { t: 40, d: w.extendedConfigCache().h.to_u64() }, t6_, w.contentMapperProject())
+    let t7_ = execute.incremental.NewBuildInfoReader(host)
+    w.set_program(execute.incremental.ReadBuildInfoProgram(w.config(), t7_, host))
     if !rt.Str.eq(w.configFileName(), rt.Str { v: 0 }) {
-        let t9_ = w.config().ExtendedSourceFiles()
-        w.set_configFilePaths(rt.slice_of<rt.Str>([w.configFileName()]).push_all(t9_))
+        let t8_ = w.config().ExtendedSourceFiles()
+        w.set_configFilePaths(rt.slice_of<rt.Str>([w.configFileName()]).push_all(t8_))
     }
     {
         let (value, _) = gen.m_GetEnvironmentVariable(w.sys(), lit.s_TS_WATCH_DEBUG)
         if !rt.Str.eq(value, rt.Str { v: 0 }) {
-            let t10_ = gen.m_Writer(w.sys())
-            w.wm().set_DebugLog(t10_)
+            let t9_ = gen.m_Writer(w.sys())
+            w.wm().set_DebugLog(t9_)
         }
     }
     if w.testing().is_nil() {
         w.wm().EnsureDefaultBackend()
     }
-    let t11_ = ast.NewCompilerDiagnostic(diagnostics.Starting_compilation_in_watch_mode.get(), rt.Slice<rt.Iface> {})
-    gen.call_DiagnosticPtr(w.reportWatchStatus(), t11_)
+    let t10_ = ast.NewCompilerDiagnostic(diagnostics.Starting_compilation_in_watch_mode.get(), rt.Slice<rt.Iface> {})
+    gen.call_DiagnosticPtr(w.reportWatchStatus(), t10_)
     w.set_watchSetDirty(true)
     {
         let err = w.doBuild(ctx)
@@ -69,6 +67,12 @@ pub fn WatcherPtr.start(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
         // The content mapper host closes itself when ctx is cancelled (see contentmapper.New).
         w.wm().RunLoop(ctx, rt.Func { id: 1, env: w.h })
     }
+}
+
+@overflow(wrap)
+pub fn WatcherPtr_start_go1(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Iface>(rt.addr(env))
+    let _ = gen.m_Close(t2_)
 }
 
 // Go: watcher.go:181
@@ -123,7 +127,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
         let t2_ = gen.m_DefaultLibraryPath(w.sys())
         let t3_ = w.config().Locale()
         let t4_ = execute.getTraceFromSys(w.sys(), t3_, w.testing())
-        let innerHost = compiler.NewCompilerHost(rt.Iface { t: 71, d: cached.h.to_u64() }, t2_, rt.Iface { t: 44, d: w.extendedConfigCache().h.to_u64() }, t4_, w.contentMapperProject())
+        let innerHost = compiler.NewCompilerHost(rt.Iface { t: 68, d: cached.h.to_u64() }, t2_, rt.Iface { t: 40, d: w.extendedConfigCache().h.to_u64() }, t4_, w.contentMapperProject())
         let host = execute.WatchCompilerHostPtr.new_(execute.WatchCompilerHost { CompilerHost: innerHost, cache: w.sourceFileCache() })
         if w.tryUpdateProgram(host) {
             w.set_fastPathBuilds(w.fastPathBuilds() + 1)
@@ -157,7 +161,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
                 let t8_ = ast.NewCompilerDiagnostic(diagnostics.Found_1_error_Watching_for_file_changes.get(), rt.Slice<rt.Iface> {})
                 gen.call_DiagnosticPtr(w.reportWatchStatus(), t8_)
             } else {
-                let t9_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: errorCount.to_u64() }]))
+                let t9_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: errorCount.to_u64() }]))
                 gen.call_DiagnosticPtr(w.reportWatchStatus(), t9_)
             }
             if !w.testing().is_nil() {
@@ -168,11 +172,11 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
         cached.DisableAndClearCache()
     }
     let cached = vfs.cachedvfs.From(gen.m_FS(w.sys()))
-    let tfs = vfs.trackingvfs.FSPtr.new_(vfs.trackingvfs.FS { Inner: rt.Iface { t: 71, d: cached.h.to_u64() } })
+    let tfs = vfs.trackingvfs.FSPtr.new_(vfs.trackingvfs.FS { Inner: rt.Iface { t: 68, d: cached.h.to_u64() } })
     let t10_ = gen.m_DefaultLibraryPath(w.sys())
     let t11_ = w.config().Locale()
     let t12_ = execute.getTraceFromSys(w.sys(), t11_, w.testing())
-    let innerHost = compiler.NewCompilerHost(rt.Iface { t: 271, d: tfs.h.to_u64() }, t10_, rt.Iface { t: 44, d: w.extendedConfigCache().h.to_u64() }, t12_, w.contentMapperProject())
+    let innerHost = compiler.NewCompilerHost(rt.Iface { t: 270, d: tfs.h.to_u64() }, t10_, rt.Iface { t: 40, d: w.extendedConfigCache().h.to_u64() }, t12_, w.contentMapperProject())
     let host = execute.WatchCompilerHostPtr.new_(execute.WatchCompilerHost { CompilerHost: innerHost, cache: w.sourceFileCache() })
     if !w.config().ConfigFile().is_nil() {
         {
@@ -210,7 +214,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
             t21_ += 1
         }
     }
-    let (program, err) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: w.config() }, ProgramHosts: compiler.ProgramHosts { Host: rt.Iface { t: 272, d: host.h.to_u64() } } })
+    let (program, err) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: w.config() }, ProgramHosts: compiler.ProgramHosts { Host: rt.Iface { t: 271, d: host.h.to_u64() } } })
     if !err.is_nil() {
         cached.DisableAndClearCache()
         return err
@@ -285,7 +289,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
         let t32_ = ast.NewCompilerDiagnostic(diagnostics.Found_1_error_Watching_for_file_changes.get(), rt.Slice<rt.Iface> {})
         gen.call_DiagnosticPtr(w.reportWatchStatus(), t32_)
     } else {
-        let t33_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at + 5, [rt.Iface { t: 27, d: errorCount.to_u64() }]))
+        let t33_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at + 5, [rt.Iface { t: 20, d: errorCount.to_u64() }]))
         gen.call_DiagnosticPtr(w.reportWatchStatus(), t33_)
     }
     if !w.testing().is_nil() {
@@ -328,9 +332,10 @@ pub fn WatcherPtr_doBuild_f2(env: u32, path: rt.Str, p1_: execute.CachedSourceFi
 pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(3)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     w.wm().Lock()
-    let t1_ = w.wm()
-    defer { t1_.Unlock() }
+    rt.defer_call(rt.Func { id: 223, env: w.wm().h })
     if !gen.m_Err(ctx).is_nil() {
         return
     }
@@ -417,7 +422,7 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
             }
         } else {
             if !w.wm().DebugLog().is_nil() {
-                let _ = go.fmt.Fprintf(w.wm().DebugLog(), lit.s__watch__DoCycle___d_event_s__not_relevan, rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 27, d: eventCount.to_u64() }]))
+                let _ = go.fmt.Fprintf(w.wm().DebugLog(), lit.s__watch__DoCycle___d_event_s__not_relevan, rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 20, d: eventCount.to_u64() }]))
             }
             if !w.testing().is_nil() {
                 gen.m_OnProgram(w.testing(), w.program())
@@ -454,9 +459,15 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
     }
 }
 
+@overflow(wrap)
+pub fn WatcherPtr_DoCycle_go1(env: u32) needs { rt.Go } {
+    let t1_ = execute.watchmanager.WatchManagerPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: line 316
 @overflow(wrap)
-pub fn WatcherPtr_DoCycle_f1(env: u32, fileName: rt.Str) -> rt.Str needs { rt.Go } {
+pub fn WatcherPtr_DoCycle_f2(env: u32, fileName: rt.Str) -> rt.Str needs { rt.Go } {
     let caseSensitivity = rt.load<u8>(rt.addr(env))
     return tspath.CaseSensitivity_PathKey(caseSensitivity, fileName)
 }
@@ -514,7 +525,7 @@ pub fn WatcherPtr.recheckTsConfig(w: execute.WatcherPtr, force: bool) -> bool ne
 @overflow(wrap)
 pub fn WatcherPtr.contentMapperManifestChanged(w: execute.WatcherPtr, changedPaths: rt.Map<rt.Str, i64>) -> bool needs { rt.Go } {
     let caseSensitivity = w.caseSensitivity()
-    let changedPathKeys: rt.Map<rt.Str, anon.S158> = rt.Map<rt.Str, anon.S158> {}
+    let changedPathKeys: rt.Map<rt.Str, anon.S140> = rt.Map<rt.Str, anon.S140> {}
     {
         let t1_ = w.config().ContentMappers()
         let t2_: i64 = 0
@@ -525,13 +536,13 @@ pub fn WatcherPtr.contentMapperManifestChanged(w: execute.WatcherPtr, changedPat
                 continue
             }
             if changedPathKeys.is_nil() {
-                changedPathKeys = rt.Map.make<rt.Str, anon.S158>(changedPaths.len())
+                changedPathKeys = rt.Map.make<rt.Str, anon.S140>(changedPaths.len())
                 {
                     let t3_ = changedPaths
                     let t4_ = t3_.first()
                     while t4_ >= 0 {
                         let path = t3_.key_at(t4_)
-                        changedPathKeys.set(tspath.CaseSensitivity_PathKey(caseSensitivity, path), anon.S158 {})
+                        changedPathKeys.set(tspath.CaseSensitivity_PathKey(caseSensitivity, path), anon.S140 {})
                         t4_ = t3_.next(t4_)
                     }
                 }
@@ -624,7 +635,7 @@ pub fn WatcherPtr.evictChangedSourceFiles(w: execute.WatcherPtr, changedPaths: r
                 let (_, ok) = w.sourceFileCache().Load(p)
                 if ok {
                     if !w.wm().DebugLog().is_nil() {
-                        let _ = go.fmt.Fprintf(w.wm().DebugLog(), lit.s__watch__evicting_cached_source_file___s_, rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 273, k: 1, d: p.v }]))
+                        let _ = go.fmt.Fprintf(w.wm().DebugLog(), lit.s__watch__evicting_cached_source_file___s_, rt.slice_at<rt.Iface>(frame_.at + 1, [rt.Iface { t: 272, k: 1, d: p.v }]))
                     }
                     w.sourceFileCache().Delete(p)
                 }
@@ -716,7 +727,7 @@ pub fn WatcherPtr.parseConfigFile(w: execute.WatcherPtr) -> tsoptions.ParsedComm
     let extendedConfigCache = execute.tsc.ExtendedConfigCachePtr.new_(execute.tsc.ExtendedConfigCache {})
     let t1_ = gen.m_FS(w.sys())
     let t2_ = tsoptions.NewDefaultParseConfigHost(t1_)
-    let (configParseResult, errors) = tsoptions.GetParsedCommandLineOfConfigFile(w.configFileName(), w.compilerOptionsFromCommandLine(), w.commandLineRaw(), t2_, rt.Iface { t: 44, d: extendedConfigCache.h.to_u64() })
+    let (configParseResult, errors) = tsoptions.GetParsedCommandLineOfConfigFile(w.configFileName(), w.compilerOptionsFromCommandLine(), w.commandLineRaw(), t2_, rt.Iface { t: 40, d: extendedConfigCache.h.to_u64() })
     if errors.len() > 0 {
         {
             let t3_ = errors
@@ -733,7 +744,7 @@ pub fn WatcherPtr.parseConfigFile(w: execute.WatcherPtr) -> tsoptions.ParsedComm
             let t5_ = ast.NewCompilerDiagnostic(diagnostics.Found_1_error_Watching_for_file_changes.get(), rt.Slice<rt.Iface> {})
             gen.call_DiagnosticPtr(w.reportWatchStatus(), t5_)
         } else {
-            let t6_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: errorCount.to_u64() }]))
+            let t6_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: errorCount.to_u64() }]))
             gen.call_DiagnosticPtr(w.reportWatchStatus(), t6_)
         }
         return tsoptions.ParsedCommandLinePtr {}
@@ -787,7 +798,7 @@ pub fn WatcherPtr.tryUpdateProgram(w: execute.WatcherPtr, host: execute.WatchCom
             }
         }
     }
-    let (newProgram, _, reused) = oldProgram.ReuseProgram(changedPath, rt.Iface { t: 272, d: host.h.to_u64() }, rt.Func {}, rt.Func {})
+    let (newProgram, _, reused) = oldProgram.ReuseProgram(changedPath, rt.Iface { t: 271, d: host.h.to_u64() }, rt.Func {}, rt.Func {})
     if reused {
         w.set_program(execute.incremental.NewProgram(newProgram, w.program(), rt.Iface {}, rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(w.sys()).h }, !w.testing().is_nil()))
     }
@@ -801,7 +812,7 @@ pub fn WatcherPtr.compileAndEmit(w: execute.WatcherPtr, ctx: rt.Iface) -> execut
     w.pruneEmittedFiles(program)
     let caseSensitivity = w.caseSensitivity()
     let t1_ = gen.m_Writer(w.sys())
-    return execute.tsc.EmitFilesAndReportErrors(ctx, execute.tsc.EmitInput { Sys: w.sys(), ProgramLike: rt.Iface { t: 69, d: w.program().h.to_u64() }, Program: program, Config: w.config(), ReportDiagnostic: w.reportDiagnostic(), ReportErrorSummary: w.reportErrorSummary(), Writer: t1_, CompileTimes: execute.tsc.CompileTimesPtr.new_(execute.tsc.CompileTimes {}), Testing: w.testing(), WriteFile: rt.Func { id: 1, env: { let new_env_ = rt.alloc(9); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ } } })
+    return execute.tsc.EmitFilesAndReportErrors(ctx, execute.tsc.EmitInput { Sys: w.sys(), ProgramLike: rt.Iface { t: 66, d: w.program().h.to_u64() }, Program: program, Config: w.config(), ReportDiagnostic: w.reportDiagnostic(), ReportErrorSummary: w.reportErrorSummary(), Writer: t1_, CompileTimes: execute.tsc.CompileTimesPtr.new_(execute.tsc.CompileTimes {}), Testing: w.testing(), WriteFile: rt.Func { id: 1, env: { let new_env_ = rt.alloc(9); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ } } })
 }
 
 // Go: line 748
@@ -983,7 +994,7 @@ pub fn WatcherPtr_pruneEmittedFiles_f1(env: u32, outputPath: rt.Str, sourcePath:
         (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Delete(outputPath)
         return true
     }
-    let paths = outputpaths.GetOutputPathsFor(sourceFile, program.Options(), rt.Iface { t: 70, d: program.h.to_u64() }, outputpaths.ForceEmitPaths {})
+    let paths = outputpaths.GetOutputPathsFor(sourceFile, program.Options(), rt.Iface { t: 67, d: program.h.to_u64() }, outputpaths.ForceEmitPaths {})
     if !go.slices.ContainsFunc_Slice_RootedFilePath_RootedFilePath(rt.slice_at<rt.Str>(frame_.at, [paths.JsFilePath(), paths.SourceMapFilePath(), paths.DeclarationFilePath(), paths.DeclarationMapPath(), paths.ExternalOutputFilePath()]), rt.Func { id: 4, env: { let new_env_ = frame_.at + 5; rt.store<u8>(rt.addr(new_env_), caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, outputPath); new_env_ } }) {
         (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Delete(outputPath)
     }

@@ -26,8 +26,10 @@ pub fn Ignored(sig: rt.Iface) -> bool needs { rt.Go } {
 pub fn cancel(sigs: rt.Slice<rt.Iface>, action: rt.Func) needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Unlock() }
+    rt.defer_call(rt.Func { id: 251, env: (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).h })
     let remove = rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), action); new_env_ } }
     if sigs.len() == 0 {
         {
@@ -39,40 +41,46 @@ pub fn cancel(sigs: rt.Slice<rt.Iface>, action: rt.Func) needs { rt.Go } {
         }
     } else {
         {
-            let t4_ = sigs
-            let t5_: i64 = 0
-            while t5_ < t4_.len() {
-                let s = t4_.at(t5_)
+            let t5_ = sigs
+            let t6_: i64 = 0
+            while t6_ < t5_.len() {
+                let s = t5_.at(t6_)
                 gen.call_int(remove, go.os.signal.signum(s))
-                t5_ += 1
+                t6_ += 1
             }
         }
     }
 }
 
+@overflow(wrap)
+pub fn cancel_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: line 56
 @overflow(wrap)
-pub fn cancel_f1(env: u32, n: i64) needs { rt.Go } {
+pub fn cancel_f2(env: u32, n: i64) needs { rt.Go } {
     let action = rt.load<rt.Func>(rt.addr(env))
     if n < 0 {
         return
     }
     let zerohandler: go.os.signal.Handler = go.os.signal.Handler {}
     {
-        let t1_ = go.os.signal.handlers.m()
-        let t2_ = t1_.first()
-        while t2_ >= 0 {
-            let c = t1_.key_at(t2_)
-            let h = t1_.value_at(t2_)
+        let t2_ = go.os.signal.handlers.m()
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let c = t2_.key_at(t3_)
+            let h = t2_.value_at(t3_)
             if h.want(n) {
-                let t3_ = rt.addr(go.os.signal.handlers.h) + rt.index(n, 65) * 8
-                rt.store<i64>(t3_ + 16, rt.load<i64>(t3_ + 16) - 1)
+                let t4_ = rt.addr(go.os.signal.handlers.h) + rt.index(n, 65) * 8
+                rt.store<i64>(t4_ + 16, rt.load<i64>(t4_ + 16) - 1)
                 h.clear(n)
                 if h.mask() == zerohandler.mask {
                     go.os.signal.handlers.m().delete(c)
                 }
             }
-            t2_ = t1_.next(t2_)
+            t3_ = t2_.next(t3_)
         }
     }
     gen.call_int(action, n)
@@ -89,74 +97,6 @@ pub fn HandlerPtr.want(h: go.os.signal.HandlerPtr, sig: i64) -> bool needs { rt.
 pub fn HandlerPtr.clear(h: go.os.signal.HandlerPtr, sig: i64) needs { rt.Go } {
     let t1_ = rt.addr(h.h) + rt.index(sig / 32, 3) * 4
     rt.store<u32>(t1_, rt.load<u32>(t1_) & ~rt.shl<u32>(1u32, (sig & 31).to_u64()))
-}
-
-// Go: signal.go:245
-@overflow(wrap)
-pub fn process(sig: rt.Iface) needs { rt.Go } {
-    let n = go.os.signal.signum(sig)
-    if n < 0 {
-        return
-    }
-    (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Unlock() }
-    {
-        let t1_ = go.os.signal.handlers.m()
-        let t2_ = t1_.first()
-        while t2_ >= 0 {
-            let c = t1_.key_at(t2_)
-            let h = t1_.value_at(t2_)
-            if h.want(n) {
-                // send but do not block for it
-                {
-                    let t3_ = c
-                    let t4_ = sig
-                    let t5_: i64 = -1
-                    loop {
-                        let seen_ = rt.chan_ticket()
-                        if t3_.try_send(t4_) { t5_ = 0 }
-                        if t5_ >= 0 { break }
-                        break
-                    }
-                    match t5_ {
-                        0 => {
-                        }
-                        _ => {
-                        }
-                    }
-                }
-            }
-            t2_ = t1_.next(t2_)
-        }
-    }
-    // Avoid the race mentioned in Stop.
-    {
-        let t7_ = go.os.signal.handlers.stopping()
-        let t8_: i64 = 0
-        while t8_ < t7_.len() {
-            let d = t7_.at(t8_)
-            if d.h.want(n) {
-                {
-                    let t9_ = d.c
-                    let t10_ = sig
-                    let t11_: i64 = -1
-                    loop {
-                        let seen_ = rt.chan_ticket()
-                        if t9_.try_send(t10_) { t11_ = 0 }
-                        if t11_ >= 0 { break }
-                        break
-                    }
-                    match t11_ {
-                        0 => {
-                        }
-                        _ => {
-                        }
-                    }
-                }
-            }
-            t8_ += 1
-        }
-    }
 }
 
 // Go: signal.go:126
@@ -180,11 +120,13 @@ pub fn process(sig: rt.Iface) needs { rt.Go } {
 pub fn Notify(c: rt.Chan<rt.Iface>, sig: rt.Slice<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if c.is_nil() {
-        rt.panic(lit.s_os_signal__Notify_using_nil_channel)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_os_signal__Notify_using_nil_channel.v })
     }
     (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Unlock() }
+    rt.defer_call(rt.Func { id: 252, env: (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).h })
     // Lazily create the handler. If all of the signals are bogus there is
     // no need to install a handler at all.
     let getHandler = rt.Func { id: 1, env: c.h }
@@ -199,20 +141,26 @@ pub fn Notify(c: rt.Chan<rt.Iface>, sig: rt.Slice<rt.Iface>) needs { rt.Go } {
         }
     } else {
         {
-            let t3_ = sig
-            let t4_: i64 = 0
-            while t4_ < t3_.len() {
-                let s = t3_.at(t4_)
+            let t4_ = sig
+            let t5_: i64 = 0
+            while t5_ < t4_.len() {
+                let s = t4_.at(t5_)
                 gen.call_int(add, go.os.signal.signum(s))
-                t4_ += 1
+                t5_ += 1
             }
         }
     }
 }
 
+@overflow(wrap)
+pub fn Notify_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: line 136
 @overflow(wrap)
-pub fn Notify_f1(env: u32) -> go.os.signal.HandlerPtr needs { rt.Go } {
+pub fn Notify_f2(env: u32) -> go.os.signal.HandlerPtr needs { rt.Go } {
     let c = rt.Chan<rt.Iface> { h: env }
     let h = go.os.signal.handlers.m().get(c)
     if h.is_nil() {
@@ -226,22 +174,22 @@ pub fn Notify_f1(env: u32) -> go.os.signal.HandlerPtr needs { rt.Go } {
 }
 
 @overflow(wrap)
-pub fn Notify_go4(env: u32) needs { rt.Go } {
-    let t1_ = rt.load<rt.Func>(rt.addr(env))
-    gen.call(t1_)
+pub fn Notify_go5(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
 }
 
 // Go: line 162
 @overflow(wrap)
-pub fn Notify_f3(env: u32) needs { rt.Go } {
+pub fn Notify_f4(env: u32) needs { rt.Go } {
     if !go.os.signal.watchSignalLoop.get().is_nil() {
-        rt.go(rt.Func { id: 115, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), go.os.signal.watchSignalLoop.get()); new_env_ } })
+        rt.go(rt.Func { id: 253, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), go.os.signal.watchSignalLoop.get()); new_env_ } })
     }
 }
 
 // Go: line 149
 @overflow(wrap)
-pub fn Notify_f2(env: u32, n: i64) needs { rt.Go } {
+pub fn Notify_f3(env: u32, n: i64) needs { rt.Go } {
     let getHandler = rt.load<rt.Func>(rt.addr(env))
     if n < 0 {
         return
@@ -253,10 +201,10 @@ pub fn Notify_f2(env: u32, n: i64) needs { rt.Go } {
             go.os.signal.enableSignal(n)
             // The runtime requires that we enable a
             // signal before starting the watcher.
-            go.os.signal.watchSignalLoopOnce.Do(rt.Func { id: 116, env: 0 })
+            go.os.signal.watchSignalLoopOnce.Do(rt.Func { id: 254, env: 0 })
         }
-        let t2_ = rt.addr(go.os.signal.handlers.h) + rt.index(n, 65) * 8
-        rt.store<i64>(t2_ + 16, rt.load<i64>(t2_ + 16) + 1)
+        let t3_ = rt.addr(go.os.signal.handlers.h) + rt.index(n, 65) * 8
+        rt.store<i64>(t3_ + 16, rt.load<i64>(t3_ + 16) + 1)
     }
 }
 
@@ -320,4 +268,80 @@ pub fn Stop(c: rt.Chan<rt.Iface>) needs { rt.Go } {
 pub fn HandlerPtr.set(h: go.os.signal.HandlerPtr, sig: i64) needs { rt.Go } {
     let t1_ = rt.addr(h.h) + rt.index(sig / 32, 3) * 4
     rt.store<u32>(t1_, rt.load<u32>(t1_) | rt.shl<u32>(1u32, (sig & 31).to_u64()))
+}
+
+// Go: signal.go:245
+@overflow(wrap)
+pub fn process(sig: rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    let n = go.os.signal.signum(sig)
+    if n < 0 {
+        return
+    }
+    (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).Lock()
+    rt.defer_call(rt.Func { id: 257, env: (go.sync.MutexPtr { h: go.os.signal.handlers.h + 0 }).h })
+    {
+        let t2_ = go.os.signal.handlers.m()
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let c = t2_.key_at(t3_)
+            let h = t2_.value_at(t3_)
+            if h.want(n) {
+                // send but do not block for it
+                {
+                    let t4_ = c
+                    let t5_ = sig
+                    let t6_: i64 = -1
+                    loop {
+                        let seen_ = rt.chan_ticket()
+                        if t4_.try_send(t5_) { t6_ = 0 }
+                        if t6_ >= 0 { break }
+                        break
+                    }
+                    match t6_ {
+                        0 => {
+                        }
+                        _ => {
+                        }
+                    }
+                }
+            }
+            t3_ = t2_.next(t3_)
+        }
+    }
+    // Avoid the race mentioned in Stop.
+    {
+        let t8_ = go.os.signal.handlers.stopping()
+        let t9_: i64 = 0
+        while t9_ < t8_.len() {
+            let d = t8_.at(t9_)
+            if d.h.want(n) {
+                {
+                    let t10_ = d.c
+                    let t11_ = sig
+                    let t12_: i64 = -1
+                    loop {
+                        let seen_ = rt.chan_ticket()
+                        if t10_.try_send(t11_) { t12_ = 0 }
+                        if t12_ >= 0 { break }
+                        break
+                    }
+                    match t12_ {
+                        0 => {
+                        }
+                        _ => {
+                        }
+                    }
+                }
+            }
+            t9_ += 1
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn process_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }

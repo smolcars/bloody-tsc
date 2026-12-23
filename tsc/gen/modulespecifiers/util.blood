@@ -83,7 +83,7 @@ pub fn replaceFirstStar(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go 
 pub fn getJSExtensionForFileName(fileName: rt.Str, options: core.CompilerOptionsPtr) -> rt.Str needs { rt.Go } {
     let result = module.TryGetJSExtensionForFileName(fileName, options)
     if result.len() == 0 {
-        rt.panic(go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: tspath.RootedFilePath_Extension(fileName).v }, rt.Iface { t: 42, k: 1, d: fileName.v }])))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: tspath.RootedFilePath_Extension(fileName).v }, rt.Iface { t: 38, k: 1, d: fileName.v }])).v })
     }
     return result
 }
@@ -110,7 +110,7 @@ pub fn GetJSExtensionForDeclarationFileExtension(ext: rt.Str) -> rt.Str needs { 
 pub fn getJSExtensionForFile(fileName: rt.Str, options: core.CompilerOptionsPtr) -> rt.Str needs { rt.Go } {
     let result = module.TryGetJSExtensionForFile(fileName, options)
     if result.len() == 0 {
-        rt.panic(go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: modulespecifiers.extensionFromPath(fileName).v }, rt.Iface { t: 9, k: 1, d: fileName.v }])))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: modulespecifiers.extensionFromPath(fileName).v }, rt.Iface { t: 7, k: 1, d: fileName.v }])).v })
     }
     return result
 }
@@ -171,7 +171,7 @@ pub fn tryGetAnyFileFromPath(host: rt.Iface, path: rt.Str) -> bool needs { rt.Go
 pub fn extensionFromPath(path: rt.Str) -> rt.Str needs { rt.Go } {
     let ext = tspath.TryGetExtensionFromPath(path)
     if ext.len() == 0 {
-        rt.panic(go.fmt.Sprintf(lit.s_File__s_has_unknown_extension_, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: path.v }])))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_File__s_has_unknown_extension_, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: path.v }])).v })
     }
     return ext
 }
@@ -285,6 +285,8 @@ pub fn comparePathsByRedirect(a: modulespecifiers.ModulePath, b: modulespecifier
 @overflow(wrap)
 pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
     let pattern = pattern
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let caseInsensitive = false
     if pattern.len() > 2 && pattern.at(0) == 47 {
         let lastSlash = go.strings.LastIndex(pattern, lit.s_x2f)
@@ -329,10 +331,10 @@ pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
         return re
     }
     modulespecifiers.regexPatternCacheMu.Lock()
-    defer { modulespecifiers.regexPatternCacheMu.Unlock() }
-    let (t5_, t6_) = modulespecifiers.regexPatternCache.get().get2(key)
-    re = t5_
-    ok = t6_
+    rt.defer_call(rt.Func { id: 144, env: modulespecifiers.regexPatternCacheMu.h })
+    let (t6_, t7_) = modulespecifiers.regexPatternCache.get().get2(key)
+    re = t6_
+    ok = t7_
     if ok {
         return re
     }
@@ -352,4 +354,10 @@ pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
     }
     modulespecifiers.regexPatternCache.get().set(key, compiled)
     return compiled
+}
+
+@overflow(wrap)
+pub fn stringToRegex_go1(env: u32) needs { rt.Go } {
+    let t5_ = go.sync.RWMutexPtr { h: env }
+    t5_.Unlock()
 }

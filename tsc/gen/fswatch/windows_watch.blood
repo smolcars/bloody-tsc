@@ -5,7 +5,7 @@ namespace fswatch
 @overflow(wrap)
 pub fn newWindowsBackend() -> fswatch.WindowsBackendPtr needs { rt.Go } {
     let b = fswatch.WindowsBackendPtr.new_(fswatch.WindowsBackend {})
-    (fswatch.WatcherBasePtr { h: b.h + 0 }).init(rt.Iface { t: 283, d: b.h.to_u64() })
+    (fswatch.WatcherBasePtr { h: b.h + 0 }).init(rt.Iface { t: 314, d: b.h.to_u64() })
     return b
 }
 
@@ -25,10 +25,10 @@ pub fn WindowsBackendPtr.start(b: fswatch.WindowsBackendPtr) -> rt.Iface needs {
 // The first read starts here, so that no change after subscribe is missed.
 @overflow(wrap)
 pub fn WindowsBackendPtr.subscribe(b: fswatch.WindowsBackendPtr, w: fswatch.DirWatchPtr) -> rt.Iface needs { rt.Go } {
-    let s = fswatch.WindowsSubscriptionPtr.new_(fswatch.WindowsSubscription { backend: b, dirWatch: w, state: rt.Ptr.new<[u64; 4]>([0u64, 0u64, 0u64, 0u64]), r#buf: rt.Slice.make<u8>(1048576, 1048576), done: rt.Chan.make<anon.S158>(0) })
+    let s = fswatch.WindowsSubscriptionPtr.new_(fswatch.WindowsSubscription { backend: b, dirWatch: w, state: rt.Ptr.new<[u64; 4]>([0u64, 0u64, 0u64, 0u64]), r#buf: rt.Slice.make<u8>(1048576, 1048576), done: rt.Chan.make<anon.S140>(0) })
     s.set_handle(rt.native.watch_open(w.physicalDir(), s.state()))
     if s.handle() < 0 {
-        return rt.Iface { t: 420, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_invalid_handle___w, rt.slice_of<rt.Iface>([rt.Iface { t: 16, d: (-s.handle()).to_u64() }])), dirWatch: w }).h.to_u64() }
+        return rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_invalid_handle___w, rt.slice_of<rt.Iface>([rt.Iface { t: 12, d: (-s.handle()).to_u64() }])), dirWatch: w }).h.to_u64() }
     }
     {
         let err = fswatch.WindowsSubscriptionPtr.read(s)
@@ -37,8 +37,8 @@ pub fn WindowsBackendPtr.subscribe(b: fswatch.WindowsBackendPtr, w: fswatch.DirW
             return err
         }
     }
-    w.set_state(rt.Iface { t: 421, d: s.h.to_u64() })
-    rt.go(rt.Func { id: 170, env: s.h })
+    w.set_state(rt.Iface { t: 432, d: s.h.to_u64() })
+    rt.go(rt.Func { id: 500, env: s.h })
     return rt.Iface {}
 }
 
@@ -51,7 +51,7 @@ pub fn WindowsBackendPtr_subscribe_go1(env: u32) needs { rt.Go } {
 // Go: windows_watch.go:95
 @overflow(wrap)
 pub fn WindowsBackendPtr.closeWatch(b: fswatch.WindowsBackendPtr, w: fswatch.DirWatchPtr) -> rt.Iface needs { rt.Go } {
-    let (s, _) = { let t1_ = w.state(); if t1_.t == 421 { (fswatch.WindowsSubscriptionPtr { h: t1_.d.to_u32() }, true) } else { (fswatch.WindowsSubscriptionPtr {}, false) } }
+    let (s, _) = { let t1_ = w.state(); if t1_.t == 432 { (fswatch.WindowsSubscriptionPtr { h: t1_.d.to_u32() }, true) } else { (fswatch.WindowsSubscriptionPtr {}, false) } }
     w.set_state(rt.Iface {})
     if !s.is_nil() {
         s.stop()
@@ -63,12 +63,20 @@ pub fn WindowsBackendPtr.closeWatch(b: fswatch.WindowsBackendPtr, w: fswatch.Dir
 // Go: windows_watch.go:124
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.stop(s: fswatch.WindowsSubscriptionPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: s.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: s.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 503, env: (go.sync.MutexPtr { h: s.h + 6 }).h })
     if !s.stopped() {
         s.set_stopped(true)
         rt.native.watch_cancel(s.handle())
     }
+}
+
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr_stop_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: windows_watch.go:107
@@ -76,8 +84,10 @@ pub fn WindowsSubscriptionPtr.stop(s: fswatch.WindowsSubscriptionPtr) needs { rt
 // every read that starts.
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.read(s: fswatch.WindowsSubscriptionPtr) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: s.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: s.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 504, env: (go.sync.MutexPtr { h: s.h + 6 }).h })
     if s.stopped() {
         return rt.Iface {}
     }
@@ -87,19 +97,24 @@ pub fn WindowsSubscriptionPtr.read(s: fswatch.WindowsSubscriptionPtr) -> rt.Ifac
         e = rt.native.watch_start(s.handle(), s.dirWatch().recursive(), s.state(), s.r#buf())
     }
     if e < 0 {
-        return rt.Iface { t: 420, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.errors.New(lit.s_failed_to_read_changes), dirWatch: s.dirWatch() }).h.to_u64() }
+        return rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.errors.New(lit.s_failed_to_read_changes), dirWatch: s.dirWatch() }).h.to_u64() }
     }
     return rt.Iface {}
+}
+
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr_read_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: windows_watch.go:139
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.run(s: fswatch.WindowsSubscriptionPtr) needs { rt.Go } {
-    let t1_ = s.done()
-    defer { t1_.close() }
-    let t2_ = s.handle()
-    let t3_ = s.state()
-    defer { rt.native.watch_close(t2_, t3_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    rt.defer_call(rt.Func { id: 505, env: s.done().h })
+    rt.defer_call(rt.Func { id: 506, env: { let new_env_ = rt.alloc(12); rt.store<i64>(rt.addr(new_env_), s.handle()); rt.store<rt.Ptr<[u64; 4]>>(rt.addr(new_env_) + 8, s.state()); new_env_ } })
     while true {
         let n = rt.native.watch_wait(s.handle(), s.state())
         if s.isStopped() || (!s.deliver(n)) {
@@ -121,12 +136,39 @@ pub fn WindowsSubscriptionPtr.run(s: fswatch.WindowsSubscriptionPtr) needs { rt.
     }
 }
 
+// Go: line 140
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr_run_f1(env: u32, a0: rt.Chan<anon.S140>) needs { rt.Go } {
+    a0.close()
+}
+
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr_run_go2(env: u32) needs { rt.Go } {
+    let t1_ = rt.Chan<anon.S140> { h: env }
+    WindowsSubscriptionPtr_run_f1(0, t1_)
+}
+
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr_run_go3(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<i64>(rt.addr(env))
+    let t3_ = rt.load<rt.Ptr<[u64; 4]>>(rt.addr(env) + 8)
+    rt.native.watch_close(t2_, t3_)
+}
+
 // Go: windows_watch.go:133
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.isStopped(s: fswatch.WindowsSubscriptionPtr) -> bool needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: s.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: s.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 507, env: (go.sync.MutexPtr { h: s.h + 6 }).h })
     return s.stopped()
+}
+
+@overflow(wrap)
+pub fn WindowsSubscriptionPtr_isStopped_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: windows_watch.go:179
@@ -202,7 +244,7 @@ pub fn WindowsSubscriptionPtr.gone(s: fswatch.WindowsSubscriptionPtr) -> bool ne
 // Go: windows_watch.go:160
 @overflow(wrap)
 pub fn WindowsSubscriptionPtr.fatal(s: fswatch.WindowsSubscriptionPtr, err: rt.Iface) needs { rt.Go } {
-    rt.go(rt.Func { id: 171, env: { let new_env_ = rt.alloc(8); rt.store<fswatch.WatcherBasePtr>(rt.addr(new_env_), fswatch.WatcherBasePtr { h: s.backend().h + 0 }); rt.store<fswatch.DirWatchErrorPtr>(rt.addr(new_env_) + 4, fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: err, dirWatch: s.dirWatch() })); new_env_ } })
+    rt.go(rt.Func { id: 508, env: { let new_env_ = rt.alloc(8); rt.store<fswatch.WatcherBasePtr>(rt.addr(new_env_), fswatch.WatcherBasePtr { h: s.backend().h + 0 }); rt.store<fswatch.DirWatchErrorPtr>(rt.addr(new_env_) + 4, fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: err, dirWatch: s.dirWatch() })); new_env_ } })
     s.stop()
 }
 

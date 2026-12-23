@@ -4,7 +4,7 @@ namespace go.encoding.json.jsontext
 // Go: pools.go:44
 @overflow(wrap)
 pub fn getBufferedEncoder(opts: rt.Slice<rt.Iface>) -> go.encoding.json.jsontext.EncoderPtr needs { rt.Go } {
-    let e = go.encoding.json.jsontext.EncoderPtr { h: gen.expect(go.encoding.json.jsontext.bufferedEncoderPool.get().Get(), 112).d.to_u32() }
+    let e = go.encoding.json.jsontext.EncoderPtr { h: gen.expect(go.encoding.json.jsontext.bufferedEncoderPool.get().Get(), 100).d.to_u32() }
     if e.s_encodeBuffer_Buf().is_nil() {
         // Round up to nearest 2ⁿ to make best use of malloc size classes.
         // See runtime/sizeclasses.go on Go1.15.
@@ -53,13 +53,13 @@ pub fn putBufferedEncoder(e: go.encoding.json.jsontext.EncoderPtr) needs { rt.Go
         // heuristic for size to allocate next time
         e.set_s_encodeBuffer_Buf(rt.Slice<u8> {})
     }
-    go.encoding.json.jsontext.bufferedEncoderPool.get().Put(rt.Iface { t: 112, d: e.h.to_u64() })
+    go.encoding.json.jsontext.bufferedEncoderPool.get().Put(rt.Iface { t: 100, d: e.h.to_u64() })
 }
 
 // Go: pools.go:132
 @overflow(wrap)
 pub fn getBufferedDecoder(b: rt.Slice<u8>, opts: rt.Slice<rt.Iface>) -> go.encoding.json.jsontext.DecoderPtr needs { rt.Go } {
-    let d = go.encoding.json.jsontext.DecoderPtr { h: gen.expect(go.encoding.json.jsontext.bufferedDecoderPool.get().Get(), 113).d.to_u32() }
+    let d = go.encoding.json.jsontext.DecoderPtr { h: gen.expect(go.encoding.json.jsontext.bufferedDecoderPool.get().Get(), 101).d.to_u32() }
     (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).reset(b, rt.Iface {}, opts)
     return d
 }
@@ -69,7 +69,7 @@ pub fn getBufferedDecoder(b: rt.Slice<u8>, opts: rt.Slice<rt.Iface>) -> go.encod
 pub fn putBufferedDecoder(d: go.encoding.json.jsontext.DecoderPtr) needs { rt.Go } {
     d.set_s_decodeBuffer_buf(rt.Slice<u8> {})
     // avoid pinning the provided buffer
-    go.encoding.json.jsontext.bufferedDecoderPool.get().Put(rt.Iface { t: 113, d: d.h.to_u64() })
+    go.encoding.json.jsontext.bufferedDecoderPool.get().Put(rt.Iface { t: 101, d: d.h.to_u64() })
 }
 
 // Go: pools.go:101
@@ -80,14 +80,14 @@ pub fn putStreamingEncoder(e: go.encoding.json.jsontext.EncoderPtr) needs { rt.G
         // avoid pinning arbitrarily large amounts of memory
     }
     {
-        let (_, ok) = { let t1_ = e.s_encodeBuffer_wr(); if t1_.t == 62 { (go.bytes.BufferPtr { h: t1_.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
+        let (_, ok) = { let t1_ = e.s_encodeBuffer_wr(); if t1_.t == 60 { (go.bytes.BufferPtr { h: t1_.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
         if ok {
             let t2_ = rt.Iface {}
             let t3_ = rt.Slice<u8> {}
             e.set_s_encodeBuffer_wr(t2_)
             e.set_s_encodeBuffer_Buf(t3_)
             // avoid pinning the provided bytes.Buffer
-            go.encoding.json.jsontext.bytesBufferEncoderPool.get().Put(rt.Iface { t: 112, d: e.h.to_u64() })
+            go.encoding.json.jsontext.bytesBufferEncoderPool.get().Put(rt.Iface { t: 100, d: e.h.to_u64() })
         } else {
             e.set_s_encodeBuffer_wr(rt.Iface {})
             // avoid pinning the provided io.Writer
@@ -95,7 +95,7 @@ pub fn putStreamingEncoder(e: go.encoding.json.jsontext.EncoderPtr) needs { rt.G
                 e.set_s_encodeBuffer_Buf(rt.Slice<u8> {})
                 // avoid pinning arbitrarily large amounts of memory
             }
-            go.encoding.json.jsontext.streamingEncoderPool.get().Put(rt.Iface { t: 112, d: e.h.to_u64() })
+            go.encoding.json.jsontext.streamingEncoderPool.get().Put(rt.Iface { t: 100, d: e.h.to_u64() })
         }
     }
 }
@@ -104,14 +104,14 @@ pub fn putStreamingEncoder(e: go.encoding.json.jsontext.EncoderPtr) needs { rt.G
 @overflow(wrap)
 pub fn getStreamingEncoder(w: rt.Iface, opts: rt.Slice<rt.Iface>) -> go.encoding.json.jsontext.EncoderPtr needs { rt.Go } {
     {
-        let (_, ok) = { if w.t == 62 { (go.bytes.BufferPtr { h: w.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
+        let (_, ok) = { if w.t == 60 { (go.bytes.BufferPtr { h: w.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
         if ok {
-            let e = go.encoding.json.jsontext.EncoderPtr { h: gen.expect(go.encoding.json.jsontext.bytesBufferEncoderPool.get().Get(), 112).d.to_u32() }
+            let e = go.encoding.json.jsontext.EncoderPtr { h: gen.expect(go.encoding.json.jsontext.bytesBufferEncoderPool.get().Get(), 100).d.to_u32() }
             (go.encoding.json.jsontext.EncoderStatePtr { h: e.h + 0 }).reset(rt.Slice<u8> {}, w, opts)
             // buffer taken from bytes.Buffer
             return e
         } else {
-            let e = go.encoding.json.jsontext.EncoderPtr { h: gen.expect(go.encoding.json.jsontext.streamingEncoderPool.get().Get(), 112).d.to_u32() }
+            let e = go.encoding.json.jsontext.EncoderPtr { h: gen.expect(go.encoding.json.jsontext.streamingEncoderPool.get().Get(), 100).d.to_u32() }
             (go.encoding.json.jsontext.EncoderStatePtr { h: e.h + 0 }).reset(e.s_encodeBuffer_Buf().sub(0, 0), w, opts)
             // preserve existing buffer
             return e
@@ -124,14 +124,14 @@ pub fn getStreamingEncoder(w: rt.Iface, opts: rt.Slice<rt.Iface>) -> go.encoding
 @overflow(wrap)
 pub fn putStreamingDecoder(d: go.encoding.json.jsontext.DecoderPtr) needs { rt.Go } {
     {
-        let (_, ok) = { let t1_ = d.s_decodeBuffer_rd(); if t1_.t == 62 { (go.bytes.BufferPtr { h: t1_.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
+        let (_, ok) = { let t1_ = d.s_decodeBuffer_rd(); if t1_.t == 60 { (go.bytes.BufferPtr { h: t1_.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
         if ok {
             let t2_ = rt.Iface {}
             let t3_ = rt.Slice<u8> {}
             d.set_s_decodeBuffer_rd(t2_)
             d.set_s_decodeBuffer_buf(t3_)
             // avoid pinning the provided bytes.Buffer
-            go.encoding.json.jsontext.bytesBufferDecoderPool.get().Put(rt.Iface { t: 113, d: d.h.to_u64() })
+            go.encoding.json.jsontext.bytesBufferDecoderPool.get().Put(rt.Iface { t: 101, d: d.h.to_u64() })
         } else {
             d.set_s_decodeBuffer_rd(rt.Iface {})
             // avoid pinning the provided io.Reader
@@ -139,7 +139,7 @@ pub fn putStreamingDecoder(d: go.encoding.json.jsontext.DecoderPtr) needs { rt.G
                 d.set_s_decodeBuffer_buf(rt.Slice<u8> {})
                 // avoid pinning arbitrarily large amounts of memory
             }
-            go.encoding.json.jsontext.streamingDecoderPool.get().Put(rt.Iface { t: 113, d: d.h.to_u64() })
+            go.encoding.json.jsontext.streamingDecoderPool.get().Put(rt.Iface { t: 101, d: d.h.to_u64() })
         }
     }
 }
@@ -148,14 +148,14 @@ pub fn putStreamingDecoder(d: go.encoding.json.jsontext.DecoderPtr) needs { rt.G
 @overflow(wrap)
 pub fn getStreamingDecoder(r: rt.Iface, opts: rt.Slice<rt.Iface>) -> go.encoding.json.jsontext.DecoderPtr needs { rt.Go } {
     {
-        let (_, ok) = { if r.t == 62 { (go.bytes.BufferPtr { h: r.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
+        let (_, ok) = { if r.t == 60 { (go.bytes.BufferPtr { h: r.d.to_u32() }, true) } else { (go.bytes.BufferPtr {}, false) } }
         if ok {
-            let d = go.encoding.json.jsontext.DecoderPtr { h: gen.expect(go.encoding.json.jsontext.bytesBufferDecoderPool.get().Get(), 113).d.to_u32() }
+            let d = go.encoding.json.jsontext.DecoderPtr { h: gen.expect(go.encoding.json.jsontext.bytesBufferDecoderPool.get().Get(), 101).d.to_u32() }
             (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).reset(rt.Slice<u8> {}, r, opts)
             // buffer taken from bytes.Buffer
             return d
         } else {
-            let d = go.encoding.json.jsontext.DecoderPtr { h: gen.expect(go.encoding.json.jsontext.streamingDecoderPool.get().Get(), 113).d.to_u32() }
+            let d = go.encoding.json.jsontext.DecoderPtr { h: gen.expect(go.encoding.json.jsontext.streamingDecoderPool.get().Get(), 101).d.to_u32() }
             (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).reset(d.s_decodeBuffer_buf().sub(0, 0), r, opts)
             // preserve existing buffer
             return d

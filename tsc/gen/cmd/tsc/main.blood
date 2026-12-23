@@ -21,15 +21,15 @@ pub fn runMain() -> i64 needs { rt.Go } {
 pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(4)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let (ctx, cancel) = go.context.WithCancel(go.context.Background())
-    let t1_ = cancel
-    defer { gen.call(t1_) }
+    rt.defer_call(rt.Func { id: 1, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cancel); new_env_ } })
     let signals = rt.Chan.make<rt.Iface>(2)
     let stopSignals = cmd.tsc.notifySignals(signals, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 3, d: 2i64.to_u64() }, rt.Iface { t: 3, d: 15i64.to_u64() }]))
-    let t2_ = stopSignals
-    defer { gen.call(t2_) }
+    rt.defer_call(rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), stopSignals); new_env_ } })
     let done = rt.Chan.make<i64>(1)
-    rt.go(rt.Func { id: 1, env: { let new_env_ = rt.alloc(32); rt.store<rt.Chan<i64>>(rt.addr(new_env_), done); rt.store<rt.Func>(rt.addr(new_env_) + 4, run); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); new_env_ } })
+    rt.go(rt.Func { id: 3, env: { let new_env_ = rt.alloc(32); rt.store<rt.Chan<i64>>(rt.addr(new_env_), done); rt.store<rt.Func>(rt.addr(new_env_) + 4, run); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); new_env_ } })
     let interrupted: rt.Iface = rt.Iface {}
     while true {
         {
@@ -102,9 +102,21 @@ pub fn runWithSignals(run: rt.Func) -> i64 needs { rt.Go } {
     (0i64)
 }
 
+@overflow(wrap)
+pub fn runWithSignals_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+@overflow(wrap)
+pub fn runWithSignals_go2(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
+}
+
 // Go: line 33
 @overflow(wrap)
-pub fn runWithSignals_f1(env: u32) needs { rt.Go } {
+pub fn runWithSignals_f3(env: u32) needs { rt.Go } {
     let done = rt.load<rt.Chan<i64>>(rt.addr(env))
     let run = rt.load<rt.Func>(rt.addr(env) + 4)
     let ctx = rt.load<rt.Iface>(rt.addr(env) + 16)
@@ -126,6 +138,6 @@ pub fn run(ctx: rt.Iface) -> i64 needs { rt.Go } {
     // The language server and API take heap profiles on demand, so only the
     // command line can skip sampling.
     pprof.DisableMemProfiling()
-    let result = execute.CommandLine(ctx, rt.Iface { t: 7, d: cmd.tsc.newSystem().h.to_u64() }, args, rt.Iface {})
+    let result = execute.CommandLine(ctx, rt.Iface { t: 8, d: cmd.tsc.newSystem().h.to_u64() }, args, rt.Iface {})
     return result.Status
 }

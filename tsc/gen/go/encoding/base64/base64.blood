@@ -25,7 +25,7 @@ pub fn EncodingPtr.EncodedLen(enc: go.encoding.base64.EncodingPtr, n: i64) -> i6
 @overflow(wrap)
 pub fn NewEncoding(encoder: rt.Str) -> go.encoding.base64.EncodingPtr needs { rt.Go } {
     if encoder.len() != 64 {
-        rt.panic(lit.s_encoding_alphabet_is_not_64_bytes_long)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_encoding_alphabet_is_not_64_bytes_long.v })
     }
     let e = go.encoding.base64.EncodingPtr.new_(go.encoding.base64.Encoding {})
     e.set_padChar(go.encoding.base64.StdPadding)
@@ -38,9 +38,9 @@ pub fn NewEncoding(encoder: rt.Str) -> go.encoding.base64.EncodingPtr needs { rt
             // the padding character, we do not enforce it since we do not know
             // if the caller intends to switch the padding from StdPadding later.
             if encoder.at(i) == 10 || encoder.at(i) == 13 {
-                rt.panic(lit.s_encoding_alphabet_contains_newline_chara)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_encoding_alphabet_contains_newline_chara.v })
             } else if rt.load<u8>(rt.addr(e.h) + rt.index(encoder.at(i).to_i64(), 256) * 1 + 64) != 255 {
-                rt.panic(lit.s_encoding_alphabet_includes_duplicate_sym)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_encoding_alphabet_includes_duplicate_sym.v })
             }
             rt.store<u8>(rt.addr(e.h) + rt.index(encoder.at(i).to_i64(), 256) * 1 + 64, i.to_u8())
             i += 1
@@ -196,7 +196,7 @@ pub fn EncodingPtr.decodeQuantum(enc: go.encoding.base64.EncodingPtr, dst: rt.Sl
                 if j == 0 {
                     return (si, 0i64, rt.Iface {})
                 } else if j == 1 || enc.padChar() != go.encoding.base64.NoPadding {
-                    return (si, 0i64, rt.Iface { t: 161, d: (si - j).to_u64() })
+                    return (si, 0i64, rt.Iface { t: 149, d: (si - j).to_u64() })
                 }
                 dlen = j
                 break
@@ -215,13 +215,13 @@ pub fn EncodingPtr.decodeQuantum(enc: go.encoding.base64.EncodingPtr, dst: rt.Sl
                 continue
             }
             if r#in.to_i32() != enc.padChar() {
-                return (si, 0i64, rt.Iface { t: 161, d: (si - 1).to_u64() })
+                return (si, 0i64, rt.Iface { t: 149, d: (si - 1).to_u64() })
             }
             // We've reached the end and there's padding
             match j {
                 0 | 1 => {
                     // incorrect padding
-                    return (si, 0i64, rt.Iface { t: 161, d: (si - 1).to_u64() })
+                    return (si, 0i64, rt.Iface { t: 149, d: (si - 1).to_u64() })
                 }
                 2 => {
                     // "==" is expected, the first "=" is already consumed.
@@ -231,11 +231,11 @@ pub fn EncodingPtr.decodeQuantum(enc: go.encoding.base64.EncodingPtr, dst: rt.Sl
                     }
                     if si == src.len() {
                         // not enough padding
-                        return (si, 0i64, rt.Iface { t: 161, d: src.len().to_u64() })
+                        return (si, 0i64, rt.Iface { t: 149, d: src.len().to_u64() })
                     }
                     if src.at(si).to_i32() != enc.padChar() {
                         // incorrect padding
-                        return (si, 0i64, rt.Iface { t: 161, d: (si - 1).to_u64() })
+                        return (si, 0i64, rt.Iface { t: 149, d: (si - 1).to_u64() })
                     }
                     si += 1
                 }
@@ -247,7 +247,7 @@ pub fn EncodingPtr.decodeQuantum(enc: go.encoding.base64.EncodingPtr, dst: rt.Sl
             }
             if si < src.len() {
                 // trailing garbage
-                err = rt.Iface { t: 161, d: si.to_u64() }
+                err = rt.Iface { t: 149, d: si.to_u64() }
             }
             dlen = j
             break
@@ -267,29 +267,29 @@ pub fn EncodingPtr.decodeQuantum(enc: go.encoding.base64.EncodingPtr, dst: rt.Sl
             dbuf[2] = 0
             dst.set(1, dbuf[1])
             if enc.strict() && dbuf[2] != 0 {
-                return (si, 0i64, rt.Iface { t: 161, d: (si - 1).to_u64() })
+                return (si, 0i64, rt.Iface { t: 149, d: (si - 1).to_u64() })
             }
             dbuf[1] = 0
             dst.set(0, dbuf[0])
             if enc.strict() && (dbuf[1] != 0 || dbuf[2] != 0) {
-                return (si, 0i64, rt.Iface { t: 161, d: (si - 2).to_u64() })
+                return (si, 0i64, rt.Iface { t: 149, d: (si - 2).to_u64() })
             }
         }
         3 => {
             dst.set(1, dbuf[1])
             if enc.strict() && dbuf[2] != 0 {
-                return (si, 0i64, rt.Iface { t: 161, d: (si - 1).to_u64() })
+                return (si, 0i64, rt.Iface { t: 149, d: (si - 1).to_u64() })
             }
             dbuf[1] = 0
             dst.set(0, dbuf[0])
             if enc.strict() && (dbuf[1] != 0 || dbuf[2] != 0) {
-                return (si, 0i64, rt.Iface { t: 161, d: (si - 2).to_u64() })
+                return (si, 0i64, rt.Iface { t: 149, d: (si - 2).to_u64() })
             }
         }
         2 => {
             dst.set(0, dbuf[0])
             if enc.strict() && (dbuf[1] != 0 || dbuf[2] != 0) {
-                return (si, 0i64, rt.Iface { t: 161, d: (si - 2).to_u64() })
+                return (si, 0i64, rt.Iface { t: 149, d: (si - 2).to_u64() })
             }
         }
         _ => {}
@@ -382,6 +382,26 @@ pub fn EncodingPtr.Encode(enc: go.encoding.base64.EncodingPtr, dst: rt.Slice<u8>
     }
 }
 
+// Go: base64.go:96
+// WithPadding creates a new encoding identical to enc except
+// with a specified padding character, or [NoPadding] to disable padding.
+// The padding character must not be '\r' or '\n',
+// must not be contained in the encoding's alphabet,
+// must not be negative, and must be a rune equal or below '\xff'.
+// Padding characters above '\x7f' are encoded as their exact byte value
+// rather than using the UTF-8 representation of the codepoint.
+@overflow(wrap)
+pub fn Encoding.WithPadding(enc: go.encoding.base64.Encoding, padding: i32) -> go.encoding.base64.EncodingPtr needs { rt.Go } {
+    let enc = go.encoding.base64.EncodingPtr.new_(enc)
+    if padding < go.encoding.base64.NoPadding || padding == 13 || padding == 10 || padding > 255 {
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_invalid_padding.v })
+    } else if padding != go.encoding.base64.NoPadding && rt.load<u8>(rt.addr(enc.h) + rt.index(padding.to_u8().to_i64(), 256) * 1 + 64) != 255 {
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_padding_contained_in_alphabet.v })
+    }
+    enc.set_padChar(padding)
+    return enc
+}
+
 // Go: base64.go:298
 @overflow(wrap)
 pub fn CorruptInputError_Error(e: i64) -> rt.Str needs { rt.Go } {
@@ -396,7 +416,7 @@ pub fn CorruptInputError_Error(e: i64) -> rt.Str needs { rt.Go } {
 // partially written blocks.
 @overflow(wrap)
 pub fn NewEncoder(enc: go.encoding.base64.EncodingPtr, w: rt.Iface) -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 369, d: go.encoding.base64.EncoderPtr.new_(go.encoding.base64.Encoder { enc: enc, w: w }).h.to_u64() }
+    return rt.Iface { t: 390, d: go.encoding.base64.EncoderPtr.new_(go.encoding.base64.Encoder { enc: enc, w: w }).h.to_u64() }
 }
 
 // Go: base64.go:216

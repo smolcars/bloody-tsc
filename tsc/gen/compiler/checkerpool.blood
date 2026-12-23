@@ -13,11 +13,17 @@ pub fn CheckerPool_Ptr.forEachCheckerParallel(p: compiler.CheckerPool_Ptr, cb: r
         let idx: i64 = 0
         while idx < t1_.len() {
             let checker_ = t1_.at(idx)
-            gen.m_Queue(wg, rt.Func { id: 18, env: { let new_env_ = rt.alloc(28); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, idx); rt.store<rt.Func>(rt.addr(new_env_) + 16, cb); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 24, checker_); new_env_ } })
+            gen.m_Queue(wg, rt.Func { id: 30, env: { let new_env_ = rt.alloc(28); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, idx); rt.store<rt.Func>(rt.addr(new_env_) + 16, cb); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 24, checker_); new_env_ } })
             idx += 1
         }
     }
     gen.m_RunAndWait(wg)
+}
+
+@overflow(wrap)
+pub fn CheckerPool_Ptr_forEachCheckerParallel_go2(env: u32) needs { rt.Go } {
+    let t2_ = go.sync.MutexPtr { h: env }
+    t2_.Unlock()
 }
 
 // Go: line 474
@@ -27,16 +33,17 @@ pub fn CheckerPool_Ptr_forEachCheckerParallel_f1(env: u32) needs { rt.Go } {
     let idx = rt.load<i64>(rt.addr(env) + 8)
     let cb = rt.load<rt.Func>(rt.addr(env) + 16)
     let checker_ = rt.load<checker.CheckerPtr>(rt.addr(env) + 24)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     p.locks().at(idx).Lock()
-    let t2_ = p.locks().at(idx)
-    defer { t2_.Unlock() }
+    rt.defer_call(rt.Func { id: 29, env: p.locks().at(idx).h })
     gen.call_int_CheckerPtr(cb, idx, checker_)
 }
 
 // Go: checkerpool.go:383
 @overflow(wrap)
 pub fn CheckerPool_Ptr.createCheckers(p: compiler.CheckerPool_Ptr) needs { rt.Go } {
-    (go.sync.OncePtr { h: p.h + 1 }).Do(rt.Func { id: 20, env: p.h })
+    (go.sync.OncePtr { h: p.h + 1 }).Do(rt.Func { id: 32, env: p.h })
 }
 
 // Go: line 388
@@ -48,7 +55,7 @@ pub fn CheckerPool_Ptr_createCheckers_f2(env: u32) needs { rt.Go } {
     if !p.tracing().is_nil() {
         tracer = checker.NewTracer(p.tracing(), i)
     }
-    let (t2_, t3_) = checker.NewChecker(rt.Iface { t: 70, d: p.program().h.to_u64() }, tracer)
+    let (t2_, t3_) = checker.NewChecker(rt.Iface { t: 67, d: p.program().h.to_u64() }, tracer)
     let t4_ = p.checkers()
     let t5_ = p.locks()
     t4_.set(i, t2_)
@@ -65,7 +72,7 @@ pub fn CheckerPool_Ptr_createCheckers_f1(env: u32) needs { rt.Go } {
         let t1_ = checkerCount
         let i: i64 = 0
         while i < t1_ {
-            gen.m_Queue(wg, rt.Func { id: 19, env: { let new_env_ = rt.alloc(16); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, i); new_env_ } })
+            gen.m_Queue(wg, rt.Func { id: 31, env: { let new_env_ = rt.alloc(16); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, i); new_env_ } })
             i += 1
         }
     }
@@ -276,7 +283,7 @@ pub fn getCheckerAssociationOrder(fileWeights: rt.Slice<i64>, isDeclarationFile:
             i += 1
         }
     }
-    go.sort.Slice(rt.Iface { t: 77, k: 3, d: rt.Ptr.new<rt.Slice<i64>>(fileOrder).h.to_u64() }, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Slice<i64>>(rt.addr(new_env_), fileOrder); rt.store<rt.Slice<bool>>(rt.addr(new_env_) + 16, isDeclarationFile); rt.store<rt.Slice<i64>>(rt.addr(new_env_) + 32, fileWeights); new_env_ } })
+    go.sort.Slice(rt.Iface { t: 72, k: 3, d: rt.Ptr.new<rt.Slice<i64>>(fileOrder).h.to_u64() }, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Slice<i64>>(rt.addr(new_env_), fileOrder); rt.store<rt.Slice<bool>>(rt.addr(new_env_) + 16, isDeclarationFile); rt.store<rt.Slice<i64>>(rt.addr(new_env_) + 32, fileWeights); new_env_ } })
     return fileOrder
 }
 
@@ -482,7 +489,7 @@ pub fn CheckerPool_Ptr.getCheckerForFileExclusive(p: compiler.CheckerPool_Ptr, c
     let c = p.fileAssociations().get(file)
     let idx = go.slices.Index_Slice_CheckerPtr_CheckerPtr(p.checkers(), c)
     p.locks().at(idx).Lock()
-    return (c, go.sync.OnceFunc(rt.Func { id: 100, env: { let new_env_ = rt.alloc(16); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, idx); new_env_ } }))
+    return (c, go.sync.OnceFunc(rt.Func { id: 222, env: { let new_env_ = rt.alloc(16); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, idx); new_env_ } }))
 }
 
 // Go: line 372
@@ -504,7 +511,7 @@ pub fn CheckerPool_Ptr.GetChecker(p: compiler.CheckerPool_Ptr, ctx: rt.Iface, fi
     p.createCheckers()
     let c = p.checkers().at(0)
     p.locks().at(0).Lock()
-    return (c, go.sync.OnceFunc(rt.Func { id: 133, env: p.h }))
+    return (c, go.sync.OnceFunc(rt.Func { id: 313, env: p.h }))
 }
 
 // Go: line 354
@@ -521,7 +528,7 @@ pub fn CheckerPool_Ptr_GetChecker_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn CheckerPool_Ptr.getCheckerForFileNonExclusive(p: compiler.CheckerPool_Ptr, file: ast.SourceFilePtr) -> (checker.CheckerPtr, rt.Func) needs { rt.Go } {
     p.createCheckers()
-    return (p.fileAssociations().get(file), rt.Func { id: 149 })
+    return (p.fileAssociations().get(file), rt.Func { id: 368 })
 }
 
 // Go: checkerpool.go:536
@@ -569,11 +576,17 @@ pub fn CheckerPool_Ptr.forEachCheckerGroupDo(p: compiler.CheckerPool_Ptr, ctx: r
         let t1_ = checkerCount
         let checkerIdx: i64 = 0
         while checkerIdx < t1_ {
-            gen.m_Queue(wg, rt.Func { id: 157, env: { let new_env_ = rt.alloc(56); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, checkerIdx); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); rt.store<rt.Iface>(rt.addr(new_env_) + 32, ctx); rt.store<rt.Func>(rt.addr(new_env_) + 48, cb); new_env_ } })
+            gen.m_Queue(wg, rt.Func { id: 411, env: { let new_env_ = rt.alloc(56); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, checkerIdx); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); rt.store<rt.Iface>(rt.addr(new_env_) + 32, ctx); rt.store<rt.Func>(rt.addr(new_env_) + 48, cb); new_env_ } })
             checkerIdx += 1
         }
     }
     gen.m_RunAndWait(wg)
+}
+
+@overflow(wrap)
+pub fn CheckerPool_Ptr_forEachCheckerGroupDo_go2(env: u32) needs { rt.Go } {
+    let t2_ = go.sync.MutexPtr { h: env }
+    t2_.Unlock()
 }
 
 // Go: line 508
@@ -584,9 +597,10 @@ pub fn CheckerPool_Ptr_forEachCheckerGroupDo_f1(env: u32) needs { rt.Go } {
     let files = rt.load<rt.Slice<ast.SourceFilePtr>>(rt.addr(env) + 16)
     let ctx = rt.load<rt.Iface>(rt.addr(env) + 32)
     let cb = rt.load<rt.Func>(rt.addr(env) + 48)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     p.locks().at(checkerIdx).Lock()
-    let t2_ = p.locks().at(checkerIdx)
-    defer { t2_.Unlock() }
+    rt.defer_call(rt.Func { id: 410, env: p.locks().at(checkerIdx).h })
     {
         let t3_ = files
         let i: i64 = 0

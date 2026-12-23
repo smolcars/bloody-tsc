@@ -20,7 +20,7 @@ namespace vfs.vfsmatch
 // re-raised on the calling goroutine.
 @overflow(wrap)
 pub fn prefetchDirectories(host: rt.Iface, directoryMatcher: vfs.vfsmatch.GlobMatcherPtr, caseSensitivity: u8, basePaths: rt.Slice<rt.Str>, depth: i64, maxWorkers: i64) -> rt.Map<rt.Str, vfs.vfsmatch.PrefetchedDirectory> needs { rt.Go } {
-    let p = vfs.vfsmatch.DirectoryPrefetcherPtr.new_(vfs.vfsmatch.DirectoryPrefetcher { host: host, directoryMatcher: directoryMatcher, caseSensitivity: caseSensitivity, wg: core.NewWorkGroup(maxWorkers), scheduled: rt.Map.make<rt.Str, anon.S158>(basePaths.len()), results: rt.Map.make<rt.Str, vfs.vfsmatch.PrefetchedDirectory>(0) })
+    let p = vfs.vfsmatch.DirectoryPrefetcherPtr.new_(vfs.vfsmatch.DirectoryPrefetcher { host: host, directoryMatcher: directoryMatcher, caseSensitivity: caseSensitivity, wg: core.NewWorkGroup(maxWorkers), scheduled: rt.Map.make<rt.Str, anon.S140>(basePaths.len()), results: rt.Map.make<rt.Str, vfs.vfsmatch.PrefetchedDirectory>(0) })
     let items = rt.Slice.make<vfs.vfsmatch.PrefetchItem>(0, basePaths.len())
     {
         let t1_ = basePaths
@@ -30,7 +30,7 @@ pub fn prefetchDirectories(host: rt.Iface, directoryMatcher: vfs.vfsmatch.GlobMa
             {
                 let (_, ok) = p.scheduled().get2(basePath)
                 if !ok {
-                    p.scheduled().set(basePath, anon.S158 {})
+                    p.scheduled().set(basePath, anon.S140 {})
                     items = items.push(vfs.vfsmatch.PrefetchItem { path: basePath, depth: depth })
                 }
             }
@@ -48,7 +48,7 @@ pub fn prefetchDirectories(host: rt.Iface, directoryMatcher: vfs.vfsmatch.GlobMa
     }
     gen.m_RunAndWait(p.wg())
     if p.panicked() {
-        gen.panic_value(p.panicValue())
+        gen.panic_value({ let v_ = p.panicValue(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
     }
     return p.results()
 }
@@ -56,7 +56,7 @@ pub fn prefetchDirectories(host: rt.Iface, directoryMatcher: vfs.vfsmatch.GlobMa
 // Go: prefetch.go:87
 @overflow(wrap)
 pub fn DirectoryPrefetcherPtr.queue(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item: vfs.vfsmatch.PrefetchItem) needs { rt.Go } {
-    gen.m_Queue(p.wg(), rt.Func { id: 104, env: { let new_env_ = rt.alloc(32); rt.store<vfs.vfsmatch.DirectoryPrefetcherPtr>(rt.addr(new_env_), p); rt.store<vfs.vfsmatch.PrefetchItem>(rt.addr(new_env_) + 8, item); new_env_ } })
+    gen.m_Queue(p.wg(), rt.Func { id: 227, env: { let new_env_ = rt.alloc(32); rt.store<vfs.vfsmatch.DirectoryPrefetcherPtr>(rt.addr(new_env_), p); rt.store<vfs.vfsmatch.PrefetchItem>(rt.addr(new_env_) + 8, item); new_env_ } })
 }
 
 // Go: line 88
@@ -96,7 +96,7 @@ pub fn DirectoryPrefetcherPtr.run(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item: 
             {
                 let (_, ok) = p.scheduled().get2(child.path)
                 if !ok {
-                    p.scheduled().set(child.path, anon.S158 {})
+                    p.scheduled().set(child.path, anon.S140 {})
                     unscheduled = unscheduled.push(child)
                 }
             }
@@ -137,7 +137,7 @@ pub fn DirectoryPrefetcherPtr.fetch(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item
     let panicked_res_out = rt.Ptr.new<bool>(false)
     let panicValue_res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 106, env: { let new_env_ = rt.alloc(56); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<vfs.vfsmatch.DirectoryPrefetcherPtr>(rt.addr(new_env_) + 8, p); rt.store<vfs.vfsmatch.PrefetchItem>(rt.addr(new_env_) + 16, item); rt.store<vfs.vfsmatch.PrefetchedDirectoryPtr>(rt.addr(new_env_) + 40, dir_res_out); rt.store<rt.Ptr<rt.Slice<vfs.vfsmatch.PrefetchItem>>>(rt.addr(new_env_) + 44, children_res_out); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 48, panicked_res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 52, panicValue_res_out); new_env_ } })
+    rt.go(rt.Func { id: 229, env: { let new_env_ = rt.alloc(56); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<vfs.vfsmatch.DirectoryPrefetcherPtr>(rt.addr(new_env_) + 8, p); rt.store<vfs.vfsmatch.PrefetchItem>(rt.addr(new_env_) + 16, item); rt.store<vfs.vfsmatch.PrefetchedDirectoryPtr>(rt.addr(new_env_) + 40, dir_res_out); rt.store<rt.Ptr<rt.Slice<vfs.vfsmatch.PrefetchItem>>>(rt.addr(new_env_) + 44, children_res_out); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 48, panicked_res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 52, panicValue_res_out); new_env_ } })
     rt.catch_wait(catch_)
     return (dir_res_out.get_(), children_res_out.get(), panicked_res_out.get(), panicValue_res_out.get())
 }
@@ -146,7 +146,9 @@ pub fn DirectoryPrefetcherPtr.fetch(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item
 pub fn DirectoryPrefetcherPtr_fetch_body(p: vfs.vfsmatch.DirectoryPrefetcherPtr, item: vfs.vfsmatch.PrefetchItem, dir_res: vfs.vfsmatch.PrefetchedDirectoryPtr, children_res: rt.Ptr<rt.Slice<vfs.vfsmatch.PrefetchItem>>, panicked_res: rt.Ptr<bool>, panicValue_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
-    rt.catch_defer(rt.Func { id: 105, env: { let new_env_ = frame_.at; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), panicked_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, panicValue_res); new_env_ } })
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    rt.defer_call(rt.recovering(rt.Func { id: 228, env: { let new_env_ = frame_.at; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), panicked_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, panicValue_res); new_env_ } }))
     let realPath = item.realPath
     if rt.Str.eq(realPath, rt.Str { v: 0 }) {
         let t3_ = tspath.RootedDirectoryPath_AsPath(item.path)
@@ -222,8 +224,9 @@ pub fn DirectoryPrefetcherPtr_fetch_body(p: vfs.vfsmatch.DirectoryPrefetcherPtr,
 pub fn DirectoryPrefetcherPtr_fetch_f1(env: u32) needs { rt.Go } {
     let panicked_res = rt.load<rt.Ptr<bool>>(rt.addr(env))
     let panicValue_res = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 4)
+    let direct_ = rt.direct()
     {
-        let r = gen.recovered()
+        let r = gen.recovered(direct_)
         if !r.is_nil() {
             let t1_ = true
             let t2_ = r

@@ -19,7 +19,7 @@ pub fn ReaderPtr.Reset(b: go.bufio.ReaderPtr, r: rt.Iface) needs { rt.Go } {
     // If a Reader r is passed to NewReader, NewReader will return r.
     // Different layers of code may do that, and then later pass r
     // to Reset. Avoid infinite recursion in that case.
-    if gen.iface_eq(rt.Iface { t: 211, d: b.h.to_u64() }, r) {
+    if rt.iface_eq(rt.Iface { t: 208, d: b.h.to_u64() }, r) {
         return
     }
     if b.r#buf().is_nil() {
@@ -41,7 +41,7 @@ pub fn ReaderPtr.reset(b: go.bufio.ReaderPtr, r#buf: rt.Slice<u8>, r: rt.Iface) 
 @overflow(wrap)
 pub fn NewReaderSize(rd: rt.Iface, size: i64) -> go.bufio.ReaderPtr needs { rt.Go } {
     // Is it already a Reader?
-    let (b, ok) = { if rd.t == 211 { (go.bufio.ReaderPtr { h: rd.d.to_u32() }, true) } else { (go.bufio.ReaderPtr {}, false) } }
+    let (b, ok) = { if rd.t == 208 { (go.bufio.ReaderPtr { h: rd.d.to_u32() }, true) } else { (go.bufio.ReaderPtr {}, false) } }
     if ok && b.r#buf().len() >= size {
         return b
     }
@@ -67,7 +67,7 @@ pub fn NewWriter(w: rt.Iface) -> go.bufio.WriterPtr needs { rt.Go } {
 pub fn NewWriterSize(w: rt.Iface, size: i64) -> go.bufio.WriterPtr needs { rt.Go } {
     let size = size
     // Is it already a Writer?
-    let (b, ok) = { if w.t == 265 { (go.bufio.WriterPtr { h: w.d.to_u32() }, true) } else { (go.bufio.WriterPtr {}, false) } }
+    let (b, ok) = { if w.t == 264 { (go.bufio.WriterPtr { h: w.d.to_u32() }, true) } else { (go.bufio.WriterPtr {}, false) } }
     if ok && b.r#buf().len() >= size {
         return b
     }
@@ -185,7 +185,7 @@ pub fn ReaderPtr.Read(b: go.bufio.ReaderPtr, p: rt.Slice<u8>) -> (i64, rt.Iface)
             n = t1_
             b.set_err(t2_)
             if n < 0 {
-                gen.panic_value(go.bufio.errNegativeRead.get())
+                gen.panic_value({ let v_ = go.bufio.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
             }
             if n > 0 {
                 b.set_lastByte(p.at(n - 1).to_i64())
@@ -201,7 +201,7 @@ pub fn ReaderPtr.Read(b: go.bufio.ReaderPtr, p: rt.Slice<u8>) -> (i64, rt.Iface)
         n = t3_
         b.set_err(t4_)
         if n < 0 {
-            gen.panic_value(go.bufio.errNegativeRead.get())
+            gen.panic_value({ let v_ = go.bufio.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
         }
         if n == 0 {
             return (0i64, b.readErr())
@@ -296,7 +296,7 @@ pub fn ReaderPtr.collectFragments(b: go.bufio.ReaderPtr, delim: u8) -> (rt.Slice
             // got final fragment
             break
         }
-        if !gen.iface_eq(e, go.bufio.ErrBufferFull.get()) {
+        if !rt.iface_eq(e, go.bufio.ErrBufferFull.get()) {
             // unexpected error
             err = e
             break
@@ -394,7 +394,7 @@ pub fn ReaderPtr.fill(b: go.bufio.ReaderPtr) needs { rt.Go } {
         b.set_r(0)
     }
     if b.w() >= b.r#buf().len() {
-        rt.panic(lit.s_bufio__tried_to_fill_full_buffer)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_bufio__tried_to_fill_full_buffer.v })
     }
     // Read new data: try a limited number of times.
     {
@@ -402,7 +402,7 @@ pub fn ReaderPtr.fill(b: go.bufio.ReaderPtr) needs { rt.Go } {
         while i > 0 {
             let (n, err) = gen.m_Read(b.rd(), b.r#buf().from(b.w()))
             if n < 0 {
-                gen.panic_value(go.bufio.errNegativeRead.get())
+                gen.panic_value({ let v_ = go.bufio.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
             }
             b.set_w(b.w() + n)
             if !err.is_nil() {
@@ -430,6 +430,49 @@ pub fn WriterPtr.Available(b: go.bufio.WriterPtr) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn WriterPtr.Buffered(b: go.bufio.WriterPtr) -> i64 needs { rt.Go } {
     return b.n()
+}
+
+// Go: bufio.go:747
+// WriteString writes a string.
+// It returns the number of bytes written.
+// If the count is less than len(s), it also returns an error explaining
+// why the write is short.
+@overflow(wrap)
+pub fn WriterPtr.WriteString(b: go.bufio.WriterPtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    let s = s
+    let sw: rt.Iface = rt.Iface {}
+    let tryStringWriter = true
+    let nn = 0i64
+    while ({ let t1_ = b.Available(); s.len() > t1_ && b.err().is_nil() }) {
+        let n: i64 = 0i64
+        if b.Buffered() == 0 && sw.is_nil() && tryStringWriter {
+            // Check at most once whether b.wr is a StringWriter.
+            let (t3_, t4_) = { let t2_ = b.wr(); if gen.is_WriteString(t2_.t) { (t2_, true) } else { (rt.Iface {}, false) } }
+            sw = t3_
+            tryStringWriter = t4_
+        }
+        if b.Buffered() == 0 && tryStringWriter {
+            // Large write, empty buffer, and the underlying writer supports
+            // WriteString: forward the write to the underlying StringWriter.
+            // This avoids an extra copy.
+            let (t5_, t6_) = gen.m_WriteString(sw, s)
+            n = t5_
+            b.set_err(t6_)
+        } else {
+            n = rt.copy_str(b.r#buf().from(b.n()), s)
+            b.set_n(b.n() + n)
+            let _ = b.Flush()
+        }
+        nn += n
+        s = s.from(n)
+    }
+    if !b.err().is_nil() {
+        return (nn, b.err())
+    }
+    let n = rt.copy_str(b.r#buf().from(b.n()), s)
+    b.set_n(b.n() + n)
+    nn += n
+    return (nn, rt.Iface {})
 }
 
 // Go: bufio.go:515
@@ -481,7 +524,7 @@ pub fn ReaderPtr.WriteTo(b: go.bufio.ReaderPtr, w: rt.Iface) -> (i64, rt.Iface) 
         b.fill()
         // buffer is empty
     }
-    if gen.iface_eq(b.err(), go.io.EOF.get()) {
+    if rt.iface_eq(b.err(), go.io.EOF.get()) {
         b.set_err(rt.Iface {})
     }
     return (n, b.readErr())
@@ -535,7 +578,7 @@ pub fn WriterPtr.ReadFrom(b: go.bufio.WriterPtr, r: rt.Iface) -> (i64, rt.Iface)
             break
         }
     }
-    if gen.iface_eq(err, go.io.EOF.get()) {
+    if rt.iface_eq(err, go.io.EOF.get()) {
         // If we filled the buffer exactly, flush preemptively.
         if b.Available() == 0 {
             err = b.Flush()
@@ -587,56 +630,13 @@ pub fn WriterPtr.WriteByte(b: go.bufio.WriterPtr, c: u8) -> rt.Iface needs { rt.
     return rt.Iface {}
 }
 
-// Go: bufio.go:747
-// WriteString writes a string.
-// It returns the number of bytes written.
-// If the count is less than len(s), it also returns an error explaining
-// why the write is short.
-@overflow(wrap)
-pub fn WriterPtr.WriteString(b: go.bufio.WriterPtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    let s = s
-    let sw: rt.Iface = rt.Iface {}
-    let tryStringWriter = true
-    let nn = 0i64
-    while ({ let t1_ = b.Available(); s.len() > t1_ && b.err().is_nil() }) {
-        let n: i64 = 0i64
-        if b.Buffered() == 0 && sw.is_nil() && tryStringWriter {
-            // Check at most once whether b.wr is a StringWriter.
-            let (t3_, t4_) = { let t2_ = b.wr(); if gen.is_WriteString(t2_.t) { (t2_, true) } else { (rt.Iface {}, false) } }
-            sw = t3_
-            tryStringWriter = t4_
-        }
-        if b.Buffered() == 0 && tryStringWriter {
-            // Large write, empty buffer, and the underlying writer supports
-            // WriteString: forward the write to the underlying StringWriter.
-            // This avoids an extra copy.
-            let (t5_, t6_) = gen.m_WriteString(sw, s)
-            n = t5_
-            b.set_err(t6_)
-        } else {
-            n = rt.copy_str(b.r#buf().from(b.n()), s)
-            b.set_n(b.n() + n)
-            let _ = b.Flush()
-        }
-        nn += n
-        s = s.from(n)
-    }
-    if !b.err().is_nil() {
-        return (nn, b.err())
-    }
-    let n = rt.copy_str(b.r#buf().from(b.n()), s)
-    b.set_n(b.n() + n)
-    nn += n
-    return (nn, rt.Iface {})
-}
-
 // Go: bufio.go:562
 // writeBuf writes the [Reader]'s buffer to the writer.
 @overflow(wrap)
 pub fn ReaderPtr.writeBuf(b: go.bufio.ReaderPtr, w: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
     let (n, err) = gen.m_Write(w, b.r#buf().sub(b.r(), b.w()))
     if n < 0 {
-        gen.panic_value(go.bufio.errNegativeWrite.get())
+        gen.panic_value({ let v_ = go.bufio.errNegativeWrite.get(); if v_.t == 0 { rt.Iface { t: 35, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
     }
     b.set_r(b.r() + n)
     return (n, err)

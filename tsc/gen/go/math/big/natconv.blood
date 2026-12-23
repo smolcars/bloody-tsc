@@ -13,8 +13,10 @@ pub fn nat_utoa(x: rt.Slice<u64>, base: i64) -> rt.Slice<u8> needs { rt.Go } {
 // itoa is like utoa but it prepends a '-' if neg && x != 0.
 @overflow(wrap)
 pub fn nat_itoa(x: rt.Slice<u64>, neg: bool, base: i64) -> rt.Slice<u8> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if base < 2 || base > 62 {
-        rt.panic(lit.s_invalid_base)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_invalid_base.v })
     }
     // x == 0
     if x.len() == 0 {
@@ -28,9 +30,6 @@ pub fn nat_itoa(x: rt.Slice<u64>, neg: bool, base: i64) -> rt.Slice<u8> needs { 
         i += 1
     }
     let s = rt.Slice.make<u8>(i, i)
-    let t2_ = false
-    let t1_: go.math.big.StackPtr = go.math.big.StackPtr {}
-    defer { if t2_ { t1_.free() } }
     // convert power of two and non power of two bases separately
     {
         let b = base.to_u64()
@@ -79,8 +78,7 @@ pub fn nat_itoa(x: rt.Slice<u64>, neg: bool, base: i64) -> rt.Slice<u8> needs { 
             }
         } else {
             let stk = go.math.big.getStack()
-            t1_ = stk
-            t2_ = true
+            rt.defer_call(rt.Func { id: 39, env: stk.h })
             let (bb, ndigits) = go.math.big.maxPow(b)
             // construct table of successive squares of bb*leafSize to use in subdivisions
             // result (table != nil) <=> (len(x) > leafSize > 0)
@@ -103,6 +101,12 @@ pub fn nat_itoa(x: rt.Slice<u64>, neg: bool, base: i64) -> rt.Slice<u8> needs { 
         s.set(i, 45)
     }
     return s.from(i)
+}
+
+@overflow(wrap)
+pub fn nat_itoa_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.math.big.StackPtr { h: env }
+    t1_.free()
 }
 
 // Go: natconv.go:32
@@ -231,7 +235,7 @@ pub fn nat_convertWords(q: rt.Slice<u64>, stk: go.math.big.StackPtr, s: rt.Slice
             if rt.load<i64>(table.addr(index) + 16) >= maxLength && go.math.big.nat_cmp(rt.load<rt.Slice<u64>>(table.addr(index)), q) >= 0 {
                 index -= 1
                 if index < 0 {
-                    rt.panic(lit.s_internal_inconsistency)
+                    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_internal_inconsistency.v })
                 }
             }
             // split q into the two digit number (q'*bbb + r) to form independent subblocks
@@ -357,7 +361,7 @@ pub fn nat_scan(z: rt.Slice<u64>, r: rt.Iface, base: i64, fracOk: bool) -> (rt.S
     // Reject invalid bases.
     let baseOk = base == 0 || ((!fracOk) && 2i64 <= base && base <= 62) || (fracOk && (base == 2 || base == 8 || base == 10 || base == 16))
     if !baseOk {
-        rt.panic(go.fmt.Sprintf(lit.s_invalid_number_base__d, rt.slice_of<rt.Iface>([rt.Iface { t: 27, d: base.to_u64() }])))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_invalid_number_base__d, rt.slice_of<rt.Iface>([rt.Iface { t: 20, d: base.to_u64() }])).v })
     }
     // prev encodes the previously seen char: it is one
     // of '_', '0' (a digit), or '.' (anything else). A
@@ -519,7 +523,7 @@ pub fn nat_scan(z: rt.Slice<u64>, r: rt.Iface, base: i64, fracOk: bool) -> (rt.S
         ch = t19_
         err = t20_
     }
-    if gen.iface_eq(err, go.io.EOF.get()) {
+    if rt.iface_eq(err, go.io.EOF.get()) {
         err = rt.Iface {}
     }
     // other errors take precedence over invalid separators

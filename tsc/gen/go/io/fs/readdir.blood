@@ -10,6 +10,8 @@ namespace go.io.fs
 // on the returned [ReadDirFile].
 @overflow(wrap)
 pub fn ReadDir(fsys: rt.Iface, name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     {
         let (fsys, ok) = { if gen.is_Open_ReadDir(fsys.t) { (fsys, true) } else { (rt.Iface {}, false) } }
         if ok {
@@ -20,20 +22,26 @@ pub fn ReadDir(fsys: rt.Iface, name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface) n
     if !err.is_nil() {
         return (rt.Slice<rt.Iface> {}, err)
     }
-    defer { let _ = gen.m_Close_6(file) }
+    rt.defer_call(rt.Func { id: 331, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), file); new_env_ } })
     let (dir, ok) = { if gen.is_Close_Read_ReadDir(file.t) { (file, true) } else { (rt.Iface {}, false) } }
     if !ok {
-        return (rt.Slice<rt.Iface> {}, rt.Iface { t: 17, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdir, Path: name, Err: go.errors.New(lit.s_not_implemented) }).h.to_u64() })
+        return (rt.Slice<rt.Iface> {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdir, Path: name, Err: go.errors.New(lit.s_not_implemented) }).h.to_u64() })
     }
-    let (t1_, t2_) = gen.m_ReadDir_2(dir, -1)
-    let list = t1_
-    err = t2_
+    let (t2_, t3_) = gen.m_ReadDir_2(dir, -1)
+    let list = t2_
+    err = t3_
     go.slices.SortFunc_Slice_DirEntry_DirEntry(list, rt.Func { id: 1, env: 0 })
     return (list, err)
 }
 
+@overflow(wrap)
+pub fn ReadDir_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Iface>(rt.addr(env))
+    let _ = gen.m_Close_6(t1_)
+}
+
 // Go: line 46
 @overflow(wrap)
-pub fn ReadDir_f1(env: u32, a: rt.Iface, b: rt.Iface) -> i64 needs { rt.Go } {
+pub fn ReadDir_f2(env: u32, a: rt.Iface, b: rt.Iface) -> i64 needs { rt.Go } {
     return rt.Str.cmp(gen.m_Name_3(a), gen.m_Name_3(b))
 }

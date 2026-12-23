@@ -18,11 +18,11 @@ pub fn NodeFactoryPtr.newGeneratedIdentifier(f: printer.NodeFactoryPtr, kind: i6
     let id = printer.nextAutoGenerateId.Add(1)
     if text.len() == 0 {
         if node.is_nil() {
-            text = go.fmt.Sprintf(lit.s__auto__d_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 101, d: id.to_u64() }]))
+            text = go.fmt.Sprintf(lit.s__auto__d_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 89, d: id.to_u64() }]))
         } else if ast.IsMemberName(node) {
             text = node.Text()
         } else {
-            text = go.fmt.Sprintf(lit.s__generated__v_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 102, d: ast.GetNodeId(f.emitContext().getNodeForGeneratedNameWorker(node, id)) }]))
+            text = go.fmt.Sprintf(lit.s__generated__v_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 90, d: ast.GetNodeId(f.emitContext().getNodeForGeneratedNameWorker(node, id)) }]))
         }
         text = printer.FormatGeneratedName(false, options.Prefix, text, options.Suffix)
         // privateName
@@ -42,42 +42,29 @@ pub fn NewNodeFactory(context: printer.EmitContextPtr) -> printer.NodeFactoryPtr
     return printer.NodeFactoryPtr.new_(printer.NodeFactory { NodeFactory: ast.NewNodeFactory(ast.NodeFactoryHooks { OnCreate: rt.Func { id: 1, env: context.h }, OnUpdate: rt.Func { id: 1, env: context.h }, OnClone: rt.Func { id: 2, env: context.h } }).get_(), emitContext: context })
 }
 
-// Go: factory.go:166
-// Allocates a new StringLiteral whose source text is derived from the provided node. This is often used to create a
-// string representation of an Identifier or NumericLiteral.
+// Go: factory.go:387
 @overflow(wrap)
-pub fn NodeFactoryPtr.NewStringLiteralFromNode(f: printer.NodeFactoryPtr, textSourceNode: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let text: rt.Str = rt.Str {}
-    match textSourceNode.Kind() {
-        ast.KindIdentifier | ast.KindPrivateIdentifier | ast.KindJsxNamespacedName | ast.KindStringLiteral | ast.KindNumericLiteral | ast.KindBigIntLiteral | ast.KindNoSubstitutionTemplateLiteral | ast.KindTemplateHead | ast.KindTemplateMiddle | ast.KindTemplateTail | ast.KindRegularExpressionLiteral => {
-            text = textSourceNode.Text()
-        }
-        _ => {}
-    }
-    let node = (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(text, ast.TokenFlagsNone)
-    if f.emitContext().textSource().is_nil() {
-        f.emitContext().set_textSource(rt.Map.make<ast.NodePtr, ast.NodePtr>(0))
-    }
-    f.emitContext().textSource().set(node, textSourceNode)
-    return node
+pub fn NodeFactoryPtr.NewGlobalMethodCall(f: printer.NodeFactoryPtr, globalObjectName: rt.Str, methodName: rt.Str, argumentsList: rt.Slice<ast.NodePtr>) -> ast.NodePtr needs { rt.Go } {
+    return f.NewMethodCall((ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(globalObjectName), (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(methodName), argumentsList)
 }
 
-// Go: factory.go:95
-// Allocates a new unique name based on the provided node.
+// Go: factory.go:367
 @overflow(wrap)
-pub fn NodeFactoryPtr.NewGeneratedNameForNode(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return f.NewGeneratedNameForNodeEx(node, printer.AutoGenerateOptions {})
+pub fn NodeFactoryPtr.NewMethodCall(f: printer.NodeFactoryPtr, object: ast.NodePtr, methodName: ast.NodePtr, argumentsList: rt.Slice<ast.NodePtr>) -> ast.NodePtr needs { rt.Go } {
+    // Preserve the optionality of `object`.
+    if ast.IsCallExpression(object) && (object.Flags() & ast.NodeFlagsOptionalChain) != 0 {
+        return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAccessExpression(object, ast.NodePtr {}, methodName, ast.NodeFlagsNone), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(argumentsList), ast.NodeFlagsOptionalChain)
+    }
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAccessExpression(object, ast.NodePtr {}, methodName, ast.NodeFlagsNone), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(argumentsList), ast.NodeFlagsNone)
 }
 
-// Go: factory.go:100
-// Allocates a new unique name based on the provided node.
+// Go: factory.go:63
+// Allocates a new temp variable name, but does not record it in the environment. It is recommended to pass this to either
+// `AddVariableDeclaration` or `AddLexicalDeclaration` to ensure it is properly tracked, if you are not otherwise handling
+// it yourself.
 @overflow(wrap)
-pub fn NodeFactoryPtr.NewGeneratedNameForNodeEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, options: printer.AutoGenerateOptions) -> ast.NodePtr needs { rt.Go } {
-    let options = options
-    if options.Prefix.len() > 0 || options.Suffix.len() > 0 {
-        options.Flags |= 16
-    }
-    return f.newGeneratedIdentifier(4, rt.Str { v: 0 }, node, options)
+pub fn NodeFactoryPtr.NewTempVariable(f: printer.NodeFactoryPtr) -> ast.NodePtr needs { rt.Go } {
+    return f.NewTempVariableEx(printer.AutoGenerateOptions {})
 }
 
 // Go: factory.go:214
@@ -86,6 +73,16 @@ pub fn NodeFactoryPtr.NewAssignmentExpression(f: printer.NodeFactoryPtr, left: a
     return (ast.NodeFactoryPtr { h: f.h + 0 }).NewBinaryExpression(ast.ModifierListPtr {}, left, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindEqualsToken), right)
     // modifiers
     // typeNode
+}
+
+// Go: factory.go:70
+// Allocates a new temp variable name, but does not record it in the environment. It is recommended to pass this to either
+// `AddVariableDeclaration` or `AddLexicalDeclaration` to ensure it is properly tracked, if you are not otherwise handling
+// it yourself.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewTempVariableEx(f: printer.NodeFactoryPtr, options: printer.AutoGenerateOptions) -> ast.NodePtr needs { rt.Go } {
+    return f.newGeneratedIdentifier(1, rt.Str { v: 0 }, ast.NodePtr {}, options)
+    // node
 }
 
 // Go: factory.go:357
@@ -119,37 +116,22 @@ pub fn NodeFactoryPtr.NewVoidZeroExpression(f: printer.NodeFactoryPtr) -> ast.No
     return (ast.NodeFactoryPtr { h: f.h + 0 }).NewVoidExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewNumericLiteral(lit.s_0, ast.TokenFlagsNone))
 }
 
-// Go: factory.go:63
-// Allocates a new temp variable name, but does not record it in the environment. It is recommended to pass this to either
-// `AddVariableDeclaration` or `AddLexicalDeclaration` to ensure it is properly tracked, if you are not otherwise handling
-// it yourself.
+// Go: factory.go:95
+// Allocates a new unique name based on the provided node.
 @overflow(wrap)
-pub fn NodeFactoryPtr.NewTempVariable(f: printer.NodeFactoryPtr) -> ast.NodePtr needs { rt.Go } {
-    return f.NewTempVariableEx(printer.AutoGenerateOptions {})
+pub fn NodeFactoryPtr.NewGeneratedNameForNode(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return f.NewGeneratedNameForNodeEx(node, printer.AutoGenerateOptions {})
 }
 
-// Go: factory.go:210
+// Go: factory.go:100
+// Allocates a new unique name based on the provided node.
 @overflow(wrap)
-pub fn NodeFactoryPtr.NewCommaExpression(f: printer.NodeFactoryPtr, left: ast.NodePtr, right: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewBinaryExpression(ast.ModifierListPtr {}, left, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindCommaToken), right)
-    // modifiers
-    // typeNode
-}
-
-// Go: factory.go:198
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewTrueExpression(f: printer.NodeFactoryPtr) -> ast.NodePtr needs { rt.Go } {
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewKeywordExpression(ast.KindTrueKeyword)
-}
-
-// Go: factory.go:70
-// Allocates a new temp variable name, but does not record it in the environment. It is recommended to pass this to either
-// `AddVariableDeclaration` or `AddLexicalDeclaration` to ensure it is properly tracked, if you are not otherwise handling
-// it yourself.
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewTempVariableEx(f: printer.NodeFactoryPtr, options: printer.AutoGenerateOptions) -> ast.NodePtr needs { rt.Go } {
-    return f.newGeneratedIdentifier(1, rt.Str { v: 0 }, ast.NodePtr {}, options)
-    // node
+pub fn NodeFactoryPtr.NewGeneratedNameForNodeEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, options: printer.AutoGenerateOptions) -> ast.NodePtr needs { rt.Go } {
+    let options = options
+    if options.Prefix.len() > 0 || options.Suffix.len() > 0 {
+        options.Flags |= 16
+    }
+    return f.newGeneratedIdentifier(4, rt.Str { v: 0 }, node, options)
 }
 
 // Go: factory.go:265
@@ -193,6 +175,14 @@ pub fn flattenCommaElements(expressions: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.
     return result
 }
 
+// Go: factory.go:210
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewCommaExpression(f: printer.NodeFactoryPtr, left: ast.NodePtr, right: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewBinaryExpression(ast.ModifierListPtr {}, left, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindCommaToken), right)
+    // modifiers
+    // typeNode
+}
+
 // Go: factory.go:246
 @overflow(wrap)
 pub fn flattenCommaElement(node: ast.NodePtr, expressions: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
@@ -206,159 +196,10 @@ pub fn flattenCommaElement(node: ast.NodePtr, expressions: rt.Slice<ast.NodePtr>
     return expressions
 }
 
-// Go: factory.go:399
+// Go: factory.go:194
 @overflow(wrap)
-pub fn NodeFactoryPtr.NewArraySliceCall(f: printer.NodeFactoryPtr, array: ast.NodePtr, start: i64) -> ast.NodePtr needs { rt.Go } {
-    let args: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-    if start != 0 {
-        args = args.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewNumericLiteral(go.strconv.Itoa(start), ast.TokenFlagsNone))
-    }
-    return f.NewMethodCall(array, (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(lit.s_slice), args)
-}
-
-// Go: factory.go:367
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewMethodCall(f: printer.NodeFactoryPtr, object: ast.NodePtr, methodName: ast.NodePtr, argumentsList: rt.Slice<ast.NodePtr>) -> ast.NodePtr needs { rt.Go } {
-    // Preserve the optionality of `object`.
-    if ast.IsCallExpression(object) && (object.Flags() & ast.NodeFlagsOptionalChain) != 0 {
-        return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAccessExpression(object, ast.NodePtr {}, methodName, ast.NodeFlagsNone), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(argumentsList), ast.NodeFlagsOptionalChain)
-    }
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAccessExpression(object, ast.NodePtr {}, methodName, ast.NodeFlagsNone), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(argumentsList), ast.NodeFlagsNone)
-}
-
-// Go: factory.go:839
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewRestHelper(f: printer.NodeFactoryPtr, value: ast.NodePtr, elements: rt.Slice<ast.NodePtr>, computedTempVariables: rt.Slice<ast.NodePtr>, location: core.TextRange) -> ast.NodePtr needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    f.emitContext().RequestEmitHelper(printer.restHelper)
-    let propertyNames: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-    let computedTempVariableOffset = 0i64
-    {
-        let t1_ = elements
-        let i: i64 = 0
-        while i < t1_.len() {
-            let element = t1_.at(i)
-            if i == (elements.len() - 1) {
-                break
-            }
-            let propertyName = ast.TryGetPropertyNameOfBindingOrAssignmentElement(element)
-            if !propertyName.is_nil() {
-                if ast.IsComputedPropertyName(propertyName) {
-                    debug.Assert(!computedTempVariables.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Encountered_computed_property_name_but__.v }]))
-                    let temp = computedTempVariables.at(computedTempVariableOffset)
-                    computedTempVariableOffset += 1
-                    // typeof _tmp === "symbol" ? _tmp : _tmp + ""
-                    propertyNames = propertyNames.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewConditionalExpression(f.NewTypeCheck(temp, lit.s_symbol), (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindQuestionToken), temp, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindColonToken), (ast.NodeFactoryPtr { h: f.h + 0 }).NewBinaryExpression(ast.ModifierListPtr {}, temp, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindPlusToken), (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(rt.Str { v: 0 }, ast.TokenFlagsNone))))
-                } else {
-                    propertyNames = propertyNames.push(f.NewStringLiteralFromNode(propertyName))
-                }
-            }
-            i += 1
-        }
-    }
-    let propNames = (ast.NodeFactoryPtr { h: f.h + 0 }).NewArrayLiteralExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(propertyNames), false)
-    propNames.set_Loc(location)
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rest), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([value, propNames])), ast.NodeFlagsNone)
-}
-
-// Go: factory.go:605
-// Allocates a new Identifier representing a reference to a helper function.
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewUnscopedHelperName(f: printer.NodeFactoryPtr, name: rt.Str) -> ast.NodePtr needs { rt.Go } {
-    let node = (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(name)
-    f.emitContext().SetEmitFlags(node, printer.EFHelperName)
-    return node
-}
-
-// Go: factory.go:1312
-// Allocates a new Call expression to the `__rewriteRelativeImportExtension` helper.
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewRewriteRelativeImportExtensionsHelper(f: printer.NodeFactoryPtr, firstArgument: ast.NodePtr, preserveJsx: bool, extraExtensions: rt.Slice<tspath.ExtensionRewrite>, caseSensitivity: u8) -> ast.NodePtr needs { rt.Go } {
-    if !tspath.HasRuntimeExtensionRewrites(extraExtensions) {
-        f.emitContext().RequestEmitHelper(printer.rewriteRelativeImportExtensionsHelper)
-        let arguments: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-        if preserveJsx {
-            arguments = rt.slice_of<ast.NodePtr>([firstArgument, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindTrueKeyword)])
-        } else {
-            arguments = rt.slice_of<ast.NodePtr>([firstArgument])
-        }
-        return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rewriteRelativeImportExtension), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(arguments), ast.NodeFlagsNone)
-    }
-    f.emitContext().RequestEmitHelper(printer.rewriteRelativeImportExtensionsHelper)
-    let arguments = rt.slice_of<ast.NodePtr>([firstArgument])
-    arguments = arguments.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(core.IfElse_Kind(preserveJsx, ast.KindTrueKeyword, ast.KindFalseKeyword)))
-    let properties = rt.Slice.make<ast.NodePtr>(0, extraExtensions.len())
-    {
-        let t1_ = extraExtensions
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let extension = t1_.at(t2_)
-            if !extension.Runtime {
-                t2_ += 1
-                continue
-            }
-            properties = properties.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAssignment(ast.ModifierListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(extension.Source, ast.TokenFlagsNone), ast.NodePtr {}, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(extension.Target, ast.TokenFlagsNone)))
-            t2_ += 1
-        }
-    }
-    arguments = arguments.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewObjectLiteralExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(properties), false))
-    if tspath.CaseSensitivity_IsCaseInsensitive(caseSensitivity) {
-        arguments = arguments.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindTrueKeyword))
-    }
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rewriteRelativeImportExtension), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(arguments), ast.NodeFlagsNone)
-    // questionDotToken
-    // typeArguments
-}
-
-// Go: factory.go:1264
-// Allocates a new Call expression to the `__importStar` helper.
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewImportStarHelper(f: printer.NodeFactoryPtr, expression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    f.emitContext().RequestEmitHelper(printer.importStarHelper.get())
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___importStar), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([expression])), ast.NodeFlagsNone)
-    // questionDotToken
-    // typeArguments
-}
-
-// Go: factory.go:474
-// Splits a slice of statements into two parts: standard prologue statements and the rest of the statements
-@overflow(wrap)
-pub fn NodeFactoryPtr.SplitStandardPrologue(f: printer.NodeFactoryPtr, source: rt.Slice<ast.NodePtr>) -> (rt.Slice<ast.NodePtr>, rt.Slice<ast.NodePtr>) needs { rt.Go } {
-    let prologue: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-    let rest: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-    {
-        let t1_ = source
-        let i: i64 = 0
-        while i < t1_.len() {
-            let statement = t1_.at(i)
-            if !ast.IsPrologueDirective(statement) {
-                return (source.sub(0, i), source.from(i))
-            }
-            i += 1
-        }
-    }
-    return (source, rt.Slice<ast.NodePtr> {})
-}
-
-// Go: factory.go:484
-// Splits a slice of statements into two parts: custom prologue statements (e.g., with `EFCustomPrologue` set) and the rest of the statements
-@overflow(wrap)
-pub fn NodeFactoryPtr.SplitCustomPrologue(f: printer.NodeFactoryPtr, source: rt.Slice<ast.NodePtr>) -> (rt.Slice<ast.NodePtr>, rt.Slice<ast.NodePtr>) needs { rt.Go } {
-    let prologue: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-    let rest: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-    {
-        let t1_ = source
-        let i: i64 = 0
-        while i < t1_.len() {
-            let statement = t1_.at(i)
-            if ast.IsPrologueDirective(statement) || (f.emitContext().EmitFlags(statement) & printer.EFCustomPrologue) == 0 {
-                return (source.sub(0, i), source.from(i))
-            }
-            i += 1
-        }
-    }
-    return (rt.Slice<ast.NodePtr> {}, source)
+pub fn NodeFactoryPtr.NewThisExpression(f: printer.NodeFactoryPtr) -> ast.NodePtr needs { rt.Go } {
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewKeywordExpression(ast.KindThisKeyword)
 }
 
 // Go: factory.go:85
@@ -366,139 +207,6 @@ pub fn NodeFactoryPtr.SplitCustomPrologue(f: printer.NodeFactoryPtr, source: rt.
 @overflow(wrap)
 pub fn NodeFactoryPtr.NewUniqueName(f: printer.NodeFactoryPtr, text: rt.Str) -> ast.NodePtr needs { rt.Go } {
     return f.NewUniqueNameEx(text, printer.AutoGenerateOptions {})
-}
-
-// Go: factory.go:564
-// Gets the name of a declaration to use during emit.
-@overflow(wrap)
-pub fn NodeFactoryPtr.GetDeclarationName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return f.GetDeclarationNameEx(node, printer.NameOptions {})
-}
-
-// Go: factory.go:536
-// Gets the local name of a declaration. This is primarily used for declarations that can be referred to by name in the
-// declaration's immediate scope (classes, enums, namespaces). A local name will *never* be prefixed with a module or
-// namespace export modifier like "exports." when emitted as an expression.
-@overflow(wrap)
-pub fn NodeFactoryPtr.GetLocalName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return f.GetLocalNameEx(node, printer.AssignedNameOptions {})
-}
-
-// Go: factory.go:543
-// Gets the local name of a declaration. This is primarily used for declarations that can be referred to by name in the
-// declaration's immediate scope (classes, enums, namespaces). A local name will *never* be prefixed with a module or
-// namespace export modifier like "exports." when emitted as an expression.
-@overflow(wrap)
-pub fn NodeFactoryPtr.GetLocalNameEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, opts: printer.AssignedNameOptions) -> ast.NodePtr needs { rt.Go } {
-    return f.getName(node, printer.EFLocalName, opts)
-}
-
-// Go: factory.go:508
-@overflow(wrap)
-pub fn NodeFactoryPtr.getName(f: printer.NodeFactoryPtr, node: ast.NodePtr, emitFlags: u32, opts: printer.AssignedNameOptions) -> ast.NodePtr needs { rt.Go } {
-    let emitFlags = emitFlags
-    let nodeName: ast.NodePtr = ast.NodePtr {}
-    if !node.is_nil() {
-        if opts.IgnoreAssignedName {
-            nodeName = ast.GetNonAssignedNameOfDeclaration(node)
-        } else {
-            nodeName = ast.GetNameOfDeclaration(node)
-        }
-    }
-    if !nodeName.is_nil() {
-        let name = nodeName.Clone(rt.Iface { t: 95, d: f.h.to_u64() })
-        if !opts.AllowComments {
-            emitFlags |= printer.EFNoComments
-        }
-        if !opts.AllowSourceMaps {
-            emitFlags |= printer.EFNoSourceMap
-        }
-        f.emitContext().AddEmitFlags(name, emitFlags)
-        return name
-    }
-    return f.NewGeneratedNameForNode(node)
-}
-
-// Go: factory.go:569
-// Gets the name of a declaration to use during emit.
-@overflow(wrap)
-pub fn NodeFactoryPtr.GetDeclarationNameEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, opts: printer.NameOptions) -> ast.NodePtr needs { rt.Go } {
-    return f.getName(node, printer.EFNone, printer.AssignedNameOptions { AllowComments: opts.AllowComments, AllowSourceMaps: opts.AllowSourceMaps })
-}
-
-// Go: factory.go:1252
-// Allocates a new Call expression to the `__importDefault` helper.
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewImportDefaultHelper(f: printer.NodeFactoryPtr, expression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    f.emitContext().RequestEmitHelper(printer.importDefaultHelper)
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___importDefault), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([expression])), ast.NodeFlagsNone)
-    // questionDotToken
-    // typeArguments
-}
-
-// Go: factory.go:551
-// Gets the export name of a declaration. This is primarily used for declarations that can be
-// referred to by name in the declaration's immediate scope (classes, enums, namespaces). An
-// export name will *always* be prefixed with an module or namespace export modifier like
-// `"exports."` when emitted as an expression if the name points to an exported symbol.
-@overflow(wrap)
-pub fn NodeFactoryPtr.GetExportName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return f.GetExportNameEx(node, printer.AssignedNameOptions {})
-}
-
-// Go: factory.go:1276
-// Allocates a new Call expression to the `__exportStar` helper.
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewExportStarHelper(f: printer.NodeFactoryPtr, moduleExpression: ast.NodePtr, exportsExpression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    f.emitContext().RequestEmitHelper(printer.exportStarHelper.get())
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___exportStar), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([moduleExpression, exportsExpression])), ast.NodeFlagsNone)
-    // questionDotToken
-    // typeArguments
-}
-
-// Go: factory.go:559
-// Gets the export name of a declaration. This is primarily used for declarations that can be
-// referred to by name in the declaration's immediate scope (classes, enums, namespaces). An
-// export name will *always* be prefixed with an module or namespace export modifier like
-// `"exports."` when emitted as an expression if the name points to an exported symbol.
-@overflow(wrap)
-pub fn NodeFactoryPtr.GetExportNameEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, opts: printer.AssignedNameOptions) -> ast.NodePtr needs { rt.Go } {
-    return f.getName(node, printer.EFExportName, opts)
-}
-
-// Go: factory.go:460
-// Ensures `"use strict"` is the first statement of a slice of statements.
-@overflow(wrap)
-pub fn NodeFactoryPtr.EnsureUseStrict(f: printer.NodeFactoryPtr, statements: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    let statements = statements
-    {
-        let t1_ = statements
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let statement = t1_.at(t2_)
-            if ast.IsPrologueDirective(statement) && rt.Str.eq(statement.Expression().Text(), lit.s_use_strict) {
-                return statements
-            } else {
-                break
-            }
-            t2_ += 1
-        }
-    }
-    let useStrictPrologue = (ast.NodeFactoryPtr { h: f.h + 0 }).NewExpressionStatement((ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(lit.s_use_strict, ast.TokenFlagsNone))
-    statements = rt.slice_of<ast.NodePtr>([useStrictPrologue]).push_all(statements)
-    return statements
-}
-
-// Go: factory.go:387
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewGlobalMethodCall(f: printer.NodeFactoryPtr, globalObjectName: rt.Str, methodName: rt.Str, argumentsList: rt.Slice<ast.NodePtr>) -> ast.NodePtr needs { rt.Go } {
-    return f.NewMethodCall((ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(globalObjectName), (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(methodName), argumentsList)
-}
-
-// Go: factory.go:194
-@overflow(wrap)
-pub fn NodeFactoryPtr.NewThisExpression(f: printer.NodeFactoryPtr) -> ast.NodePtr needs { rt.Go } {
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewKeywordExpression(ast.KindThisKeyword)
 }
 
 // Go: factory.go:953
@@ -535,6 +243,15 @@ pub fn NodeFactoryPtr.NewAwaiterHelper(f: printer.NodeFactoryPtr, hasLexicalThis
     return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___awaiter), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([thisArg, argsArg, f.NewVoidZeroExpression(), generatorFunc])), ast.NodeFlagsNone)
     // questionDotToken
     // typeArguments
+}
+
+// Go: factory.go:605
+// Allocates a new Identifier representing a reference to a helper function.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewUnscopedHelperName(f: printer.NodeFactoryPtr, name: rt.Str) -> ast.NodePtr needs { rt.Go } {
+    let node = (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(name)
+    f.emitContext().SetEmitFlags(node, printer.EFHelperName)
+    return node
 }
 
 // Go: factory.go:1210
@@ -600,7 +317,7 @@ pub fn NodeFactoryPtr.NewAsyncValuesHelper(f: printer.NodeFactoryPtr, expression
 @overflow(wrap)
 pub fn NodeFactoryPtr.NewFunctionCallCall(f: printer.NodeFactoryPtr, target: ast.NodePtr, thisArg: ast.NodePtr, argumentsList: rt.Slice<ast.NodePtr>) -> ast.NodePtr needs { rt.Go } {
     if thisArg.is_nil() {
-        rt.panic(lit.s_Attempted_to_construct_function_call_cal)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Attempted_to_construct_function_call_cal.v })
     }
     let args = rt.slice_of<ast.NodePtr>([thisArg]).push_all(argumentsList)
     return f.NewMethodCall(target, (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(lit.s_call), args)
@@ -647,6 +364,72 @@ pub fn NodeFactoryPtr.NewAsyncDelegatorHelper(f: printer.NodeFactoryPtr, express
     // typeArguments
 }
 
+// Go: factory.go:399
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewArraySliceCall(f: printer.NodeFactoryPtr, array: ast.NodePtr, start: i64) -> ast.NodePtr needs { rt.Go } {
+    let args: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    if start != 0 {
+        args = args.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewNumericLiteral(go.strconv.Itoa(start), ast.TokenFlagsNone))
+    }
+    return f.NewMethodCall(array, (ast.NodeFactoryPtr { h: f.h + 0 }).NewIdentifier(lit.s_slice), args)
+}
+
+// Go: factory.go:839
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewRestHelper(f: printer.NodeFactoryPtr, value: ast.NodePtr, elements: rt.Slice<ast.NodePtr>, computedTempVariables: rt.Slice<ast.NodePtr>, location: core.TextRange) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    f.emitContext().RequestEmitHelper(printer.restHelper)
+    let propertyNames: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    let computedTempVariableOffset = 0i64
+    {
+        let t1_ = elements
+        let i: i64 = 0
+        while i < t1_.len() {
+            let element = t1_.at(i)
+            if i == (elements.len() - 1) {
+                break
+            }
+            let propertyName = ast.TryGetPropertyNameOfBindingOrAssignmentElement(element)
+            if !propertyName.is_nil() {
+                if ast.IsComputedPropertyName(propertyName) {
+                    debug.Assert(!computedTempVariables.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Encountered_computed_property_name_but__.v }]))
+                    let temp = computedTempVariables.at(computedTempVariableOffset)
+                    computedTempVariableOffset += 1
+                    // typeof _tmp === "symbol" ? _tmp : _tmp + ""
+                    propertyNames = propertyNames.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewConditionalExpression(f.NewTypeCheck(temp, lit.s_symbol), (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindQuestionToken), temp, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindColonToken), (ast.NodeFactoryPtr { h: f.h + 0 }).NewBinaryExpression(ast.ModifierListPtr {}, temp, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindPlusToken), (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(rt.Str { v: 0 }, ast.TokenFlagsNone))))
+                } else {
+                    propertyNames = propertyNames.push(f.NewStringLiteralFromNode(propertyName))
+                }
+            }
+            i += 1
+        }
+    }
+    let propNames = (ast.NodeFactoryPtr { h: f.h + 0 }).NewArrayLiteralExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(propertyNames), false)
+    propNames.set_Loc(location)
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rest), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([value, propNames])), ast.NodeFlagsNone)
+}
+
+// Go: factory.go:166
+// Allocates a new StringLiteral whose source text is derived from the provided node. This is often used to create a
+// string representation of an Identifier or NumericLiteral.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewStringLiteralFromNode(f: printer.NodeFactoryPtr, textSourceNode: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let text: rt.Str = rt.Str {}
+    match textSourceNode.Kind() {
+        ast.KindIdentifier | ast.KindPrivateIdentifier | ast.KindJsxNamespacedName | ast.KindStringLiteral | ast.KindNumericLiteral | ast.KindBigIntLiteral | ast.KindNoSubstitutionTemplateLiteral | ast.KindTemplateHead | ast.KindTemplateMiddle | ast.KindTemplateTail | ast.KindRegularExpressionLiteral => {
+            text = textSourceNode.Text()
+        }
+        _ => {}
+    }
+    let node = (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(text, ast.TokenFlagsNone)
+    if f.emitContext().textSource().is_nil() {
+        f.emitContext().set_textSource(rt.Map.make<ast.NodePtr, ast.NodePtr>(0))
+    }
+    f.emitContext().textSource().set(node, textSourceNode)
+    return node
+}
+
 // Go: factory.go:833
 // ES2018 Helpers
 // Chains a sequence of expressions using the __assign helper or Object.assign if available in the target
@@ -662,6 +445,12 @@ pub fn NodeFactoryPtr.RestoreOuterExpressions(f: printer.NodeFactoryPtr, outerEx
         return f.updateOuterExpression(outerExpression, f.RestoreOuterExpressions(outerExpression.Expression(), innerExpression, ast.OEKAll))
     }
     return innerExpression
+}
+
+// Go: factory.go:198
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewTrueExpression(f: printer.NodeFactoryPtr) -> ast.NodePtr needs { rt.Go } {
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewKeywordExpression(ast.KindTrueKeyword)
 }
 
 // Go: factory.go:419
@@ -712,10 +501,30 @@ pub fn NodeFactoryPtr.updateOuterExpression(f: printer.NodeFactoryPtr, outerExpr
             return (ast.NodeFactoryPtr { h: f.h + 0 }).UpdatePartiallyEmittedExpression(outerExpression.AsPartiallyEmittedExpression(), expression)
         }
         _ => {
-            rt.panic(go.fmt.Sprintf(lit.s_Unexpected_outer_expression_kind___s, rt.slice_of<rt.Iface>([rt.Iface { t: 89, d: outerExpression.Kind().to_u64() }])))
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Unexpected_outer_expression_kind___s, rt.slice_of<rt.Iface>([rt.Iface { t: 77, d: outerExpression.Kind().to_u64() }])).v })
         }
     }
     (ast.NodePtr {})
+}
+
+// Go: factory.go:474
+// Splits a slice of statements into two parts: standard prologue statements and the rest of the statements
+@overflow(wrap)
+pub fn NodeFactoryPtr.SplitStandardPrologue(f: printer.NodeFactoryPtr, source: rt.Slice<ast.NodePtr>) -> (rt.Slice<ast.NodePtr>, rt.Slice<ast.NodePtr>) needs { rt.Go } {
+    let prologue: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    let rest: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t1_ = source
+        let i: i64 = 0
+        while i < t1_.len() {
+            let statement = t1_.at(i)
+            if !ast.IsPrologueDirective(statement) {
+                return (source.sub(0, i), source.from(i))
+            }
+            i += 1
+        }
+    }
+    return (source, rt.Slice<ast.NodePtr> {})
 }
 
 // Go: factory.go:665
@@ -749,6 +558,64 @@ pub fn NodeFactoryPtr.NewPropKeyHelper(f: printer.NodeFactoryPtr, expr: ast.Node
     return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___propKey), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([expr])), ast.NodeFlagsNone)
     // questionDotToken
     // typeArguments
+}
+
+// Go: factory.go:536
+// Gets the local name of a declaration. This is primarily used for declarations that can be referred to by name in the
+// declaration's immediate scope (classes, enums, namespaces). A local name will *never* be prefixed with a module or
+// namespace export modifier like "exports." when emitted as an expression.
+@overflow(wrap)
+pub fn NodeFactoryPtr.GetLocalName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return f.GetLocalNameEx(node, printer.AssignedNameOptions {})
+}
+
+// Go: factory.go:564
+// Gets the name of a declaration to use during emit.
+@overflow(wrap)
+pub fn NodeFactoryPtr.GetDeclarationName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return f.GetDeclarationNameEx(node, printer.NameOptions {})
+}
+
+// Go: factory.go:569
+// Gets the name of a declaration to use during emit.
+@overflow(wrap)
+pub fn NodeFactoryPtr.GetDeclarationNameEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, opts: printer.NameOptions) -> ast.NodePtr needs { rt.Go } {
+    return f.getName(node, printer.EFNone, printer.AssignedNameOptions { AllowComments: opts.AllowComments, AllowSourceMaps: opts.AllowSourceMaps })
+}
+
+// Go: factory.go:508
+@overflow(wrap)
+pub fn NodeFactoryPtr.getName(f: printer.NodeFactoryPtr, node: ast.NodePtr, emitFlags: u32, opts: printer.AssignedNameOptions) -> ast.NodePtr needs { rt.Go } {
+    let emitFlags = emitFlags
+    let nodeName: ast.NodePtr = ast.NodePtr {}
+    if !node.is_nil() {
+        if opts.IgnoreAssignedName {
+            nodeName = ast.GetNonAssignedNameOfDeclaration(node)
+        } else {
+            nodeName = ast.GetNameOfDeclaration(node)
+        }
+    }
+    if !nodeName.is_nil() {
+        let name = nodeName.Clone(rt.Iface { t: 83, d: f.h.to_u64() })
+        if !opts.AllowComments {
+            emitFlags |= printer.EFNoComments
+        }
+        if !opts.AllowSourceMaps {
+            emitFlags |= printer.EFNoSourceMap
+        }
+        f.emitContext().AddEmitFlags(name, emitFlags)
+        return name
+    }
+    return f.NewGeneratedNameForNode(node)
+}
+
+// Go: factory.go:543
+// Gets the local name of a declaration. This is primarily used for declarations that can be referred to by name in the
+// declaration's immediate scope (classes, enums, namespaces). A local name will *never* be prefixed with a module or
+// namespace export modifier like "exports." when emitted as an expression.
+@overflow(wrap)
+pub fn NodeFactoryPtr.GetLocalNameEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, opts: printer.AssignedNameOptions) -> ast.NodePtr needs { rt.Go } {
+    return f.getName(node, printer.EFLocalName, opts)
 }
 
 // Go: factory.go:202
@@ -848,16 +715,16 @@ pub fn NodeFactoryPtr.newGeneratedPrivateIdentifier(f: printer.NodeFactoryPtr, k
     let id = printer.nextAutoGenerateId.Add(1)
     if text.len() == 0 {
         if node.is_nil() {
-            text = go.fmt.Sprintf(lit.s__auto__d_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 101, d: id.to_u64() }]))
+            text = go.fmt.Sprintf(lit.s__auto__d_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 89, d: id.to_u64() }]))
         } else if ast.IsMemberName(node) {
             text = node.Text()
         } else {
-            text = go.fmt.Sprintf(lit.s__generated__v_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 102, d: ast.GetNodeId(f.emitContext().getNodeForGeneratedNameWorker(node, id)) }]))
+            text = go.fmt.Sprintf(lit.s__generated__v_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 90, d: ast.GetNodeId(f.emitContext().getNodeForGeneratedNameWorker(node, id)) }]))
         }
         text = printer.FormatGeneratedName(true, options.Prefix, text, options.Suffix)
         // privateName
     } else if !go.strings.HasPrefix(text, lit.s_x23) {
-        rt.panic(lit.s_First_character_of_private_identifier_mu.concat(text))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_First_character_of_private_identifier_mu.concat(text).v })
     }
     let name = (ast.NodeFactoryPtr { h: f.h + 0 }).NewPrivateIdentifier(text)
     let autoGenerate = printer.AutoGenerateInfoPtr.new_(printer.AutoGenerateInfo { Id: id, Flags: kind | (options.Flags & ~7), Prefix: options.Prefix, Suffix: options.Suffix, Node: node })
@@ -1070,6 +937,139 @@ pub fn NodeFactoryPtr.NewExternalModuleExport(f: printer.NodeFactoryPtr, name: a
     return (ast.NodeFactoryPtr { h: f.h + 0 }).NewExportDeclaration(ast.ModifierListPtr {}, false, namedExports, ast.NodePtr {}, ast.NodePtr {})
 }
 
+// Go: factory.go:1312
+// Allocates a new Call expression to the `__rewriteRelativeImportExtension` helper.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewRewriteRelativeImportExtensionsHelper(f: printer.NodeFactoryPtr, firstArgument: ast.NodePtr, preserveJsx: bool, extraExtensions: rt.Slice<tspath.ExtensionRewrite>, caseSensitivity: u8) -> ast.NodePtr needs { rt.Go } {
+    if !tspath.HasRuntimeExtensionRewrites(extraExtensions) {
+        f.emitContext().RequestEmitHelper(printer.rewriteRelativeImportExtensionsHelper)
+        let arguments: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+        if preserveJsx {
+            arguments = rt.slice_of<ast.NodePtr>([firstArgument, (ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindTrueKeyword)])
+        } else {
+            arguments = rt.slice_of<ast.NodePtr>([firstArgument])
+        }
+        return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rewriteRelativeImportExtension), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(arguments), ast.NodeFlagsNone)
+    }
+    f.emitContext().RequestEmitHelper(printer.rewriteRelativeImportExtensionsHelper)
+    let arguments = rt.slice_of<ast.NodePtr>([firstArgument])
+    arguments = arguments.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(core.IfElse_Kind(preserveJsx, ast.KindTrueKeyword, ast.KindFalseKeyword)))
+    let properties = rt.Slice.make<ast.NodePtr>(0, extraExtensions.len())
+    {
+        let t1_ = extraExtensions
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let extension = t1_.at(t2_)
+            if !extension.Runtime {
+                t2_ += 1
+                continue
+            }
+            properties = properties.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAssignment(ast.ModifierListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(extension.Source, ast.TokenFlagsNone), ast.NodePtr {}, ast.NodePtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(extension.Target, ast.TokenFlagsNone)))
+            t2_ += 1
+        }
+    }
+    arguments = arguments.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewObjectLiteralExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(properties), false))
+    if tspath.CaseSensitivity_IsCaseInsensitive(caseSensitivity) {
+        arguments = arguments.push((ast.NodeFactoryPtr { h: f.h + 0 }).NewToken(ast.KindTrueKeyword))
+    }
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rewriteRelativeImportExtension), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(arguments), ast.NodeFlagsNone)
+    // questionDotToken
+    // typeArguments
+}
+
+// Go: factory.go:1264
+// Allocates a new Call expression to the `__importStar` helper.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewImportStarHelper(f: printer.NodeFactoryPtr, expression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    f.emitContext().RequestEmitHelper(printer.importStarHelper.get())
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___importStar), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([expression])), ast.NodeFlagsNone)
+    // questionDotToken
+    // typeArguments
+}
+
+// Go: factory.go:484
+// Splits a slice of statements into two parts: custom prologue statements (e.g., with `EFCustomPrologue` set) and the rest of the statements
+@overflow(wrap)
+pub fn NodeFactoryPtr.SplitCustomPrologue(f: printer.NodeFactoryPtr, source: rt.Slice<ast.NodePtr>) -> (rt.Slice<ast.NodePtr>, rt.Slice<ast.NodePtr>) needs { rt.Go } {
+    let prologue: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    let rest: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t1_ = source
+        let i: i64 = 0
+        while i < t1_.len() {
+            let statement = t1_.at(i)
+            if ast.IsPrologueDirective(statement) || (f.emitContext().EmitFlags(statement) & printer.EFCustomPrologue) == 0 {
+                return (source.sub(0, i), source.from(i))
+            }
+            i += 1
+        }
+    }
+    return (rt.Slice<ast.NodePtr> {}, source)
+}
+
+// Go: factory.go:1252
+// Allocates a new Call expression to the `__importDefault` helper.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewImportDefaultHelper(f: printer.NodeFactoryPtr, expression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    f.emitContext().RequestEmitHelper(printer.importDefaultHelper)
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___importDefault), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([expression])), ast.NodeFlagsNone)
+    // questionDotToken
+    // typeArguments
+}
+
+// Go: factory.go:551
+// Gets the export name of a declaration. This is primarily used for declarations that can be
+// referred to by name in the declaration's immediate scope (classes, enums, namespaces). An
+// export name will *always* be prefixed with an module or namespace export modifier like
+// `"exports."` when emitted as an expression if the name points to an exported symbol.
+@overflow(wrap)
+pub fn NodeFactoryPtr.GetExportName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return f.GetExportNameEx(node, printer.AssignedNameOptions {})
+}
+
+// Go: factory.go:1276
+// Allocates a new Call expression to the `__exportStar` helper.
+@overflow(wrap)
+pub fn NodeFactoryPtr.NewExportStarHelper(f: printer.NodeFactoryPtr, moduleExpression: ast.NodePtr, exportsExpression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    f.emitContext().RequestEmitHelper(printer.exportStarHelper.get())
+    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___exportStar), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([moduleExpression, exportsExpression])), ast.NodeFlagsNone)
+    // questionDotToken
+    // typeArguments
+}
+
+// Go: factory.go:559
+// Gets the export name of a declaration. This is primarily used for declarations that can be
+// referred to by name in the declaration's immediate scope (classes, enums, namespaces). An
+// export name will *always* be prefixed with an module or namespace export modifier like
+// `"exports."` when emitted as an expression if the name points to an exported symbol.
+@overflow(wrap)
+pub fn NodeFactoryPtr.GetExportNameEx(f: printer.NodeFactoryPtr, node: ast.NodePtr, opts: printer.AssignedNameOptions) -> ast.NodePtr needs { rt.Go } {
+    return f.getName(node, printer.EFExportName, opts)
+}
+
+// Go: factory.go:460
+// Ensures `"use strict"` is the first statement of a slice of statements.
+@overflow(wrap)
+pub fn NodeFactoryPtr.EnsureUseStrict(f: printer.NodeFactoryPtr, statements: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let statements = statements
+    {
+        let t1_ = statements
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let statement = t1_.at(t2_)
+            if ast.IsPrologueDirective(statement) && rt.Str.eq(statement.Expression().Text(), lit.s_use_strict) {
+                return statements
+            } else {
+                break
+            }
+            t2_ += 1
+        }
+    }
+    let useStrictPrologue = (ast.NodeFactoryPtr { h: f.h + 0 }).NewExpressionStatement((ast.NodeFactoryPtr { h: f.h + 0 }).NewStringLiteral(lit.s_use_strict, ast.TokenFlagsNone))
+    statements = rt.slice_of<ast.NodePtr>([useStrictPrologue]).push_all(statements)
+    return statements
+}
+
 // Go: factory.go:295
 @overflow(wrap)
 pub fn NodeFactoryPtr.CreateExpressionFromEntityName(f: printer.NodeFactoryPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
@@ -1077,7 +1077,7 @@ pub fn NodeFactoryPtr.CreateExpressionFromEntityName(f: printer.NodeFactoryPtr, 
         let left = f.CreateExpressionFromEntityName(node.AsQualifiedName().Left())
         let t1_ = node.AsQualifiedName()
         let t2_ = (ast.NodeFactoryPtr { h: f.h + 0 }).AsNodeFactory()
-        let right = t1_.Right().Clone(rt.Iface { t: 174, d: t2_.h.to_u64() })
+        let right = t1_.Right().Clone(rt.Iface { t: 161, d: t2_.h.to_u64() })
         right.set_Loc(node.AsQualifiedName().Right().Loc())
         // TODO(rbuckton): Does this need to be parented?
         right.set_Parent(node.AsQualifiedName().Right().Parent())
@@ -1085,7 +1085,7 @@ pub fn NodeFactoryPtr.CreateExpressionFromEntityName(f: printer.NodeFactoryPtr, 
         propAccess.set_Loc(node.Loc())
         return propAccess
     }
-    let res = node.Clone(rt.Iface { t: 174, d: (ast.NodeFactoryPtr { h: f.h + 0 }).AsNodeFactory().h.to_u64() })
+    let res = node.Clone(rt.Iface { t: 161, d: (ast.NodeFactoryPtr { h: f.h + 0 }).AsNodeFactory().h.to_u64() })
     res.set_Loc(node.Loc())
     // TODO(rbuckton): Does this need to be parented?
     res.set_Parent(node.Parent())
@@ -1126,7 +1126,7 @@ pub fn NodeFactoryPtr.NewParamHelper(f: printer.NodeFactoryPtr, expression: ast.
 pub fn NodeFactoryPtr.GetNamespaceMemberName(f: printer.NodeFactoryPtr, ns: ast.NodePtr, name: ast.NodePtr, opts: printer.NameOptions) -> ast.NodePtr needs { rt.Go } {
     let name = name
     if !f.emitContext().HasAutoGenerateInfo(name) {
-        name = name.Clone(rt.Iface { t: 95, d: f.h.to_u64() })
+        name = name.Clone(rt.Iface { t: 83, d: f.h.to_u64() })
     }
     let qualifiedName = (ast.NodeFactoryPtr { h: f.h + 0 }).NewPropertyAccessExpression(ns, ast.NodePtr {}, name, ast.NodeFlagsNone)
     // questionDotToken

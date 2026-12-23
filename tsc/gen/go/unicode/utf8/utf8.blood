@@ -71,6 +71,23 @@ pub fn decodeRuneInStringSlow(s: rt.Str) -> (i32, i64) needs { rt.Go } {
     return (((((s0 & 7).to_i32() << 18) | ((s1 & 63).to_i32() << 12)) | ((s2 & 63).to_i32() << 6)) | (s3 & 63).to_i32(), 4i64)
 }
 
+// Go: utf8.go:447
+// RuneCountInString is like [RuneCount] but its input is a string.
+@overflow(wrap)
+pub fn RuneCountInString(s: rt.Str) -> i64 needs { rt.Go } {
+    let n: i64 = 0i64
+    {
+        let t1_ = s
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let (_, t3_) = t1_.rune_at(t2_)
+            n += 1
+            t2_ += t3_
+        }
+    }
+    return n
+}
+
 // Go: utf8.go:410
 // AppendRune appends the UTF-8 encoding of r to the end of p and
 // returns the extended buffer. If the rune is out of range,
@@ -82,19 +99,6 @@ pub fn AppendRune(p: rt.Slice<u8>, r: i32) -> rt.Slice<u8> needs { rt.Go } {
         return p.push(r.to_u8())
     }
     return go.unicode.utf8.appendRuneNonASCII(p, r)
-}
-
-// Go: utf8.go:570
-// ValidRune reports whether r can be legally encoded as UTF-8.
-// Code points that are out of range or a surrogate half are illegal.
-@overflow(wrap)
-pub fn ValidRune(r: i32) -> bool needs { rt.Go } {
-    if 0i32 <= r && r < 55296 {
-        return true
-    } else if 57343i32 < r && r <= 1114111 {
-        return true
-    }
-    return false
 }
 
 // Go: utf8.go:418
@@ -118,25 +122,17 @@ pub fn appendRuneNonASCII(p: rt.Slice<u8>, r: i32) -> rt.Slice<u8> needs { rt.Go
     (rt.Slice<u8> {})
 }
 
-// Go: utf8.go:347
-// RuneLen returns the number of bytes in the UTF-8 encoding of the rune.
-// It returns -1 if the rune is not a valid value to encode in UTF-8.
+// Go: utf8.go:570
+// ValidRune reports whether r can be legally encoded as UTF-8.
+// Code points that are out of range or a surrogate half are illegal.
 @overflow(wrap)
-pub fn RuneLen(r: i32) -> i64 needs { rt.Go } {
-    if r < 0 {
-        return -1i64
-    } else if r <= 127 {
-        return 1i64
-    } else if r <= 2047 {
-        return 2i64
-    } else if 55296i32 <= r && r <= 57343 {
-        return -1i64
-    } else if r <= 65535 {
-        return 3i64
-    } else if r <= 1114111 {
-        return 4i64
+pub fn ValidRune(r: i32) -> bool needs { rt.Go } {
+    if 0i32 <= r && r < 55296 {
+        return true
+    } else if 57343i32 < r && r <= 1114111 {
+        return true
     }
-    return -1i64
+    return false
 }
 
 // Go: utf8.go:434
@@ -155,23 +151,6 @@ pub fn RuneCount(p: rt.Slice<u8>) -> i64 needs { rt.Go } {
             }
         }
         n += 1
-    }
-    return n
-}
-
-// Go: utf8.go:447
-// RuneCountInString is like [RuneCount] but its input is a string.
-@overflow(wrap)
-pub fn RuneCountInString(s: rt.Str) -> i64 needs { rt.Go } {
-    let n: i64 = 0i64
-    {
-        let t1_ = s
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let (_, t3_) = t1_.rune_at(t2_)
-            n += 1
-            t2_ += t3_
-        }
     }
     return n
 }
@@ -253,6 +232,27 @@ pub fn decodeRuneSlow(p: rt.Slice<u8>) -> (i32, i64) needs { rt.Go } {
         return (65533i32, 1i64)
     }
     return (((((p0 & 7).to_i32() << 18) | ((b1 & 63).to_i32() << 12)) | ((b2 & 63).to_i32() << 6)) | (b3 & 63).to_i32(), 4i64)
+}
+
+// Go: utf8.go:347
+// RuneLen returns the number of bytes in the UTF-8 encoding of the rune.
+// It returns -1 if the rune is not a valid value to encode in UTF-8.
+@overflow(wrap)
+pub fn RuneLen(r: i32) -> i64 needs { rt.Go } {
+    if r < 0 {
+        return -1i64
+    } else if r <= 127 {
+        return 1i64
+    } else if r <= 2047 {
+        return 2i64
+    } else if 55296i32 <= r && r <= 57343 {
+        return -1i64
+    } else if r <= 65535 {
+        return 3i64
+    } else if r <= 1114111 {
+        return 4i64
+    }
+    return -1i64
 }
 
 // Go: utf8.go:368

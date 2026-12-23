@@ -6,11 +6,13 @@ namespace tracing
 // Safe to call on nil receiver.
 @overflow(wrap)
 pub fn TracingPtr.Instant(tr: tracing.TracingPtr, phase: rt.Str, name: rt.Str, args: rt.Map<rt.Str, rt.Iface>) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if tr.is_nil() || (!(go.sync.atomic.BoolPtr { h: tr.h + 11 }).Load()) {
         return
     }
     (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
-    defer { (go.sync.MutexPtr { h: tr.h + 19 }).Unlock() }
+    rt.defer_call(rt.Func { id: 131, env: (go.sync.MutexPtr { h: tr.h + 19 }).h })
     // Re-check under the lock: StopTracing may have run between the load above
     // and acquiring the lock. Once stopped, further writes would land in a buffer
     // that has already been flushed and the closing "]" written.
@@ -22,6 +24,12 @@ pub fn TracingPtr.Instant(tr: tracing.TracingPtr, phase: rt.Str, name: rt.Str, a
     let _ = (go.strings.BuilderPtr { h: tr.h + 9 }).WriteString(lit.s_x2c0a)
     tr.writeEvent(tracing.TraceEvent { PID: 1, TID: tid, PH: lit.s_I, Cat: phase, TS: ts, Name: name, S: lit.s_g, Args: args })
     tr.maybeFlushLocked()
+}
+
+@overflow(wrap)
+pub fn TracingPtr_Instant_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: tracing.go:193
@@ -105,9 +113,9 @@ pub fn writeEventTo(r#buf: go.strings.BuilderPtr, event: tracing.TraceEvent) nee
     let frame_ = rt.frame(2)
     defer { rt.unframe(frame_) }
     {
-        let err = json.MarshalWrite(rt.Iface { t: 194, d: r#buf.h.to_u64() }, rt.Iface { t: 195, k: 3, d: rt.Ptr.new<tracing.TraceEvent>(event).h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [json.Deterministic(true)]))
+        let err = json.MarshalWrite(rt.Iface { t: 189, d: r#buf.h.to_u64() }, rt.Iface { t: 190, k: 3, d: rt.Ptr.new<tracing.TraceEvent>(event).h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [json.Deterministic(true)]))
         if !err.is_nil() {
-            rt.panic(go.fmt.Sprintf(lit.s_failed_to_marshal_trace_event___v, rt.slice_of<rt.Iface>([err])))
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_failed_to_marshal_trace_event___v, rt.slice_of<rt.Iface>([err])).v })
         }
     }
 }
@@ -119,7 +127,7 @@ pub fn traceThreadKeyFromArgs(args: rt.Map<rt.Str, rt.Iface>) -> (tracing.TraceT
         return (tracing.TraceThreadKey {}, false)
     }
     {
-        let (checkerID, ok) = { let t1_ = args.get(lit.s_checkerId); if t1_.t == 27 { (t1_.d.to_i64(), true) } else { (0i64, false) } }
+        let (checkerID, ok) = { let t1_ = args.get(lit.s_checkerId); if t1_.t == 20 { (t1_.d.to_i64(), true) } else { (0i64, false) } }
         if ok {
             return (tracing.TraceThreadKey { kind: lit.s_checker, index: checkerID, hasIndex: true }, true)
         }
@@ -133,11 +141,11 @@ pub fn traceThreadKeyFromArgs(args: rt.Map<rt.Str, rt.Iface>) -> (tracing.TraceT
             {
                 let t4_ = args.get(key)
                 match t4_.t {
-                    9 => {
+                    7 => {
                         let value = rt.Str { v: t4_.d }
                         path = value
                     }
-                    42 => {
+                    38 => {
                         let value = rt.Str { v: t4_.d }
                         path = tspath.RootedFilePath_AsString(value)
                     }
@@ -167,7 +175,7 @@ pub fn TraceThreadKey.defaultThreadID(key: tracing.TraceThreadKey) -> i64 needs 
 pub fn TracingPtr.writeThreadNameEventLocked(tr: tracing.TracingPtr, tid: i64, name: rt.Str) needs { rt.Go } {
     let _ = (go.strings.BuilderPtr { h: tr.h + 9 }).WriteString(lit.s_x2c0a)
     tr.writeEvent(tracing.TraceEvent { PID: 1, TID: tid, PH: lit.s_M, Cat: lit.s___metadata, TS: tr.metadataTS(), Name: lit.s_thread_name, Args: { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_name, rt.Iface { t: 9, k: 1, d: name.v })
+t1_.set(lit.s_name, rt.Iface { t: 7, k: 1, d: name.v })
 t1_ } })
 }
 
@@ -213,13 +221,13 @@ pub fn stableTraceThreadID(key: tracing.TraceThreadKey) -> i64 needs { rt.Go } {
 pub fn TracingPtr.Push(tr: tracing.TracingPtr, phase: rt.Str, name: rt.Str, args: rt.Map<rt.Str, rt.Iface>, separateBeginAndEnd: bool) -> rt.Func needs { rt.Go } {
     let args = rt.Ptr.new<rt.Map<rt.Str, rt.Iface>>(args)
     if tr.is_nil() || (!(go.sync.atomic.BoolPtr { h: tr.h + 11 }).Load()) {
-        return rt.Func { id: 53, env: 0 }
+        return rt.Func { id: 134, env: 0 }
     }
     if separateBeginAndEnd {
         (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
         if !(go.sync.atomic.BoolPtr { h: tr.h + 11 }).Load() {
             (go.sync.MutexPtr { h: tr.h + 19 }).Unlock()
-            return rt.Func { id: 54, env: 0 }
+            return rt.Func { id: 135, env: 0 }
         }
         let ts = tr.timestamp()
         let tid = tr.threadIDLocked(args.get())
@@ -227,17 +235,17 @@ pub fn TracingPtr.Push(tr: tracing.TracingPtr, phase: rt.Str, name: rt.Str, args
         tr.writeEvent(tracing.TraceEvent { PID: 1, TID: tid, PH: lit.s_B, Cat: phase, TS: ts, Name: name, Args: args.get() })
         tr.maybeFlushLocked()
         (go.sync.MutexPtr { h: tr.h + 19 }).Unlock()
-        return rt.Func { id: 55, env: { let new_env_ = rt.alloc(36); rt.store<tracing.TracingPtr>(rt.addr(new_env_), tr); rt.store<i64>(rt.addr(new_env_) + 8, tid); rt.store<rt.Str>(rt.addr(new_env_) + 16, phase); rt.store<rt.Str>(rt.addr(new_env_) + 24, name); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 32, args); new_env_ } }
+        return rt.Func { id: 137, env: { let new_env_ = rt.alloc(36); rt.store<tracing.TracingPtr>(rt.addr(new_env_), tr); rt.store<i64>(rt.addr(new_env_) + 8, tid); rt.store<rt.Str>(rt.addr(new_env_) + 16, phase); rt.store<rt.Str>(rt.addr(new_env_) + 24, name); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 32, args); new_env_ } }
     }
     // Sampled event: only record if duration crosses a sampling boundary.
     // In deterministic mode, sampled events are skipped entirely to avoid flaky baselines,
     // so avoid the cost of cloning args / capturing the start time.
     if tr.deterministic() {
-        return rt.Func { id: 56, env: 0 }
+        return rt.Func { id: 138, env: 0 }
     }
     let startTime = go.time.Now()
     args.set(rt.native.map_clone<rt.Map<rt.Str, rt.Iface>, rt.Str, rt.Iface>(args.get()))
-    return rt.Func { id: 57, env: { let new_env_ = rt.alloc(48); rt.store<go.time.Time>(rt.addr(new_env_), startTime); rt.store<tracing.TracingPtr>(rt.addr(new_env_) + 24, tr); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 28, args); rt.store<rt.Str>(rt.addr(new_env_) + 32, phase); rt.store<rt.Str>(rt.addr(new_env_) + 40, name); new_env_ } }
+    return rt.Func { id: 140, env: { let new_env_ = rt.alloc(48); rt.store<go.time.Time>(rt.addr(new_env_), startTime); rt.store<tracing.TracingPtr>(rt.addr(new_env_) + 24, tr); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 28, args); rt.store<rt.Str>(rt.addr(new_env_) + 32, phase); rt.store<rt.Str>(rt.addr(new_env_) + 40, name); new_env_ } }
 }
 
 // Go: line 269
@@ -250,6 +258,12 @@ pub fn TracingPtr_Push_f1(env: u32) needs { rt.Go } {
 pub fn TracingPtr_Push_f2(env: u32) needs { rt.Go } {
 }
 
+@overflow(wrap)
+pub fn TracingPtr_Push_go4(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: line 285
 @overflow(wrap)
 pub fn TracingPtr_Push_f3(env: u32) needs { rt.Go } {
@@ -258,8 +272,10 @@ pub fn TracingPtr_Push_f3(env: u32) needs { rt.Go } {
     let phase = rt.load<rt.Str>(rt.addr(env) + 16)
     let name = rt.load<rt.Str>(rt.addr(env) + 24)
     let args = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(env) + 32)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
-    defer { (go.sync.MutexPtr { h: tr.h + 19 }).Unlock() }
+    rt.defer_call(rt.Func { id: 136, env: (go.sync.MutexPtr { h: tr.h + 19 }).h })
     if !(go.sync.atomic.BoolPtr { h: tr.h + 11 }).Load() {
         return
     }
@@ -271,17 +287,25 @@ pub fn TracingPtr_Push_f3(env: u32) needs { rt.Go } {
 
 // Go: line 302
 @overflow(wrap)
-pub fn TracingPtr_Push_f4(env: u32) needs { rt.Go } {
+pub fn TracingPtr_Push_f5(env: u32) needs { rt.Go } {
+}
+
+@overflow(wrap)
+pub fn TracingPtr_Push_go7(env: u32) needs { rt.Go } {
+    let t2_ = go.sync.MutexPtr { h: env }
+    t2_.Unlock()
 }
 
 // Go: line 306
 @overflow(wrap)
-pub fn TracingPtr_Push_f5(env: u32) needs { rt.Go } {
+pub fn TracingPtr_Push_f6(env: u32) needs { rt.Go } {
     let startTime = rt.load<go.time.Time>(rt.addr(env))
     let tr = rt.load<tracing.TracingPtr>(rt.addr(env) + 24)
     let args = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(env) + 28)
     let phase = rt.load<rt.Str>(rt.addr(env) + 32)
     let name = rt.load<rt.Str>(rt.addr(env) + 40)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let dur = rt.Ptr.new<f64>(go.time.Duration_Nanoseconds(go.time.Since(startTime)).to_f64() / 1000.0)
     let startMicros = go.time.Duration_Nanoseconds(startTime.Sub(tr.startTime())).to_f64() / 1000.0
     let intervalMicros = go.time.Duration_Nanoseconds(tracing.sampleInterval).to_f64() / 1000.0
@@ -289,7 +313,7 @@ pub fn TracingPtr_Push_f5(env: u32) needs { rt.Go } {
         return
     }
     (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
-    defer { (go.sync.MutexPtr { h: tr.h + 19 }).Unlock() }
+    rt.defer_call(rt.Func { id: 139, env: (go.sync.MutexPtr { h: tr.h + 19 }).h })
     if !(go.sync.atomic.BoolPtr { h: tr.h + 11 }).Load() {
         return
     }
@@ -306,16 +330,24 @@ pub fn TracingPtr_Push_f5(env: u32) needs { rt.Go } {
 pub fn TracingPtr.NewTypeTracer(tr: tracing.TracingPtr, checkerIndex: i64) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(2)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
-    defer { (go.sync.MutexPtr { h: tr.h + 19 }).Unlock() }
-    let t1_ = go.fmt.Sprintf(lit.s_types__d_json, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: checkerIndex.to_u64() }]))
-    let typesPath = tspath.RootedDirectoryPath_ResolveFile(tr.traceDir(), t1_)
+    rt.defer_call(rt.Func { id: 146, env: (go.sync.MutexPtr { h: tr.h + 19 }).h })
+    let t2_ = go.fmt.Sprintf(lit.s_types__d_json, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: checkerIndex.to_u64() }]))
+    let typesPath = tspath.RootedDirectoryPath_ResolveFile(tr.traceDir(), t2_)
     let tracer = tracing.TypeTracerPtr.new_(tracing.TypeTracer { fs: tr.fs(), checkerIndex: checkerIndex, typesPath: typesPath, types: rt.Slice.make<rt.Iface>(0, 0) })
     tr.set_tracers(tr.tracers().push(tracer))
-    let t2_ = tspath.RootedFilePath_AsString(tr.tracePath())
-    let t3_ = tspath.RootedFilePath_AsString(typesPath)
-    tr.set_legend(tr.legend().push(tracing.TraceRecord { ConfigFilePath: tr.configFilePath(), TracePath: t2_, TypesPath: t3_, CheckerID: checkerIndex }))
-    return rt.Iface { t: 203, d: tracer.h.to_u64() }
+    let t3_ = tspath.RootedFilePath_AsString(tr.tracePath())
+    let t4_ = tspath.RootedFilePath_AsString(typesPath)
+    tr.set_legend(tr.legend().push(tracing.TraceRecord { ConfigFilePath: tr.configFilePath(), TracePath: t3_, TypesPath: t4_, CheckerID: checkerIndex }))
+    return rt.Iface { t: 200, d: tracer.h.to_u64() }
+}
+
+@overflow(wrap)
+pub fn TracingPtr_NewTypeTracer_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: tracing.go:442
@@ -324,6 +356,8 @@ pub fn TracingPtr.NewTypeTracer(tr: tracing.TracingPtr, checkerIndex: i64) -> rt
 pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(10)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // Dump types from all tracers BEFORE acquiring the lock, because
     // DumpTypes → buildTypeDescriptor → Display() → TypeToString can
     // re-enter the checker which calls Push/Pop (which need tr.mu).
@@ -335,14 +369,14 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
             {
                 let err = tracer.DumpTypes()
                 if !err.is_nil() {
-                    return go.fmt.Errorf(lit.s_failed_to_dump_types_for_checker__d___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 27, d: tracer.checkerIndex().to_u64() }, err]))
+                    return go.fmt.Errorf(lit.s_failed_to_dump_types_for_checker__d___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: tracer.checkerIndex().to_u64() }, err]))
                 }
             }
             t2_ += 1
         }
     }
     (go.sync.MutexPtr { h: tr.h + 19 }).Lock()
-    defer { (go.sync.MutexPtr { h: tr.h + 19 }).Unlock() }
+    rt.defer_call(rt.Func { id: 163, env: (go.sync.MutexPtr { h: tr.h + 19 }).h })
     // Close the trace file(s)
     if (go.sync.atomic.BoolPtr { h: tr.h + 11 }).Load() {
         // Surface any buffered flush failure before attempting the final write.
@@ -353,8 +387,8 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
         }
         // Flush any remaining buffered content and close the JSON array.
         {
-            let t3_ = (go.strings.BuilderPtr { h: tr.h + 9 }).String()
-            let err = gen.m_AppendFile(tr.fs(), tr.tracePath(), t3_.concat(lit.s_x0a5d0a))
+            let t4_ = (go.strings.BuilderPtr { h: tr.h + 9 }).String()
+            let err = gen.m_AppendFile(tr.fs(), tr.tracePath(), t4_.concat(lit.s_x0a5d0a))
             if !err.is_nil() {
                 return go.fmt.Errorf(lit.s_failed_to_write_trace_file___w, rt.slice_at<rt.Iface>(frame_.at + 4, [err]))
             }
@@ -366,7 +400,7 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
     go.slices.SortFunc_Slice_TraceRecord_TraceRecord(tr.legend(), rt.Func { id: 1, env: 0 })
     // Write the legend file
     let legendPath = tspath.RootedDirectoryPath_ResolveFile(tr.traceDir(), lit.s_legend_json)
-    let (legendData, err) = json.MarshalIndent(rt.Iface { t: 216, k: 3, d: rt.Ptr.new<rt.Slice<tracing.TraceRecord>>(tr.legend()).h.to_u64() }, rt.Str { v: 0 }, lit.s_x2020)
+    let (legendData, err) = json.MarshalIndent(rt.Iface { t: 214, k: 3, d: rt.Ptr.new<rt.Slice<tracing.TraceRecord>>(tr.legend()).h.to_u64() }, rt.Str { v: 0 }, lit.s_x2020)
     if !err.is_nil() {
         return go.fmt.Errorf(lit.s_failed_to_marshal_legend_file___w, rt.slice_at<rt.Iface>(frame_.at + 6, [err]))
     }
@@ -379,9 +413,15 @@ pub fn TracingPtr.StopTracing(tr: tracing.TracingPtr) -> rt.Iface needs { rt.Go 
     return rt.Iface {}
 }
 
+@overflow(wrap)
+pub fn TracingPtr_StopTracing_go1(env: u32) needs { rt.Go } {
+    let t3_ = go.sync.MutexPtr { h: env }
+    t3_.Unlock()
+}
+
 // Go: line 472
 @overflow(wrap)
-pub fn TracingPtr_StopTracing_f1(env: u32, a: tracing.TraceRecord, b: tracing.TraceRecord) -> i64 needs { rt.Go } {
+pub fn TracingPtr_StopTracing_f2(env: u32, a: tracing.TraceRecord, b: tracing.TraceRecord) -> i64 needs { rt.Go } {
     return go.strings.Compare(a.TypesPath, b.TypesPath)
 }
 
@@ -409,9 +449,9 @@ pub fn TypeTracerPtr.DumpTypes(t: tracing.TypeTracerPtr) -> rt.Iface needs { rt.
             let typ = t1_.at(i)
             let descriptor = t.buildTypeDescriptor(typ, recursionIdentityMap)
             {
-                let err = json.MarshalWrite(rt.Iface { t: 194, d: sb.h.to_u64() }, rt.Iface { t: 217, k: 3, d: rt.Ptr.new<tracing.TypeDescriptor>(descriptor).h.to_u64() }, rt.Slice<rt.Iface> {})
+                let err = json.MarshalWrite(rt.Iface { t: 189, d: sb.h.to_u64() }, rt.Iface { t: 215, k: 3, d: rt.Ptr.new<tracing.TypeDescriptor>(descriptor).h.to_u64() }, rt.Slice<rt.Iface> {})
                 if !err.is_nil() {
-                    return go.fmt.Errorf(lit.s_failed_to_marshal_type__d___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 35, d: gen.m_Id(typ).to_u64() }, err]))
+                    return go.fmt.Errorf(lit.s_failed_to_marshal_type__d___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 28, d: gen.m_Id(typ).to_u64() }, err]))
                 }
             }
             if i < (types.len() - 1) {
@@ -659,8 +699,8 @@ pub fn getLocation(node: ast.NodePtr) -> tracing.LocationPtr needs { rt.Go } {
         return tracing.LocationPtr {}
     }
     let startPos = scanner.GetTokenPosOfNode(node, file, false)
-    let (startLine, startChar) = scanner.GetECMALineAndUTF16CharacterOfPosition(rt.Iface { t: 90, d: file.h.to_u64() }, startPos)
-    let (endLine, endChar) = scanner.GetECMALineAndUTF16CharacterOfPosition(rt.Iface { t: 90, d: file.h.to_u64() }, node.End())
+    let (startLine, startChar) = scanner.GetECMALineAndUTF16CharacterOfPosition(rt.Iface { t: 78, d: file.h.to_u64() }, startPos)
+    let (endLine, endChar) = scanner.GetECMALineAndUTF16CharacterOfPosition(rt.Iface { t: 78, d: file.h.to_u64() }, node.End())
     return tracing.LocationPtr.new_(tracing.Location { Path: tspath.PathKey_AsString(tspath.CaseSensitivity_PathKey(tspath.CaseInsensitive, file.FileName())), Start: tracing.LineAndCharPtr.new_(tracing.LineAndChar { Line: startLine + 1, Character: startChar + 1 }), End: tracing.LineAndCharPtr.new_(tracing.LineAndChar { Line: endLine + 1, Character: endChar + 1 }) })
 }
 
@@ -680,11 +720,11 @@ pub fn StartTracing(fs: rt.Iface, traceDir: rt.Str, configFilePath: rt.Str, dete
     let metaTs = tr.timestamp()
     tr.set_metadataTS(metaTs)
     tr.writeEvent(tracing.TraceEvent { PID: 1, TID: 1, PH: lit.s_M, Cat: lit.s___metadata, TS: metaTs, Name: lit.s_process_name, Args: { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_name, rt.Iface { t: 9, k: 1, d: lit.s_tsc.v })
+t1_.set(lit.s_name, rt.Iface { t: 7, k: 1, d: lit.s_tsc.v })
 t1_ } })
     let _ = (go.strings.BuilderPtr { h: tr.h + 9 }).WriteString(lit.s_x2c0a)
     tr.writeEvent(tracing.TraceEvent { PID: 1, TID: 1, PH: lit.s_M, Cat: lit.s___metadata, TS: metaTs, Name: lit.s_thread_name, Args: { let t2_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t2_.set(lit.s_name, rt.Iface { t: 9, k: 1, d: lit.s_Main.v })
+t2_.set(lit.s_name, rt.Iface { t: 7, k: 1, d: lit.s_Main.v })
 t2_ } })
     let _ = (go.strings.BuilderPtr { h: tr.h + 9 }).WriteString(lit.s_x2c0a)
     tr.writeEvent(tracing.TraceEvent { PID: 1, TID: 1, PH: lit.s_M, Cat: lit.s_disabled_by_default_devtools_timeline, TS: metaTs, Name: lit.s_TracingStartedInBrowser })
@@ -704,7 +744,15 @@ t2_ } })
 // Go: tracing.go:498
 @overflow(wrap)
 pub fn TypeTracerPtr.RecordType(t: tracing.TypeTracerPtr, typ: rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: t.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: t.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 285, env: (go.sync.MutexPtr { h: t.h + 6 }).h })
     t.set_types(t.types().push(typ))
+}
+
+@overflow(wrap)
+pub fn TypeTracerPtr_RecordType_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }

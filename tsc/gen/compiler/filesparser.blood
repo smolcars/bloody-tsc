@@ -350,17 +350,23 @@ pub fn FilesParserPtr.start(w: compiler.FilesParserPtr, ctx: rt.Iface, loader: c
                 return
             }
             if rt.Str.eq(task.path(), rt.Str { v: 0 }) {
-                rt.panic(lit.s_parse_task_must_have_a_path_key__.concat(tspath.RootedFilePath_AsString(task.normalizedFilePath())))
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_parse_task_must_have_a_path_key__.concat(tspath.RootedFilePath_AsString(task.normalizedFilePath())).v })
             }
             let candidate = compiler.getParseTaskData(task)
             let (data, loaded) = (collections.SyncMap_PathKey_ParseTaskDataPtrPtr { h: w.h + 2 }).LoadOrStore(task.path(), candidate)
             if loaded {
                 compiler.putParseTaskData(candidate)
             }
-            gen.m_Queue(w.wg(), rt.Func { id: 72, env: { let new_env_ = rt.alloc(72); rt.store<compiler.ParseTaskDataPtr>(rt.addr(new_env_), data); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<bool>(rt.addr(new_env_) + 24, loaded); rt.store<compiler.ParseTaskPtr>(rt.addr(new_env_) + 28, task); rt.store<rt.Slice<compiler.ParseTaskPtr>>(rt.addr(new_env_) + 32, tasks); rt.store<i64>(rt.addr(new_env_) + 48, i); rt.store<i64>(rt.addr(new_env_) + 56, depth); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 64, w); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 68, loader); new_env_ } })
+            gen.m_Queue(w.wg(), rt.Func { id: 169, env: { let new_env_ = rt.alloc(72); rt.store<compiler.ParseTaskDataPtr>(rt.addr(new_env_), data); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<bool>(rt.addr(new_env_) + 24, loaded); rt.store<compiler.ParseTaskPtr>(rt.addr(new_env_) + 28, task); rt.store<rt.Slice<compiler.ParseTaskPtr>>(rt.addr(new_env_) + 32, tasks); rt.store<i64>(rt.addr(new_env_) + 48, i); rt.store<i64>(rt.addr(new_env_) + 56, depth); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 64, w); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 68, loader); new_env_ } })
             i += 1
         }
     }
+}
+
+@overflow(wrap)
+pub fn FilesParserPtr_start_go2(env: u32) needs { rt.Go } {
+    let t2_ = go.sync.MutexPtr { h: env }
+    t2_.Unlock()
 }
 
 // Go: line 318
@@ -375,8 +381,10 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
     let depth = rt.load<i64>(rt.addr(env) + 56)
     let w = rt.load<compiler.FilesParserPtr>(rt.addr(env) + 64)
     let loader = rt.load<compiler.FileLoaderPtr>(rt.addr(env) + 68)
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: data.h + 1 }).Lock()
-    defer { (go.sync.MutexPtr { h: data.h + 1 }).Unlock() }
+    rt.defer_call(rt.Func { id: 168, env: (go.sync.MutexPtr { h: data.h + 1 }).h })
     if !gen.m_Err(ctx).is_nil() {
         return
     }
@@ -410,10 +418,10 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
         return
     }
     {
-        let t2_ = data.tasks()
-        let t3_ = t2_.first()
-        while t3_ >= 0 {
-            let taskByFileName = t2_.value_at(t3_)
+        let t3_ = data.tasks()
+        let t4_ = t3_.first()
+        while t4_ >= 0 {
+            let taskByFileName = t3_.value_at(t4_)
             if !gen.m_Err(ctx).is_nil() {
                 return
             }
@@ -430,7 +438,7 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
                 taskByFileName.set_startedSubTasks(true)
                 w.start(ctx, loader, taskByFileName.subTasks(), data.lowestDepth())
             }
-            t3_ = t2_.next(t3_)
+            t4_ = t3_.next(t4_)
         }
     }
 }
@@ -438,7 +446,7 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
 // Go: filesparser.go:278
 @overflow(wrap)
 pub fn getParseTaskData(task: compiler.ParseTaskPtr) -> compiler.ParseTaskDataPtr needs { rt.Go } {
-    let td = compiler.ParseTaskDataPtr { h: gen.expect(compiler.parseTaskDataPool.Get(), 221).d.to_u32() }
+    let td = compiler.ParseTaskDataPtr { h: gen.expect(compiler.parseTaskDataPool.Get(), 219).d.to_u32() }
     td.tasks().set(task.normalizedFilePath(), task)
     td.set_lowestDepth(9223372036854775807)
     return td
@@ -448,12 +456,14 @@ pub fn getParseTaskData(task: compiler.ParseTaskPtr) -> compiler.ParseTaskDataPt
 @overflow(wrap)
 pub fn putParseTaskData(td: compiler.ParseTaskDataPtr) needs { rt.Go } {
     td.tasks().clear()
-    compiler.parseTaskDataPool.Put(rt.Iface { t: 221, d: td.h.to_u64() })
+    compiler.parseTaskDataPool.Put(rt.Iface { t: 219, d: td.h.to_u64() })
 }
 
 // Go: filesparser.go:63
 @overflow(wrap)
 pub fn ParseTaskPtr.load(t: compiler.ParseTaskPtr, ctx: rt.Iface, loader: compiler.FileLoaderPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     t.set_loaded(true)
     if t.parseTaskResult().is_nil() {
         t.set_parseTaskResult(compiler.ParseTaskResultPtr.new_(compiler.ParseTaskResult {}))
@@ -467,16 +477,13 @@ pub fn ParseTaskPtr.load(t: compiler.ParseTaskPtr, ctx: rt.Iface, loader: compil
         // exists only to carry its processing diagnostic, so nothing is parsed.
         return
     }
-    let t3_ = false
-    let t2_: rt.Func = rt.Func {}
-    defer { if t3_ { gen.call(t2_) } }
     if !loader.tracing().is_nil() {
-        t2_ = loader.tracing().Push(lit.s_program, lit.s_findSourceFile, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_fileName, rt.Iface { t: 9, k: 1, d: tspath.RootedFilePath_AsString(t.normalizedFilePath()).v })
-t1_ }, false)
-        t3_ = true
+        let t1_ = tspath.RootedFilePath_AsString(t.normalizedFilePath())
+        rt.defer_call(rt.Func { id: 170, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), loader.tracing().Push(lit.s_program, lit.s_findSourceFile, { let t2_ = rt.Map.make<rt.Str, rt.Iface>(1)
+t2_.set(lit.s_fileName, rt.Iface { t: 7, k: 1, d: t1_.v })
+t2_ }, false)); new_env_ } })
     }
-    let (redirect, redirectPath) = loader.projectReferences().getParseFileRedirect(rt.Iface { t: 222, d: t.h.to_u64() })
+    let (redirect, redirectPath) = loader.projectReferences().getParseFileRedirect(rt.Iface { t: 220, d: t.h.to_u64() })
     if !rt.Str.eq(redirect, rt.Str { v: 0 }) {
         t.redirect(loader, redirect, redirectPath)
         return
@@ -595,29 +602,39 @@ t1_ }, false)
     }
 }
 
+@overflow(wrap)
+pub fn ParseTaskPtr_load_go1(env: u32) needs { rt.Go } {
+    let t3_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t3_)
+}
+
 // Go: filesparser.go:220
 @overflow(wrap)
 pub fn ParseTaskPtr.loadAutomaticTypeDirectives(t: compiler.ParseTaskPtr, ctx: rt.Iface, loader: compiler.FileLoaderPtr) needs { rt.Go } {
-    let t2_ = false
-    let t1_: rt.Func = rt.Func {}
-    defer { if t2_ { gen.call(t1_) } }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if !loader.tracing().is_nil() {
-        t1_ = loader.tracing().Push(lit.s_program, lit.s_processTypeReferences, rt.Map<rt.Str, rt.Iface> {}, false)
-        t2_ = true
+        rt.defer_call(rt.Func { id: 171, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), loader.tracing().Push(lit.s_program, lit.s_processTypeReferences, rt.Map<rt.Str, rt.Iface> {}, false)); new_env_ } })
     }
     let (toParseTypeRefs, typeResolutionsInFile, typeResolutionsTrace, pDiagnostics) = loader.resolveAutomaticTypeDirectives(ctx, t.normalizedFilePath())
     t.parseTaskResult().set_typeResolutionsInFile(typeResolutionsInFile)
     t.parseTaskResult().set_typeResolutionsTrace(typeResolutionsTrace)
     t.parseTaskResult().set_processingDiagnostics(t.parseTaskResult().processingDiagnostics().push_all(pDiagnostics))
     {
-        let t3_ = toParseTypeRefs
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let typeResolution = t3_.at(t4_)
+        let t2_ = toParseTypeRefs
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let typeResolution = t2_.at(t3_)
             t.addSubTask(typeResolution, compiler.LibFilePtr {})
-            t4_ += 1
+            t3_ += 1
         }
     }
+}
+
+@overflow(wrap)
+pub fn ParseTaskPtr_loadAutomaticTypeDirectives_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
 }
 
 // Go: filesparser.go:209

@@ -10,9 +10,10 @@ pub fn CheckerPtr.symbolToString(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -
 // Go: printer.go:132
 @overflow(wrap)
 pub fn CheckerPtr.symbolToStringEx(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, meaning: u32, flags: u32) -> rt.Str needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let (writer, putWriter) = printer.GetSingleLineStringWriter()
-    let t1_ = putWriter
-    defer { gen.call(t1_) }
+    rt.defer_call(rt.Func { id: 33, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), putWriter); new_env_ } })
     let nodeFlags = nodebuilder.FlagsIgnoreErrors
     let internalNodeFlags = nodebuilder.InternalFlagsNone
     if (flags & checker.SymbolFormatFlagsUseOnlyExternalAliasing) != 0 {
@@ -31,8 +32,7 @@ pub fn CheckerPtr.symbolToStringEx(c: checker.CheckerPtr, symbol: ast.SymbolPtr,
         internalNodeFlags |= nodebuilder.InternalFlagsWriteComputedProps
     }
     let (nodeBuilder, release) = c.getNodeBuilder()
-    let t2_ = release
-    defer { gen.call(t2_) }
+    rt.defer_call(rt.Func { id: 34, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ } })
     let sourceFile: ast.SourceFilePtr = ast.SourceFilePtr {}
     if !enclosingDeclaration.is_nil() {
         sourceFile = ast.GetSourceFileOfNode(enclosingDeclaration)
@@ -58,6 +58,18 @@ pub fn CheckerPtr.symbolToStringEx(c: checker.CheckerPtr, symbol: ast.SymbolPtr,
     return gen.m_String_3(writer)
 }
 
+@overflow(wrap)
+pub fn CheckerPtr_symbolToStringEx_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_symbolToStringEx_go2(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
+}
+
 // Go: printer.go:28
 @overflow(wrap)
 pub fn createPrinterWithRemoveCommentsOmitTrailingSemicolonNeverAsciiEscape(emitContext: printer.EmitContextPtr) -> printer.PrinterPtr needs { rt.Go } {
@@ -81,6 +93,8 @@ pub fn CheckerPtr.valueToString(c: checker.CheckerPtr, value: rt.Iface) -> rt.St
 pub fn CheckerPtr.typeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // Serialization of types can lead to (lazy) resolution of members, which can cause diagnostics that again require
     // serialization of types. This can potentially result in infinite recursion and stack overflows. To prevent that,
     // after a certain number of recursive invocations the function simply returns "?".
@@ -98,17 +112,15 @@ pub fn CheckerPtr.typeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, encl
         combinedFlags = combinedFlags | nodebuilder.FlagsNoTruncation
     }
     let (nodeBuilder, release) = c.getNodeBuilder()
-    let t1_ = release
-    defer { gen.call(t1_) }
+    rt.defer_call(rt.Func { id: 84, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ } })
     let oldVerbosity = nodeBuilder.verbosity()
     nodeBuilder.set_verbosity(vc)
-    let t2_ = { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }
-    defer { CheckerPtr_typeToStringEx_f1(t2_) }
+    rt.defer_call(rt.Func { id: 85, env: { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ } })
     c.set_serializationLevel(c.serializationLevel() + 1)
     let typeNode = nodeBuilder.TypeToTypeNode(t, enclosingDeclaration, combinedFlags, nodebuilder.InternalFlagsNone, rt.Iface {})
     c.set_serializationLevel(c.serializationLevel() - 1)
     if typeNode.is_nil() {
-        rt.panic(lit.s_should_always_get_typenode)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_should_always_get_typenode.v })
     }
     // The unresolved type gets a synthesized comment on `any` to hint to users that it's not a plain `any`.
     // Otherwise, we always strip comments out.
@@ -141,9 +153,15 @@ pub fn CheckerPtr.typeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, encl
     return result
 }
 
+@overflow(wrap)
+pub fn CheckerPtr_typeToStringEx_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
 // Go: line 80
 @overflow(wrap)
-pub fn CheckerPtr_typeToStringEx_f1(env: u32) needs { rt.Go } {
+pub fn CheckerPtr_typeToStringEx_f2(env: u32) needs { rt.Go } {
     let nodeBuilder = rt.load<checker.NodeBuilderPtr>(rt.addr(env))
     let oldVerbosity = rt.load<checker.VerbosityContextPtr>(rt.addr(env) + 4)
     nodeBuilder.set_verbosity(oldVerbosity)
@@ -239,6 +257,8 @@ pub fn CheckerPtr.signatureToString(c: checker.CheckerPtr, signature: checker.Si
 pub fn CheckerPtr.signatureToStringEx(c: checker.CheckerPtr, signature: checker.SignaturePtr, enclosingDeclaration: ast.NodePtr, flags: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let isConstructor = (signature.flags() & checker.SignatureFlagsConstruct) != 0 && (flags & checker.TypeFormatFlagsWriteCallStyleSignature) == 0
     let sigOutput: i16 = 0i16
     if (flags & checker.TypeFormatFlagsWriteArrowStyleSignature) != 0 {
@@ -255,12 +275,10 @@ pub fn CheckerPtr.signatureToStringEx(c: checker.CheckerPtr, signature: checker.
         }
     }
     let (nodeBuilder, release) = c.getNodeBuilder()
-    let t1_ = release
-    defer { gen.call(t1_) }
+    rt.defer_call(rt.Func { id: 100, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ } })
     let oldVerbosity = nodeBuilder.verbosity()
     nodeBuilder.set_verbosity(vc)
-    let t2_ = { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }
-    defer { CheckerPtr_signatureToStringEx_f1(t2_) }
+    rt.defer_call(rt.Func { id: 101, env: { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ } })
     let combinedFlags = (checker.toNodeBuilderFlags(flags) | nodebuilder.FlagsIgnoreErrors) | nodebuilder.FlagsWriteTypeParametersInQualifiedName
     let sig = nodeBuilder.SignatureToSignatureDeclaration(signature, sigOutput, enclosingDeclaration, combinedFlags, nodebuilder.InternalFlagsNone, rt.Iface {})
     let p = checker.createPrinterWithRemoveCommentsOmitTrailingSemicolonNeverAsciiEscape(nodeBuilder.EmitContext())
@@ -274,18 +292,29 @@ pub fn CheckerPtr.signatureToStringEx(c: checker.CheckerPtr, signature: checker.
         return gen.m_String_3(writer)
     }
     let (writer, putWriter) = printer.GetSingleLineStringWriter()
-    let t3_ = putWriter
-    defer { gen.call(t3_) }
+    rt.defer_call(rt.Func { id: 102, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), putWriter); new_env_ } })
     p.Write(sig, sourceFile, writer, sourcemap.GeneratorPtr {})
     return gen.m_String_3(writer)
 }
 
+@overflow(wrap)
+pub fn CheckerPtr_signatureToStringEx_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
 // Go: line 208
 @overflow(wrap)
-pub fn CheckerPtr_signatureToStringEx_f1(env: u32) needs { rt.Go } {
+pub fn CheckerPtr_signatureToStringEx_f2(env: u32) needs { rt.Go } {
     let nodeBuilder = rt.load<checker.NodeBuilderPtr>(rt.addr(env))
     let oldVerbosity = rt.load<checker.VerbosityContextPtr>(rt.addr(env) + 4)
     nodeBuilder.set_verbosity(oldVerbosity)
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_signatureToStringEx_go3(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
 }
 
 // Go: printer.go:229
@@ -297,12 +326,12 @@ pub fn CheckerPtr.typePredicateToString(c: checker.CheckerPtr, typePredicate: ch
 // Go: printer.go:237
 @overflow(wrap)
 pub fn CheckerPtr.typePredicateToStringEx(c: checker.CheckerPtr, typePredicate: checker.TypePredicatePtr, enclosingDeclaration: ast.NodePtr, flags: u32) -> rt.Str needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let (writer, putWriter) = printer.GetSingleLineStringWriter()
-    let t1_ = putWriter
-    defer { gen.call(t1_) }
+    rt.defer_call(rt.Func { id: 117, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), putWriter); new_env_ } })
     let (nodeBuilder, release) = c.getNodeBuilder()
-    let t2_ = release
-    defer { gen.call(t2_) }
+    rt.defer_call(rt.Func { id: 118, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ } })
     let combinedFlags = (checker.toNodeBuilderFlags(flags) | nodebuilder.FlagsIgnoreErrors) | nodebuilder.FlagsWriteTypeParametersInQualifiedName
     let predicate = nodeBuilder.TypePredicateToTypePredicateNode(typePredicate, enclosingDeclaration, combinedFlags, nodebuilder.InternalFlagsNone, rt.Iface {})
     // TODO: GH#18217
@@ -314,6 +343,18 @@ pub fn CheckerPtr.typePredicateToStringEx(c: checker.CheckerPtr, typePredicate: 
     printer_.Write(predicate, sourceFile, writer, sourcemap.GeneratorPtr {})
     // sourceFile
     return gen.m_String_3(writer)
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_typePredicateToStringEx_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_typePredicateToStringEx_go2(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
 }
 
 // Go: printer.go:55

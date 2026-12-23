@@ -20,18 +20,30 @@ pub fn Value_Kind(v: rt.Slice<u8>) -> u8 needs { rt.Go } {
 // which must be valid otherwise it panics.
 @overflow(wrap)
 pub fn mustReorderObjects(b: rt.Slice<u8>) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // Obtain a buffered encoder just to use its internal buffer as
     // a scratch buffer for reordering object members.
     let e2 = go.encoding.json.jsontext.getBufferedEncoder(rt.Slice<rt.Iface> {})
-    let t1_ = e2
-    defer { go.encoding.json.jsontext.putBufferedEncoder(t1_) }
+    rt.defer_call(rt.Func { id: 62, env: e2.h })
     // Disable unnecessary checks to syntactically parse the JSON value.
     let d = go.encoding.json.jsontext.getBufferedDecoder(b, rt.Slice<rt.Iface> {})
-    let t2_ = d
-    defer { go.encoding.json.jsontext.putBufferedDecoder(t2_) }
+    rt.defer_call(rt.Func { id: 63, env: d.h })
     (go.encoding.json.internal.jsonflags.FlagsPtr { h: d.h + 19 }).Set(7)
     go.encoding.json.jsontext.mustReorderObjectsFromDecoder(d, rt.Ptr<rt.Slice<u8>> { h: e2.h + 9 })
     // per RFC 8785, section 3.2.3
+}
+
+@overflow(wrap)
+pub fn mustReorderObjects_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.encoding.json.jsontext.EncoderPtr { h: env }
+    go.encoding.json.jsontext.putBufferedEncoder(t1_)
+}
+
+@overflow(wrap)
+pub fn mustReorderObjects_go2(env: u32) needs { rt.Go } {
+    let t2_ = go.encoding.json.jsontext.DecoderPtr { h: env }
+    go.encoding.json.jsontext.putBufferedDecoder(t2_)
 }
 
 // Go: value.go:327
@@ -53,17 +65,15 @@ pub fn mustReorderObjects(b: rt.Slice<u8>) needs { rt.Go } {
 pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, scratch: rt.Ptr<rt.Slice<u8>>) needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
-    let t2_ = false
-    let t1_: rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> = rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> {}
-    defer { if t2_ { go.encoding.json.jsontext.putObjectMembers(t1_) } }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     {
         let (tok, err) = d.ReadToken()
         match tok.Kind() {
             123 => {
                 // Iterate and collect the name and offsets for every object member.
                 let members = go.encoding.json.jsontext.getObjectMembers()
-                t1_ = members
-                t2_ = true
+                rt.defer_call(rt.Func { id: 64, env: members.h })
                 let prevMember: go.encoding.json.jsontext.ObjectMember = go.encoding.json.jsontext.ObjectMember {}
                 let isSorted = true
                 let beforeBody = d.InputOffset()
@@ -103,10 +113,10 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
                 let commaAndWhitespacePrefix = rt.Func { id: 1, env: 0 }
                 let sorted = scratch.get().sub(0, 0)
                 {
-                    let t4_ = members.get()
+                    let t3_ = members.get()
                     let i: i64 = 0
-                    while i < t4_.len() {
-                        let member = t4_.at(i)
+                    while i < t3_.len() {
+                        let member = t3_.at(i)
                         if i == 0 && member.buffer.addr(0) != firstBufferBeforeSorting.addr(0) {
                             // First member after sorting is not the first member before sorting,
                             // so use the prefix of the first member before sorting.
@@ -124,7 +134,7 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
                     }
                 }
                 if (afterBody - beforeBody) != sorted.len() {
-                    rt.panic(lit.s_BUG__length_invariant_violated)
+                    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_BUG__length_invariant_violated.v })
                 }
                 let _ = rt.Slice.copy_from<u8>(d.s_decodeBuffer_buf().sub(beforeBody, afterBody), sorted)
                 // Update scratch buffer to the largest amount ever used.
@@ -140,24 +150,30 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
             }
             _ => {
                 if !err.is_nil() {
-                    rt.panic(lit.s_BUG__.concat(gen.m_Error(err)))
+                    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_BUG__.concat(gen.m_Error(err)).v })
                 }
             }
         }
     }
 }
 
+@overflow(wrap)
+pub fn mustReorderObjectsFromDecoder_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> { h: env }
+    go.encoding.json.jsontext.putObjectMembers(t1_)
+}
+
 // Go: line 371
 @overflow(wrap)
-pub fn mustReorderObjectsFromDecoder_f1(env: u32, b: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
-    let t3_ = go.bytes.TrimLeft(b, lit.s_x2c200a0d09)
-    return b.sub(0, b.len() - t3_.len())
+pub fn mustReorderObjectsFromDecoder_f2(env: u32, b: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
+    let t2_ = go.bytes.TrimLeft(b, lit.s_x2c200a0d09)
+    return b.sub(0, b.len() - t2_.len())
 }
 
 // Go: value.go:286
 @overflow(wrap)
 pub fn getObjectMembers() -> rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> needs { rt.Go } {
-    let ns = rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> { h: gen.expect(go.encoding.json.jsontext.objectMemberPool.Get(), 134).d.to_u32() }
+    let ns = rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMember>> { h: gen.expect(go.encoding.json.jsontext.objectMemberPool.Get(), 122).d.to_u32() }
     ns.set(ns.get().sub(0, 0))
     return ns
 }
@@ -168,7 +184,7 @@ pub fn putObjectMembers(ns: rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectMemb
     if ns.get().cap() < 1024 {
         ns.get().clear()
         // avoid pinning name and buffer
-        go.encoding.json.jsontext.objectMemberPool.Put(rt.Iface { t: 134, d: ns.h.to_u64() })
+        go.encoding.json.jsontext.objectMemberPool.Put(rt.Iface { t: 122, d: ns.h.to_u64() })
     }
 }
 

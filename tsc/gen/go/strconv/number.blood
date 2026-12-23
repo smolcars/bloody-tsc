@@ -9,6 +9,24 @@ pub fn AppendFloat(dst: rt.Slice<u8>, f: f64, fmt: u8, prec: i64, bitSize: i64) 
     return go.int.strconv.AppendFloat(dst, f, fmt, prec, bitSize)
 }
 
+// Go: number.go:146
+// Atoi is equivalent to ParseInt(s, 10, 0), converted to type int.
+@overflow(wrap)
+pub fn Atoi(s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    let (x, err) = go.int.strconv.Atoi(s)
+    if !err.is_nil() {
+        return (x, go.strconv.toError(lit.s_Atoi, s, 0, 0, err))
+    }
+    return (x, rt.Iface {})
+}
+
+// Go: number.go:214
+// Itoa is equivalent to [FormatInt](int64(i), 10).
+@overflow(wrap)
+pub fn Itoa(i: i64) -> rt.Str needs { rt.Go } {
+    return go.int.strconv.Itoa(i)
+}
+
 // Go: number.go:104
 // ParseUint is like [ParseInt] but for unsigned numbers.
 //
@@ -27,14 +45,14 @@ pub fn ParseUint(s: rt.Str, base: i64, bitSize: i64) -> (u64, rt.Iface) needs { 
 @overflow(wrap)
 pub fn toError(r#fn: rt.Str, s: rt.Str, base: i64, bitSize: i64, err: rt.Iface) -> rt.Iface needs { rt.Go } {
     let t1_ = err
-    if gen.iface_eq(t1_, rt.Iface { t: 63, d: 2i64.to_u64() }) {
-        return rt.Iface { t: 64, d: go.strconv.syntaxError(r#fn, s).h.to_u64() }
-    } else if gen.iface_eq(t1_, rt.Iface { t: 63, d: 1i64.to_u64() }) {
-        return rt.Iface { t: 64, d: go.strconv.rangeError(r#fn, s).h.to_u64() }
-    } else if gen.iface_eq(t1_, rt.Iface { t: 63, d: 3i64.to_u64() }) {
-        return rt.Iface { t: 64, d: go.strconv.baseError(r#fn, s, base).h.to_u64() }
-    } else if gen.iface_eq(t1_, rt.Iface { t: 63, d: 4i64.to_u64() }) {
-        return rt.Iface { t: 64, d: go.strconv.bitSizeError(r#fn, s, bitSize).h.to_u64() }
+    if rt.iface_eq(t1_, rt.Iface { t: 61, d: 2i64.to_u64() }) {
+        return rt.Iface { t: 62, d: go.strconv.syntaxError(r#fn, s).h.to_u64() }
+    } else if rt.iface_eq(t1_, rt.Iface { t: 61, d: 1i64.to_u64() }) {
+        return rt.Iface { t: 62, d: go.strconv.rangeError(r#fn, s).h.to_u64() }
+    } else if rt.iface_eq(t1_, rt.Iface { t: 61, d: 3i64.to_u64() }) {
+        return rt.Iface { t: 62, d: go.strconv.baseError(r#fn, s, base).h.to_u64() }
+    } else if rt.iface_eq(t1_, rt.Iface { t: 61, d: 4i64.to_u64() }) {
+        return rt.Iface { t: 62, d: go.strconv.bitSizeError(r#fn, s, bitSize).h.to_u64() }
     }
     return err
 }
@@ -61,24 +79,6 @@ pub fn baseError(r#fn: rt.Str, str: rt.Str, base: i64) -> go.strconv.NumErrorPtr
 @overflow(wrap)
 pub fn bitSizeError(r#fn: rt.Str, str: rt.Str, bitSize: i64) -> go.strconv.NumErrorPtr needs { rt.Go } {
     return go.strconv.NumErrorPtr.new_(go.strconv.NumError { Func: r#fn, Num: go.int.stringslite.Clone(str), Err: go.errors.New(lit.s_invalid_bit_size_.concat(go.strconv.Itoa(bitSize))) })
-}
-
-// Go: number.go:214
-// Itoa is equivalent to [FormatInt](int64(i), 10).
-@overflow(wrap)
-pub fn Itoa(i: i64) -> rt.Str needs { rt.Go } {
-    return go.int.strconv.Itoa(i)
-}
-
-// Go: number.go:146
-// Atoi is equivalent to ParseInt(s, 10, 0), converted to type int.
-@overflow(wrap)
-pub fn Atoi(s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    let (x, err) = go.int.strconv.Atoi(s)
-    if !err.is_nil() {
-        return (x, go.strconv.toError(lit.s_Atoi, s, 0, 0, err))
-    }
-    return (x, rt.Iface {})
 }
 
 // Go: number.go:202
@@ -211,4 +211,41 @@ pub fn NumErrorPtr.Error(e: go.strconv.NumErrorPtr) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn NumErrorPtr.Unwrap(e: go.strconv.NumErrorPtr) -> rt.Iface needs { rt.Go } {
     return e.Err()
+}
+
+// Go: number.go:189
+// FormatFloat converts the floating-point number f to a string,
+// according to the format fmt and precision prec. It rounds the
+// result assuming that the original was obtained from a floating-point
+// value of bitSize bits (32 for float32, 64 for float64).
+//
+// The format fmt is one of
+//   - 'b' (-ddddp±ddd, a binary exponent),
+//   - 'e' (-d.dddde±dd, a decimal exponent),
+//   - 'E' (-d.ddddE±dd, a decimal exponent),
+//   - 'f' (-ddd.dddd, no exponent),
+//   - 'g' ('e' for large exponents, 'f' otherwise),
+//   - 'G' ('E' for large exponents, 'f' otherwise),
+//   - 'x' (-0xd.ddddp±ddd, a hexadecimal fraction and binary exponent), or
+//   - 'X' (-0Xd.ddddP±ddd, a hexadecimal fraction and binary exponent).
+//
+// The precision prec controls the number of digits (excluding the exponent)
+// printed by the 'e', 'E', 'f', 'g', 'G', 'x', and 'X' formats.
+// For 'e', 'E', 'f', 'x', and 'X', it is the number of digits after the decimal point.
+// For 'g' and 'G' it is the maximum number of significant digits (trailing
+// zeros are removed).
+// The special precision -1 uses the smallest number of digits
+// necessary such that ParseFloat will return f exactly.
+// The exponent is written as a decimal integer;
+// for all formats other than 'b', it will be at least two digits.
+@overflow(wrap)
+pub fn FormatFloat(f: f64, fmt: u8, prec: i64, bitSize: i64) -> rt.Str needs { rt.Go } {
+    return go.int.strconv.FormatFloat(f, fmt, prec, bitSize)
+}
+
+// Go: number.go:28
+// FormatBool returns "true" or "false" according to the value of b.
+@overflow(wrap)
+pub fn FormatBool(b: bool) -> rt.Str needs { rt.Go } {
+    return go.int.strconv.FormatBool(b)
 }

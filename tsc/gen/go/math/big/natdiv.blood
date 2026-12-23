@@ -8,10 +8,12 @@ namespace go.math.big
 @overflow(wrap)
 pub fn nat_div(z: rt.Slice<u64>, stk: go.math.big.StackPtr, z2: rt.Slice<u64>, u: rt.Slice<u64>, v: rt.Slice<u64>) -> (rt.Slice<u64>, rt.Slice<u64>) needs { rt.Go } {
     let stk = stk
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let q: rt.Slice<u64> = rt.Slice<u64> {}
     let r: rt.Slice<u64> = rt.Slice<u64> {}
     if v.len() == 0 {
-        rt.panic(lit.s_division_by_zero)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_division_by_zero.v })
     }
     if v.len() == 1 {
         // Short division: long optimized for a single-word divisor.
@@ -28,18 +30,20 @@ pub fn nat_div(z: rt.Slice<u64>, stk: go.math.big.StackPtr, z2: rt.Slice<u64>, u
         r = go.math.big.nat_set(z2, u)
         return (q, r)
     }
-    let t4_ = false
-    let t3_: go.math.big.StackPtr = go.math.big.StackPtr {}
-    defer { if t4_ { t3_.free() } }
     if stk.is_nil() {
         stk = go.math.big.getStack()
-        t3_ = stk
-        t4_ = true
+        rt.defer_call(rt.Func { id: 40, env: stk.h })
     }
-    let (t5_, t6_) = go.math.big.nat_divLarge(z, stk, z2, u, v)
-    q = t5_
-    r = t6_
+    let (t4_, t5_) = go.math.big.nat_divLarge(z, stk, z2, u, v)
+    q = t4_
+    r = t5_
     return (q, r)
+}
+
+@overflow(wrap)
+pub fn nat_div_go1(env: u32) needs { rt.Go } {
+    let t3_ = go.math.big.StackPtr { h: env }
+    t3_.free()
 }
 
 // Go: natdiv.go:550
@@ -53,7 +57,7 @@ pub fn nat_divW(z: rt.Slice<u64>, x: rt.Slice<u64>, y: u64) -> (rt.Slice<u64>, u
     let r: u64 = 0u64
     let m = x.len()
     if y == 0 {
-        rt.panic(lit.s_division_by_zero)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_division_by_zero.v })
     } else if y == 1 {
         q = go.math.big.nat_set(z, x)
         // result is x
@@ -104,6 +108,8 @@ pub fn divWVW(z: rt.Slice<u64>, xn: u64, x: rt.Slice<u64>, y: u64) -> u64 needs 
 pub fn nat_divLarge(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64>, uIn: rt.Slice<u64>, vIn: rt.Slice<u64>) -> (rt.Slice<u64>, rt.Slice<u64>) needs { rt.Go } {
     let z = z
     let u = u
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let q: rt.Slice<u64> = rt.Slice<u64> {}
     let r: rt.Slice<u64> = rt.Slice<u64> {}
     let n = vIn.len()
@@ -112,8 +118,7 @@ pub fn nat_divLarge(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64
     // vIn is treated as a read-only input (it may be in use by another
     // goroutine), so we must make a copy.
     // uIn is copied to u.
-    let t1_ = stk.save()
-    defer { stk.restore(t1_) }
+    rt.defer_call(rt.Func { id: 41, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
     let shift = go.math.big.nlz(vIn.at(n - 1))
     let v = stk.nat(n)
     u = go.math.big.nat_make(u, uIn.len() + 1)
@@ -123,8 +128,8 @@ pub fn nat_divLarge(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64
         u.set(uIn.len(), 0)
     } else {
         let _ = go.math.big.lshVU(v, vIn, shift)
-        let t2_ = go.math.big.lshVU(u.sub(0, uIn.len()), uIn, shift)
-        u.set(uIn.len(), t2_)
+        let t3_ = go.math.big.lshVU(u.sub(0, uIn.len()), uIn, shift)
+        u.set(uIn.len(), t3_)
     }
     // The caller should not pass aliased z and u, since those are
     // the two different outputs, but correct just in case.
@@ -147,16 +152,24 @@ pub fn nat_divLarge(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64
     return (q, r)
 }
 
+@overflow(wrap)
+pub fn nat_divLarge_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.math.big.StackPtr>(rt.addr(env))
+    let t2_ = rt.load<i64>(rt.addr(env) + 8)
+    t1_.restore(t2_)
+}
+
 // Go: natdiv.go:646
 // divBasic implements long division as described above.
 // It overwrites q with ⌊u/v⌋ and overwrites u with the remainder r.
 // q must be large enough to hold ⌊u/v⌋.
 @overflow(wrap)
 pub fn nat_divBasic(q: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64>, v: rt.Slice<u64>) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let n = v.len()
     let m = u.len() - n
-    let t1_ = stk.save()
-    defer { stk.restore(t1_) }
+    rt.defer_call(rt.Func { id: 42, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
     let qhatv = stk.nat(n + 1)
     // Set up for divWW below, precomputing reciprocal argument.
     let vn1 = v.at(n - 1)
@@ -175,9 +188,9 @@ pub fn nat_divBasic(q: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64
             // Otherwise, we compute the 2-by-1 guess.
             if ujn != vn1 {
                 let rhat: u64 = 0u64
-                let (t2_, t3_) = go.math.big.divWW(ujn, u.at((j + n) - 1), vn1, rec)
-                qhat = t2_
-                rhat = t3_
+                let (t3_, t4_) = go.math.big.divWW(ujn, u.at((j + n) - 1), vn1, rec)
+                qhat = t3_
+                rhat = t4_
                 // Refine q̂ to a 3-by-2 guess. See “Refining Guesses” above.
                 let vn2 = v.at(n - 2)
                 let (x1, x2) = go.math.big.mulWW(qhat, vn2)
@@ -214,8 +227,8 @@ pub fn nat_divBasic(q: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64
                 // If n == qhl, the carry from subVV and the carry from addVV
                 // cancel out and don't affect u[j+n].
                 if n < qhl {
-                    let t4_ = j + n
-                    u.set(t4_, u.at(t4_) + c)
+                    let t5_ = j + n
+                    u.set(t5_, u.at(t5_) + c)
                 }
                 qhat -= 1
             }
@@ -230,6 +243,13 @@ pub fn nat_divBasic(q: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64
             j -= 1
         }
     }
+}
+
+@overflow(wrap)
+pub fn nat_divBasic_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.math.big.StackPtr>(rt.addr(env))
+    let t2_ = rt.load<i64>(rt.addr(env) + 8)
+    t1_.restore(t2_)
 }
 
 // Go: natdiv.go:743
@@ -254,6 +274,8 @@ pub fn nat_divRecursive(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice
 pub fn nat_divRecursiveStep(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64>, v: rt.Slice<u64>, depth: i64) needs { rt.Go } {
     let u = u
     let v = v
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // u is a subsection of the original and may have leading zeros.
     // TODO(rsc): The v = v.norm() is useless and should be removed.
     // We know (and require) that v's top digit is ≥ B/2.
@@ -282,8 +304,7 @@ pub fn nat_divRecursiveStep(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.S
     // TODO(rsc): Look into whether using ⌈n/2⌉ is better than ⌊n/2⌋.
     let B = n / 2
     // Allocate a nat for qhat below.
-    let t1_ = stk.save()
-    defer { stk.restore(t1_) }
+    rt.defer_call(rt.Func { id: 43, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
     let qhat0 = stk.nat(B + 1)
     // Compute each wide digit of the quotient.
     //
@@ -343,7 +364,7 @@ pub fn nat_divRecursiveStep(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.S
             }
         }
         if go.math.big.nat_cmp(qhatv, go.math.big.nat_norm(uu)) > 0 {
-            rt.panic(lit.s_impossible)
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible.v })
         }
         let c = go.math.big.subVV(uu.sub(0, qhatv.len()), uu.sub(0, qhatv.len()), qhatv)
         if c > 0 {
@@ -383,17 +404,24 @@ pub fn nat_divRecursiveStep(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.S
         }
     }
     if go.math.big.nat_cmp(qhatv, go.math.big.nat_norm(u)) > 0 {
-        rt.panic(lit.s_impossible)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible.v })
     }
     let c = go.math.big.subVV(u.sub(0, qhatv.len()), u.sub(0, qhatv.len()), qhatv)
     if c > 0 {
         c = go.math.big.subVW(u.from(qhatv.len()), u.from(qhatv.len()), c)
     }
     if c > 0 {
-        rt.panic(lit.s_impossible)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible.v })
     }
     // Done!
     go.math.big.addTo(z, go.math.big.nat_norm(qhat))
+}
+
+@overflow(wrap)
+pub fn nat_divRecursiveStep_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.math.big.StackPtr>(rt.addr(env))
+    let t2_ = rt.load<i64>(rt.addr(env) + 8)
+    t1_.restore(t2_)
 }
 
 // Go: natdiv.go:730
@@ -411,14 +439,22 @@ pub fn greaterThan(x1: u64, x2: u64, y1: u64, y2: u64) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn nat_rem(z: rt.Slice<u64>, stk: go.math.big.StackPtr, u: rt.Slice<u64>, v: rt.Slice<u64>) -> rt.Slice<u64> needs { rt.Go } {
     let z = z
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let r: rt.Slice<u64> = rt.Slice<u64> {}
     if go.math.big.alias(z, u) {
         z = rt.Slice<u64> {}
     }
-    let t1_ = stk.save()
-    defer { stk.restore(t1_) }
+    rt.defer_call(rt.Func { id: 51, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
     let q = stk.nat(rt.max_i64(1i64, u.len() - (v.len() - 1)))
-    let (_, t2_) = go.math.big.nat_div(q, stk, z, u, v)
-    r = t2_
+    let (_, t3_) = go.math.big.nat_div(q, stk, z, u, v)
+    r = t3_
     return r
+}
+
+@overflow(wrap)
+pub fn nat_rem_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.math.big.StackPtr>(rt.addr(env))
+    let t2_ = rt.load<i64>(rt.addr(env) + 8)
+    t1_.restore(t2_)
 }

@@ -23,7 +23,7 @@ pub fn EncodingPtr.EncodedLen(enc: go.encoding.base32.EncodingPtr, n: i64) -> i6
 @overflow(wrap)
 pub fn NewEncoding(encoder: rt.Str) -> go.encoding.base32.EncodingPtr needs { rt.Go } {
     if encoder.len() != 32 {
-        rt.panic(lit.s_encoding_alphabet_is_not_32_bytes_long)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_encoding_alphabet_is_not_32_bytes_long.v })
     }
     let e = go.encoding.base32.EncodingPtr.new_(go.encoding.base32.Encoding {})
     e.set_padChar(go.encoding.base32.StdPadding)
@@ -36,9 +36,9 @@ pub fn NewEncoding(encoder: rt.Str) -> go.encoding.base32.EncodingPtr needs { rt
             // the padding character, we do not enforce it since we do not know
             // if the caller intends to switch the padding from StdPadding later.
             if encoder.at(i) == 10 || encoder.at(i) == 13 {
-                rt.panic(lit.s_encoding_alphabet_contains_newline_chara)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_encoding_alphabet_contains_newline_chara.v })
             } else if rt.load<u8>(rt.addr(e.h) + rt.index(encoder.at(i).to_i64(), 256) * 1 + 32) != 255 {
-                rt.panic(lit.s_encoding_alphabet_includes_duplicate_sym)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_encoding_alphabet_includes_duplicate_sym.v })
             }
             rt.store<u8>(rt.addr(e.h) + rt.index(encoder.at(i).to_i64(), 256) * 1 + 32, i.to_u8())
             i += 1
@@ -144,7 +144,7 @@ pub fn EncodingPtr.decode(enc: go.encoding.base32.EncodingPtr, dst: rt.Slice<u8>
                 if src.len() == 0 {
                     if enc.padChar() != go.encoding.base32.NoPadding {
                         // We have reached the end and are missing padding
-                        return (n, false, rt.Iface { t: 160, d: ((olen - src.len()) - j).to_u64() })
+                        return (n, false, rt.Iface { t: 148, d: ((olen - src.len()) - j).to_u64() })
                     }
                     // We have reached the end and are not expecting any padding
                     let t1_ = j
@@ -159,14 +159,14 @@ pub fn EncodingPtr.decode(enc: go.encoding.base32.EncodingPtr, dst: rt.Slice<u8>
                     // We've reached the end and there's padding
                     if (src.len() + j) < 7 {
                         // not enough padding
-                        return (n, false, rt.Iface { t: 160, d: olen.to_u64() })
+                        return (n, false, rt.Iface { t: 148, d: olen.to_u64() })
                     }
                     {
                         let k = 0i64
                         while k < (7i64 - j) {
                             if src.len() > k && src.at(k) != enc.padChar().to_u8() {
                                 // incorrect padding
-                                return (n, false, rt.Iface { t: 160, d: (((olen - src.len()) + k) - 1).to_u64() })
+                                return (n, false, rt.Iface { t: 148, d: (((olen - src.len()) + k) - 1).to_u64() })
                             }
                             k += 1
                         }
@@ -181,13 +181,13 @@ pub fn EncodingPtr.decode(enc: go.encoding.base32.EncodingPtr, dst: rt.Slice<u8>
                     // Examples" for an illustration for how the 1st, 3rd and 6th base32
                     // src bytes do not yield enough information to decode a dst byte.
                     if dlen == 1 || dlen == 3 || dlen == 6 {
-                        return (n, false, rt.Iface { t: 160, d: ((olen - src.len()) - 1).to_u64() })
+                        return (n, false, rt.Iface { t: 148, d: ((olen - src.len()) - 1).to_u64() })
                     }
                     break
                 }
                 dbuf[rt.index(j, 8)] = rt.load<u8>(rt.addr(enc.h) + rt.index(r#in.to_i64(), 256) * 1 + 32)
                 if dbuf[rt.index(j, 8)] == 255 {
-                    return (n, false, rt.Iface { t: 160, d: ((olen - src.len()) - 1).to_u64() })
+                    return (n, false, rt.Iface { t: 148, d: ((olen - src.len()) - 1).to_u64() })
                 }
                 j += 1
             }

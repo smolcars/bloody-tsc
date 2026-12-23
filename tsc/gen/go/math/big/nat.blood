@@ -169,7 +169,7 @@ pub fn nat_sub(z: rt.Slice<u64>, x: rt.Slice<u64>, y: rt.Slice<u64>) -> rt.Slice
     let m = x.len()
     let n = y.len()
     if m < n {
-        rt.panic(lit.s_underflow)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_underflow.v })
     } else if m == 0 {
         // n == 0 because m >= n; result is 0
         return z.sub(0, 0)
@@ -184,7 +184,7 @@ pub fn nat_sub(z: rt.Slice<u64>, x: rt.Slice<u64>, y: rt.Slice<u64>) -> rt.Slice
         c = go.math.big.subVW(z.from(n), x.from(n), c)
     }
     if c != 0 {
-        rt.panic(lit.s_underflow)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_underflow.v })
     }
     return go.math.big.nat_norm(z)
 }
@@ -348,7 +348,7 @@ pub fn StackPtr.nat(s: go.math.big.StackPtr, n: i64) -> rt.Slice<u64> needs { rt
             }
             return r
         }
-        let (t2_, _) = { let t1_ = go.math.big.stackPool.Get(); if t1_.t == 108 { (go.math.big.StackInnerPtr { h: t1_.d.to_u32() }, true) } else { (go.math.big.StackInnerPtr {}, false) } }
+        let (t2_, _) = { let t1_ = go.math.big.stackPool.Get(); if t1_.t == 96 { (go.math.big.StackInnerPtr { h: t1_.d.to_u32() }, true) } else { (go.math.big.StackInnerPtr {}, false) } }
         si = t2_
         if si.is_nil() {
             si = go.math.big.StackInnerPtr.new_(go.math.big.StackInner {})
@@ -425,6 +425,8 @@ pub fn StackInnerPtr.restore(s: go.math.big.StackInnerPtr, n: i64) needs { rt.Go
 pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y: rt.Slice<u64>, m: rt.Slice<u64>, slow: bool) -> rt.Slice<u64> needs { rt.Go } {
     let z = z
     let stk = stk
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if go.math.big.alias(z, x) || go.math.big.alias(z, y) {
         // We cannot allow in-place modification of x or y.
         z = rt.Slice<u64> {}
@@ -453,13 +455,9 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
     if y.len() == 1 && y.at(0) == 1 && m.len() == 0 {
         return go.math.big.nat_set(z, x)
     }
-    let t2_ = false
-    let t1_: go.math.big.StackPtr = go.math.big.StackPtr {}
-    defer { if t2_ { t1_.free() } }
     if stk.is_nil() {
         stk = go.math.big.getStack()
-        t1_ = stk
-        t2_ = true
+        rt.defer_call(rt.Func { id: 50, env: stk.h })
     }
     if y.len() == 1 && y.at(0) == 1 {
         // len(m) > 0
@@ -505,29 +503,29 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
         let j = 0i64
         while j < w {
             zz = go.math.big.nat_sqr(zz, stk, z)
-            let t3_ = z
-            let t4_ = zz
-            zz = t3_
-            z = t4_
+            let t2_ = z
+            let t3_ = zz
+            zz = t2_
+            z = t3_
             if (v & 9223372036854775808) != 0 {
                 zz = go.math.big.nat_mul(zz, stk, z, x)
-                let t5_ = z
-                let t6_ = zz
-                zz = t5_
-                z = t6_
+                let t4_ = z
+                let t5_ = zz
+                zz = t4_
+                z = t5_
             }
             if m.len() != 0 {
-                let (t7_, t8_) = go.math.big.nat_div(zz, stk, r, z, m)
-                zz = t7_
-                r = t8_
-                let t9_ = q
-                let t10_ = z
-                let t11_ = zz
-                let t12_ = r
-                zz = t9_
-                r = t10_
-                q = t11_
-                z = t12_
+                let (t6_, t7_) = go.math.big.nat_div(zz, stk, r, z, m)
+                zz = t6_
+                r = t7_
+                let t8_ = q
+                let t9_ = z
+                let t10_ = zz
+                let t11_ = r
+                zz = t8_
+                r = t9_
+                q = t10_
+                z = t11_
             }
             v = v << 1
             j += 1
@@ -541,29 +539,29 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
                 let j = 0i64
                 while j < 64 {
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t13_ = z
-                    let t14_ = zz
-                    zz = t13_
-                    z = t14_
+                    let t12_ = z
+                    let t13_ = zz
+                    zz = t12_
+                    z = t13_
                     if (v & 9223372036854775808) != 0 {
                         zz = go.math.big.nat_mul(zz, stk, z, x)
-                        let t15_ = z
-                        let t16_ = zz
-                        zz = t15_
-                        z = t16_
+                        let t14_ = z
+                        let t15_ = zz
+                        zz = t14_
+                        z = t15_
                     }
                     if m.len() != 0 {
-                        let (t17_, t18_) = go.math.big.nat_div(zz, stk, r, z, m)
-                        zz = t17_
-                        r = t18_
-                        let t19_ = q
-                        let t20_ = z
-                        let t21_ = zz
-                        let t22_ = r
-                        zz = t19_
-                        r = t20_
-                        q = t21_
-                        z = t22_
+                        let (t16_, t17_) = go.math.big.nat_div(zz, stk, r, z, m)
+                        zz = t16_
+                        r = t17_
+                        let t18_ = q
+                        let t19_ = z
+                        let t20_ = zz
+                        let t21_ = r
+                        zz = t18_
+                        r = t19_
+                        q = t20_
+                        z = t21_
                     }
                     v = v << 1
                     j += 1
@@ -573,6 +571,12 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
         }
     }
     return go.math.big.nat_norm(z)
+}
+
+@overflow(wrap)
+pub fn nat_expNN_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.math.big.StackPtr { h: env }
+    t1_.free()
 }
 
 // Go: nat.go:941
@@ -706,8 +710,10 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
     let frame_ = rt.frame(32)
     defer { rt.unframe(frame_) }
     let z = z
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if y.len() <= 1 {
-        rt.panic(lit.s_big__misuse_of_expNNWindowed)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_big__misuse_of_expNNWindowed.v })
     }
     if (x.at(0) & 1) == 0 {
         // len(y) > 1, so y  > logM.
@@ -719,8 +725,7 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
     }
     // zz is used to avoid allocating in mul as otherwise
     // the arguments would alias.
-    let t1_ = stk.save()
-    defer { stk.restore(t1_) }
+    rt.defer_call(rt.Func { id: 52, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
     let w = (((logM + 64) - 1) / 64).to_i64()
     let zz = stk.nat(w)
     // powers[i] contains x^i.
@@ -781,35 +786,35 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
                     // gain. Use go test -bench=".*" in crypto/rsa
                     // to check performance before making changes.
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t2_ = z
-                    let t3_ = zz
-                    zz = t2_
-                    z = t3_
+                    let t3_ = z
+                    let t4_ = zz
+                    zz = t3_
+                    z = t4_
                     z = go.math.big.nat_trunc(z, z, logM)
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t4_ = z
-                    let t5_ = zz
-                    zz = t4_
-                    z = t5_
+                    let t5_ = z
+                    let t6_ = zz
+                    zz = t5_
+                    z = t6_
                     z = go.math.big.nat_trunc(z, z, logM)
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t6_ = z
-                    let t7_ = zz
-                    zz = t6_
-                    z = t7_
+                    let t7_ = z
+                    let t8_ = zz
+                    zz = t7_
+                    z = t8_
                     z = go.math.big.nat_trunc(z, z, logM)
                     zz = go.math.big.nat_sqr(zz, stk, z)
-                    let t8_ = z
-                    let t9_ = zz
-                    zz = t8_
-                    z = t9_
+                    let t9_ = z
+                    let t10_ = zz
+                    zz = t9_
+                    z = t10_
                     z = go.math.big.nat_trunc(z, z, logM)
                 }
                 zz = go.math.big.nat_mul(zz, stk, z, rt.load<rt.Slice<u64>>(rt.addr(powers.h) + rt.index((yi >> 60).to_i64(), 16) * 16))
-                let t10_ = z
-                let t11_ = zz
-                zz = t10_
-                z = t11_
+                let t11_ = z
+                let t12_ = zz
+                zz = t11_
+                z = t12_
                 z = go.math.big.nat_trunc(z, z, logM)
                 yi = yi << 4
                 advance = true
@@ -819,6 +824,13 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
         i -= 1
     }
     return go.math.big.nat_norm(z)
+}
+
+@overflow(wrap)
+pub fn nat_expNNWindowed_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<go.math.big.StackPtr>(rt.addr(env))
+    let t2_ = rt.load<i64>(rt.addr(env) + 8)
+    t1_.restore(t2_)
 }
 
 // Go: nat.go:805
@@ -964,7 +976,7 @@ pub fn nat_montgomery(z: rt.Slice<u64>, x: rt.Slice<u64>, y: rt.Slice<u64>, m: r
     // It also assumes that x, y are already reduced mod m,
     // or else the result will not be properly reduced.
     if x.len() != n || y.len() != n || m.len() != n {
-        rt.panic(lit.s_math_big__mismatched_montgomery_number_l)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_math_big__mismatched_montgomery_number_l.v })
     }
     z = go.math.big.nat_make(z, n * 2)
     z.clear()
@@ -1000,7 +1012,7 @@ pub fn nat_montgomery(z: rt.Slice<u64>, x: rt.Slice<u64>, y: rt.Slice<u64>, m: r
 @overflow(wrap)
 pub fn StackInnerPtr.free(s: go.math.big.StackInnerPtr) needs { rt.Go } {
     s.set_w(s.w().sub(0, 0))
-    go.math.big.stackPool.Put(rt.Iface { t: 108, d: s.h.to_u64() })
+    go.math.big.stackPool.Put(rt.Iface { t: 96, d: s.h.to_u64() })
 }
 
 // Go: nat.go:44

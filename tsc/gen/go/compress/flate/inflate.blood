@@ -19,13 +19,13 @@ pub fn NewReader(r: rt.Iface) -> rt.Iface needs { rt.Go } {
     f.set_codebits(rt.Ptr.new<[i64; 19]>([0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]))
     f.set_step(rt.Func { id: 1 })
     (go.compress.flate.DictDecoderPtr { h: f.h + 527 }).init(32768, rt.Slice<u8> {})
-    return rt.Iface { t: 212, d: f.h.to_u64() }
+    return rt.Iface { t: 209, d: f.h.to_u64() }
 }
 
 // Go: inflate.go:760
 @overflow(wrap)
 pub fn fixedHuffmanDecoderInit() needs { rt.Go } {
-    go.compress.flate.fixedOnce.Do(rt.Func { id: 63, env: 0 })
+    go.compress.flate.fixedOnce.Do(rt.Func { id: 154, env: 0 })
 }
 
 // Go: line 761
@@ -82,7 +82,7 @@ pub fn DecompressorPtr.makeReader(f: go.compress.flate.DecompressorPtr, r: rt.If
         // bufio.NewReader will not return r, as r does not implement flate.Reader, so it is not bufio.Reader.
         f.set_rBuf(go.bufio.NewReader(r))
     }
-    f.set_r(rt.Iface { t: 211, d: f.rBuf().h.to_u64() })
+    f.set_r(rt.Iface { t: 208, d: f.rBuf().h.to_u64() })
 }
 
 // Go: inflate.go:302
@@ -126,7 +126,7 @@ pub fn DecompressorPtr.nextBlock(f: go.compress.flate.DecompressorPtr) needs { r
             }
             _ => {
                 // 3 is reserved.
-                f.set_err(rt.Iface { t: 213, d: f.roffset().to_u64() })
+                f.set_err(rt.Iface { t: 210, d: f.roffset().to_u64() })
             }
         }
         break
@@ -164,7 +164,7 @@ pub fn DecompressorPtr.dataBlock(f: go.compress.flate.DecompressorPtr) needs { r
     let n = rt.load<u8>(rt.addr(f.h) + 4256).to_i64() | (rt.load<u8>(rt.addr(f.h) + 4257).to_i64() << 8)
     let nn = rt.load<u8>(rt.addr(f.h) + 4258).to_i64() | (rt.load<u8>(rt.addr(f.h) + 4259).to_i64() << 8)
     if nn.to_u16() != (~n).to_u16() {
-        f.set_err(rt.Iface { t: 213, d: f.roffset().to_u64() })
+        f.set_err(rt.Iface { t: 210, d: f.roffset().to_u64() })
         return
     }
     if n == 0 {
@@ -232,7 +232,7 @@ pub fn DecompressorPtr.huffmanBlock(f: go.compress.flate.DecompressorPtr) needs 
                 length = 258
                 n = 0
             } else {
-                f.set_err(rt.Iface { t: 213, d: f.roffset().to_u64() })
+                f.set_err(rt.Iface { t: 210, d: f.roffset().to_u64() })
                 return
             }
             if n > 0 {
@@ -294,12 +294,12 @@ pub fn DecompressorPtr.huffmanBlock(f: go.compress.flate.DecompressorPtr) needs 
                 f.set_nb(f.nb() - nb)
                 dist = (rt.shl<i64>(1i64, nb + 1) + 1) + extra
             } else {
-                f.set_err(rt.Iface { t: 213, d: f.roffset().to_u64() })
+                f.set_err(rt.Iface { t: 210, d: f.roffset().to_u64() })
                 return
             }
             // No check on length; encoding can be prescient.
             if dist > (go.compress.flate.DictDecoderPtr { h: f.h + 527 }).histSize() {
-                f.set_err(rt.Iface { t: 213, d: f.roffset().to_u64() })
+                f.set_err(rt.Iface { t: 210, d: f.roffset().to_u64() })
                 return
             }
             let t4_ = length
@@ -342,12 +342,12 @@ pub fn DecompressorPtr.readHuffman(f: go.compress.flate.DecompressorPtr) -> rt.I
     }
     let nlit = (f.b() & 31).to_i64() + 257
     if nlit > 286 {
-        return rt.Iface { t: 213, d: f.roffset().to_u64() }
+        return rt.Iface { t: 210, d: f.roffset().to_u64() }
     }
     f.set_b(f.b() >> 5)
     let ndist = (f.b() & 31).to_i64() + 1
     if ndist > 30 {
-        return rt.Iface { t: 213, d: f.roffset().to_u64() }
+        return rt.Iface { t: 210, d: f.roffset().to_u64() }
     }
     f.set_b(f.b() >> 5)
     let nclen = (f.b() & 15).to_i64() + 4
@@ -380,7 +380,7 @@ pub fn DecompressorPtr.readHuffman(f: go.compress.flate.DecompressorPtr) -> rt.I
         }
     }
     if !(go.compress.flate.HuffmanDecoderPtr { h: f.h + 6 }).init(rt.Slice<i64> { off: rt.addr(f.codebits().h), len: 19, cap: 19 }) {
-        return rt.Iface { t: 213, d: f.roffset().to_u64() }
+        return rt.Iface { t: 210, d: f.roffset().to_u64() }
     }
     // HLIT + 257 code lengths, HDIST + 1 code lengths,
     // using the code length Huffman code.
@@ -407,7 +407,7 @@ pub fn DecompressorPtr.readHuffman(f: go.compress.flate.DecompressorPtr) -> rt.I
                     rep = 3
                     nb = 2
                     if i == 0 {
-                        return rt.Iface { t: 213, d: f.roffset().to_u64() }
+                        return rt.Iface { t: 210, d: f.roffset().to_u64() }
                     }
                     b = rt.load<i64>(rt.addr(f.bits().h) + rt.index(i - 1, 316) * 8)
                 }
@@ -422,7 +422,7 @@ pub fn DecompressorPtr.readHuffman(f: go.compress.flate.DecompressorPtr) -> rt.I
                     b = 0
                 }
                 _ => {
-                    return rt.Iface { t: 214, k: 1, d: lit.s_unexpected_length_code.v }
+                    return rt.Iface { t: 211, k: 1, d: lit.s_unexpected_length_code.v }
                 }
             }
             while f.nb() < nb {
@@ -437,7 +437,7 @@ pub fn DecompressorPtr.readHuffman(f: go.compress.flate.DecompressorPtr) -> rt.I
             f.set_b(rt.shr<u32>(f.b(), nb))
             f.set_nb(f.nb() - nb)
             if (i + rep) > n {
-                return rt.Iface { t: 213, d: f.roffset().to_u64() }
+                return rt.Iface { t: 210, d: f.roffset().to_u64() }
             }
             {
                 let j = 0i64
@@ -450,7 +450,7 @@ pub fn DecompressorPtr.readHuffman(f: go.compress.flate.DecompressorPtr) -> rt.I
         }
     }
     if (!(go.compress.flate.HuffmanDecoderPtr { h: f.h + 6 }).init(rt.Slice<i64> { off: rt.addr(f.bits().h), len: 316, cap: 316 }.sub(0, nlit))) || (!(go.compress.flate.HuffmanDecoderPtr { h: f.h + 266 }).init(rt.Slice<i64> { off: rt.addr(f.bits().h), len: 316, cap: 316 }.sub(nlit, nlit + ndist))) {
-        return rt.Iface { t: 213, d: f.roffset().to_u64() }
+        return rt.Iface { t: 210, d: f.roffset().to_u64() }
     }
     // As an optimization, we can initialize the min bits to read at a time
     // for the HLIT tree to the length of the EOB marker since we know that
@@ -544,7 +544,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
                 reverse = reverse >> 7
                 let off = j - link.to_u64()
                 if false && rt.load<u32>(rt.addr(h.h) + rt.index(reverse, 512) * 4 + 8) != 0 {
-                    rt.panic(lit.s_impossible__overwriting_existing_chunk)
+                    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible__overwriting_existing_chunk.v })
                 }
                 rt.store<u32>(rt.addr(h.h) + rt.index(reverse, 512) * 4 + 8, ((off << 4) | 10).to_u32())
                 h.links().set(off.to_i64(), rt.Slice.make<u32>(numLinks, numLinks))
@@ -577,7 +577,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
                         // lower 4 "count" bits should be
                         // between 1 and 15.
                         if false && rt.load<u32>(rt.addr(h.h) + rt.index(off, 512) * 4 + 8) != 0 {
-                            rt.panic(lit.s_impossible__overwriting_existing_chunk)
+                            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible__overwriting_existing_chunk.v })
                         }
                         rt.store<u32>(rt.addr(h.h) + rt.index(off, 512) * 4 + 8, chunk)
                         off += rt.shl<i64>(1i64, n.to_u64())
@@ -588,7 +588,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
                 if false && (rt.load<u32>(rt.addr(h.h) + rt.index(j, 512) * 4 + 8) & 15) != 10 {
                     // Longer codes should have been
                     // associated with a link table above.
-                    rt.panic(lit.s_impossible__not_an_indirect_chunk)
+                    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible__not_an_indirect_chunk.v })
                 }
                 let value = rt.load<u32>(rt.addr(h.h) + rt.index(j, 512) * 4 + 8) >> 4
                 let linktab = h.links().at(value.to_i64())
@@ -597,7 +597,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
                     let off = reverse
                     while off < linktab.len() {
                         if false && linktab.at(off) != 0 {
-                            rt.panic(lit.s_impossible__overwriting_existing_chunk)
+                            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible__overwriting_existing_chunk.v })
                         }
                         linktab.set(off, chunk)
                         off += rt.shl<i64>(1i64, (n - 9).to_u64())
@@ -624,7 +624,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
                         i += 1
                         continue
                     }
-                    rt.panic(lit.s_impossible__missing_chunk)
+                    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible__missing_chunk.v })
                 }
                 i += 1
             }
@@ -640,7 +640,7 @@ pub fn HuffmanDecoderPtr.init(h: go.compress.flate.HuffmanDecoderPtr, lengths: r
                     while t11_ < t10_.len() {
                         let chunk = t10_.at(t11_)
                         if chunk == 0 {
-                            rt.panic(lit.s_impossible__missing_chunk)
+                            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_impossible__missing_chunk.v })
                         }
                         t11_ += 1
                     }
@@ -690,7 +690,7 @@ pub fn DecompressorPtr.huffSym(f: go.compress.flate.DecompressorPtr, h: go.compr
             if n == 0 {
                 f.set_b(b)
                 f.set_nb(nb)
-                f.set_err(rt.Iface { t: 213, d: f.roffset().to_u64() })
+                f.set_err(rt.Iface { t: 210, d: f.roffset().to_u64() })
                 return (0i64, f.err())
             }
             f.set_b(rt.shr<u32>(b, n & 31))
@@ -705,7 +705,7 @@ pub fn DecompressorPtr.huffSym(f: go.compress.flate.DecompressorPtr, h: go.compr
 // noEOF returns err, unless err == io.EOF, in which case it returns io.ErrUnexpectedEOF.
 @overflow(wrap)
 pub fn noEOF(e: rt.Iface) -> rt.Iface needs { rt.Go } {
-    if gen.iface_eq(e, go.io.EOF.get()) {
+    if rt.iface_eq(e, go.io.EOF.get()) {
         return go.io.ErrUnexpectedEOF.get()
     }
     return e
@@ -787,7 +787,7 @@ pub fn DecompressorPtr.Read(f: go.compress.flate.DecompressorPtr, b: rt.Slice<u8
 // Go: inflate.go:355
 @overflow(wrap)
 pub fn DecompressorPtr.Close(f: go.compress.flate.DecompressorPtr) -> rt.Iface needs { rt.Go } {
-    if gen.iface_eq(f.err(), go.io.EOF.get()) {
+    if rt.iface_eq(f.err(), go.io.EOF.get()) {
         return rt.Iface {}
     }
     return f.err()

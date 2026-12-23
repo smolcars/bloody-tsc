@@ -10,8 +10,8 @@ namespace go.os
 // It returns false in other cases.
 @overflow(wrap)
 pub fn SameFile(fi1: rt.Iface, fi2: rt.Iface) -> bool needs { rt.Go } {
-    let (fs1, ok1) = { if fi1.t == 15 { (go.os.FileStatPtr { h: fi1.d.to_u32() }, true) } else { (go.os.FileStatPtr {}, false) } }
-    let (fs2, ok2) = { if fi2.t == 15 { (go.os.FileStatPtr { h: fi2.d.to_u32() }, true) } else { (go.os.FileStatPtr {}, false) } }
+    let (fs1, ok1) = { if fi1.t == 11 { (go.os.FileStatPtr { h: fi1.d.to_u32() }, true) } else { (go.os.FileStatPtr {}, false) } }
+    let (fs2, ok2) = { if fi2.t == 11 { (go.os.FileStatPtr { h: fi2.d.to_u32() }, true) } else { (go.os.FileStatPtr {}, false) } }
     if (!ok1) || (!ok2) {
         return false
     }
@@ -186,6 +186,36 @@ pub fn FileStatPtr.modTime(p: FileStatPtr) -> go.time.Time needs { rt.Go } { rt.
 @overflow(wrap)
 pub fn FileStatPtr.size(p: FileStatPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
 
+// Go: error.go:49
+@repr(C)
+@derive(Copy)
+pub struct SyscallError {
+    Syscall: rt.Str = rt.Str {},
+    Err: rt.Iface = rt.Iface {},
+}
+/// `*SyscallError`
+@repr(C)
+@derive(Copy, Eq)
+pub struct SyscallErrorPtr { h: u32 = 0 }
+@inline(always)
+pub fn SyscallErrorPtr.is_nil(p: SyscallErrorPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn SyscallErrorPtr.get_(p: SyscallErrorPtr) -> go.os.SyscallError needs { rt.Go } { rt.load<go.os.SyscallError>(rt.addr(p.h)) }
+@inline(always)
+pub fn SyscallErrorPtr.set_(p: SyscallErrorPtr, v: go.os.SyscallError) needs { rt.Go } { rt.store<go.os.SyscallError>(rt.addr(p.h), v) }
+@inline(always)
+pub fn SyscallErrorPtr.new_(v: go.os.SyscallError) -> SyscallErrorPtr needs { rt.Go } {
+    let p = SyscallErrorPtr { h: rt.alloc(24) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn SyscallErrorPtr.Err(p: SyscallErrorPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn SyscallErrorPtr.Syscall(p: SyscallErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+
 // Go: file.go:103
 @repr(C)
 @derive(Copy)
@@ -223,36 +253,6 @@ pub fn LinkErrorPtr.Old(p: LinkErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.
 @inline(always)
 @overflow(wrap)
 pub fn LinkErrorPtr.New(p: LinkErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 16) }
-
-// Go: error.go:49
-@repr(C)
-@derive(Copy)
-pub struct SyscallError {
-    Syscall: rt.Str = rt.Str {},
-    Err: rt.Iface = rt.Iface {},
-}
-/// `*SyscallError`
-@repr(C)
-@derive(Copy, Eq)
-pub struct SyscallErrorPtr { h: u32 = 0 }
-@inline(always)
-pub fn SyscallErrorPtr.is_nil(p: SyscallErrorPtr) -> bool { p.h == 0 }
-@inline(always)
-pub fn SyscallErrorPtr.get_(p: SyscallErrorPtr) -> go.os.SyscallError needs { rt.Go } { rt.load<go.os.SyscallError>(rt.addr(p.h)) }
-@inline(always)
-pub fn SyscallErrorPtr.set_(p: SyscallErrorPtr, v: go.os.SyscallError) needs { rt.Go } { rt.store<go.os.SyscallError>(rt.addr(p.h), v) }
-@inline(always)
-pub fn SyscallErrorPtr.new_(v: go.os.SyscallError) -> SyscallErrorPtr needs { rt.Go } {
-    let p = SyscallErrorPtr { h: rt.alloc(24) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn SyscallErrorPtr.Err(p: SyscallErrorPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 8) }
-@inline(always)
-@overflow(wrap)
-pub fn SyscallErrorPtr.Syscall(p: SyscallErrorPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
 
 // Go: process.go:34
 @repr(C)

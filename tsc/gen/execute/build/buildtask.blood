@@ -62,7 +62,7 @@ pub fn BuildTaskPtr.report(t: execute.build.BuildTaskPtr, orchestrator: execute.
     if t.errors().len() > 0 {
         buildResult.set_Errors(core.IfElse_Slice_DiagnosticPtr(!buildResult.Errors().is_nil(), buildResult.Errors(), rt.Slice.make<ast.DiagnosticPtr>(0, 0)).push_all(t.errors()))
     }
-    let _ = go.fmt.Fprint(gen.m_Writer(orchestrator.opts_Sys()), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: (go.strings.BuilderPtr { h: t.result().h + 0 }).String().v }]))
+    let _ = go.fmt.Fprint(gen.m_Writer(orchestrator.opts_Sys()), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: (go.strings.BuilderPtr { h: t.result().h + 0 }).String().v }]))
     if t.result().exitStatus() > buildResult.Result_Status() {
         buildResult.set_Result_Status(t.result().exitStatus())
     }
@@ -90,7 +90,9 @@ pub fn BuildTaskPtr.report(t: execute.build.BuildTaskPtr, orchestrator: execute.
 // Go: buildtask.go:152
 @overflow(wrap)
 pub fn BuildTaskPtr.buildProject(t: execute.build.BuildTaskPtr, ctx: rt.Iface, orchestrator: execute.build.OrchestratorPtr, path: rt.Str) needs { rt.Go } {
-    defer { t.unblockDownstream() }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    rt.defer_call(rt.Func { id: 240, env: t.h })
     // Wait on upstream tasks to complete
     t.waitOnUpstream(ctx)
     if !gen.m_Err(ctx).is_nil() {
@@ -118,12 +120,12 @@ pub fn BuildTaskPtr.buildProject(t: execute.build.BuildTaskPtr, ctx: rt.Iface, o
         } else {
             if !t.resolved().is_nil() {
                 {
-                    let t1_ = t.resolved().GetConfigFileParsingDiagnostics()
-                    let t2_: i64 = 0
-                    while t2_ < t1_.len() {
-                        let diagnostic = t1_.at(t2_)
+                    let t2_ = t.resolved().GetConfigFileParsingDiagnostics()
+                    let t3_: i64 = 0
+                    while t3_ < t2_.len() {
+                        let diagnostic = t2_.at(t3_)
                         t.reportDiagnostic(diagnostic)
-                        t2_ += 1
+                        t3_ += 1
                     }
                 }
             }
@@ -135,17 +137,23 @@ pub fn BuildTaskPtr.buildProject(t: execute.build.BuildTaskPtr, ctx: rt.Iface, o
         if t.errors().len() > 0 {
             t.reportUpToDateStatus(orchestrator)
             {
-                let t3_ = t.errors()
-                let t4_: i64 = 0
-                while t4_ < t3_.len() {
-                    let err = t3_.at(t4_)
+                let t4_ = t.errors()
+                let t5_: i64 = 0
+                while t5_ < t4_.len() {
+                    let err = t4_.at(t5_)
                     // Should not add the diagnostics so just reporting
                     gen.call_DiagnosticPtr(t.result().diagnosticReporter(), err)
-                    t4_ += 1
+                    t5_ += 1
                 }
             }
         }
     }
+}
+
+@overflow(wrap)
+pub fn BuildTaskPtr_buildProject_go1(env: u32) needs { rt.Go } {
+    let t1_ = execute.build.BuildTaskPtr { h: env }
+    t1_.unblockDownstream()
 }
 
 // Go: buildtask.go:906
@@ -158,7 +166,7 @@ pub fn BuildTaskPtr.cleanProject(t: execute.build.BuildTaskPtr, ctx: rt.Iface, o
         return
     }
     if t.resolved().is_nil() {
-        t.reportDiagnostic(ast.NewCompilerDiagnostic(diagnostics.File_0_not_found.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: t.config().v }])))
+        t.reportDiagnostic(ast.NewCompilerDiagnostic(diagnostics.File_0_not_found.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 38, k: 1, d: t.config().v }])))
         t.result().set_exitStatus(execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped)
         return
     }
@@ -224,7 +232,7 @@ pub fn BuildTaskPtr.cleanProjectOutput(t: execute.build.BuildTaskPtr, ctx: rt.If
         if !core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Dry()) {
             let err = gen.m_Remove(orchestrator.host().FS(), tspath.RootedFilePath_AsPath(outputFile))
             if !err.is_nil() {
-                t.reportDiagnostic(ast.NewCompilerDiagnostic(diagnostics.Failed_to_delete_file_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: outputFile.v }])))
+                t.reportDiagnostic(ast.NewCompilerDiagnostic(diagnostics.Failed_to_delete_file_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 38, k: 1, d: outputFile.v }])))
             }
         } else {
             let t1_ = t.result().filesToDelete().push(outputFile)
@@ -253,8 +261,8 @@ pub fn BuildTaskPtr.waitOnUpstream(t: execute.build.BuildTaskPtr, ctx: rt.Iface)
                 let t3_ = gen.m_Done(ctx)
                 let t4_ = upstream.task().done()
                 let t5_: i64 = -1
-                let t6_: (anon.S158, bool) = (anon.S158 {}, false)
-                let t7_: (anon.S158, bool) = (anon.S158 {}, false)
+                let t6_: (anon.S140, bool) = (anon.S140 {}, false)
+                let t7_: (anon.S140, bool) = (anon.S140 {}, false)
                 let t8_ = rt.select_first(2)
                 loop {
                     let seen_ = rt.chan_ticket()
@@ -292,6 +300,7 @@ pub fn BuildTaskPtr.waitOnUpstream(t: execute.build.BuildTaskPtr, ctx: rt.Iface)
 pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Iface, orchestrator: execute.build.OrchestratorPtr, configPath: rt.Str) -> execute.build.UpToDateStatusPtr needs { rt.Go } {
     let frame_ = rt.frame(3)
     defer { rt.unframe(frame_) }
+    let t1__res = rt.Ptr.new<execute.build.UpToDateStatusPtr>(execute.build.UpToDateStatusPtr {})
     if !gen.m_Err(ctx).is_nil() {
         return execute.build.UpToDateStatusPtr {}
     }
@@ -307,18 +316,18 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
         return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeSolution })
     }
     {
-        let t1_ = t.upStream()
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let upstream = t1_.at(t2_)
+        let t2_ = t.upStream()
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let upstream = t2_.at(t3_)
             if !gen.m_Err(ctx).is_nil() {
                 return execute.build.UpToDateStatusPtr {}
             }
             if core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().StopBuildOnErrors()) && upstream.task().status().isError() {
                 // Upstream project has errors, so we cannot build this project
-                return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeUpstreamErrors, data: rt.Iface { t: 299, d: execute.build.UpstreamErrorsPtr.new_(execute.build.UpstreamErrors { ref: t.resolved().ProjectReferences().at(upstream.refIndex()).Path(), refHasUpstreamErrors: upstream.task().status().kind() == execute.build.upToDateStatusTypeUpstreamErrors }).h.to_u64() } })
+                return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeUpstreamErrors, data: rt.Iface { t: 295, d: execute.build.UpstreamErrorsPtr.new_(execute.build.UpstreamErrors { ref: t.resolved().ProjectReferences().at(upstream.refIndex()).Path(), refHasUpstreamErrors: upstream.task().status().kind() == execute.build.upToDateStatusTypeUpstreamErrors }).h.to_u64() } })
             }
-            t2_ += 1
+            t3_ += 1
         }
     }
     if core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Force()) {
@@ -332,11 +341,11 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
         return execute.build.UpToDateStatusPtr {}
     }
     if buildInfo.is_nil() {
-        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutputMissing, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutputMissing, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
     }
     // build info version
     if !buildInfo.IsValidVersion() {
-        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeTsVersionOutputOfDate, data: rt.Iface { t: 9, k: 1, d: buildInfo.Version().v } })
+        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeTsVersionOutputOfDate, data: rt.Iface { t: 7, k: 1, d: buildInfo.Version().v } })
     }
     // If a configured content mapper's identity has changed, files it produced may be stale.
     let (contentMapperProject, err) = t.getContentMapperProject(orchestrator)
@@ -351,33 +360,33 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
         t.set_contentMapperProjectErr(identityErr)
     }
     if !err.is_nil() || !identityErr.is_nil() || (!buildInfo.ContentMapperIdentitiesMatch(contentMapperIdentities)) {
-        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateOptions, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateOptions, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
     }
     // Report errors if build info indicates errors
     if buildInfo.Errors() || ((!core.Tristate_IsTrue(t.resolved().CompilerOptions().NoCheck())) && (buildInfo.SemanticErrors() || buildInfo.CheckPending())) {
         // Errors that need to be reported irrespective of "--noCheck"
         // Errors without --noCheck
-        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateBuildInfoWithErrors, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateBuildInfoWithErrors, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
     }
     if t.resolved().CompilerOptions().IsIncremental() {
         if !buildInfo.IsIncremental() {
             // Program options out of date
-            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateOptions, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateOptions, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
         }
         // Errors need to be reported if build info has errors
         if (t.resolved().CompilerOptions().GetEmitDeclarations() && !buildInfo.EmitDiagnosticsPerFile().is_nil()) || ((!core.Tristate_IsTrue(t.resolved().CompilerOptions().NoCheck())) && (!buildInfo.ChangeFileSet().is_nil() || !buildInfo.SemanticDiagnosticsPerFile().is_nil())) {
             // Always reported errors
             // Semantic errors if not --noCheck
-            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateBuildInfoWithErrors, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateBuildInfoWithErrors, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
         }
         // Pending emit files
         if (!core.Tristate_IsTrue(t.resolved().CompilerOptions().NoEmit())) && (!buildInfo.ChangeFileSet().is_nil() || !buildInfo.AffectedFilesPendingEmit().is_nil()) {
-            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateBuildInfoWithPendingEmit, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateBuildInfoWithPendingEmit, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
         }
         // Some of the emit files like source map or dts etc are not yet done
-        let t3_ = gen.call__RootedDirectoryPath(getBuildInfoDirectory)
-        if buildInfo.IsEmitPending(t.resolved(), t3_) {
-            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateOptions, data: rt.Iface { t: 42, k: 1, d: buildInfoPath.v } })
+        let t4_ = gen.call__RootedDirectoryPath(getBuildInfoDirectory)
+        if buildInfo.IsEmitPending(t.resolved(), t4_) {
+            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateOptions, data: rt.Iface { t: 38, k: 1, d: buildInfoPath.v } })
         }
     }
     let inputTextUnchanged: bool = false
@@ -386,10 +395,10 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
     let seenRoots = collections.Set_PathKeyPtr.new_(collections.Set_PathKey {})
     let getBuildInfoRootInfoReader = core.Memoize_BuildInfoRootInfoReaderPtr(rt.Func { id: 1, env: { let new_env_ = rt.alloc(16); rt.store<execute.incremental.BuildInfoPtr>(rt.addr(new_env_), buildInfo); rt.store<rt.Func>(rt.addr(new_env_) + 4, getBuildInfoDirectory); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 12, orchestrator); new_env_ } })
     {
-        let t4_ = t.resolved().FileNames()
-        let t5_: i64 = 0
-        while t5_ < t4_.len() {
-            let inputFile = t4_.at(t5_)
+        let t5_ = t.resolved().FileNames()
+        let t6_: i64 = 0
+        while t6_ < t5_.len() {
+            let inputFile = t5_.at(t6_)
             if !gen.m_Err(ctx).is_nil() {
                 return execute.build.UpToDateStatusPtr {}
             }
@@ -398,7 +407,7 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
                 return execute.build.UpToDateStatusPtr {}
             }
             if inputTime.IsZero() {
-                return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileMissing, data: rt.Iface { t: 42, k: 1, d: inputFile.v } })
+                return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileMissing, data: rt.Iface { t: 38, k: 1, d: inputFile.v } })
             }
             let inputPath = tspath.CaseSensitivity_PathKey(orchestrator.caseSensitivity(), inputFile)
             if inputTime.After(oldestOutputFileAndTime.time()) {
@@ -426,23 +435,22 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
                     }
                 }
                 if rt.Str.eq(version, rt.Str { v: 0 }) || !rt.Str.eq(version, currentVersion) {
-                    return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(inputFile), output: buildInfoPath }).h.to_u64() } })
+                    return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(inputFile), output: buildInfoPath }).h.to_u64() } })
                 }
             }
             if inputTime.After(newestInputFileAndTime.time()) {
                 newestInputFileAndTime.set_(execute.build.FileAndTime { file: inputFile, time: inputTime })
             }
             seenRoots.Add(inputPath)
-            t5_ += 1
+            t6_ += 1
         }
     }
     {
-        let t6_ = gen.call__BuildInfoRootInfoReaderPtr(getBuildInfoRootInfoReader).Roots()
-        let t7_ = rt.Ptr.new<i64>(0)
-        let t8_ = rt.Ptr.new<execute.build.UpToDateStatusPtr>(execute.build.UpToDateStatusPtr {})
-        gen.call_Func_18(t6_, rt.Func { id: 5, env: { let new_env_ = rt.alloc(48); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t8_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t7_); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 24, seenRoots); rt.store<rt.Func>(rt.addr(new_env_) + 28, getBuildInfoRootInfoReader); rt.store<rt.Str>(rt.addr(new_env_) + 40, buildInfoPath); new_env_ } })
-        if t7_.get() == 1 {
-            return t8_.get()
+        let t7_ = gen.call__BuildInfoRootInfoReaderPtr(getBuildInfoRootInfoReader).Roots()
+        let t8_ = rt.Ptr.new<i64>(0)
+        gen.call_Func_18(t7_, rt.Func { id: 5, env: { let new_env_ = rt.alloc(48); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t8_); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 24, seenRoots); rt.store<rt.Func>(rt.addr(new_env_) + 28, getBuildInfoRootInfoReader); rt.store<rt.Str>(rt.addr(new_env_) + 40, buildInfoPath); new_env_ } })
+        if t8_.get() == 1 {
+            return t1__res.get()
         }
     }
     if buildInfo.IsIncremental() {
@@ -450,17 +458,16 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
         {
             let t9_ = gen.call__BuildInfoRootInfoReaderPtr(getBuildInfoRootInfoReader).Roots()
             let t10_ = rt.Ptr.new<i64>(0)
-            let t11_ = rt.Ptr.new<execute.build.UpToDateStatusPtr>(execute.build.UpToDateStatusPtr {})
-            gen.call_Func_18(t9_, rt.Func { id: 6, env: { let new_env_ = rt.alloc(40); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t11_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t10_); rt.store<rt.Func>(rt.addr(new_env_) + 24, getBuildInfoRootInfoReader); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 32, resolvedRoots); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 36, orchestrator); new_env_ } })
+            gen.call_Func_18(t9_, rt.Func { id: 6, env: { let new_env_ = rt.alloc(40); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t10_); rt.store<rt.Func>(rt.addr(new_env_) + 24, getBuildInfoRootInfoReader); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 32, resolvedRoots); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 36, orchestrator); new_env_ } })
             if t10_.get() == 1 {
-                return t11_.get()
+                return t1__res.get()
             }
         }
         {
-            let t13_ = buildInfo.FileInfos()
+            let t12_ = buildInfo.FileInfos()
             let index: i64 = 0
-            while index < t13_.len() {
-                let buildInfoFileInfo = t13_.at(index)
+            while index < t12_.len() {
+                let buildInfoFileInfo = t12_.at(index)
                 if !gen.m_Err(ctx).is_nil() {
                     return execute.build.UpToDateStatusPtr {}
                 }
@@ -488,7 +495,7 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
                 }
                 if inputTime.IsZero() {
                     // Input file that was part of the program is missing (eg: dependency was removed)
-                    return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileMissing, data: rt.Iface { t: 42, k: 1, d: inputFileName.v } })
+                    return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileMissing, data: rt.Iface { t: 38, k: 1, d: inputFileName.v } })
                 }
                 if inputTime.After(oldestOutputFileAndTime.time()) {
                     let currentVersion: rt.Str = rt.Str {}
@@ -505,7 +512,7 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
                         }
                     }
                     if rt.Str.eq(version, rt.Str { v: 0 }) || !rt.Str.eq(version, currentVersion) {
-                        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(inputFileName), output: buildInfoPath }).h.to_u64() } })
+                        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(inputFileName), output: buildInfoPath }).h.to_u64() } })
                     }
                     inputTextUnchanged = true
                 }
@@ -516,28 +523,27 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
     if !t.resolved().CompilerOptions().IsIncremental() {
         // Check output file stamps
         {
-            let t14_ = t.resolved().GetOutputFileNames()
-            let t15_ = rt.Ptr.new<i64>(0)
-            let t16_ = rt.Ptr.new<execute.build.UpToDateStatusPtr>(execute.build.UpToDateStatusPtr {})
-            gen.call_Func_22(t14_, rt.Func { id: 14, env: { let new_env_ = rt.alloc(36); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t16_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t15_); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 24, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 28, newestInputFileAndTime); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 32, oldestOutputFileAndTime); new_env_ } })
-            if t15_.get() == 1 {
-                return t16_.get()
+            let t13_ = t.resolved().GetOutputFileNames()
+            let t14_ = rt.Ptr.new<i64>(0)
+            gen.call_Func_22(t13_, rt.Func { id: 14, env: { let new_env_ = rt.alloc(36); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t14_); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 24, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 28, newestInputFileAndTime); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 32, oldestOutputFileAndTime); new_env_ } })
+            if t14_.get() == 1 {
+                return t1__res.get()
             }
         }
     }
     let refDtsUnchanged: bool = false
     {
-        let t17_ = t.upStream()
-        let t18_: i64 = 0
-        while t18_ < t17_.len() {
-            let upstream = t17_.at(t18_)
+        let t15_ = t.upStream()
+        let t16_: i64 = 0
+        while t16_ < t15_.len() {
+            let upstream = t15_.at(t16_)
             if !gen.m_Err(ctx).is_nil() {
                 return execute.build.UpToDateStatusPtr {}
             }
             if upstream.task().status().kind() == execute.build.upToDateStatusTypeSolution {
                 // Not dependent on the status or this upstream project
                 // (eg: expected cycle was detected and hence skipped, or is solution)
-                t18_ += 1
+                t16_ += 1
                 continue
             }
             // If the upstream project's newest file is older than our oldest output,
@@ -546,24 +552,24 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
             // - in that case we do want to either build or update timestamps
             let refInputOutputFileAndTime = upstream.task().status().inputOutputFileAndTime()
             if !refInputOutputFileAndTime.is_nil() && (!refInputOutputFileAndTime.input_time().IsZero()) && refInputOutputFileAndTime.input_time().Before(oldestOutputFileAndTime.time()) {
-                t18_ += 1
+                t16_ += 1
                 continue
             }
             // Check if tsbuildinfo path is shared, then we need to rebuild
             if t.hasConflictingBuildInfo(orchestrator, upstream.task()) {
                 // We have an output older than an upstream output - we are out of date
-                return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: t.resolved().ProjectReferences().at(upstream.refIndex()).Path(), output: oldestOutputFileAndTime.file() }).h.to_u64() } })
+                return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: t.resolved().ProjectReferences().at(upstream.refIndex()).Path(), output: oldestOutputFileAndTime.file() }).h.to_u64() } })
             }
             // If the upstream project has only change .d.ts files, and we've built
             // *after* those files, then we're "pseudo up to date" and eligible for a fast rebuild
             let newestDtsChangeTime = upstream.task().getLatestChangedDtsMTime(orchestrator)
             if (!newestDtsChangeTime.IsZero()) && newestDtsChangeTime.Before(oldestOutputFileAndTime.time()) {
                 refDtsUnchanged = true
-                t18_ += 1
+                t16_ += 1
                 continue
             }
             // We have an output older than an upstream output - we are out of date
-            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: t.resolved().ProjectReferences().at(upstream.refIndex()).Path(), output: oldestOutputFileAndTime.file() }).h.to_u64() } })
+            return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: t.resolved().ProjectReferences().at(upstream.refIndex()).Path(), output: oldestOutputFileAndTime.file() }).h.to_u64() } })
         }
     }
     let checkInputFileTime = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 16, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 20, oldestOutputFileAndTime); new_env_ } }
@@ -575,10 +581,10 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
         return configStatus
     }
     {
-        let t19_ = t.resolved().ExtendedSourceFiles()
-        let t20_: i64 = 0
-        while t20_ < t19_.len() {
-            let extendedConfig = t19_.at(t20_)
+        let t17_ = t.resolved().ExtendedSourceFiles()
+        let t18_: i64 = 0
+        while t18_ < t17_.len() {
+            let extendedConfig = t17_.at(t18_)
             if !gen.m_Err(ctx).is_nil() {
                 return execute.build.UpToDateStatusPtr {}
             }
@@ -586,36 +592,34 @@ pub fn BuildTaskPtr.getUpToDateStatus(t: execute.build.BuildTaskPtr, ctx: rt.Ifa
             if !extendedConfigStatus.is_nil() {
                 return extendedConfigStatus
             }
-            t20_ += 1
+            t18_ += 1
         }
     }
     {
-        let t21_ = buildInfo.GetPackageJsons(gen.call__RootedDirectoryPath(getBuildInfoDirectory))
+        let t19_ = buildInfo.GetPackageJsons(gen.call__RootedDirectoryPath(getBuildInfoDirectory))
+        let t20_ = rt.Ptr.new<i64>(0)
+        gen.call_Func_22(t19_, rt.Func { id: 15, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t20_); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 24, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 28, oldestOutputFileAndTime); new_env_ } })
+        if t20_.get() == 1 {
+            return t1__res.get()
+        }
+    }
+    {
+        let t21_ = buildInfo.GetMissingPackageJsons(gen.call__RootedDirectoryPath(getBuildInfoDirectory))
         let t22_ = rt.Ptr.new<i64>(0)
-        let t23_ = rt.Ptr.new<execute.build.UpToDateStatusPtr>(execute.build.UpToDateStatusPtr {})
-        gen.call_Func_22(t21_, rt.Func { id: 15, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t23_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t22_); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 24, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 28, oldestOutputFileAndTime); new_env_ } })
+        gen.call_Func_22(t21_, rt.Func { id: 16, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t22_); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 24, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 28, oldestOutputFileAndTime); new_env_ } })
         if t22_.get() == 1 {
-            return t23_.get()
-        }
-    }
-    {
-        let t24_ = buildInfo.GetMissingPackageJsons(gen.call__RootedDirectoryPath(getBuildInfoDirectory))
-        let t25_ = rt.Ptr.new<i64>(0)
-        let t26_ = rt.Ptr.new<execute.build.UpToDateStatusPtr>(execute.build.UpToDateStatusPtr {})
-        gen.call_Func_22(t24_, rt.Func { id: 16, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(new_env_) + 16, t26_); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 20, t25_); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 24, orchestrator); rt.store<execute.build.FileAndTimePtr>(rt.addr(new_env_) + 28, oldestOutputFileAndTime); new_env_ } })
-        if t25_.get() == 1 {
-            return t26_.get()
+            return t1__res.get()
         }
     }
     if !gen.m_Err(ctx).is_nil() {
         return execute.build.UpToDateStatusPtr {}
     }
     t.set_packageJsons(go.slices.Collect_RootedFilePath(buildInfo.GetPackageJsons(gen.call__RootedDirectoryPath(getBuildInfoDirectory))))
-    let t27_ = gen.call__RootedDirectoryPath(getBuildInfoDirectory)
-    let t28_ = buildInfo.GetMissingPackageJsons(t27_)
-    let t29_ = go.slices.Collect_RootedFilePath(t28_)
-    t.set_packageJsons(t.packageJsons().push_all(t29_))
-    return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: core.IfElse_upToDateStatusType(refDtsUnchanged, execute.build.upToDateStatusTypeUpToDateWithUpstreamTypes, core.IfElse_upToDateStatusType(inputTextUnchanged, execute.build.upToDateStatusTypeUpToDateWithInputFileText, execute.build.upToDateStatusTypeUpToDate)), data: rt.Iface { t: 301, d: execute.build.InputOutputFileAndTimePtr.new_(execute.build.InputOutputFileAndTime { input: newestInputFileAndTime.get_(), output: oldestOutputFileAndTime.get_() }).h.to_u64() } })
+    let t23_ = gen.call__RootedDirectoryPath(getBuildInfoDirectory)
+    let t24_ = buildInfo.GetMissingPackageJsons(t23_)
+    let t25_ = go.slices.Collect_RootedFilePath(t24_)
+    t.set_packageJsons(t.packageJsons().push_all(t25_))
+    return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: core.IfElse_upToDateStatusType(refDtsUnchanged, execute.build.upToDateStatusTypeUpToDateWithUpstreamTypes, core.IfElse_upToDateStatusType(inputTextUnchanged, execute.build.upToDateStatusTypeUpToDateWithInputFileText, execute.build.upToDateStatusTypeUpToDate)), data: rt.Iface { t: 297, d: execute.build.InputOutputFileAndTimePtr.new_(execute.build.InputOutputFileAndTime { input: newestInputFileAndTime.get_(), output: oldestOutputFileAndTime.get_() }).h.to_u64() } })
 }
 
 // Go: line 420
@@ -638,21 +642,21 @@ pub fn BuildTaskPtr_getUpToDateStatus_f2(env: u32) -> execute.incremental.BuildI
 @overflow(wrap)
 pub fn BuildTaskPtr_getUpToDateStatus_f3(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let ctx = rt.load<rt.Iface>(rt.addr(env))
-    let t8_ = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
-    let t7_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
+    let t1__res = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
+    let t8_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
     let seenRoots = rt.load<collections.Set_PathKeyPtr>(rt.addr(env) + 24)
     let getBuildInfoRootInfoReader = rt.load<rt.Func>(rt.addr(env) + 28)
     let buildInfoPath = rt.load<rt.Str>(rt.addr(env) + 40)
     let root = p0_
     if !gen.m_Err(ctx).is_nil() {
-        t8_.set(execute.build.UpToDateStatusPtr {})
-        t7_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr {})
+        t8_.set(1)
         return false
     }
     if !seenRoots.Has(root) {
         // File was root file when project was built but its not any more
-        t8_.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateRoots, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(gen.call__BuildInfoRootInfoReaderPtr(getBuildInfoRootInfoReader).RootFileName(root)), output: buildInfoPath }).h.to_u64() } }))
-        t7_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutOfDateRoots, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(gen.call__BuildInfoRootInfoReaderPtr(getBuildInfoRootInfoReader).RootFileName(root)), output: buildInfoPath }).h.to_u64() } }))
+        t8_.set(1)
         return false
     }
     true
@@ -662,22 +666,22 @@ pub fn BuildTaskPtr_getUpToDateStatus_f3(env: u32, p0_: rt.Str) -> bool needs { 
 @overflow(wrap)
 pub fn BuildTaskPtr_getUpToDateStatus_f4(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let ctx = rt.load<rt.Iface>(rt.addr(env))
-    let t11_ = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
+    let t1__res = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
     let t10_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
     let getBuildInfoRootInfoReader = rt.load<rt.Func>(rt.addr(env) + 24)
     let resolvedRoots = rt.load<collections.Set_PathKeyPtr>(rt.addr(env) + 32)
     let orchestrator = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 36)
     let root = p0_
     if !gen.m_Err(ctx).is_nil() {
-        t11_.set(execute.build.UpToDateStatusPtr {})
+        t1__res.set(execute.build.UpToDateStatusPtr {})
         t10_.set(1)
         return false
     }
     {
         let (_, resolved) = gen.call__BuildInfoRootInfoReaderPtr(getBuildInfoRootInfoReader).GetBuildInfoFileInfo(root)
         if !rt.Str.eq(resolved, rt.Str { v: 0 }) {
-            let t12_ = tspath.CaseSensitivity_PathKey(orchestrator.caseSensitivity(), resolved)
-            resolvedRoots.Add(t12_)
+            let t11_ = tspath.CaseSensitivity_PathKey(orchestrator.caseSensitivity(), resolved)
+            resolvedRoots.Add(t11_)
         }
     }
     true
@@ -687,28 +691,28 @@ pub fn BuildTaskPtr_getUpToDateStatus_f4(env: u32, p0_: rt.Str) -> bool needs { 
 @overflow(wrap)
 pub fn BuildTaskPtr_getUpToDateStatus_f5(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let ctx = rt.load<rt.Iface>(rt.addr(env))
-    let t16_ = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
-    let t15_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
+    let t1__res = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
+    let t14_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
     let orchestrator = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 24)
     let newestInputFileAndTime = rt.load<execute.build.FileAndTimePtr>(rt.addr(env) + 28)
     let oldestOutputFileAndTime = rt.load<execute.build.FileAndTimePtr>(rt.addr(env) + 32)
     let outputFile = p0_
     if !gen.m_Err(ctx).is_nil() {
-        t16_.set(execute.build.UpToDateStatusPtr {})
-        t15_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr {})
+        t14_.set(1)
         return false
     }
     let outputTime = orchestrator.host().GetMTime(outputFile)
     if outputTime.IsZero() {
         // Output file missing
-        t16_.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutputMissing, data: rt.Iface { t: 42, k: 1, d: outputFile.v } }))
-        t15_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeOutputMissing, data: rt.Iface { t: 38, k: 1, d: outputFile.v } }))
+        t14_.set(1)
         return false
     }
     if outputTime.Before(newestInputFileAndTime.time()) {
         // Output file is older than input file
-        t16_.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(newestInputFileAndTime.file()), output: outputFile }).h.to_u64() } }))
-        t15_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(newestInputFileAndTime.file()), output: outputFile }).h.to_u64() } }))
+        t14_.set(1)
         return false
     }
     if outputTime.Before(oldestOutputFileAndTime.time()) {
@@ -729,7 +733,7 @@ pub fn BuildTaskPtr_getUpToDateStatus_f6(env: u32, inputFile: rt.Str) -> execute
     let inputTime = orchestrator.host().GetMTime(inputFile)
     if inputTime.After(oldestOutputFileAndTime.time()) {
         // Output file is older than input file
-        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(inputFile), output: oldestOutputFileAndTime.file() }).h.to_u64() } })
+        return execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(inputFile), output: oldestOutputFileAndTime.file() }).h.to_u64() } })
     }
     return execute.build.UpToDateStatusPtr {}
 }
@@ -738,25 +742,25 @@ pub fn BuildTaskPtr_getUpToDateStatus_f6(env: u32, inputFile: rt.Str) -> execute
 @overflow(wrap)
 pub fn BuildTaskPtr_getUpToDateStatus_f7(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let ctx = rt.load<rt.Iface>(rt.addr(env))
-    let t23_ = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
-    let t22_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
+    let t1__res = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
+    let t20_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
     let orchestrator = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 24)
     let oldestOutputFileAndTime = rt.load<execute.build.FileAndTimePtr>(rt.addr(env) + 28)
     let packageJson = p0_
     if !gen.m_Err(ctx).is_nil() {
-        t23_.set(execute.build.UpToDateStatusPtr {})
-        t22_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr {})
+        t20_.set(1)
         return false
     }
     let packageJsonTime = orchestrator.host().GetMTime(packageJson)
     if packageJsonTime.IsZero() {
-        t23_.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileMissing, data: rt.Iface { t: 42, k: 1, d: packageJson.v } }))
-        t22_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileMissing, data: rt.Iface { t: 38, k: 1, d: packageJson.v } }))
+        t20_.set(1)
         return false
     }
     if packageJsonTime.After(oldestOutputFileAndTime.time()) {
-        t23_.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(packageJson), output: oldestOutputFileAndTime.file() }).h.to_u64() } }))
-        t22_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(packageJson), output: oldestOutputFileAndTime.file() }).h.to_u64() } }))
+        t20_.set(1)
         return false
     }
     true
@@ -766,19 +770,19 @@ pub fn BuildTaskPtr_getUpToDateStatus_f7(env: u32, p0_: rt.Str) -> bool needs { 
 @overflow(wrap)
 pub fn BuildTaskPtr_getUpToDateStatus_f8(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let ctx = rt.load<rt.Iface>(rt.addr(env))
-    let t26_ = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
-    let t25_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
+    let t1__res = rt.load<rt.Ptr<execute.build.UpToDateStatusPtr>>(rt.addr(env) + 16)
+    let t22_ = rt.load<rt.Ptr<i64>>(rt.addr(env) + 20)
     let orchestrator = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 24)
     let oldestOutputFileAndTime = rt.load<execute.build.FileAndTimePtr>(rt.addr(env) + 28)
     let packageJson = p0_
     if !gen.m_Err(ctx).is_nil() {
-        t26_.set(execute.build.UpToDateStatusPtr {})
-        t25_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr {})
+        t22_.set(1)
         return false
     }
     if !orchestrator.host().GetMTime(packageJson).IsZero() {
-        t26_.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(packageJson), output: oldestOutputFileAndTime.file() }).h.to_u64() } }))
-        t25_.set(1)
+        t1__res.set(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(packageJson), output: oldestOutputFileAndTime.file() }).h.to_u64() } }))
+        t22_.set(1)
         return false
     }
     true
@@ -795,7 +799,7 @@ pub fn BuildTaskPtr.reportUpToDateStatus(t: execute.build.BuildTaskPtr, orchestr
     match t.status().kind() {
         execute.build.upToDateStatusTypeConfigFileNotFound => {
             let t1_ = orchestrator.relativeFileName(t.config())
-            let t2_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_config_file_does_not_exist.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
+            let t2_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_config_file_does_not_exist.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t2_)
         }
         execute.build.upToDateStatusTypeUpstreamErrors => {
@@ -803,12 +807,12 @@ pub fn BuildTaskPtr.reportUpToDateStatus(t: execute.build.BuildTaskPtr, orchestr
             let t3_ = core.IfElse_MessagePtr(upstreamStatus.refHasUpstreamErrors(), diagnostics.Project_0_can_t_be_built_because_its_dependency_1_was_not_built.get(), diagnostics.Project_0_can_t_be_built_because_its_dependency_1_has_errors.get())
             let t4_ = orchestrator.relativeFileName(t.config())
             let t5_ = orchestrator.relativePath(upstreamStatus.ref())
-            let t6_ = ast.NewCompilerDiagnostic(t3_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t4_.v }, rt.Iface { t: 9, k: 1, d: t5_.v }]))
+            let t6_ = ast.NewCompilerDiagnostic(t3_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: t4_.v }, rt.Iface { t: 7, k: 1, d: t5_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t6_)
         }
         execute.build.upToDateStatusTypeBuildErrors => {
             let t7_ = orchestrator.relativeFileName(t.config())
-            let t8_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_it_has_errors.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: t7_.v }]))
+            let t8_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_it_has_errors.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: t7_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t8_)
         }
         execute.build.upToDateStatusTypeUpToDate => {
@@ -820,31 +824,31 @@ pub fn BuildTaskPtr.reportUpToDateStatus(t: execute.build.BuildTaskPtr, orchestr
                     let t9_ = orchestrator.relativeFileName(t.config())
                     let t10_ = orchestrator.relativeFileName(inputOutputFileAndTime.input_file())
                     let t11_ = orchestrator.relativeFileName(inputOutputFileAndTime.output_file())
-                    let t12_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date_because_newest_input_1_is_older_than_output_2.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: t9_.v }, rt.Iface { t: 9, k: 1, d: t10_.v }, rt.Iface { t: 9, k: 1, d: t11_.v }]))
+                    let t12_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date_because_newest_input_1_is_older_than_output_2.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 7, k: 1, d: t9_.v }, rt.Iface { t: 7, k: 1, d: t10_.v }, rt.Iface { t: 7, k: 1, d: t11_.v }]))
                     gen.call_DiagnosticPtr(t.result().reportStatus(), t12_)
                 }
             }
         }
         execute.build.upToDateStatusTypeUpToDateWithUpstreamTypes => {
             let t13_ = orchestrator.relativeFileName(t.config())
-            let t14_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date_with_d_ts_files_from_its_dependencies.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 9, k: 1, d: t13_.v }]))
+            let t14_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date_with_d_ts_files_from_its_dependencies.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 7, k: 1, d: t13_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t14_)
         }
         execute.build.upToDateStatusTypeUpToDateWithInputFileText => {
             let t15_ = orchestrator.relativeFileName(t.config())
-            let t16_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date_but_needs_to_update_timestamps_of_output_files_that_are_older_than_input_files.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 9, k: 1, d: t15_.v }]))
+            let t16_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date_but_needs_to_update_timestamps_of_output_files_that_are_older_than_input_files.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 7, k: 1, d: t15_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t16_)
         }
         execute.build.upToDateStatusTypeInputFileMissing => {
             let t17_ = orchestrator.relativeFileName(t.config())
-            let t18_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 42).d })
-            let t19_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_input_1_does_not_exist.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 9, k: 1, d: t17_.v }, rt.Iface { t: 9, k: 1, d: t18_.v }]))
+            let t18_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 38).d })
+            let t19_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_input_1_does_not_exist.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 7, k: 1, d: t17_.v }, rt.Iface { t: 7, k: 1, d: t18_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t19_)
         }
         execute.build.upToDateStatusTypeOutputMissing => {
             let t20_ = orchestrator.relativeFileName(t.config())
-            let t21_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 42).d })
-            let t22_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_output_file_1_does_not_exist.get(), rt.slice_at<rt.Iface>(frame_.at + 22, [rt.Iface { t: 9, k: 1, d: t20_.v }, rt.Iface { t: 9, k: 1, d: t21_.v }]))
+            let t21_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 38).d })
+            let t22_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_output_file_1_does_not_exist.get(), rt.slice_at<rt.Iface>(frame_.at + 22, [rt.Iface { t: 7, k: 1, d: t20_.v }, rt.Iface { t: 7, k: 1, d: t21_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t22_)
         }
         execute.build.upToDateStatusTypeInputFileNewer => {
@@ -852,25 +856,25 @@ pub fn BuildTaskPtr.reportUpToDateStatus(t: execute.build.BuildTaskPtr, orchestr
             let t23_ = orchestrator.relativeFileName(t.config())
             let t24_ = orchestrator.relativeFileName(inputOutput.output())
             let t25_ = orchestrator.relativePath(inputOutput.input())
-            let t26_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_output_1_is_older_than_input_2.get(), rt.slice_at<rt.Iface>(frame_.at + 26, [rt.Iface { t: 9, k: 1, d: t23_.v }, rt.Iface { t: 9, k: 1, d: t24_.v }, rt.Iface { t: 9, k: 1, d: t25_.v }]))
+            let t26_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_output_1_is_older_than_input_2.get(), rt.slice_at<rt.Iface>(frame_.at + 26, [rt.Iface { t: 7, k: 1, d: t23_.v }, rt.Iface { t: 7, k: 1, d: t24_.v }, rt.Iface { t: 7, k: 1, d: t25_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t26_)
         }
         execute.build.upToDateStatusTypeOutOfDateBuildInfoWithPendingEmit => {
             let t27_ = orchestrator.relativeFileName(t.config())
-            let t28_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 42).d })
-            let t29_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_that_some_of_the_changes_were_not_emitted.get(), rt.slice_at<rt.Iface>(frame_.at + 32, [rt.Iface { t: 9, k: 1, d: t27_.v }, rt.Iface { t: 9, k: 1, d: t28_.v }]))
+            let t28_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 38).d })
+            let t29_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_that_some_of_the_changes_were_not_emitted.get(), rt.slice_at<rt.Iface>(frame_.at + 32, [rt.Iface { t: 7, k: 1, d: t27_.v }, rt.Iface { t: 7, k: 1, d: t28_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t29_)
         }
         execute.build.upToDateStatusTypeOutOfDateBuildInfoWithErrors => {
             let t30_ = orchestrator.relativeFileName(t.config())
-            let t31_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 42).d })
-            let t32_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_that_program_needs_to_report_errors.get(), rt.slice_at<rt.Iface>(frame_.at + 36, [rt.Iface { t: 9, k: 1, d: t30_.v }, rt.Iface { t: 9, k: 1, d: t31_.v }]))
+            let t31_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 38).d })
+            let t32_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_that_program_needs_to_report_errors.get(), rt.slice_at<rt.Iface>(frame_.at + 36, [rt.Iface { t: 7, k: 1, d: t30_.v }, rt.Iface { t: 7, k: 1, d: t31_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t32_)
         }
         execute.build.upToDateStatusTypeOutOfDateOptions => {
             let t33_ = orchestrator.relativeFileName(t.config())
-            let t34_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 42).d })
-            let t35_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_there_is_change_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 40, [rt.Iface { t: 9, k: 1, d: t33_.v }, rt.Iface { t: 9, k: 1, d: t34_.v }]))
+            let t34_ = orchestrator.relativeFileName(rt.Str { v: gen.expect(t.status().data(), 38).d })
+            let t35_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_there_is_change_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 40, [rt.Iface { t: 7, k: 1, d: t33_.v }, rt.Iface { t: 7, k: 1, d: t34_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t35_)
         }
         execute.build.upToDateStatusTypeOutOfDateRoots => {
@@ -878,25 +882,25 @@ pub fn BuildTaskPtr.reportUpToDateStatus(t: execute.build.BuildTaskPtr, orchestr
             let t36_ = orchestrator.relativeFileName(t.config())
             let t37_ = orchestrator.relativeFileName(inputOutput.output())
             let t38_ = orchestrator.relativePath(inputOutput.input())
-            let t39_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_that_file_2_was_root_file_of_compilation_but_not_any_more.get(), rt.slice_at<rt.Iface>(frame_.at + 44, [rt.Iface { t: 9, k: 1, d: t36_.v }, rt.Iface { t: 9, k: 1, d: t37_.v }, rt.Iface { t: 9, k: 1, d: t38_.v }]))
+            let t39_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_buildinfo_file_1_indicates_that_file_2_was_root_file_of_compilation_but_not_any_more.get(), rt.slice_at<rt.Iface>(frame_.at + 44, [rt.Iface { t: 7, k: 1, d: t36_.v }, rt.Iface { t: 7, k: 1, d: t37_.v }, rt.Iface { t: 7, k: 1, d: t38_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t39_)
         }
         execute.build.upToDateStatusTypeTsVersionOutputOfDate => {
             let t40_ = orchestrator.relativeFileName(t.config())
             let t41_ = core.Version()
-            let t42_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_output_for_it_was_generated_with_version_1_that_differs_with_current_version_2.get(), rt.slice_at<rt.Iface>(frame_.at + 50, [rt.Iface { t: 9, k: 1, d: t40_.v }, rt.Iface { t: 9, k: 1, d: (rt.Str { v: gen.expect(t.status().data(), 9).d }).v }, rt.Iface { t: 9, k: 1, d: t41_.v }]))
+            let t42_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_out_of_date_because_output_for_it_was_generated_with_version_1_that_differs_with_current_version_2.get(), rt.slice_at<rt.Iface>(frame_.at + 50, [rt.Iface { t: 7, k: 1, d: t40_.v }, rt.Iface { t: 7, k: 1, d: (rt.Str { v: gen.expect(t.status().data(), 7).d }).v }, rt.Iface { t: 7, k: 1, d: t41_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t42_)
         }
         execute.build.upToDateStatusTypeForceBuild => {
             let t43_ = orchestrator.relativeFileName(t.config())
-            let t44_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_being_forcibly_rebuilt.get(), rt.slice_at<rt.Iface>(frame_.at + 56, [rt.Iface { t: 9, k: 1, d: t43_.v }]))
+            let t44_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_being_forcibly_rebuilt.get(), rt.slice_at<rt.Iface>(frame_.at + 56, [rt.Iface { t: 7, k: 1, d: t43_.v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t44_)
         }
         execute.build.upToDateStatusTypeSolution => {
         }
         _ => {
             // Does not need to report status
-            rt.panic(go.fmt.Sprintf(lit.s_Unknown_up_to_date_status_kind___v, rt.slice_of<rt.Iface>([rt.Iface { t: 302, d: t.status().kind().to_u64() }])))
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Unknown_up_to_date_status_kind___v, rt.slice_of<rt.Iface>([rt.Iface { t: 298, d: t.status().kind().to_u64() }])).v })
         }
     }
 }
@@ -912,7 +916,7 @@ pub fn BuildTaskPtr.handleStatusThatDoesntRequireBuild(t: execute.build.BuildTas
     match t.status().kind() {
         execute.build.upToDateStatusTypeUpToDate => {
             if core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Dry()) {
-                let t1_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: t.config().v }]))
+                let t1_ = ast.NewCompilerDiagnostic(diagnostics.Project_0_is_up_to_date.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 38, k: 1, d: t.config().v }]))
                 gen.call_DiagnosticPtr(t.result().reportStatus(), t1_)
             }
             return true
@@ -923,7 +927,7 @@ pub fn BuildTaskPtr.handleStatusThatDoesntRequireBuild(t: execute.build.BuildTas
                 let t2_ = core.IfElse_MessagePtr(upstreamStatus.refHasUpstreamErrors(), diagnostics.Skipping_build_of_project_0_because_its_dependency_1_was_not_built.get(), diagnostics.Skipping_build_of_project_0_because_its_dependency_1_has_errors.get())
                 let t3_ = orchestrator.relativeFileName(t.config())
                 let t4_ = orchestrator.relativePath(upstreamStatus.ref())
-                let t5_ = ast.NewCompilerDiagnostic(t2_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t3_.v }, rt.Iface { t: 9, k: 1, d: t4_.v }]))
+                let t5_ = ast.NewCompilerDiagnostic(t2_, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: t3_.v }, rt.Iface { t: 7, k: 1, d: t4_.v }]))
                 gen.call_DiagnosticPtr(t.result().reportStatus(), t5_)
             }
             return true
@@ -932,7 +936,7 @@ pub fn BuildTaskPtr.handleStatusThatDoesntRequireBuild(t: execute.build.BuildTas
             return true
         }
         execute.build.upToDateStatusTypeConfigFileNotFound => {
-            t.reportDiagnostic(ast.NewCompilerDiagnostic(diagnostics.File_0_not_found.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 42, k: 1, d: t.config().v }])))
+            t.reportDiagnostic(ast.NewCompilerDiagnostic(diagnostics.File_0_not_found.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 38, k: 1, d: t.config().v }])))
             return true
         }
         _ => {}
@@ -940,7 +944,7 @@ pub fn BuildTaskPtr.handleStatusThatDoesntRequireBuild(t: execute.build.BuildTas
     // update timestamps
     if t.status().isPseudoBuild() {
         if core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Dry()) {
-            let t6_ = ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_update_timestamps_for_output_of_project_0.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 42, k: 1, d: t.config().v }]))
+            let t6_ = ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_update_timestamps_for_output_of_project_0.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 38, k: 1, d: t.config().v }]))
             gen.call_DiagnosticPtr(t.result().reportStatus(), t6_)
             t.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeUpToDate }))
             return true
@@ -954,7 +958,7 @@ pub fn BuildTaskPtr.handleStatusThatDoesntRequireBuild(t: execute.build.BuildTas
         return true
     }
     if core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Dry()) {
-        let t7_ = ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_build_project_0.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 42, k: 1, d: t.config().v }]))
+        let t7_ = ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_build_project_0.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 38, k: 1, d: t.config().v }]))
         gen.call_DiagnosticPtr(t.result().reportStatus(), t7_)
         t.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeUpToDate }))
         return true
@@ -970,7 +974,7 @@ pub fn BuildTaskPtr.compileAndEmit(t: execute.build.BuildTaskPtr, ctx: rt.Iface,
     t.set_errors(rt.Slice<ast.DiagnosticPtr> {})
     if core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Verbose()) {
         let t1_ = orchestrator.relativeFileName(t.config())
-        let t2_ = ast.NewCompilerDiagnostic(diagnostics.Building_project_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let t2_ = ast.NewCompilerDiagnostic(diagnostics.Building_project_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
         gen.call_DiagnosticPtr(t.result().reportStatus(), t2_)
     }
     // Real build
@@ -987,24 +991,24 @@ pub fn BuildTaskPtr.compileAndEmit(t: execute.build.BuildTaskPtr, ctx: rt.Iface,
         return
     }
     let t3_ = orchestrator.opts_Command().Locale()
-    let t4_ = execute.tsc.GetTraceWithWriterFromSys(rt.Iface { t: 194, d: (go.strings.BuilderPtr { h: t.result().h + 0 }).h.to_u64() }, t3_, orchestrator.opts_Testing())
+    let t4_ = execute.tsc.GetTraceWithWriterFromSys(rt.Iface { t: 189, d: (go.strings.BuilderPtr { h: t.result().h + 0 }).h.to_u64() }, t3_, orchestrator.opts_Testing())
     let compilerHost = execute.build.CompilerHostPtr.new_(execute.build.CompilerHost { host: orchestrator.host(), trace: t4_, contentMapperProject: contentMapperProject })
     if !core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Force()) {
-        oldProgram = execute.incremental.ReadBuildInfoProgram(t.resolved(), rt.Iface { t: 303, d: orchestrator.host().h.to_u64() }, rt.Iface { t: 304, d: compilerHost.h.to_u64() })
+        oldProgram = execute.incremental.ReadBuildInfoProgram(t.resolved(), rt.Iface { t: 299, d: orchestrator.host().h.to_u64() }, rt.Iface { t: 300, d: compilerHost.h.to_u64() })
     }
     compileTimes.set_BuildInfoReadTime(gen.m_Now(orchestrator.opts_Sys()).Sub(buildInfoReadStart))
     let parseStart = gen.m_Now(orchestrator.opts_Sys())
-    let (program, programErr) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: t.resolved() }, ProgramHosts: compiler.ProgramHosts { Host: rt.Iface { t: 304, d: compilerHost.h.to_u64() } } })
+    let (program, programErr) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: t.resolved() }, ProgramHosts: compiler.ProgramHosts { Host: rt.Iface { t: 300, d: compilerHost.h.to_u64() } } })
     if !programErr.is_nil() {
         t.result().set_exitStatus(execute.tsc.ExitStatusCancelled)
         return
     }
     compileTimes.set_ParseTime(gen.m_Now(orchestrator.opts_Sys()).Sub(parseStart))
     let changesComputeStart = gen.m_Now(orchestrator.opts_Sys())
-    let t5_ = execute.incremental.NewProgram(program, oldProgram, rt.Iface { t: 303, d: orchestrator.host().h.to_u64() }, rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(orchestrator.opts_Sys()).h }, !orchestrator.opts_Testing().is_nil())
+    let t5_ = execute.incremental.NewProgram(program, oldProgram, rt.Iface { t: 299, d: orchestrator.host().h.to_u64() }, rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(orchestrator.opts_Sys()).h }, !orchestrator.opts_Testing().is_nil())
     t.result().set_program(t5_)
     compileTimes.set_ChangesComputeTime(gen.m_Now(orchestrator.opts_Sys()).Sub(changesComputeStart))
-    let (result, statistics) = execute.tsc.EmitAndReportStatistics(ctx, execute.tsc.EmitInput { Sys: orchestrator.opts_Sys(), ProgramLike: rt.Iface { t: 69, d: t.result().program().h.to_u64() }, Program: program, Config: t.resolved(), ReportDiagnostic: rt.Func { id: 5, env: t.h }, ReportErrorSummary: rt.Func { id: 2 }, Writer: rt.Iface { t: 194, d: (go.strings.BuilderPtr { h: t.result().h + 0 }).h.to_u64() }, WriteFile: rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_), t); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 4, orchestrator); new_env_ } }, CompileTimes: compileTimes, Testing: orchestrator.opts_Testing(), TestingMTimesCache: orchestrator.host().mTimes() })
+    let (result, statistics) = execute.tsc.EmitAndReportStatistics(ctx, execute.tsc.EmitInput { Sys: orchestrator.opts_Sys(), ProgramLike: rt.Iface { t: 66, d: t.result().program().h.to_u64() }, Program: program, Config: t.resolved(), ReportDiagnostic: rt.Func { id: 5, env: t.h }, ReportErrorSummary: rt.Func { id: 2 }, Writer: rt.Iface { t: 189, d: (go.strings.BuilderPtr { h: t.result().h + 0 }).h.to_u64() }, WriteFile: rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_), t); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 4, orchestrator); new_env_ } }, CompileTimes: compileTimes, Testing: orchestrator.opts_Testing(), TestingMTimesCache: orchestrator.host().mTimes() })
     t.result().set_exitStatus(result.Status)
     t.result().set_statistics(statistics)
     if !gen.m_Err(ctx).is_nil() {
@@ -1029,7 +1033,7 @@ pub fn BuildTaskPtr.compileAndEmit(t: execute.build.BuildTaskPtr, ctx: rt.Iface,
         } else {
             oldestOutputFileName = core.FirstOrNilSeq_RootedFilePath(t.resolved().GetOutputFileNames())
         }
-        t.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeUpToDate, data: rt.Iface { t: 42, k: 1, d: oldestOutputFileName.v } }))
+        t.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeUpToDate, data: rt.Iface { t: 38, k: 1, d: oldestOutputFileName.v } }))
     }
 }
 
@@ -1080,12 +1084,12 @@ pub fn BuildTaskPtr.updateDownstream(t: execute.build.BuildTaskPtr, orchestrator
                                 break
                             }
                             if t.result().program().HasChangedDtsFile() {
-                                downStream.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(t.config()), output: downStream.status().oldestOutputFileName() }).h.to_u64() } }))
+                                downStream.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(t.config()), output: downStream.status().oldestOutputFileName() }).h.to_u64() } }))
                             }
                         }
                         execute.build.upToDateStatusTypeUpToDateWithUpstreamTypes | execute.build.upToDateStatusTypeUpToDateWithInputFileText => {
                             if t.result().program().HasChangedDtsFile() {
-                                downStream.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 300, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(t.config()), output: downStream.status().oldestOutputFileName() }).h.to_u64() } }))
+                                downStream.set_status(execute.build.UpToDateStatusPtr.new_(execute.build.UpToDateStatus { kind: execute.build.upToDateStatusTypeInputFileNewer, data: rt.Iface { t: 296, d: execute.build.InputOutputNamePtr.new_(execute.build.InputOutputName { input: tspath.RootedFilePath_AsPath(t.config()), output: downStream.status().oldestOutputFileName() }).h.to_u64() } }))
                             }
                         }
                         execute.build.upToDateStatusTypeUpstreamErrors => {
@@ -1112,7 +1116,7 @@ pub fn BuildTaskPtr.updateDownstream(t: execute.build.BuildTaskPtr, orchestrator
 pub fn BuildTaskPtr.getContentMapperProject(t: execute.build.BuildTaskPtr, orchestrator: execute.build.OrchestratorPtr) -> (rt.Iface, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(1)
     defer { rt.unframe(frame_) }
-    (go.sync.OncePtr { h: t.h + 19 }).Do(rt.Func { id: 111, env: { let new_env_ = frame_.at; rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), orchestrator); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_) + 4, t); new_env_ } })
+    (go.sync.OncePtr { h: t.h + 19 }).Do(rt.Func { id: 241, env: { let new_env_ = frame_.at; rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), orchestrator); rt.store<execute.build.BuildTaskPtr>(rt.addr(new_env_) + 4, t); new_env_ } })
     return (t.contentMapperProject(), t.contentMapperProjectErr())
 }
 
@@ -1137,7 +1141,7 @@ pub fn BuildTaskPtr.writeFile(t: execute.build.BuildTaskPtr, orchestrator: execu
     if err.is_nil() {
         if !data.is_nil() && !data.BuildInfo().is_nil() {
             let t1_ = t.result().program().HasChangedDtsFile()
-            t.onBuildInfoEmit(orchestrator, fileName, execute.incremental.BuildInfoPtr { h: gen.expect(data.BuildInfo(), 305).d.to_u32() }, t1_)
+            t.onBuildInfoEmit(orchestrator, fileName, execute.incremental.BuildInfoPtr { h: gen.expect(data.BuildInfo(), 301).d.to_u32() }, t1_)
         } else if t.storeOutputTimeStamp(orchestrator) {
             // Store time stamps
             let t2_ = gen.m_Now(orchestrator.opts_Sys())
@@ -1189,7 +1193,7 @@ pub fn BuildTaskPtr_updateTimeStamps_f1(env: u32, file: rt.Str) needs { rt.Go } 
     }
     if (!verboseMessageReported.get()) && core.Tristate_IsTrue(orchestrator.opts_Command().BuildOptions().Verbose()) {
         let t1_ = orchestrator.relativeFileName(t.config())
-        let t2_ = ast.NewCompilerDiagnostic(verboseMessage, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
+        let t2_ = ast.NewCompilerDiagnostic(verboseMessage, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
         gen.call_DiagnosticPtr(t.result().reportStatus(), t2_)
         verboseMessageReported.set(true)
     }
@@ -1234,8 +1238,10 @@ pub fn BuildTaskPtr.storeOutputTimeStamp(t: execute.build.BuildTaskPtr, orchestr
 // Go: buildtask.go:997
 @overflow(wrap)
 pub fn BuildTaskPtr.onBuildInfoEmit(t: execute.build.BuildTaskPtr, orchestrator: execute.build.OrchestratorPtr, buildInfoFileName: rt.Str, buildInfo: execute.incremental.BuildInfoPtr, hasChangedDtsFile: bool) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: t.h + 10 }).Lock()
-    defer { (go.sync.MutexPtr { h: t.h + 10 }).Unlock() }
+    rt.defer_call(rt.Func { id: 242, env: (go.sync.MutexPtr { h: t.h + 10 }).h })
     let dtsTime: go.time.TimePtr = go.time.TimePtr {}
     let mTime = go.time.TimePtr.new_(gen.m_Now(orchestrator.opts_Sys()))
     if hasChangedDtsFile {
@@ -1246,22 +1252,36 @@ pub fn BuildTaskPtr.onBuildInfoEmit(t: execute.build.BuildTaskPtr, orchestrator:
     t.set_buildInfoEntry(execute.build.BuildInfoEntryPtr.new_(execute.build.BuildInfoEntry { buildInfo: buildInfo, fileName: buildInfoFileName, path: tspath.CaseSensitivity_PathKey(orchestrator.caseSensitivity(), buildInfoFileName), mTime: mTime.get_(), dtsTime: dtsTime }))
 }
 
+@overflow(wrap)
+pub fn BuildTaskPtr_onBuildInfoEmit_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: buildtask.go:977
 @overflow(wrap)
 pub fn BuildTaskPtr.loadOrStoreBuildInfo(t: execute.build.BuildTaskPtr, orchestrator: execute.build.OrchestratorPtr, buildInfoFileName: rt.Str) -> (execute.incremental.BuildInfoPtr, go.time.Time) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let path = tspath.CaseSensitivity_PathKey(orchestrator.caseSensitivity(), buildInfoFileName)
     (go.sync.MutexPtr { h: t.h + 10 }).Lock()
-    defer { (go.sync.MutexPtr { h: t.h + 10 }).Unlock() }
+    rt.defer_call(rt.Func { id: 243, env: (go.sync.MutexPtr { h: t.h + 10 }).h })
     if !t.buildInfoEntry().is_nil() && rt.Str.eq(t.buildInfoEntry().path(), path) {
         return (t.buildInfoEntry().buildInfo(), t.buildInfoEntry().mTime())
     }
-    t.set_buildInfoEntry(execute.build.BuildInfoEntryPtr.new_(execute.build.BuildInfoEntry { buildInfo: gen.m_ReadBuildInfo(execute.incremental.NewBuildInfoReader(rt.Iface { t: 303, d: orchestrator.host().h.to_u64() }), t.resolved()), fileName: buildInfoFileName, path: path }))
+    t.set_buildInfoEntry(execute.build.BuildInfoEntryPtr.new_(execute.build.BuildInfoEntry { buildInfo: gen.m_ReadBuildInfo(execute.incremental.NewBuildInfoReader(rt.Iface { t: 299, d: orchestrator.host().h.to_u64() }), t.resolved()), fileName: buildInfoFileName, path: path }))
     let mTime: go.time.Time = go.time.Time {}
     if !t.buildInfoEntry().buildInfo().is_nil() {
         mTime = orchestrator.host().GetMTime(buildInfoFileName)
     }
     t.buildInfoEntry().set_mTime(mTime)
     return (t.buildInfoEntry().buildInfo(), mTime)
+}
+
+@overflow(wrap)
+pub fn BuildTaskPtr_loadOrStoreBuildInfo_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: buildtask.go:725
@@ -1298,15 +1318,23 @@ pub fn BuildTaskPtr.hasConflictingBuildInfo(t: execute.build.BuildTaskPtr, orche
 // Go: buildtask.go:1023
 @overflow(wrap)
 pub fn BuildTaskPtr.getLatestChangedDtsMTime(t: execute.build.BuildTaskPtr, orchestrator: execute.build.OrchestratorPtr) -> go.time.Time needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: t.h + 10 }).Lock()
-    defer { (go.sync.MutexPtr { h: t.h + 10 }).Unlock() }
+    rt.defer_call(rt.Func { id: 244, env: (go.sync.MutexPtr { h: t.h + 10 }).h })
     if !t.buildInfoEntry().dtsTime().is_nil() {
         return t.buildInfoEntry().dtsTime().get_()
     }
-    let t1_ = tspath.RootedFilePath_Directory(t.buildInfoEntry().fileName())
-    let t2_ = orchestrator.host().DefaultLibraryPath()
-    let t3_ = execute.incremental.ResolveBuildInfoFileName(t.buildInfoEntry().buildInfo().LatestChangedDtsFile(), t1_, t2_)
-    let dtsTime = go.time.TimePtr.new_(orchestrator.host().GetMTime(t3_))
+    let t2_ = tspath.RootedFilePath_Directory(t.buildInfoEntry().fileName())
+    let t3_ = orchestrator.host().DefaultLibraryPath()
+    let t4_ = execute.incremental.ResolveBuildInfoFileName(t.buildInfoEntry().buildInfo().LatestChangedDtsFile(), t2_, t3_)
+    let dtsTime = go.time.TimePtr.new_(orchestrator.host().GetMTime(t4_))
     t.buildInfoEntry().set_dtsTime(dtsTime)
     return dtsTime.get_()
+}
+
+@overflow(wrap)
+pub fn BuildTaskPtr_getLatestChangedDtsMTime_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }

@@ -7,9 +7,9 @@ pub fn newKqueueBackend() -> fswatch.KqueueBackendPtr needs { rt.Go } {
     let b = fswatch.KqueueBackendPtr.new_(fswatch.KqueueBackend { kq: -1, pipeFDs: [-1, -1], subsByPath: { let t1_ = rt.Map.make<rt.Str, rt.Slice<fswatch.KqueueSubscriptionPtr>>(0)
 t1_ }, fdToEntry: { let t2_ = rt.Map.make<i64, fswatch.DirEntryPtr>(0)
 t2_ }, entriesByWatch: { let t3_ = rt.Map.make<fswatch.DirWatchPtr, rt.Map<rt.Str, fswatch.DirEntryPtr>>(0)
-t3_ }, endedSignal: rt.Chan.make<anon.S158>(0), watchersTouched: rt.Map.make<fswatch.DirWatchPtr, anon.S158>(0) })
+t3_ }, endedSignal: rt.Chan.make<anon.S140>(0), watchersTouched: rt.Map.make<fswatch.DirWatchPtr, anon.S140>(0) })
     (go.sync.atomic.Int32Ptr { h: b.h + 10 }).Store(-1)
-    (fswatch.WatcherBasePtr { h: b.h + 0 }).init(rt.Iface { t: 284, d: b.h.to_u64() })
+    (fswatch.WatcherBasePtr { h: b.h + 0 }).init(rt.Iface { t: 315, d: b.h.to_u64() })
     return b
 }
 
@@ -27,13 +27,14 @@ pub fn KqueueBackendPtr.shutdown(b: fswatch.KqueueBackendPtr) needs { rt.Go } {
 // Go: kqueue.go:167
 @overflow(wrap)
 pub fn KqueueBackendPtr.start(b: fswatch.KqueueBackendPtr) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let (kq, err) = go.golang_org.x.sys.unix.Kqueue()
     if !err.is_nil() {
         return go.fmt.Errorf(lit.s_unable_to_open_kqueue___w, rt.slice_of<rt.Iface>([err]))
     }
     b.set_kq(kq)
-    let t1_ = b.h
-    defer { KqueueBackendPtr_start_f1(t1_) }
+    rt.defer_call(rt.Func { id: 498, env: b.h })
     {
         let err = go.golang_org.x.sys.unix.Pipe(rt.Slice<i64> { off: rt.addr(b.h) + 64, len: 2, cap: 2 })
         if !err.is_nil() {
@@ -47,7 +48,7 @@ pub fn KqueueBackendPtr.start(b: fswatch.KqueueBackendPtr) -> rt.Iface needs { r
     let pipeEv = go.golang_org.x.sys.unix.Kevent_tPtr.new_(go.golang_org.x.sys.unix.Kevent_t {})
     go.golang_org.x.sys.unix.SetKevent(pipeEv, rt.load<i64>(rt.addr(b.h) + 64), -1, 33)
     {
-        let (_, err) = go.golang_org.x.sys.unix.Kevent(kq, rt.slice_of<go.golang_org.x.sys.unix.Kevent_t>([pipeEv.get_()]), rt.Slice<go.golang_org.x.sys.unix.Kevent_t> {}, anon.S158Ptr {})
+        let (_, err) = go.golang_org.x.sys.unix.Kevent(kq, rt.slice_of<go.golang_org.x.sys.unix.Kevent_t>([pipeEv.get_()]), rt.Slice<go.golang_org.x.sys.unix.Kevent_t> {}, anon.S140Ptr {})
         if !err.is_nil() {
             return go.fmt.Errorf(lit.s_unable_to_watch_pipe___w, rt.slice_of<rt.Iface>([err]))
         }
@@ -55,9 +56,9 @@ pub fn KqueueBackendPtr.start(b: fswatch.KqueueBackendPtr) -> rt.Iface needs { r
     (fswatch.WatcherBasePtr { h: b.h + 0 }).notifyStarted()
     let events = rt.Slice.make<go.golang_org.x.sys.unix.Kevent_t>(128, 128)
     while true {
-        let (n, err) = go.golang_org.x.sys.unix.Kevent(kq, rt.Slice<go.golang_org.x.sys.unix.Kevent_t> {}, events, anon.S158Ptr {})
+        let (n, err) = go.golang_org.x.sys.unix.Kevent(kq, rt.Slice<go.golang_org.x.sys.unix.Kevent_t> {}, events, anon.S140Ptr {})
         if !err.is_nil() {
-            if gen.iface_eq(err, rt.Iface { t: 16, d: 4u64 }) {
+            if rt.iface_eq(err, rt.Iface { t: 12, d: 4u64 }) {
                 continue
             }
             return go.fmt.Errorf(lit.s_kevent_error___w, rt.slice_of<rt.Iface>([err]))
@@ -65,9 +66,9 @@ pub fn KqueueBackendPtr.start(b: fswatch.KqueueBackendPtr) -> rt.Iface needs { r
         let watchersTouched = b.watchersTouched()
         let stop = false
         {
-            let t2_ = n
+            let t1_ = n
             let i: i64 = 0
-            while i < t2_ {
+            while i < t1_ {
                 let fflags = rt.load<u32>(events.addr(i) + 12)
                 let flags = rt.load<u16>(events.addr(i) + 10)
                 let fd = rt.load<u64>(events.addr(i)).to_i64()
@@ -108,12 +109,12 @@ pub fn KqueueBackendPtr.start(b: fswatch.KqueueBackendPtr) -> rt.Iface needs { r
             }
         }
         {
-            let t3_ = watchersTouched
-            let t4_ = t3_.first()
-            while t4_ >= 0 {
-                let w = t3_.key_at(t4_)
+            let t2_ = watchersTouched
+            let t3_ = t2_.first()
+            while t3_ >= 0 {
+                let w = t2_.key_at(t3_)
                 w.notify()
-                t4_ = t3_.next(t4_)
+                t3_ = t2_.next(t3_)
             }
         }
         watchersTouched.clear()
@@ -138,6 +139,8 @@ pub fn KqueueBackendPtr_start_f1(env: u32) needs { rt.Go } {
 // via watchAdd.
 @overflow(wrap)
 pub fn KqueueBackendPtr.subscribe(b: fswatch.KqueueBackendPtr, w: fswatch.DirWatchPtr) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // Build the entries map without registering any watches or
     // subscriptions. This avoids a data race: registering a subscription
     // publishes the entries map to the event loop (via subsByPath),
@@ -155,38 +158,38 @@ t1_ }
     // cannot see a partially-built entries map, and that fds are always
     // tracked in fdToEntry (no leak on early return).
     (go.sync.MutexPtr { h: b.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: b.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 501, env: (go.sync.MutexPtr { h: b.h + 6 }).h })
     {
-        let t2_ = entries
-        let t3_ = t2_.first()
-        while t3_ >= 0 {
-            let path = t2_.key_at(t3_)
-            let entry = t2_.value_at(t3_)
+        let t3_ = entries
+        let t4_ = t3_.first()
+        while t4_ >= 0 {
+            let path = t3_.key_at(t4_)
+            let entry = t3_.value_at(t4_)
             {
                 let err = b.openEntryLocked(entry)
                 if !err.is_nil() {
                     if rt.Str.eq(path, w.dir()) {
                         b.cleanupEntriesLocked(entries)
-                        return rt.Iface { t: 420, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_error_watching__s___w, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: w.dir().v }, err])), dirWatch: w }).h.to_u64() }
+                        return rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_error_watching__s___w, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: w.dir().v }, err])), dirWatch: w }).h.to_u64() }
                     }
                     entries.delete(path)
-                    t3_ = t2_.next(t3_)
+                    t4_ = t3_.next(t4_)
                     continue
                 }
             }
-            t3_ = t2_.next(t3_)
+            t4_ = t3_.next(t4_)
         }
     }
     b.entriesByWatch().set(w, entries)
     {
-        let t4_ = entries
-        let t5_ = t4_.first()
-        while t5_ >= 0 {
-            let path = t4_.key_at(t5_)
+        let t5_ = entries
+        let t6_ = t5_.first()
+        while t6_ >= 0 {
+            let path = t5_.key_at(t6_)
             let sub = fswatch.KqueueSubscriptionPtr.new_(fswatch.KqueueSubscription { dirWatch: w, path: path, entries: entries })
-            let t6_ = b.subsByPath().get(path).push(sub)
-            b.subsByPath().set(path, t6_)
-            t5_ = t4_.next(t5_)
+            let t7_ = b.subsByPath().get(path).push(sub)
+            b.subsByPath().set(path, t7_)
+            t6_ = t5_.next(t6_)
         }
     }
     return rt.Iface {}
@@ -202,32 +205,46 @@ pub fn KqueueBackendPtr_subscribe_f1(env: u32, watchPath: rt.Str, isDir: bool) -
     return rt.Iface {}
 }
 
+@overflow(wrap)
+pub fn KqueueBackendPtr_subscribe_go2(env: u32) needs { rt.Go } {
+    let t2_ = go.sync.MutexPtr { h: env }
+    t2_.Unlock()
+}
+
 // Go: kqueue.go:681
 // closeWatch mirrors `kqueueBackend::closeWatch`.
 @overflow(wrap)
 pub fn KqueueBackendPtr.closeWatch(b: fswatch.KqueueBackendPtr, w: fswatch.DirWatchPtr) -> rt.Iface needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: b.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: b.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 502, env: (go.sync.MutexPtr { h: b.h + 6 }).h })
     {
-        let t1_ = b.entriesByWatch().get(w)
-        let t2_ = t1_.first()
-        while t2_ >= 0 {
-            let path = t1_.key_at(t2_)
-            let entry = t1_.value_at(t2_)
+        let t2_ = b.entriesByWatch().get(w)
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let path = t2_.key_at(t3_)
+            let entry = t2_.value_at(t3_)
             b.closeEntryLocked(entry)
             b.removeSubsForEntryLocked(path, entry)
-            t2_ = t1_.next(t2_)
+            t3_ = t2_.next(t3_)
         }
     }
     b.entriesByWatch().delete(w)
     return rt.Iface {}
 }
 
+@overflow(wrap)
+pub fn KqueueBackendPtr_closeWatch_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: kqueue.go:410
 @overflow(wrap)
 pub fn KqueueBackendPtr.closeEntryLocked(b: fswatch.KqueueBackendPtr, entry: fswatch.DirEntryPtr) needs { rt.Go } {
     {
-        let (fd, ok) = { let t1_ = entry.state(); if t1_.t == 27 { (t1_.d.to_i64(), true) } else { (0i64, false) } }
+        let (fd, ok) = { let t1_ = entry.state(); if t1_.t == 20 { (t1_.d.to_i64(), true) } else { (0i64, false) } }
         if ok {
             let _ = go.golang_org.x.sys.unix.Close(fd)
             b.fdToEntry().delete(fd)
@@ -280,13 +297,13 @@ pub fn KqueueBackendPtr.openEntryLocked(b: fswatch.KqueueBackendPtr, entry: fswa
     go.golang_org.x.sys.unix.SetKevent(ev, fd, -4, 37)
     ev.set_Fflags(111)
     {
-        let (_, err) = go.golang_org.x.sys.unix.Kevent(b.kq(), rt.slice_of<go.golang_org.x.sys.unix.Kevent_t>([ev.get_()]), rt.Slice<go.golang_org.x.sys.unix.Kevent_t> {}, anon.S158Ptr {})
+        let (_, err) = go.golang_org.x.sys.unix.Kevent(b.kq(), rt.slice_of<go.golang_org.x.sys.unix.Kevent_t>([ev.get_()]), rt.Slice<go.golang_org.x.sys.unix.Kevent_t> {}, anon.S140Ptr {})
         if !err.is_nil() {
             let _ = go.golang_org.x.sys.unix.Close(fd)
             return err
         }
     }
-    entry.set_state(rt.Iface { t: 27, d: fd.to_u64() })
+    entry.set_state(rt.Iface { t: 20, d: fd.to_u64() })
     entry.set_identity(fswatch.newKqueueIdentity_uint64(st.Dev(), st.Ino()))
     b.fdToEntry().set(fd, entry)
     return rt.Iface {}
@@ -376,9 +393,11 @@ pub fn KqueueBackendPtr.closeFDs(b: fswatch.KqueueBackendPtr) needs { rt.Go } {
 // directory has NOTE_WRITE: list the dir, diff against the tree, emit
 // create/remove events.
 @overflow(wrap)
-pub fn KqueueBackendPtr.compareDir(b: fswatch.KqueueBackendPtr, p0_: i64, path: rt.Str, touched: rt.Map<fswatch.DirWatchPtr, anon.S158>) -> bool needs { rt.Go } {
+pub fn KqueueBackendPtr.compareDir(b: fswatch.KqueueBackendPtr, p0_: i64, path: rt.Str, touched: rt.Map<fswatch.DirWatchPtr, anon.S140>) -> bool needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: b.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: b.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 518, env: (go.sync.MutexPtr { h: b.h + 6 }).h })
     let subs = b.findSubscriptionsLocked(path)
     // For non-recursive subscriptions, only compareDir on the root dir.
     // NOTE_WRITE on a child dir means something changed inside it, but
@@ -386,17 +405,17 @@ pub fn KqueueBackendPtr.compareDir(b: fswatch.KqueueBackendPtr, p0_: i64, path: 
     // for the child dir itself (its metadata changed) and return.
     let filteredSubs = subs.sub3(0, 0, 0)
     {
-        let t1_ = subs
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let s = t1_.at(t2_)
+        let t2_ = subs
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let s = t2_.at(t3_)
             if (!s.dirWatch().recursive()) && !rt.Str.eq(path, s.dirWatch().dir()) {
                 (fswatch.EventListPtr { h: s.dirWatch().h + 3 }).update(path)
-                touched.set(s.dirWatch(), anon.S158 {})
+                touched.set(s.dirWatch(), anon.S140 {})
             } else {
                 filteredSubs = filteredSubs.push(s)
             }
-            t2_ += 1
+            t3_ += 1
         }
     }
     if filteredSubs.len() == 0 {
@@ -404,20 +423,20 @@ pub fn KqueueBackendPtr.compareDir(b: fswatch.KqueueBackendPtr, p0_: i64, path: 
     }
     subs = filteredSubs
     let dirStart = path.concat(rt.Str.from_rune(go.path.filepath.Separator.get().to_i32()))
-    let snapshots = { let t3_ = rt.Map.make<rt.Str, fswatch.DiskSnapshot>(0)
-t3_ }
+    let snapshots = { let t4_ = rt.Map.make<rt.Str, fswatch.DiskSnapshot>(0)
+t4_ }
     // Each subscription has its own entries map (built in subscribe).
     // Multiple subs at the same path arise from multiple dirWatches
     // covering overlapping subtrees; their maps are always distinct, so
     // we iterate subs directly rather than trying to dedup by map identity.
     {
-        let t4_ = subs
-        let t5_: i64 = 0
-        while t5_ < t4_.len() {
-            let sub = t4_.at(t5_)
+        let t5_ = subs
+        let t6_: i64 = 0
+        while t6_ < t5_.len() {
+            let sub = t5_.at(t6_)
             let baseEntry = sub.entries().get(path)
             if baseEntry.is_nil() {
-                t5_ += 1
+                t6_ += 1
                 continue
             }
             let watchPath = baseEntry.watchPath()
@@ -426,28 +445,28 @@ t3_ }
             if !ok {
                 let (diskEntries, err) = fswatch.readEntries(watchPath)
                 if !err.is_nil() {
-                    t5_ += 1
+                    t6_ += 1
                     continue
                 }
                 snapshot.entries = diskEntries
-                snapshot.currentDisplayPaths = rt.Map.make<rt.Str, anon.S158>(diskEntries.len())
+                snapshot.currentDisplayPaths = rt.Map.make<rt.Str, anon.S140>(diskEntries.len())
                 {
-                    let t6_ = diskEntries
-                    let t7_: i64 = 0
-                    while t7_ < t6_.len() {
-                        let ent = t6_.at(t7_)
-                        snapshot.currentDisplayPaths.set(dirStart.concat(gen.m_Name_3(ent)), anon.S158 {})
-                        t7_ += 1
+                    let t7_ = diskEntries
+                    let t8_: i64 = 0
+                    while t8_ < t7_.len() {
+                        let ent = t7_.at(t8_)
+                        snapshot.currentDisplayPaths.set(dirStart.concat(gen.m_Name_3(ent)), anon.S140 {})
+                        t8_ += 1
                     }
                 }
                 snapshots.set(watchPath, snapshot)
             }
             let entries = sub.entries()
             {
-                let t8_ = snapshot.entries
-                let t9_: i64 = 0
-                while t9_ < t8_.len() {
-                    let ent = t8_.at(t9_)
+                let t9_ = snapshot.entries
+                let t10_: i64 = 0
+                while t10_ < t9_.len() {
+                    let ent = t9_.at(t10_)
                     let fullPath = dirStart.concat(gen.m_Name_3(ent))
                     let fullWatchPath = watchDirStart.concat(gen.m_Name_3(ent))
                     let existing = entries.get(fullPath)
@@ -459,7 +478,7 @@ t3_ }
                             // leaving a stale entry whose fd points to the old
                             // (now unlinked) inode.
                             {
-                                let (fd, ok) = { let t10_ = existing.state(); if t10_.t == 27 { (t10_.d.to_i64(), true) } else { (0i64, false) } }
+                                let (fd, ok) = { let t11_ = existing.state(); if t11_.t == 20 { (t11_.d.to_i64(), true) } else { (0i64, false) } }
                                 if ok {
                                     let fdSt = go.golang_org.x.sys.unix.Stat_tPtr.new_(go.golang_org.x.sys.unix.Stat_t {})
                                     let pathSt = go.golang_org.x.sys.unix.Stat_tPtr.new_(go.golang_org.x.sys.unix.Stat_t {})
@@ -481,87 +500,93 @@ t3_ }
                             }
                         }
                         if !existing.state().is_nil() {
-                            t9_ += 1
+                            t10_ += 1
                             continue
                         }
                         // Entry exists but fd is stale: the file was replaced.
                         // Re-watch it and emit an update.
                         if !b.watchPathLocked(sub.dirWatch(), fullPath, entries) {
-                            t9_ += 1
+                            t10_ += 1
                             continue
                         }
                         (fswatch.EventListPtr { h: sub.dirWatch().h + 3 }).create(fullPath)
-                        touched.set(sub.dirWatch(), anon.S158 {})
+                        touched.set(sub.dirWatch(), anon.S140 {})
                         if gen.m_IsDir_2(ent) && sub.dirWatch().recursive() {
                             let _ = fswatch.walkDir(fullWatchPath, true, rt.Func { id: 4, env: { let new_env_ = rt.alloc(20); rt.store<rt.Str>(rt.addr(new_env_), fullWatchPath); rt.store<fswatch.KqueueSubscriptionPtr>(rt.addr(new_env_) + 8, sub); rt.store<rt.Map<rt.Str, fswatch.DirEntryPtr>>(rt.addr(new_env_) + 12, entries); rt.store<fswatch.KqueueBackendPtr>(rt.addr(new_env_) + 16, b); new_env_ } })
                         }
-                        t9_ += 1
+                        t10_ += 1
                         continue
                     }
                     let e = fswatch.DirEntryPtr.new_(fswatch.DirEntry { path: fullPath, watchPath: fullWatchPath, isDir: gen.m_IsDir_2(ent) })
                     entries.set(fullPath, e)
                     if !b.watchPathLocked(sub.dirWatch(), fullPath, entries) {
                         entries.delete(fullPath)
-                        t9_ += 1
+                        t10_ += 1
                         continue
                     }
                     (fswatch.EventListPtr { h: sub.dirWatch().h + 3 }).create(fullPath)
-                    touched.set(sub.dirWatch(), anon.S158 {})
+                    touched.set(sub.dirWatch(), anon.S140 {})
                     // For recursive subscriptions, walk into the new directory
                     // to catch pre-populated subdirectories (e.g. a directory
                     // tree moved into the watched area).
                     if gen.m_IsDir_2(ent) && sub.dirWatch().recursive() {
                         let _ = fswatch.walkDir(fullWatchPath, true, rt.Func { id: 5, env: { let new_env_ = rt.alloc(20); rt.store<rt.Str>(rt.addr(new_env_), fullWatchPath); rt.store<fswatch.KqueueSubscriptionPtr>(rt.addr(new_env_) + 8, sub); rt.store<rt.Map<rt.Str, fswatch.DirEntryPtr>>(rt.addr(new_env_) + 12, entries); rt.store<fswatch.KqueueBackendPtr>(rt.addr(new_env_) + 16, b); new_env_ } })
                     }
-                    t9_ += 1
+                    t10_ += 1
                 }
             }
             // Detect removals: entries directly under dirStart that no longer
             // exist on disk.
             let toRemove: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
             {
-                let t11_ = entries
-                let t12_ = t11_.first()
-                while t12_ >= 0 {
-                    let p = t11_.key_at(t12_)
+                let t12_ = entries
+                let t13_ = t12_.first()
+                while t13_ >= 0 {
+                    let p = t12_.key_at(t13_)
                     if !go.strings.HasPrefix(p, dirStart) {
-                        t12_ = t11_.next(t12_)
+                        t13_ = t12_.next(t13_)
                         continue
                     }
                     let rest = p.from(dirStart.len())
                     if go.strings.Contains(rest, rt.Str.from_rune(go.path.filepath.Separator.get().to_i32())) {
-                        t12_ = t11_.next(t12_)
+                        t13_ = t12_.next(t13_)
                         continue
                     }
                     {
                         let (_, ok) = snapshot.currentDisplayPaths.get2(p)
                         if ok {
-                            t12_ = t11_.next(t12_)
+                            t13_ = t12_.next(t13_)
                             continue
                         }
                     }
                     toRemove = toRemove.push(p)
-                    t12_ = t11_.next(t12_)
+                    t13_ = t12_.next(t13_)
                 }
             }
             {
-                let t13_ = toRemove
-                let t14_: i64 = 0
-                while t14_ < t13_.len() {
-                    let p = t13_.at(t14_)
+                let t14_ = toRemove
+                let t15_: i64 = 0
+                while t15_ < t14_.len() {
+                    let p = t14_.at(t15_)
                     b.removePathLocked(entries.get(p), touched)
-                    t14_ += 1
+                    t15_ += 1
                 }
             }
-            t5_ += 1
+            t6_ += 1
         }
     }
     return true
 }
 
+@overflow(wrap)
+pub fn KqueueBackendPtr_compareDir_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: line 611
 @overflow(wrap)
-pub fn KqueueBackendPtr_compareDir_f1(env: u32, p: rt.Str, pIsDir: bool) -> rt.Iface needs { rt.Go } {
+pub fn KqueueBackendPtr_compareDir_f2(env: u32, p: rt.Str, pIsDir: bool) -> rt.Iface needs { rt.Go } {
     let fullWatchPath = rt.load<rt.Str>(rt.addr(env))
     let sub = rt.load<fswatch.KqueueSubscriptionPtr>(rt.addr(env) + 8)
     let entries = rt.load<rt.Map<rt.Str, fswatch.DirEntryPtr>>(rt.addr(env) + 12)
@@ -579,7 +604,7 @@ pub fn KqueueBackendPtr_compareDir_f1(env: u32, p: rt.Str, pIsDir: bool) -> rt.I
 
 // Go: line 638
 @overflow(wrap)
-pub fn KqueueBackendPtr_compareDir_f2(env: u32, p: rt.Str, pIsDir: bool) -> rt.Iface needs { rt.Go } {
+pub fn KqueueBackendPtr_compareDir_f3(env: u32, p: rt.Str, pIsDir: bool) -> rt.Iface needs { rt.Go } {
     let fullWatchPath = rt.load<rt.Str>(rt.addr(env))
     let sub = rt.load<fswatch.KqueueSubscriptionPtr>(rt.addr(env) + 8)
     let entries = rt.load<rt.Map<rt.Str, fswatch.DirEntryPtr>>(rt.addr(env) + 12)
@@ -598,9 +623,11 @@ pub fn KqueueBackendPtr_compareDir_f2(env: u32, p: rt.Str, pIsDir: bool) -> rt.I
 
 // Go: kqueue.go:294
 @overflow(wrap)
-pub fn KqueueBackendPtr.handleFileEvent(b: fswatch.KqueueBackendPtr, fflags: u32, entry: fswatch.DirEntryPtr, touched: rt.Map<fswatch.DirWatchPtr, anon.S158>) needs { rt.Go } {
+pub fn KqueueBackendPtr.handleFileEvent(b: fswatch.KqueueBackendPtr, fflags: u32, entry: fswatch.DirEntryPtr, touched: rt.Map<fswatch.DirWatchPtr, anon.S140>) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: b.h + 6 }).Lock()
-    defer { (go.sync.MutexPtr { h: b.h + 6 }).Unlock() }
+    rt.defer_call(rt.Func { id: 519, env: (go.sync.MutexPtr { h: b.h + 6 }).h })
     if entry.state().is_nil() {
         return
     }
@@ -617,29 +644,35 @@ pub fn KqueueBackendPtr.handleFileEvent(b: fswatch.KqueueBackendPtr, fflags: u32
             return
         }
         {
-            let t1_ = subs
-            let t2_: i64 = 0
-            while t2_ < t1_.len() {
-                let sub = t1_.at(t2_)
-                touched.set(sub.dirWatch(), anon.S158 {})
+            let t2_ = subs
+            let t3_: i64 = 0
+            while t3_ < t2_.len() {
+                let sub = t2_.at(t3_)
+                touched.set(sub.dirWatch(), anon.S140 {})
                 (fswatch.EventListPtr { h: sub.dirWatch().h + 3 }).update(sub.path())
-                t2_ += 1
+                t3_ += 1
             }
         }
         return
     }
     {
-        let t3_ = subs
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let sub = t3_.at(t4_)
-            touched.set(sub.dirWatch(), anon.S158 {})
+        let t4_ = subs
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let sub = t4_.at(t5_)
+            touched.set(sub.dirWatch(), anon.S140 {})
             if (fflags & 14) != 0 {
                 (fswatch.EventListPtr { h: sub.dirWatch().h + 3 }).update(sub.path())
             }
-            t4_ += 1
+            t5_ += 1
         }
     }
+}
+
+@overflow(wrap)
+pub fn KqueueBackendPtr_handleFileEvent_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: kqueue.go:434
@@ -675,7 +708,7 @@ pub fn KqueueBackendPtr.tryRewatchLocked(b: fswatch.KqueueBackendPtr, entry: fsw
 // the affected trees, including entries without descriptors, but preserve
 // watches already attached to a replacement inode at the same path.
 @overflow(wrap)
-pub fn KqueueBackendPtr.removePathLocked(b: fswatch.KqueueBackendPtr, removed: fswatch.DirEntryPtr, touched: rt.Map<fswatch.DirWatchPtr, anon.S158>) needs { rt.Go } {
+pub fn KqueueBackendPtr.removePathLocked(b: fswatch.KqueueBackendPtr, removed: fswatch.DirEntryPtr, touched: rt.Map<fswatch.DirWatchPtr, anon.S140>) needs { rt.Go } {
     let root = removed.path()
     let prefix = root.concat(rt.Str.from_rune(go.path.filepath.Separator.get().to_i32()))
     {
@@ -716,7 +749,7 @@ pub fn KqueueBackendPtr.removePathLocked(b: fswatch.KqueueBackendPtr, removed: f
                     b.removeSubsForEntryLocked(path, entry)
                     entries.delete(path)
                     (fswatch.EventListPtr { h: w.h + 3 }).remove(path)
-                    touched.set(w, anon.S158 {})
+                    touched.set(w, anon.S140 {})
                     if rt.Str.eq(path, w.dir()) {
                         let t6_ = go.fmt.Errorf(lit.s__w__watched_directory_removed, rt.slice_of<rt.Iface>([fswatch.ErrWatchTerminated.get()]))
                         (fswatch.EventListPtr { h: w.h + 3 }).setError(t6_)

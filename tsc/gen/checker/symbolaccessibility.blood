@@ -22,7 +22,7 @@ pub fn CheckerPtr.compareSymbolChainsWorker(c: checker.CheckerPtr, a: rt.Slice<a
 // Go: symbolaccessibility.go:445
 @overflow(wrap)
 pub fn CheckerPtr.getAccessibleSymbolChain(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, meaning: u32, useOnlyExternalAliasing: bool) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
-    return c.getAccessibleSymbolChainEx(checker.AccessibleSymbolChainContext { symbol: symbol, enclosingDeclaration: enclosingDeclaration, meaning: meaning, useOnlyExternalAliasing: useOnlyExternalAliasing, visitedSymbolTablesMap: rt.Map.make<u64, rt.Map<u64, anon.S158>>(0) })
+    return c.getAccessibleSymbolChainEx(checker.AccessibleSymbolChainContext { symbol: symbol, enclosingDeclaration: enclosingDeclaration, meaning: meaning, useOnlyExternalAliasing: useOnlyExternalAliasing, visitedSymbolTablesMap: rt.Map.make<u64, rt.Map<u64, anon.S140>>(0) })
 }
 
 // Go: symbolaccessibility.go:111
@@ -201,7 +201,6 @@ pub fn CheckerPtr.getAliasForSymbolInContainer(c: checker.CheckerPtr, container:
     {
         let t1_ = exports.All()
         let t2_ = rt.Ptr.new<i64>(0)
-        let t3_ = rt.Ptr.new<ast.SymbolPtr>(ast.SymbolPtr {})
         gen.call_Func_4(t1_, rt.Func { id: 5, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, symbol); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 8, candidates); new_env_ } })
     }
     if candidates.get().len() > 0 {
@@ -364,7 +363,7 @@ pub fn CheckerPtr.IsAnySymbolAccessible(c: checker.CheckerPtr, symbols: rt.Slice
 // Go: symbolaccessibility.go:318
 @overflow(wrap)
 pub fn CheckerPtr.getExternalModuleContainer(c: checker.CheckerPtr, declaration: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
-    let node = ast.FindAncestor(declaration, rt.Func { id: 71 })
+    let node = ast.FindAncestor(declaration, rt.Func { id: 59 })
     if node.is_nil() {
         return ast.SymbolPtr {}
     }
@@ -478,7 +477,6 @@ pub fn CheckerPtr_getWithAlternativeContainers_f2(env: u32, t: ast.SymbolMapPtr,
     {
         let t1_ = t.All()
         let t2_ = rt.Ptr.new<i64>(0)
-        let t3_ = rt.Ptr.new<bool>(false)
         gen.call_Func_4(t1_, rt.Func { id: 20, env: { let new_env_ = rt.alloc(20); rt.store<u32>(rt.addr(new_env_), leftMeaning); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 12, variableMatches); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 16, found); new_env_ } })
     }
     return found.get()
@@ -604,10 +602,9 @@ pub fn CheckerPtr.someSymbolTableInScope(c: checker.CheckerPtr, enclosingDeclara
                         {
                             let t1_ = sym.Members().All()
                             let t2_ = rt.Ptr.new<i64>(0)
-                            let t3_ = rt.Ptr.new<bool>(false)
                             gen.call_Func_4(t1_, rt.Func { id: 21, env: table.h })
                         }
-                        if (!table.get().is_nil() && { let t4_ = checker.symbolTableIDFromMembers(sym); gen.call_SymbolMapPtr_symbolTableID_bool_bool_NodePtr__bool(callback, table.get(), t4_, false, false, location) }) {
+                        if (!table.get().is_nil() && { let t3_ = checker.symbolTableIDFromMembers(sym); gen.call_SymbolMapPtr_symbolTableID_bool_bool_NodePtr__bool(callback, table.get(), t3_, false, false, location) }) {
                             return true
                         }
                         // Class expression names (e.g., `B` in `class B {}`) are not stored in any
@@ -630,8 +627,8 @@ pub fn CheckerPtr.someSymbolTableInScope(c: checker.CheckerPtr, enclosingDeclara
             location = location.Parent()
         }
     }
-    let t5_ = checker.symbolTableIDFromGlobals()
-    return gen.call_SymbolMapPtr_symbolTableID_bool_bool_NodePtr__bool(callback, c.globals(), t5_, false, true, ast.NodePtr {})
+    let t4_ = checker.symbolTableIDFromGlobals()
+    return gen.call_SymbolMapPtr_symbolTableID_bool_bool_NodePtr__bool(callback, c.globals(), t4_, false, true, ast.NodePtr {})
 }
 
 // Go: line 863
@@ -910,14 +907,14 @@ pub fn CheckerPtr.getAccessibleSymbolChainFromSymbolTable(c: checker.CheckerPtr,
     let symId = ast.GetSymbolId(ctx.symbol)
     let (visitedSymbolTables, ok) = ctx.visitedSymbolTablesMap.get2(symId)
     if !ok {
-        visitedSymbolTables = rt.Map.make<u64, anon.S158>(0)
+        visitedSymbolTables = rt.Map.make<u64, anon.S140>(0)
         ctx.visitedSymbolTablesMap.set(symId, visitedSymbolTables)
     }
     let (_, present) = visitedSymbolTables.get2(tableId)
     if present {
         return rt.Slice<ast.SymbolPtr> {}
     }
-    visitedSymbolTables.set(tableId, anon.S158 {})
+    visitedSymbolTables.set(tableId, anon.S140 {})
     let res = c.trySymbolTable(ctx, t, tableId, ignoreQualification, isLocalNameLookup)
     visitedSymbolTables.delete(tableId)
     return res
@@ -951,7 +948,7 @@ pub fn CheckerPtr.trySymbolTable(c: checker.CheckerPtr, ctx: checker.AccessibleS
         while t2_ < t1_.len() {
             let symbolFromSymbolTable = t1_.at(t2_)
             // for every non-default, non-export= alias symbol in scope, check if it refers to or can chain to the target symbol
-            if !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_export_) && !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_default) && (!(checker.isUMDExportSymbol(symbolFromSymbolTable) && !ctx.enclosingDeclaration.is_nil() && ast.IsExternalModule(ast.GetSourceFileOfNode(ctx.enclosingDeclaration)))) && ((!ctx.useOnlyExternalAliasing) || core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 181 })) && ((isLocalNameLookup && (!core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 180 }))) || (!isLocalNameLookup)) && (ignoreQualification || checker.getDeclarationsOfKind(symbolFromSymbolTable, ast.KindExportSpecifier).len() == 0) && ((!ignoreQualification) || (ctx.meaning & ast.SymbolFlagsValue) == ast.SymbolFlagsValue || checker.isIdentifierExportName(symbolFromSymbolTable.Name())) {
+            if !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_export_) && !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_default) && (!(checker.isUMDExportSymbol(symbolFromSymbolTable) && !ctx.enclosingDeclaration.is_nil() && ast.IsExternalModule(ast.GetSourceFileOfNode(ctx.enclosingDeclaration)))) && ((!ctx.useOnlyExternalAliasing) || core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 169 })) && ((isLocalNameLookup && (!core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 168 }))) || (!isLocalNameLookup)) && (ignoreQualification || checker.getDeclarationsOfKind(symbolFromSymbolTable, ast.KindExportSpecifier).len() == 0) && ((!ignoreQualification) || (ctx.meaning & ast.SymbolFlagsValue) == ast.SymbolFlagsValue || checker.isIdentifierExportName(symbolFromSymbolTable.Name())) {
                 // If `!useOnlyExternalAliasing`, we can use any type of alias to get the name
                 // If we're looking up a local name to reference directly, omit namespace reexports, otherwise when we're trawling through an export list to make a dotted name, we can keep it
                 // While exports are generally considered to be in scope, export-specifier declared symbols are _not_
@@ -1047,7 +1044,6 @@ pub fn CheckerPtr.getSymbolTableAliases(c: checker.CheckerPtr, symbols: ast.Symb
     {
         let t1_ = symbols.All()
         let t2_ = rt.Ptr.new<i64>(0)
-        let t3_ = rt.Ptr.new<rt.Slice<ast.SymbolPtr>>(rt.Slice<ast.SymbolPtr> {})
         gen.call_Func_4(t1_, rt.Func { id: 23, env: aliases.h })
     }
     if kind == checker.stKindGlobals || kind == checker.stKindExports || kind == checker.stKindResolvedExports {

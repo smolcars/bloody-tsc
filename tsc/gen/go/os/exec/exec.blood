@@ -50,7 +50,7 @@ pub fn Command(name: rt.Str, arg: rt.Slice<rt.Str>) -> go.os.exec.CmdPtr needs {
                 }
                 cmd_.set_createdByStack(stack)
             }
-            go.runtime.SetFinalizer(rt.Iface { t: 357, d: cmd_.h.to_u64() }, rt.Iface { t: 358, k: 3, d: rt.Ptr.new<rt.Func>(rt.Func { id: 1, env: 0 }).h.to_u64() })
+            go.runtime.SetFinalizer(rt.Iface { t: 378, d: cmd_.h.to_u64() }, rt.Iface { t: 379, k: 3, d: rt.Ptr.new<rt.Func>(rt.Func { id: 1, env: 0 }).h.to_u64() })
         }
     }
     if rt.Str.eq(go.path.filepath.Base(name), name) {
@@ -101,7 +101,7 @@ pub fn Command_f1(env: u32, c: go.os.exec.CmdPtr) needs { rt.Go } {
             let _ = go.os.Stderr.get().WriteString(lit.s_x0a)
             debugHint = rt.Str { v: 0 }
         }
-        rt.panic(lit.s_exec__Cmd_started_a_Process_but_leaked_w.concat(debugHint))
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_exec__Cmd_started_a_Process_but_leaked_w.concat(debugHint).v })
     }
 }
 
@@ -124,10 +124,10 @@ pub fn CmdPtr.StdinPipe(c: go.os.exec.CmdPtr) -> (rt.Iface, rt.Iface) needs { rt
     if !err.is_nil() {
         return (rt.Iface {}, err)
     }
-    c.set_Stdin(rt.Iface { t: 8, d: pr.h.to_u64() })
-    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 8, d: pr.h.to_u64() }))
-    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 8, d: pw.h.to_u64() }))
-    return (rt.Iface { t: 8, d: pw.h.to_u64() }, rt.Iface {})
+    c.set_Stdin(rt.Iface { t: 9, d: pr.h.to_u64() })
+    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 9, d: pr.h.to_u64() }))
+    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 9, d: pw.h.to_u64() }))
+    return (rt.Iface { t: 9, d: pw.h.to_u64() }, rt.Iface {})
 }
 
 // Go: exec.go:1096
@@ -151,10 +151,10 @@ pub fn CmdPtr.StdoutPipe(c: go.os.exec.CmdPtr) -> (rt.Iface, rt.Iface) needs { r
     if !err.is_nil() {
         return (rt.Iface {}, err)
     }
-    c.set_Stdout(rt.Iface { t: 8, d: pw.h.to_u64() })
-    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 8, d: pw.h.to_u64() }))
-    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 8, d: pr.h.to_u64() }))
-    return (rt.Iface { t: 8, d: pr.h.to_u64() }, rt.Iface {})
+    c.set_Stdout(rt.Iface { t: 9, d: pw.h.to_u64() })
+    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 9, d: pw.h.to_u64() }))
+    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 9, d: pr.h.to_u64() }))
+    return (rt.Iface { t: 9, d: pr.h.to_u64() }, rt.Iface {})
 }
 
 // Go: exec.go:652
@@ -168,6 +168,8 @@ pub fn CmdPtr.StdoutPipe(c: go.os.exec.CmdPtr) -> (rt.Iface, rt.Iface) needs { r
 pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(8)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     // Check for doubled Start calls before we defer failure cleanup. If the prior
     // call to Start succeeded, we don't want to spuriously close its pipes.
     // It is an error to call Start twice even if the first call did not create a process.
@@ -175,8 +177,7 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         return go.errors.New(lit.s_exec__already_started)
     }
     let started = rt.Ptr.at<bool>(frame_.at, false)
-    let t1_ = { let new_env_ = frame_.at + 1; rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, started); new_env_ }
-    defer { CmdPtr_Start_f1(t1_) }
+    rt.defer_call(rt.Func { id: 325, env: { let new_env_ = frame_.at + 1; rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, started); new_env_ } })
     if rt.Str.eq(c.Path(), rt.Str { v: 0 }) && c.Err().is_nil() && c.lookPathErr().is_nil() {
         c.set_Err(go.errors.New(lit.s_exec__no_command))
     }
@@ -209,9 +210,9 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
             // than triggering a surprising data race, and if the user really cares
             // about that bit of logging they can always use LookPath to resolve it.
             let err: rt.Iface = rt.Iface {}
-            let (t2_, t3_) = go.os.exec.lookExtensions(c.Path(), c.Dir())
-            lp = t2_
-            err = t3_
+            let (t1_, t2_) = go.os.exec.lookExtensions(c.Path(), c.Dir())
+            lp = t1_
+            err = t2_
             if !err.is_nil() {
                 return err
             }
@@ -222,16 +223,16 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
     }
     if !c.ctx().is_nil() {
         {
-            let t4_ = gen.m_Done(c.ctx())
-            let t5_: i64 = -1
-            let t6_: (anon.S158, bool) = (anon.S158 {}, false)
+            let t3_ = gen.m_Done(c.ctx())
+            let t4_: i64 = -1
+            let t5_: (anon.S140, bool) = (anon.S140 {}, false)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t6_ = (value_, ok_); t5_ = 0 }
-                if t5_ >= 0 { break }
+                let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t5_ = (value_, ok_); t4_ = 0 }
+                if t4_ >= 0 { break }
                 break
             }
-            match t5_ {
+            match t4_ {
                 0 => {
                     return gen.m_Err(c.ctx())
                 }
@@ -246,30 +247,30 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         return err
     }
     childFiles = childFiles.push(stdin)
-    let (t8_, t9_) = c.childStdout()
-    let stdout = t8_
-    err = t9_
+    let (t7_, t8_) = c.childStdout()
+    let stdout = t7_
+    err = t8_
     if !err.is_nil() {
         return err
     }
     childFiles = childFiles.push(stdout)
-    let (t10_, t11_) = c.childStderr(stdout)
-    let stderr = t10_
-    err = t11_
+    let (t9_, t10_) = c.childStderr(stdout)
+    let stderr = t9_
+    err = t10_
     if !err.is_nil() {
         return err
     }
     childFiles = childFiles.push(stderr)
     childFiles = childFiles.push_all(c.ExtraFiles())
-    let (t12_, t13_) = c.environ()
-    let env_ = t12_
-    err = t13_
+    let (t11_, t12_) = c.environ()
+    let env_ = t11_
+    err = t12_
     if !err.is_nil() {
         return err
     }
-    let (t15_, t16_) = go.os.StartProcess(lp, c.argv(), { let t14_ = go.os.ProcAttrPtr { h: frame_.at + 2 }; t14_.set_(go.os.ProcAttr { Dir: c.Dir(), Files: childFiles, Env: env_, Sys: c.SysProcAttr() }); t14_ })
-    c.set_Process(t15_)
-    err = t16_
+    let (t14_, t15_) = go.os.StartProcess(lp, c.argv(), { let t13_ = go.os.ProcAttrPtr { h: frame_.at + 2 }; t13_.set_(go.os.ProcAttr { Dir: c.Dir(), Files: childFiles, Env: env_, Sys: c.SysProcAttr() }); t13_ })
+    c.set_Process(t14_)
+    err = t15_
     if !err.is_nil() {
         return err
     }
@@ -281,12 +282,12 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
         let statusc = rt.Chan.make<go.os.exec.GoroutineStatus>(1)
         statusc.send(go.os.exec.GoroutineStatus { running: c.goroutine().len() })
         {
-            let t17_ = c.goroutine()
-            let t18_: i64 = 0
-            while t18_ < t17_.len() {
-                let r#fn = t17_.at(t18_)
-                rt.go(rt.Func { id: 134, env: { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), { let new_env_ = rt.alloc(8); rt.store<rt.Chan<go.os.exec.GoroutineStatus>>(rt.addr(new_env_), statusc); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 4, goroutineErr); new_env_ }); rt.store<rt.Func>(rt.addr(new_env_) + 4, r#fn); new_env_ } })
-                t18_ += 1
+            let t16_ = c.goroutine()
+            let t17_: i64 = 0
+            while t17_ < t16_.len() {
+                let r#fn = t16_.at(t17_)
+                rt.go(rt.Func { id: 326, env: { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), { let new_env_ = rt.alloc(8); rt.store<rt.Chan<go.os.exec.GoroutineStatus>>(rt.addr(new_env_), statusc); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 4, goroutineErr); new_env_ }); rt.store<rt.Func>(rt.addr(new_env_) + 4, r#fn); new_env_ } })
+                t17_ += 1
             }
         }
         c.set_goroutine(rt.Slice<rt.Func> {})
@@ -301,7 +302,7 @@ pub fn CmdPtr.Start(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
     if (!c.Cancel().is_nil() || c.WaitDelay() != 0) && !c.ctx().is_nil() && !gen.m_Done(c.ctx()).is_nil() {
         let resultc = rt.Chan.make<go.os.exec.CtxResult>(0)
         c.set_ctxResult(resultc)
-        rt.go(rt.Func { id: 135, env: { let new_env_ = rt.alloc(8); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_), c); rt.store<rt.Chan<go.os.exec.CtxResult>>(rt.addr(new_env_) + 4, resultc); new_env_ } })
+        rt.go(rt.Func { id: 327, env: { let new_env_ = rt.alloc(8); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_), c); rt.store<rt.Chan<go.os.exec.CtxResult>>(rt.addr(new_env_) + 4, resultc); new_env_ } })
     }
     return rt.Iface {}
 }
@@ -341,16 +342,16 @@ pub fn CmdPtr_Start_f2(env: u32, r#fn: rt.Func) needs { rt.Go } {
 
 @overflow(wrap)
 pub fn CmdPtr_Start_go3(env: u32) needs { rt.Go } {
-    let t19_ = rt.load<u32>(rt.addr(env))
-    let t20_ = rt.load<rt.Func>(rt.addr(env) + 4)
-    CmdPtr_Start_f2(t19_, t20_)
+    let t18_ = rt.load<u32>(rt.addr(env))
+    let t19_ = rt.load<rt.Func>(rt.addr(env) + 4)
+    CmdPtr_Start_f2(t18_, t19_)
 }
 
 @overflow(wrap)
 pub fn CmdPtr_Start_go4(env: u32) needs { rt.Go } {
-    let t21_ = rt.load<go.os.exec.CmdPtr>(rt.addr(env))
-    let t22_ = rt.load<rt.Chan<go.os.exec.CtxResult>>(rt.addr(env) + 4)
-    t21_.watchCtx(t22_)
+    let t20_ = rt.load<go.os.exec.CmdPtr>(rt.addr(env))
+    let t21_ = rt.load<rt.Chan<go.os.exec.CtxResult>>(rt.addr(env) + 4)
+    t20_.watchCtx(t21_)
 }
 
 // Go: exec.go:620
@@ -375,11 +376,11 @@ pub fn CmdPtr.childStdin(c: go.os.exec.CmdPtr) -> (go.os.FilePtr, rt.Iface) need
         if !err.is_nil() {
             return (go.os.FilePtr {}, err)
         }
-        c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 8, d: f.h.to_u64() }))
+        c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 9, d: f.h.to_u64() }))
         return (f, rt.Iface {})
     }
     {
-        let (f, ok) = { let t1_ = c.Stdin(); if t1_.t == 8 { (go.os.FilePtr { h: t1_.d.to_u32() }, true) } else { (go.os.FilePtr {}, false) } }
+        let (f, ok) = { let t1_ = c.Stdin(); if t1_.t == 9 { (go.os.FilePtr { h: t1_.d.to_u32() }, true) } else { (go.os.FilePtr {}, false) } }
         if ok {
             return (f, rt.Iface {})
         }
@@ -388,8 +389,8 @@ pub fn CmdPtr.childStdin(c: go.os.exec.CmdPtr) -> (go.os.FilePtr, rt.Iface) need
     if !err.is_nil() {
         return (go.os.FilePtr {}, err)
     }
-    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 8, d: pr.h.to_u64() }))
-    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 8, d: pw.h.to_u64() }))
+    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 9, d: pr.h.to_u64() }))
+    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 9, d: pw.h.to_u64() }))
     c.set_goroutine(c.goroutine().push(rt.Func { id: 2, env: { let new_env_ = rt.alloc(8); rt.store<go.os.FilePtr>(rt.addr(new_env_), pw); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_) + 4, c); new_env_ } }))
     return (pr, rt.Iface {})
 }
@@ -399,7 +400,7 @@ pub fn CmdPtr.childStdin(c: go.os.exec.CmdPtr) -> (go.os.FilePtr, rt.Iface) need
 pub fn CmdPtr_childStdin_f1(env: u32) -> rt.Iface needs { rt.Go } {
     let pw = rt.load<go.os.FilePtr>(rt.addr(env))
     let c = rt.load<go.os.exec.CmdPtr>(rt.addr(env) + 4)
-    let (_, err) = go.io.Copy(rt.Iface { t: 8, d: pw.h.to_u64() }, c.Stdin())
+    let (_, err) = go.io.Copy(rt.Iface { t: 9, d: pw.h.to_u64() }, c.Stdin())
     if go.os.exec.skipStdinCopyError(err) {
         err = rt.Iface {}
     }
@@ -501,7 +502,7 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
         let t2_ = go.os.exec.CtxResult {}
         let t3_ = gen.m_Done(c.ctx())
         let t4_: i64 = -1
-        let t5_: (anon.S158, bool) = (anon.S158 {}, false)
+        let t5_: (anon.S140, bool) = (anon.S140 {}, false)
         let t6_ = rt.select_first(2)
         loop {
             let seen_ = rt.chan_ticket()
@@ -540,7 +541,7 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
                 // (Perhaps c.Wait hadn't been called, or perhaps it happened to race with
                 // c.ctx being canceled.) Don't inject a needless error.
             } else {
-                err = rt.Iface { t: 360, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__canceling_Cmd, err: interruptErr }).h.to_u64() }
+                err = rt.Iface { t: 381, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__canceling_Cmd, err: interruptErr }).h.to_u64() }
             }
         }
     }
@@ -591,7 +592,7 @@ pub fn CmdPtr.watchCtx(c: go.os.exec.CmdPtr, resultc: rt.Chan<go.os.exec.CtxResu
             // so don't set err to anything here.
             killed = true
         } else if !go.errors.Is(killErr, go.os.ErrProcessDone.get()) {
-            err = rt.Iface { t: 360, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__killing_Cmd, err: killErr }).h.to_u64() }
+            err = rt.Iface { t: 381, k: 3, d: rt.Ptr.new<go.os.exec.WrappedError>(go.os.exec.WrappedError { prefix: lit.s_exec__killing_Cmd, err: killErr }).h.to_u64() }
         }
     }
     if !c.goroutineErr().is_nil() {
@@ -767,22 +768,25 @@ pub fn interfaceEqual_run(env: u32) needs { rt.Go } {
 pub fn interfaceEqual(a: rt.Iface, b: rt.Iface) -> bool needs { rt.Go } {
     let t1__res_out = rt.Ptr.new<bool>(false)
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 137, env: { let new_env_ = rt.alloc(44); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<rt.Iface>(rt.addr(new_env_) + 8, a); rt.store<rt.Iface>(rt.addr(new_env_) + 24, b); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 40, t1__res_out); new_env_ } })
+    rt.go(rt.Func { id: 330, env: { let new_env_ = rt.alloc(44); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<rt.Iface>(rt.addr(new_env_) + 8, a); rt.store<rt.Iface>(rt.addr(new_env_) + 24, b); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 40, t1__res_out); new_env_ } })
     rt.catch_wait(catch_)
     return t1__res_out.get()
 }
 
 @overflow(wrap)
 pub fn interfaceEqual_body(a: rt.Iface, b: rt.Iface, t1__res: rt.Ptr<bool>) needs { rt.Go } {
-    rt.catch_defer(rt.Func { id: 136, env: 0 })
-    t1__res.set(gen.iface_eq(a, b))
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    rt.defer_call(rt.recovering(rt.Func { id: 329, env: 0 }))
+    t1__res.set(rt.iface_eq(a, b))
     return
 }
 
 // Go: line 529
 @overflow(wrap)
 pub fn interfaceEqual_f1(env: u32) needs { rt.Go } {
-    let _ = gen.recovered()
+    let direct_ = rt.direct()
+    let _ = gen.recovered(direct_)
 }
 
 // Go: exec.go:591
@@ -797,11 +801,11 @@ pub fn CmdPtr.writerDescriptor(c: go.os.exec.CmdPtr, w: rt.Iface) -> (go.os.File
         if !err.is_nil() {
             return (go.os.FilePtr {}, err)
         }
-        c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 8, d: f.h.to_u64() }))
+        c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 9, d: f.h.to_u64() }))
         return (f, rt.Iface {})
     }
     {
-        let (f, ok) = { if w.t == 8 { (go.os.FilePtr { h: w.d.to_u32() }, true) } else { (go.os.FilePtr {}, false) } }
+        let (f, ok) = { if w.t == 9 { (go.os.FilePtr { h: w.d.to_u32() }, true) } else { (go.os.FilePtr {}, false) } }
         if ok {
             return (f, rt.Iface {})
         }
@@ -810,8 +814,8 @@ pub fn CmdPtr.writerDescriptor(c: go.os.exec.CmdPtr, w: rt.Iface) -> (go.os.File
     if !err.is_nil() {
         return (go.os.FilePtr {}, err)
     }
-    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 8, d: pw.h.to_u64() }))
-    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 8, d: pr.h.to_u64() }))
+    c.set_childIOFiles(c.childIOFiles().push(rt.Iface { t: 9, d: pw.h.to_u64() }))
+    c.set_parentIOPipes(c.parentIOPipes().push(rt.Iface { t: 9, d: pr.h.to_u64() }))
     c.set_goroutine(c.goroutine().push(rt.Func { id: 3, env: { let new_env_ = rt.alloc(20); rt.store<rt.Iface>(rt.addr(new_env_), w); rt.store<go.os.FilePtr>(rt.addr(new_env_) + 16, pr); new_env_ } }))
     return (pw, rt.Iface {})
 }
@@ -821,7 +825,7 @@ pub fn CmdPtr.writerDescriptor(c: go.os.exec.CmdPtr, w: rt.Iface) -> (go.os.File
 pub fn CmdPtr_writerDescriptor_f1(env: u32) -> rt.Iface needs { rt.Go } {
     let w = rt.load<rt.Iface>(rt.addr(env))
     let pr = rt.load<go.os.FilePtr>(rt.addr(env) + 16)
-    let (_, err) = go.io.Copy(w, rt.Iface { t: 8, d: pr.h.to_u64() })
+    let (_, err) = go.io.Copy(w, rt.Iface { t: 9, d: pr.h.to_u64() })
     let _ = pr.Close()
     // in case io.Copy stopped due to write error
     return err
@@ -923,7 +927,7 @@ pub fn CmdPtr.Wait(c: go.os.exec.CmdPtr) -> rt.Iface needs { rt.Go } {
     }
     let (state, err) = c.Process().Wait()
     if err.is_nil() && (!state.Success()) {
-        err = rt.Iface { t: 417, d: go.os.exec.ExitErrorPtr.new_(go.os.exec.ExitError { ProcessState: state }).h.to_u64() }
+        err = rt.Iface { t: 428, d: go.os.exec.ExitErrorPtr.new_(go.os.exec.ExitError { ProcessState: state }).h.to_u64() }
     }
     c.set_ProcessState(state)
     let timer: go.time.TimerPtr = go.time.TimerPtr {}
@@ -964,8 +968,9 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
     let frame_ = rt.frame(2)
     defer { rt.unframe(frame_) }
     let timer = rt.Ptr.at<go.time.TimerPtr>(frame_.at, timer)
-    let t1_ = { let new_env_ = frame_.at + 1; rt.store<rt.Ptr<go.time.TimerPtr>>(rt.addr(new_env_), timer); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_) + 4, c); new_env_ }
-    defer { CmdPtr_awaitGoroutines_f1(t1_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
+    rt.defer_call(rt.Func { id: 492, env: { let new_env_ = frame_.at + 1; rt.store<rt.Ptr<go.time.TimerPtr>>(rt.addr(new_env_), timer); rt.store<go.os.exec.CmdPtr>(rt.addr(new_env_) + 4, c); new_env_ } })
     if c.goroutineErr().is_nil() {
         return rt.Iface {}
         // No running goroutines to await.
@@ -975,19 +980,19 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
             return c.goroutineErr().receive()
         }
         {
-            let t2_ = c.goroutineErr()
-            let t3_: i64 = -1
-            let t4_: (rt.Iface, bool) = (rt.Iface {}, false)
+            let t1_ = c.goroutineErr()
+            let t2_: i64 = -1
+            let t3_: (rt.Iface, bool) = (rt.Iface {}, false)
             loop {
                 let seen_ = rt.chan_ticket()
-                let (ready_, value_, ok_) = t2_.try_receive(); if ready_ { t4_ = (value_, ok_); t3_ = 0 }
-                if t3_ >= 0 { break }
+                let (ready_, value_, ok_) = t1_.try_receive(); if ready_ { t3_ = (value_, ok_); t2_ = 0 }
+                if t2_ >= 0 { break }
                 break
             }
-            match t3_ {
+            match t2_ {
                 0 => {
-                    let (t6_, t7_) = t4_
-                    let err = t6_
+                    let (t5_, t6_) = t3_
+                    let err = t5_
                     // Avoid the overhead of starting a timer.
                     return err
                 }
@@ -1000,26 +1005,26 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
         timer.set(go.time.NewTimer(c.WaitDelay()))
     }
     {
-        let t8_ = timer.get().C()
-        let t9_ = c.goroutineErr()
-        let t10_: i64 = -1
-        let t11_: (go.time.Time, bool) = (go.time.Time {}, false)
-        let t12_: (rt.Iface, bool) = (rt.Iface {}, false)
-        let t13_ = rt.select_first(2)
+        let t7_ = timer.get().C()
+        let t8_ = c.goroutineErr()
+        let t9_: i64 = -1
+        let t10_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let t11_: (rt.Iface, bool) = (rt.Iface {}, false)
+        let t12_ = rt.select_first(2)
         loop {
             let seen_ = rt.chan_ticket()
             for _ in 0..2 {
-                match t13_ {
-                    0 => { let (ready_, value_, ok_) = t8_.try_receive(); if ready_ { t11_ = (value_, ok_); t10_ = 0 } }
-                    _ => { let (ready_, value_, ok_) = t9_.try_receive(); if ready_ { t12_ = (value_, ok_); t10_ = 1 } }
+                match t12_ {
+                    0 => { let (ready_, value_, ok_) = t7_.try_receive(); if ready_ { t10_ = (value_, ok_); t9_ = 0 } }
+                    _ => { let (ready_, value_, ok_) = t8_.try_receive(); if ready_ { t11_ = (value_, ok_); t9_ = 1 } }
                 }
-                if t10_ >= 0 { break }
-                t13_ = if t13_ == 1 { 0 } else { t13_ + 1 }
+                if t9_ >= 0 { break }
+                t12_ = if t12_ == 1 { 0 } else { t12_ + 1 }
             }
-            if t10_ >= 0 { break }
+            if t9_ >= 0 { break }
             rt.chan_wait(seen_)
         }
-        match t10_ {
+        match t9_ {
             0 => {
                 go.os.exec.closeDescriptors(c.parentIOPipes())
                 // Wait for the copying goroutines to finish, but ignore any error
@@ -1028,8 +1033,8 @@ pub fn CmdPtr.awaitGoroutines(c: go.os.exec.CmdPtr, timer: go.time.TimerPtr) -> 
                 return go.os.exec.ErrWaitDelay.get()
             }
             1 => {
-                let (t14_, t15_) = t12_
-                let err = t14_
+                let (t13_, t14_) = t11_
+                let err = t13_
                 return err
             }
             _ => {

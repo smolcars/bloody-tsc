@@ -238,82 +238,6 @@ pub fn Contains(s: rt.Str, substr: rt.Str) -> bool needs { rt.Go } {
     return go.strings.Index(s, substr) >= 0
 }
 
-// Go: strings.go:513
-// Map returns a copy of the string s with all its characters modified
-// according to the mapping function. If mapping returns a negative value, the character is
-// dropped from the string with no replacement.
-@overflow(wrap)
-pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    let s = s
-    // In the worst case, the string can grow when mapped, making
-    // things unpleasant. But it's so rare we barge in assuming it's
-    // fine. It could also shrink but that falls out naturally.
-    // The output buffer b is initialized on demand, the first
-    // time a character differs.
-    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
-    {
-        let t2_ = s
-        let i: i64 = 0
-        while i < t2_.len() {
-            let (t4_, t3_) = t2_.rune_at(i)
-            let c = t4_
-            let r = gen.call_rune__rune(mapping, c)
-            if r == c && c != 65533 {
-                i += t3_
-                continue
-            }
-            let width: i64 = 0i64
-            if c == 65533 {
-                let (t5_, t6_) = go.unicode.utf8.DecodeRuneInString(s.from(i))
-                c = t5_
-                width = t6_
-                if width != 1 && r == c {
-                    i += t3_
-                    continue
-                }
-            } else {
-                width = go.unicode.utf8.RuneLen(c)
-            }
-            b.Grow(s.len() + 4)
-            let _ = b.WriteString(s.sub(0, i))
-            if r >= 0 {
-                let _ = b.WriteRune(r)
-            }
-            s = s.from(i + width)
-            break
-        }
-    }
-    // Fast path for unchanged input
-    if b.Cap() == 0 {
-        // didn't call b.Grow above
-        return s
-    }
-    {
-        let t7_ = s
-        let t8_: i64 = 0
-        while t8_ < t7_.len() {
-            let (t10_, t9_) = t7_.rune_at(t8_)
-            let c = t10_
-            let r = gen.call_rune__rune(mapping, c)
-            if r >= 0 {
-                // common case
-                // Due to inlining, it is more performant to determine if WriteByte should be
-                // invoked rather than always call WriteRune
-                if r < 128 {
-                    let _ = b.WriteByte(r.to_u8())
-                } else {
-                    // r is not an ASCII rune.
-                    let _ = b.WriteRune(r)
-                }
-            }
-            t8_ += t9_
-        }
-    }
-    return b.String()
-}
-
 // Go: strings.go:268
 // LastIndexByte returns the index of the last instance of c in s, or -1 if c is not present in s.
 @overflow(wrap)
@@ -482,7 +406,7 @@ pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
         }
         return b.String()
     }
-    return go.strings.Map(rt.Func { id: 2 }, s)
+    return go.strings.Map(rt.Func { id: 1 }, s)
 }
 
 // Go: strings.go:67
@@ -490,85 +414,6 @@ pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn ContainsAny(s: rt.Str, chars: rt.Str) -> bool needs { rt.Go } {
     return go.strings.IndexAny(s, chars) >= 0
-}
-
-// Go: strings.go:342
-// Split slices s into all substrings separated by sep and returns a slice of
-// the substrings between those separators.
-//
-// If s does not contain sep and sep is not empty, Split returns a
-// slice of length 1 whose only element is s.
-//
-// If sep is empty, Split splits after each UTF-8 sequence. If both s
-// and sep are empty, Split returns an empty slice.
-//
-// It is equivalent to [SplitN] with a count of -1.
-//
-// To split around the first instance of a separator, see [Cut].
-@overflow(wrap)
-pub fn Split(s: rt.Str, sep: rt.Str) -> rt.Slice<rt.Str> needs { rt.Go } {
-    return go.strings.genSplit(s, sep, 0, -1)
-}
-
-// Go: strings.go:274
-// Generic split: splits after each instance of sep,
-// including sepSave bytes of sep in the subarrays.
-@overflow(wrap)
-pub fn genSplit(s: rt.Str, sep: rt.Str, sepSave: i64, n: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
-    let s = s
-    let n = n
-    if n == 0 {
-        return rt.Slice<rt.Str> {}
-    }
-    if rt.Str.eq(sep, rt.Str { v: 0 }) {
-        return go.strings.explode(s, n)
-    }
-    if n < 0 {
-        n = go.strings.Count(s, sep) + 1
-    }
-    n = rt.min_i64(n, s.len() + 1)
-    let a = rt.Slice.make<rt.Str>(n, n)
-    n -= 1
-    let i = 0i64
-    while i < n {
-        let m = go.strings.Index(s, sep)
-        if m < 0 {
-            break
-        }
-        a.set(i, s.sub(0, m + sepSave))
-        s = s.from(m + sep.len())
-        i += 1
-    }
-    a.set(i, s)
-    return a.sub(0, i + 1)
-}
-
-// Go: strings.go:23
-// explode splits s into a slice of UTF-8 strings,
-// one string per Unicode character up to a maximum of n (n < 0 means no limit).
-// Invalid UTF-8 bytes are sliced individually.
-@overflow(wrap)
-pub fn explode(s: rt.Str, n: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
-    let s = s
-    let n = n
-    let l = go.unicode.utf8.RuneCountInString(s)
-    if n < 0 || n > l {
-        n = l
-    }
-    let a = rt.Slice.make<rt.Str>(n, n)
-    {
-        let i = 0i64
-        while i < (n - 1) {
-            let (_, size) = go.unicode.utf8.DecodeRuneInString(s)
-            a.set(i, s.sub(0, size))
-            s = s.from(size)
-            i += 1
-        }
-    }
-    if n > 0 {
-        a.set(n - 1, s)
-    }
-    return a
 }
 
 // Go: strings.go:891
@@ -699,6 +544,85 @@ pub fn ContainsRune(s: rt.Str, r: i32) -> bool needs { rt.Go } {
     return rt.native.index_rune(s, r) >= 0
 }
 
+// Go: strings.go:342
+// Split slices s into all substrings separated by sep and returns a slice of
+// the substrings between those separators.
+//
+// If s does not contain sep and sep is not empty, Split returns a
+// slice of length 1 whose only element is s.
+//
+// If sep is empty, Split splits after each UTF-8 sequence. If both s
+// and sep are empty, Split returns an empty slice.
+//
+// It is equivalent to [SplitN] with a count of -1.
+//
+// To split around the first instance of a separator, see [Cut].
+@overflow(wrap)
+pub fn Split(s: rt.Str, sep: rt.Str) -> rt.Slice<rt.Str> needs { rt.Go } {
+    return go.strings.genSplit(s, sep, 0, -1)
+}
+
+// Go: strings.go:274
+// Generic split: splits after each instance of sep,
+// including sepSave bytes of sep in the subarrays.
+@overflow(wrap)
+pub fn genSplit(s: rt.Str, sep: rt.Str, sepSave: i64, n: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let s = s
+    let n = n
+    if n == 0 {
+        return rt.Slice<rt.Str> {}
+    }
+    if rt.Str.eq(sep, rt.Str { v: 0 }) {
+        return go.strings.explode(s, n)
+    }
+    if n < 0 {
+        n = go.strings.Count(s, sep) + 1
+    }
+    n = rt.min_i64(n, s.len() + 1)
+    let a = rt.Slice.make<rt.Str>(n, n)
+    n -= 1
+    let i = 0i64
+    while i < n {
+        let m = go.strings.Index(s, sep)
+        if m < 0 {
+            break
+        }
+        a.set(i, s.sub(0, m + sepSave))
+        s = s.from(m + sep.len())
+        i += 1
+    }
+    a.set(i, s)
+    return a.sub(0, i + 1)
+}
+
+// Go: strings.go:23
+// explode splits s into a slice of UTF-8 strings,
+// one string per Unicode character up to a maximum of n (n < 0 means no limit).
+// Invalid UTF-8 bytes are sliced individually.
+@overflow(wrap)
+pub fn explode(s: rt.Str, n: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let s = s
+    let n = n
+    let l = go.unicode.utf8.RuneCountInString(s)
+    if n < 0 || n > l {
+        n = l
+    }
+    let a = rt.Slice.make<rt.Str>(n, n)
+    {
+        let i = 0i64
+        while i < (n - 1) {
+            let (_, size) = go.unicode.utf8.DecodeRuneInString(s)
+            a.set(i, s.sub(0, size))
+            s = s.from(size)
+            i += 1
+        }
+    }
+    if n > 0 {
+        a.set(n - 1, s)
+    }
+    return a
+}
+
 // Go: strings.go:468
 // Join concatenates the elements of its first argument to create a single string. The separator
 // string sep is placed between elements in the resulting string.
@@ -718,7 +642,7 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
     let n: i64 = 0i64
     if sep.len() > 0 {
         if sep.len() >= rt.div<i64>(go.strings.maxInt, elems.len() - 1) {
-            rt.panic(lit.s_strings__Join_output_length_overflow)
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_strings__Join_output_length_overflow.v })
         }
         n += sep.len() * (elems.len() - 1)
     }
@@ -728,7 +652,7 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
         while t2_ < t1_.len() {
             let elem = t1_.at(t2_)
             if elem.len() > (go.strings.maxInt - n) {
-                rt.panic(lit.s_strings__Join_output_length_overflow)
+                gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_strings__Join_output_length_overflow.v })
             }
             n += elem.len()
             t2_ += 1
@@ -745,6 +669,82 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
             let _ = b.WriteString(sep)
             let _ = b.WriteString(s)
             t5_ += 1
+        }
+    }
+    return b.String()
+}
+
+// Go: strings.go:513
+// Map returns a copy of the string s with all its characters modified
+// according to the mapping function. If mapping returns a negative value, the character is
+// dropped from the string with no replacement.
+@overflow(wrap)
+pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    defer { rt.unframe(frame_) }
+    let s = s
+    // In the worst case, the string can grow when mapped, making
+    // things unpleasant. But it's so rare we barge in assuming it's
+    // fine. It could also shrink but that falls out naturally.
+    // The output buffer b is initialized on demand, the first
+    // time a character differs.
+    let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
+    {
+        let t2_ = s
+        let i: i64 = 0
+        while i < t2_.len() {
+            let (t4_, t3_) = t2_.rune_at(i)
+            let c = t4_
+            let r = gen.call_rune__rune(mapping, c)
+            if r == c && c != 65533 {
+                i += t3_
+                continue
+            }
+            let width: i64 = 0i64
+            if c == 65533 {
+                let (t5_, t6_) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+                c = t5_
+                width = t6_
+                if width != 1 && r == c {
+                    i += t3_
+                    continue
+                }
+            } else {
+                width = go.unicode.utf8.RuneLen(c)
+            }
+            b.Grow(s.len() + 4)
+            let _ = b.WriteString(s.sub(0, i))
+            if r >= 0 {
+                let _ = b.WriteRune(r)
+            }
+            s = s.from(i + width)
+            break
+        }
+    }
+    // Fast path for unchanged input
+    if b.Cap() == 0 {
+        // didn't call b.Grow above
+        return s
+    }
+    {
+        let t7_ = s
+        let t8_: i64 = 0
+        while t8_ < t7_.len() {
+            let (t10_, t9_) = t7_.rune_at(t8_)
+            let c = t10_
+            let r = gen.call_rune__rune(mapping, c)
+            if r >= 0 {
+                // common case
+                // Due to inlining, it is more performant to determine if WriteByte should be
+                // invoked rather than always call WriteRune
+                if r < 128 {
+                    let _ = b.WriteByte(r.to_u8())
+                } else {
+                    // r is not an ASCII rune.
+                    let _ = b.WriteRune(r)
+                }
+            }
+            t8_ += t9_
         }
     }
     return b.String()
@@ -772,11 +772,11 @@ pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
     // we should panic if the repeat will generate an overflow.
     // See golang.org/issue/16237.
     if count < 0 {
-        rt.panic(lit.s_strings__negative_Repeat_count)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_strings__negative_Repeat_count.v })
     }
     let (hi, lo) = go.math.bits.Mul(s.len().to_u64(), count.to_u64())
     if hi > 0 || lo > 9223372036854775807 {
-        rt.panic(lit.s_strings__Repeat_output_length_overflow)
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_strings__Repeat_output_length_overflow.v })
     }
     let n = lo.to_i64()
     // lo = len(s) * count
@@ -876,7 +876,7 @@ pub fn ToUpper(s: rt.Str) -> rt.Str needs { rt.Go } {
         }
         return b.String()
     }
-    return go.strings.Map(rt.Func { id: 4 }, s)
+    return go.strings.Map(rt.Func { id: 3 }, s)
 }
 
 // Go: strings.go:83

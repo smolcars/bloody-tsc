@@ -5,7 +5,7 @@ namespace compiler
 @overflow(wrap)
 pub fn getModuleFormatFileName(file: rt.Iface) -> rt.Str needs { rt.Go } {
     {
-        let (sourceFile, ok) = { if file.t == 90 { (ast.SourceFilePtr { h: file.d.to_u32() }, true) } else { (ast.SourceFilePtr {}, false) } }
+        let (sourceFile, ok) = { if file.t == 78 { (ast.SourceFilePtr { h: file.d.to_u32() }, true) } else { (ast.SourceFilePtr {}, false) } }
         if ok {
             {
                 let virtualFileName = sourceFile.VirtualFileName()
@@ -110,6 +110,8 @@ pub fn getEmitSyntaxForUsageLocationWorker(fileName: rt.Str, meta: ast.SourceFil
 // Go: fileloader.go:167
 @overflow(wrap)
 pub fn processAllProgramFiles(ctx: rt.Iface, opts: compiler.ProgramOptions, singleThreaded: bool) -> (compiler.ProcessedFiles, module.ResolutionDataPtr, rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let compilerOptions = tsoptions.ParsedCommandLinePtr.CompilerOptions(opts.ProgramConfig.Config)
     let rootFiles = tsoptions.ParsedCommandLinePtr.FileNames(opts.ProgramConfig.Config)
     let supportedExtensions = tsoptions.GetSupportedExtensions(compilerOptions, tsoptions.ParsedCommandLinePtr.ContentMapperExtensions(opts.ProgramConfig.Config))
@@ -136,27 +138,23 @@ pub fn processAllProgramFiles(ctx: rt.Iface, opts: compiler.ProgramOptions, sing
     if !opts.ProgramFactories.CreateModuleResolver.is_nil() {
         loader.set_resolver(gen.call_ResolverOptions__Resolver(opts.ProgramFactories.CreateModuleResolver, resolverOptions))
     } else {
-        loader.set_resolver(rt.Iface { t: 218, d: module.NewResolver(resolverOptions).h.to_u64() })
+        loader.set_resolver(rt.Iface { t: 216, d: module.NewResolver(resolverOptions).h.to_u64() })
     }
-    let t5_ = false
-    let t4_: rt.Func = rt.Func {}
-    defer { if t5_ { gen.call(t4_) } }
     if !opts.ProgramHosts.Tracing.is_nil() {
-        t4_ = tracing.TracingPtr.Push(opts.ProgramHosts.Tracing, lit.s_program, lit.s_processRootFiles, { let t3_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t3_.set(lit.s_count, rt.Iface { t: 27, d: rootFiles.len().to_u64() })
-t3_ }, false)
-        t5_ = true
+        rt.defer_call(rt.Func { id: 164, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tracing.TracingPtr.Push(opts.ProgramHosts.Tracing, lit.s_program, lit.s_processRootFiles, { let t3_ = rt.Map.make<rt.Str, rt.Iface>(1)
+t3_.set(lit.s_count, rt.Iface { t: 20, d: rootFiles.len().to_u64() })
+t3_ }, false)); new_env_ } })
     }
     {
-        let t6_ = rootFiles
+        let t5_ = rootFiles
         let index: i64 = 0
-        while index < t6_.len() {
-            let rootFile = t6_.at(index)
+        while index < t5_.len() {
+            let rootFile = t5_.at(index)
             if !gen.m_Err(ctx).is_nil() {
                 break
             }
-            let t7_ = tsoptions.ParsedCommandLinePtr.RootFileNameForDiagnostic(opts.ProgramConfig.Config, index)
-            loader.addRootFileTask(rootFile, t7_, compiler.LibFilePtr {}, compiler.FileIncludeReasonPtr.new_(compiler.FileIncludeReason { kind: 4, index: index }))
+            let t6_ = tsoptions.ParsedCommandLinePtr.RootFileNameForDiagnostic(opts.ProgramConfig.Config, index)
+            loader.addRootFileTask(rootFile, t6_, compiler.LibFilePtr {}, compiler.FileIncludeReasonPtr.new_(compiler.FileIncludeReason { kind: 4, index: index }))
             index += 1
         }
     }
@@ -167,10 +165,10 @@ t3_ }, false)
             loader.addRootTask(libFile.path(), libFile, compiler.FileIncludeReasonPtr.new_(compiler.FileIncludeReason { kind: 5, isDefaultLib: true }))
         } else {
             {
-                let t8_ = compilerOptions.Lib()
+                let t7_ = compilerOptions.Lib()
                 let index: i64 = 0
-                while index < t8_.len() {
-                    let lib = t8_.at(index)
+                while index < t7_.len() {
+                    let lib = t7_.at(index)
                     {
                         let (name, ok) = tsoptions.GetLibFileName(lib)
                         if ok {
@@ -194,12 +192,18 @@ t3_ }, false)
     return (loader.filesParser().getProcessedFiles(ctx, loader), gen.m_GetResolutionData(loader.resolver()), loader.moduleResolutionError())
 }
 
+@overflow(wrap)
+pub fn processAllProgramFiles_go1(env: u32) needs { rt.Go } {
+    let t4_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t4_)
+}
+
 // Go: fileloader.go:360
 @overflow(wrap)
 pub fn FileLoaderPtr.addProjectReferenceTasks(p: compiler.FileLoaderPtr, ctx: rt.Iface, singleThreaded: bool) needs { rt.Go } {
     let t1_ = (compiler.ProgramConfigPtr { h: p.h + 0 }).canUseProjectReferenceSource()
     let t2_ = p.opts_Config().BaseDirectory()
-    p.set_projectReferences(compiler.ProjectReferenceFileMapperBuilderPtr.new_(compiler.ProjectReferenceFileMapperBuilder { projectReferenceFileMapper: compiler.ProjectReferenceFileMapperPtr.new_(compiler.ProjectReferenceFileMapper { config: p.opts_Config(), useSourceOfProjectReference: t1_ }), host: rt.Iface { t: 220, d: compiler.CompilerResolutionHostPtr.new_(compiler.CompilerResolutionHost { host: p.host(), baseDirectory: t2_ }).h.to_u64() } }))
+    p.set_projectReferences(compiler.ProjectReferenceFileMapperBuilderPtr.new_(compiler.ProjectReferenceFileMapperBuilder { projectReferenceFileMapper: compiler.ProjectReferenceFileMapperPtr.new_(compiler.ProjectReferenceFileMapper { config: p.opts_Config(), useSourceOfProjectReference: t1_ }), host: rt.Iface { t: 218, d: compiler.CompilerResolutionHostPtr.new_(compiler.CompilerResolutionHost { host: p.host(), baseDirectory: t2_ }).h.to_u64() } }))
     let projectReferences = p.opts_Config().ResolvedProjectReferencePaths()
     if projectReferences.len() == 0 {
         return
@@ -345,19 +349,18 @@ pub fn FileLoaderPtr.loadSourceFileMetaData(p: compiler.FileLoaderPtr, fileName:
 // Go: fileloader.go:432
 @overflow(wrap)
 pub fn FileLoaderPtr.parseSourceFile(p: compiler.FileLoaderPtr, ctx: rt.Iface, t: compiler.ParseTaskPtr) -> ast.SourceFilePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if !gen.m_Err(ctx).is_nil() {
         return ast.SourceFilePtr {}
     }
-    let t3_ = false
-    let t2_: rt.Func = rt.Func {}
-    defer { if t3_ { gen.call(t2_) } }
     if !p.tracing().is_nil() {
-        t2_ = p.tracing().Push(lit.s_parse, lit.s_createSourceFile, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_path, rt.Iface { t: 9, k: 1, d: tspath.RootedFilePath_AsString(t.normalizedFilePath()).v })
-t1_ }, true)
-        t3_ = true
+        let t1_ = tspath.RootedFilePath_AsString(t.normalizedFilePath())
+        rt.defer_call(rt.Func { id: 172, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), p.tracing().Push(lit.s_parse, lit.s_createSourceFile, { let t2_ = rt.Map.make<rt.Str, rt.Iface>(1)
+t2_.set(lit.s_path, rt.Iface { t: 7, k: 1, d: t1_.v })
+t2_ }, true)); new_env_ } })
     }
-    let options = p.projectReferences().getCompilerOptionsForFile(rt.Iface { t: 222, d: t.h.to_u64() })
+    let options = p.projectReferences().getCompilerOptionsForFile(rt.Iface { t: 220, d: t.h.to_u64() })
     let t4_ = ast.GetExternalModuleIndicatorOptions(t.normalizedFilePath(), options, t.parseTaskResult().metadata())
     let parseOptions = ast.SourceFileParseOptions { FileName: t.normalizedFilePath(), PathKey: t.path(), ExternalModuleIndicatorOptions: t4_ }
     let config = p.projectReferences().projectReferenceFileMapper().getContentMapperConfigForSource(t.path())
@@ -368,6 +371,12 @@ t1_ }, true)
         }
     }
     return gen.m_GetSourceFile(p.host(), parseOptions)
+}
+
+@overflow(wrap)
+pub fn FileLoaderPtr_parseSourceFile_go1(env: u32) needs { rt.Go } {
+    let t3_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t3_)
 }
 
 // Go: fileloader.go:760
@@ -389,18 +398,17 @@ pub fn FileLoaderPtr.resolveTripleslashPathReference(p: compiler.FileLoaderPtr, 
 // Go: fileloader.go:796
 @overflow(wrap)
 pub fn FileLoaderPtr.resolveTypeReferenceDirectives(p: compiler.FileLoaderPtr, ctx: rt.Iface, t: compiler.ParseTaskPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     let file = t.file()
     if file.TypeReferenceDirectives().len() == 0 {
         return
     }
-    let t3_ = false
-    let t2_: rt.Func = rt.Func {}
-    defer { if t3_ { gen.call(t2_) } }
     if !p.tracing().is_nil() {
-        t2_ = p.tracing().Push(lit.s_program, lit.s_resolveTypeReferenceDirectiveNamesWorker, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_containingFileName, rt.Iface { t: 42, k: 1, d: file.FileName().v })
-t1_ }, false)
-        t3_ = true
+        let t1_ = file.FileName()
+        rt.defer_call(rt.Func { id: 173, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), p.tracing().Push(lit.s_program, lit.s_resolveTypeReferenceDirectiveNamesWorker, { let t2_ = rt.Map.make<rt.Str, rt.Iface>(1)
+t2_.set(lit.s_containingFileName, rt.Iface { t: 38, k: 1, d: t1_.v })
+t2_ }, false)); new_env_ } })
     }
     let meta = t.parseTaskResult().metadata()
     let typeResolutionsInFile = rt.Map.make<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>(file.TypeReferenceDirectives().len())
@@ -413,17 +421,17 @@ t1_ }, false)
             if !gen.m_Err(ctx).is_nil() {
                 break
             }
-            let (redirect, fileName) = p.projectReferences().getRedirectForResolution(rt.Iface { t: 90, d: file.h.to_u64() })
-            let resolutionMode = compiler.getModeForTypeReferenceDirectiveInFile(ref, file, meta, module.GetCompilerOptionsWithRedirect(p.opts_Config().CompilerOptions(), rt.Iface { t: 205, d: redirect.h.to_u64() }))
-            let (resolved, trace) = gen.m_ResolveTypeReferenceDirective(p.resolver(), ref.FileName(), fileName, resolutionMode, rt.Iface { t: 205, d: redirect.h.to_u64() })
+            let (redirect, fileName) = p.projectReferences().getRedirectForResolution(rt.Iface { t: 78, d: file.h.to_u64() })
+            let resolutionMode = compiler.getModeForTypeReferenceDirectiveInFile(ref, file, meta, module.GetCompilerOptionsWithRedirect(p.opts_Config().CompilerOptions(), rt.Iface { t: 202, d: redirect.h.to_u64() }))
+            let (resolved, trace) = gen.m_ResolveTypeReferenceDirective(p.resolver(), ref.FileName(), fileName, resolutionMode, rt.Iface { t: 202, d: redirect.h.to_u64() })
             let traceDone: rt.Func = rt.Func {}
             if !p.tracing().is_nil() {
                 let t5_ = resolved.IsResolved()
                 traceDone = p.tracing().Push(lit.s_program, lit.s_processTypeReferenceDirective, { let t6_ = rt.Map.make<rt.Str, rt.Iface>(4)
-t6_.set(lit.s_directive, rt.Iface { t: 9, k: 1, d: ref.FileName().v })
-t6_.set(lit.s_hasResolved, rt.Iface { t: 4, d: gen.bool_bits(t5_) })
-t6_.set(lit.s_refKind, rt.Iface { t: 27, d: 2i64.to_u64() })
-t6_.set(lit.s_refPath, rt.Iface { t: 9, k: 1, d: t.path().v })
+t6_.set(lit.s_directive, rt.Iface { t: 7, k: 1, d: ref.FileName().v })
+t6_.set(lit.s_hasResolved, rt.Iface { t: 6, d: gen.bool_bits(t5_) })
+t6_.set(lit.s_refKind, rt.Iface { t: 20, d: 2i64.to_u64() })
+t6_.set(lit.s_refPath, rt.Iface { t: 7, k: 1, d: t.path().v })
 t6_ }, false)
             }
             typeResolutionsInFile.set(module.ModeAwareCacheKey { Name: ref.FileName(), Mode: resolutionMode }, resolved)
@@ -445,27 +453,32 @@ t6_ }, false)
     t.parseTaskResult().set_typeResolutionsTrace(typeResolutionsTrace)
 }
 
+@overflow(wrap)
+pub fn FileLoaderPtr_resolveTypeReferenceDirectives_go1(env: u32) needs { rt.Go } {
+    let t3_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t3_)
+}
+
 // Go: fileloader.go:849
 @overflow(wrap)
 pub fn FileLoaderPtr.resolveImportsAndModuleAugmentations(p: compiler.FileLoaderPtr, ctx: rt.Iface, t: compiler.ParseTaskPtr) needs { rt.Go } {
     let frame_ = rt.frame(3)
     defer { rt.unframe(frame_) }
-    let t3_ = false
-    let t2_: rt.Func = rt.Func {}
-    defer { if t3_ { gen.call(t2_) } }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if !p.tracing().is_nil() {
-        t2_ = p.tracing().Push(lit.s_program, lit.s_resolveModuleNamesWorker, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_containingFileName, rt.Iface { t: 42, k: 1, d: t.file().FileName().v })
-t1_ }, false)
-        t3_ = true
+        let t1_ = t.file().FileName()
+        rt.defer_call(rt.Func { id: 174, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), p.tracing().Push(lit.s_program, lit.s_resolveModuleNamesWorker, { let t2_ = rt.Map.make<rt.Str, rt.Iface>(1)
+t2_.set(lit.s_containingFileName, rt.Iface { t: 38, k: 1, d: t1_.v })
+t2_ }, false)); new_env_ } })
     }
     let file = t.file()
     let meta = t.parseTaskResult().metadata()
     let moduleNames = rt.Slice.make<ast.NodePtr>(0, (file.Imports().len() + file.ModuleAugmentations().len()) + 2)
     let isJavaScriptFile = ast.IsSourceFileJS(file)
     let isExternalModuleFile = ast.IsExternalModule(file)
-    let (redirect, fileName) = p.projectReferences().getRedirectForResolution(rt.Iface { t: 90, d: file.h.to_u64() })
-    let optionsForFile = module.GetCompilerOptionsWithRedirect(p.opts_Config().CompilerOptions(), rt.Iface { t: 205, d: redirect.h.to_u64() })
+    let (redirect, fileName) = p.projectReferences().getRedirectForResolution(rt.Iface { t: 78, d: file.h.to_u64() })
+    let optionsForFile = module.GetCompilerOptionsWithRedirect(p.opts_Config().CompilerOptions(), rt.Iface { t: 202, d: redirect.h.to_u64() })
     if isJavaScriptFile || ((!file.IsDeclarationFile()) && (optionsForFile.GetIsolatedModules() || isExternalModuleFile)) {
         if core.Tristate_IsTrue(optionsForFile.ImportHelpers()) {
             let specifier = p.createSyntheticImport(lit.s_tslib, file)
@@ -514,13 +527,13 @@ t1_ }, false)
                     index += 1
                     continue
                 }
-                let mode = compiler.getModeForUsageLocation(compiler.getModuleFormatFileName(rt.Iface { t: 90, d: file.h.to_u64() }), meta, entry, optionsForFile)
+                let mode = compiler.getModeForUsageLocation(compiler.getModuleFormatFileName(rt.Iface { t: 78, d: file.h.to_u64() }), meta, entry, optionsForFile)
                 // We know moduleName resolves to an ambient module provided that moduleName:
                 // - is in the list of ambient modules locally declared in the current source file.
                 if go.slices.Contains_Slice_Str_Str(file.AmbientModuleNames(), moduleName) {
                     if core.Tristate_IsTrue(optionsForFile.TraceResolution()) {
                         let t7_ = file.FileName()
-                        resolutionsTrace = resolutionsTrace.push(module.DiagAndArgs { Message: diagnostics.Module_0_was_resolved_as_locally_declared_ambient_module_in_file_1.get(), Args: rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: moduleName.v }, rt.Iface { t: 42, k: 1, d: t7_.v }]) })
+                        resolutionsTrace = resolutionsTrace.push(module.DiagAndArgs { Message: diagnostics.Module_0_was_resolved_as_locally_declared_ambient_module_in_file_1.get(), Args: rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: moduleName.v }, rt.Iface { t: 38, k: 1, d: t7_.v }]) })
                     }
                     resolutionsInFile.set(module.ModeAwareCacheKey { Name: moduleName, Mode: mode }, module.ResolvedModulePtr.new_(module.ResolvedModule {}))
                     index += 1
@@ -529,12 +542,12 @@ t1_ }, false)
                 let resolvedModule: module.ResolvedModulePtr = module.ResolvedModulePtr {}
                 let trace: rt.Slice<module.DiagAndArgs> = rt.Slice<module.DiagAndArgs> {}
                 let err = rt.Ptr.at<rt.Iface>(frame_.at, rt.Iface {})
-                let (t8_, t9_, t10_) = gen.m_ResolveModuleName(p.resolver(), moduleName, fileName, mode, rt.Iface { t: 205, d: redirect.h.to_u64() })
+                let (t8_, t9_, t10_) = gen.m_ResolveModuleName(p.resolver(), moduleName, fileName, mode, rt.Iface { t: 202, d: redirect.h.to_u64() })
                 resolvedModule = t8_
                 trace = t9_
                 err.set(t10_)
                 if !err.get().is_nil() {
-                    (go.sync.OncePtr { h: p.h + 37 }).Do(rt.Func { id: 73, env: { let new_env_ = frame_.at + 2; rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err); new_env_ } })
+                    (go.sync.OncePtr { h: p.h + 37 }).Do(rt.Func { id: 175, env: { let new_env_ = frame_.at + 2; rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err); new_env_ } })
                 }
                 if resolvedModule.is_nil() {
                     resolvedModule = module.ResolvedModulePtr.new_(module.ResolvedModule {})
@@ -574,9 +587,15 @@ t1_ }, false)
     }
 }
 
+@overflow(wrap)
+pub fn FileLoaderPtr_resolveImportsAndModuleAugmentations_go1(env: u32) needs { rt.Go } {
+    let t3_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t3_)
+}
+
 // Go: line 928
 @overflow(wrap)
-pub fn FileLoaderPtr_resolveImportsAndModuleAugmentations_f1(env: u32) needs { rt.Go } {
+pub fn FileLoaderPtr_resolveImportsAndModuleAugmentations_f2(env: u32) needs { rt.Go } {
     let p = rt.load<compiler.FileLoaderPtr>(rt.addr(env))
     let err = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 4)
     p.set_moduleResolutionError(err.get())
@@ -585,9 +604,17 @@ pub fn FileLoaderPtr_resolveImportsAndModuleAugmentations_f1(env: u32) needs { r
 // Go: fileloader.go:983
 @overflow(wrap)
 pub fn FileLoaderPtr.createSyntheticImport(p: compiler.FileLoaderPtr, text: rt.Str, file: ast.SourceFilePtr) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: p.h + 21 }).Lock()
-    defer { (go.sync.MutexPtr { h: p.h + 21 }).Unlock() }
+    rt.defer_call(rt.Func { id: 176, env: (go.sync.MutexPtr { h: p.h + 21 }).h })
     return compiler.newSyntheticImport(ast.NodeFactoryPtr { h: p.h + 22 }, text, file)
+}
+
+@overflow(wrap)
+pub fn FileLoaderPtr_createSyntheticImport_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: fileloader.go:989
@@ -606,7 +633,7 @@ pub fn getModeForTypeReferenceDirectiveInFile(ref: ast.FileReferencePtr, file: a
     if ref.ResolutionMode() != core.ResolutionModeNone {
         return ref.ResolutionMode()
     } else {
-        return compiler.getDefaultResolutionModeForFile(compiler.getModuleFormatFileName(rt.Iface { t: 90, d: file.h.to_u64() }), meta, options)
+        return compiler.getDefaultResolutionModeForFile(compiler.getModuleFormatFileName(rt.Iface { t: 78, d: file.h.to_u64() }), meta, options)
     }
     (0i32)
 }
@@ -698,7 +725,7 @@ pub fn FileLoaderPtr.parseContentMappedFile(p: compiler.FileLoaderPtr, opts: ast
         {
             let (transformError, ok) = go.errors.AsType_TransformErrorPtr(err)
             if ok && transformError.Kind() == contentmapper.TransformErrorKindInitialize {
-                p.recordContentMapperUnavailable(mapper, compiler.ContentMapperInitializationDiagnostic(label, rt.Iface { t: 223, d: transformError.h.to_u64() }))
+                p.recordContentMapperUnavailable(mapper, compiler.ContentMapperInitializationDiagnostic(label, rt.Iface { t: 221, d: transformError.h.to_u64() }))
                 return sourceFile
             }
         }
@@ -739,19 +766,27 @@ pub fn FileLoaderPtr.getContentMapperTransformIdentity(p: compiler.FileLoaderPtr
             }
         }
     }
-    return go.fmt.Sprintf(lit.s__x_2, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 224, k: 3, d: rt.Ptr.new<[u8; 16]>(mapper.TransformIdentity(options).Bytes()).h.to_u64() }]))
+    return go.fmt.Sprintf(lit.s__x_2, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 222, k: 3, d: rt.Ptr.new<[u8; 16]>(mapper.TransformIdentity(options).Bytes()).h.to_u64() }]))
 }
 
 // Go: fileloader.go:665
 // contentMapperUnavailable reports whether mapper could not run or exceeded its failure budget.
 @overflow(wrap)
 pub fn FileLoaderPtr.contentMapperUnavailable(p: compiler.FileLoaderPtr, mapper: contentmapper.MapperPtr) -> bool needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     if mapper.is_nil() {
         return false
     }
     (go.sync.MutexPtr { h: p.h + 32 }).Lock()
-    defer { (go.sync.MutexPtr { h: p.h + 32 }).Unlock() }
+    rt.defer_call(rt.Func { id: 178, env: (go.sync.MutexPtr { h: p.h + 32 }).h })
     return (collections.Set_MapperPtrPtr { h: p.h + 34 }).Has(mapper) || p.contentMapperFailures().get(mapper) >= 5
+}
+
+@overflow(wrap)
+pub fn FileLoaderPtr_contentMapperUnavailable_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: fileloader.go:614
@@ -766,13 +801,21 @@ pub fn FileLoaderPtr.emptyContentMappedFile(p: compiler.FileLoaderPtr, opts: ast
 // Go: fileloader.go:674
 @overflow(wrap)
 pub fn FileLoaderPtr.recordContentMapperUnavailable(p: compiler.FileLoaderPtr, mapper: contentmapper.MapperPtr, diagnostic: ast.DiagnosticPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: p.h + 32 }).Lock()
-    defer { (go.sync.MutexPtr { h: p.h + 32 }).Unlock() }
+    rt.defer_call(rt.Func { id: 179, env: (go.sync.MutexPtr { h: p.h + 32 }).h })
     if (collections.Set_MapperPtrPtr { h: p.h + 34 }).Has(mapper) {
         return
     }
     (collections.Set_MapperPtrPtr { h: p.h + 34 }).Add(mapper)
     p.set_contentMapperDiagnostics(p.contentMapperDiagnostics().push(diagnostic))
+}
+
+@overflow(wrap)
+pub fn FileLoaderPtr_recordContentMapperUnavailable_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: fileloader.go:628
@@ -788,34 +831,34 @@ pub fn ContentMapperInitializationDiagnostic(label: rt.Str, err: rt.Iface) -> as
             label = initializeError.MapperName()
         }
     }
-    let diagnostic = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_0_could_not_be_initialized.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: label.v }]))
+    let diagnostic = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_0_could_not_be_initialized.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: label.v }]))
     {
         let (initializeError, ok) = go.errors.AsType_InitializeErrorPtr(err)
         if ok {
             match initializeError.Kind() {
                 contentmapper.InitializeErrorKindProcessStart => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_command_0_could_not_be_started_Colon_1.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: initializeError.Command().v }, rt.Iface { t: 9, k: 1, d: initializeError.Detail().v }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_command_0_could_not_be_started_Colon_1.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: initializeError.Command().v }, rt.Iface { t: 7, k: 1, d: initializeError.Detail().v }])))
                 }
                 contentmapper.InitializeErrorKindProcessExit => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_process_exited_before_responding_to_the_initialize_request_exit_code_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 27, d: initializeError.ExitCode().to_u64() }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_process_exited_before_responding_to_the_initialize_request_exit_code_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 20, d: initializeError.ExitCode().to_u64() }])))
                 }
                 contentmapper.InitializeErrorKindNoResponse => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_did_not_respond_to_the_initialize_request_within_0_seconds.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 27, d: initializeError.TimeoutSeconds().to_u64() }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_did_not_respond_to_the_initialize_request_within_0_seconds.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 20, d: initializeError.TimeoutSeconds().to_u64() }])))
                 }
                 contentmapper.InitializeErrorKindInvalidResponse => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_returned_an_initialize_response_that_could_not_be_decoded_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: initializeError.Detail().v }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_returned_an_initialize_response_that_could_not_be_decoded_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 7, k: 1, d: initializeError.Detail().v }])))
                 }
                 contentmapper.InitializeErrorKindRequest => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_s_initialize_request_failed_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 9, k: 1, d: initializeError.Detail().v }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_s_initialize_request_failed_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 7, k: 1, d: initializeError.Detail().v }])))
                 }
                 contentmapper.InitializeErrorKindPositionEncoding => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_selected_unsupported_position_encoding_0.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 225, k: 1, d: initializeError.PositionEncoding().v }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_selected_unsupported_position_encoding_0.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 223, k: 1, d: initializeError.PositionEncoding().v }])))
                 }
                 contentmapper.InitializeErrorKindEmptyDiagnosticSource => {
                     return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_diagnostic_source_must_not_be_empty.get(), rt.Slice<rt.Iface> {}))
                 }
                 contentmapper.InitializeErrorKindReservedDiagnosticSource => {
-                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_diagnostic_source_0_is_reserved_by_TypeScript.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 9, k: 1, d: initializeError.DiagnosticSource().v }])))
+                    return diagnostic.AddMessageChain(ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_diagnostic_source_0_is_reserved_by_TypeScript.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 7, k: 1, d: initializeError.DiagnosticSource().v }])))
                 }
                 _ => {}
             }
@@ -832,21 +875,29 @@ pub fn ContentMapperInitializationDiagnostic(label: rt.Str, err: rt.Iface) -> as
 pub fn FileLoaderPtr.recordContentMapperFailure(p: compiler.FileLoaderPtr, mapper: contentmapper.MapperPtr, label: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(4)
     defer { rt.unframe(frame_) }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: p.h + 32 }).Lock()
-    defer { (go.sync.MutexPtr { h: p.h + 32 }).Unlock() }
+    rt.defer_call(rt.Func { id: 180, env: (go.sync.MutexPtr { h: p.h + 32 }).h })
     if p.contentMapperFailures().is_nil() {
         p.set_contentMapperFailures(rt.Map.make<contentmapper.MapperPtr, i64>(0))
     }
     if p.contentMapperFailures().get(mapper) >= 5 {
         return false
     }
-    let t1_ = p.contentMapperFailures()
-    t1_.set(mapper, t1_.get(mapper) + 1)
+    let t2_ = p.contentMapperFailures()
+    t2_.set(mapper, t2_.get(mapper) + 1)
     if p.contentMapperFailures().get(mapper) >= 5 {
-        let t2_ = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_0_failed_1_times_and_will_not_be_used.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: label.v }, rt.Iface { t: 27, d: 5i64.to_u64() }]))
-        p.set_contentMapperDiagnostics(p.contentMapperDiagnostics().push(t2_))
+        let t3_ = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_0_failed_1_times_and_will_not_be_used.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: label.v }, rt.Iface { t: 20, d: 5i64.to_u64() }]))
+        p.set_contentMapperDiagnostics(p.contentMapperDiagnostics().push(t3_))
     }
     return true
+}
+
+@overflow(wrap)
+pub fn FileLoaderPtr_recordContentMapperFailure_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: fileloader.go:583
@@ -859,22 +910,22 @@ pub fn contentMapperMappingDiagnostic(file: ast.SourceFilePtr, label: rt.Str, pr
     let loc = core.NewTextRange(0, 0)
     match problem.Kind() {
         spanmap.MappingErrorKindOverlap => {
-            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_overlapping_or_out_of_order_position_mappings_near_virtual_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: label.v }, rt.Iface { t: 27, d: problem.VirtualPos().to_i64().to_u64() }]))
+            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_overlapping_or_out_of_order_position_mappings_near_virtual_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: label.v }, rt.Iface { t: 20, d: problem.VirtualPos().to_i64().to_u64() }]))
         }
         spanmap.MappingErrorKindOutOfBounds => {
-            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_a_position_mapping_that_points_outside_the_original_content_original_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: label.v }, rt.Iface { t: 27, d: problem.OriginalPos().to_i64().to_u64() }]))
+            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_a_position_mapping_that_points_outside_the_original_content_original_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: label.v }, rt.Iface { t: 20, d: problem.OriginalPos().to_i64().to_u64() }]))
         }
         spanmap.MappingErrorKindVerbatimMismatch => {
-            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_a_verbatim_mapping_that_does_not_match_the_original_content_virtual_offset_1_orig_cedd76ab.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: label.v }, rt.Iface { t: 27, d: problem.VirtualPos().to_i64().to_u64() }, rt.Iface { t: 27, d: problem.OriginalPos().to_i64().to_u64() }]))
+            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_a_verbatim_mapping_that_does_not_match_the_original_content_virtual_offset_1_orig_cedd76ab.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 7, k: 1, d: label.v }, rt.Iface { t: 20, d: problem.VirtualPos().to_i64().to_u64() }, rt.Iface { t: 20, d: problem.OriginalPos().to_i64().to_u64() }]))
         }
         spanmap.MappingErrorKindKind => {
-            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_a_position_mapping_with_an_invalid_kind_near_virtual_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 9, k: 1, d: label.v }, rt.Iface { t: 27, d: problem.VirtualPos().to_i64().to_u64() }]))
+            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_a_position_mapping_with_an_invalid_kind_near_virtual_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 7, k: 1, d: label.v }, rt.Iface { t: 20, d: problem.VirtualPos().to_i64().to_u64() }]))
         }
         spanmap.MappingErrorKindFeature => {
-            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_invalid_mapping_features_near_original_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 9, k: 1, d: label.v }, rt.Iface { t: 27, d: problem.OriginalPos().to_i64().to_u64() }]))
+            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_produced_invalid_mapping_features_near_original_offset_1.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 7, k: 1, d: label.v }, rt.Iface { t: 20, d: problem.OriginalPos().to_i64().to_u64() }]))
         }
         _ => {
-            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_did_not_provide_the_required_position_mappings.get(), rt.slice_at<rt.Iface>(frame_.at + 22, [rt.Iface { t: 9, k: 1, d: label.v }]))
+            return ast.NewDiagnostic(file, loc, diagnostics.The_content_mapper_0_did_not_provide_the_required_position_mappings.get(), rt.slice_at<rt.Iface>(frame_.at + 22, [rt.Iface { t: 7, k: 1, d: label.v }]))
         }
     }
     (ast.DiagnosticPtr {})
@@ -888,7 +939,7 @@ pub fn contentMapperTransformDiagnostic(file: ast.SourceFilePtr, label: rt.Str, 
     {
         let (collision, ok) = go.errors.AsType_SupplementalFileCollisionErrorPtr(err)
         if ok {
-            return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.Content_mapper_supplemental_output_file_0_conflicts_with_an_existing_file.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 42, k: 1, d: collision.FileName().v }]))
+            return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.Content_mapper_supplemental_output_file_0_conflicts_with_an_existing_file.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 38, k: 1, d: collision.FileName().v }]))
         }
     }
     {
@@ -897,17 +948,17 @@ pub fn contentMapperTransformDiagnostic(file: ast.SourceFilePtr, label: rt.Str, 
             match transformError.Kind() {
                 contentmapper.TransformErrorKindInitialize => {
                     {
-                        let (initializeError, ok) = go.errors.AsType_InitializeErrorPtr(rt.Iface { t: 223, d: transformError.h.to_u64() })
+                        let (initializeError, ok) = go.errors.AsType_InitializeErrorPtr(rt.Iface { t: 221, d: transformError.h.to_u64() })
                         if ok {
                             match initializeError.Kind() {
                                 contentmapper.InitializeErrorKindPositionEncoding => {
-                                    return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_selected_unsupported_position_encoding_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 225, k: 1, d: initializeError.PositionEncoding().v }]))
+                                    return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_selected_unsupported_position_encoding_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 223, k: 1, d: initializeError.PositionEncoding().v }]))
                                 }
                                 contentmapper.InitializeErrorKindEmptyDiagnosticSource => {
                                     return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_diagnostic_source_must_not_be_empty.get(), rt.Slice<rt.Iface> {})
                                 }
                                 contentmapper.InitializeErrorKindReservedDiagnosticSource => {
-                                    return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_diagnostic_source_0_is_reserved_by_TypeScript.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: initializeError.DiagnosticSource().v }]))
+                                    return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_diagnostic_source_0_is_reserved_by_TypeScript.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: initializeError.DiagnosticSource().v }]))
                                 }
                                 _ => {}
                             }
@@ -916,34 +967,34 @@ pub fn contentMapperTransformDiagnostic(file: ast.SourceFilePtr, label: rt.Str, 
                     return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_process_could_not_be_started_or_initialized.get(), rt.Slice<rt.Iface> {})
                 }
                 contentmapper.TransformErrorKindProject => {
-                    return compiler.contentMapperTransformDiagnosticChain(file, label, compiler.ContentMapperProjectErrorDiagnostic(rt.Iface { t: 223, d: transformError.h.to_u64() }), rt.Slice<rt.Iface> {})
+                    return compiler.contentMapperTransformDiagnosticChain(file, label, compiler.ContentMapperProjectErrorDiagnostic(rt.Iface { t: 221, d: transformError.h.to_u64() }), rt.Slice<rt.Iface> {})
                 }
                 contentmapper.TransformErrorKindRequest => {
                     return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_process_failed_while_handling_the_transform_request.get(), rt.Slice<rt.Iface> {})
                 }
                 contentmapper.TransformErrorKindResponse => {
                     {
-                        let (extensionError, ok) = go.errors.AsType_InvalidVirtualExtensionErrorPtr(rt.Iface { t: 223, d: transformError.h.to_u64() })
+                        let (extensionError, ok) = go.errors.AsType_InvalidVirtualExtensionErrorPtr(rt.Iface { t: 221, d: transformError.h.to_u64() })
                         if ok {
-                            return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_returned_an_output_with_unsupported_virtual_extension_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: extensionError.Extension().v }]))
+                            return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_returned_an_output_with_unsupported_virtual_extension_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: extensionError.Extension().v }]))
                         }
                     }
                     {
-                        let (directiveError, ok) = go.errors.AsType_DiagnosticDirectiveErrorPtr(rt.Iface { t: 223, d: transformError.h.to_u64() })
+                        let (directiveError, ok) = go.errors.AsType_DiagnosticDirectiveErrorPtr(rt.Iface { t: 221, d: transformError.h.to_u64() })
                         if ok {
                             let detail: ast.DiagnosticPtr = ast.DiagnosticPtr {}
                             match directiveError.Kind() {
                                 contentmapper.DiagnosticDirectiveErrorKindInvalidRange => {
-                                    detail = ast.NewCompilerDiagnostic(diagnostics.Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_range.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 27, d: directiveError.Index().to_u64() }]))
+                                    detail = ast.NewCompilerDiagnostic(diagnostics.Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_range.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 20, d: directiveError.Index().to_u64() }]))
                                 }
                                 contentmapper.DiagnosticDirectiveErrorKindInvalidPolicy => {
-                                    detail = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_returned_a_diagnostic_directive_with_invalid_policy_0.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 226, d: directiveError.Policy().to_u64() }]))
+                                    detail = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_returned_a_diagnostic_directive_with_invalid_policy_0.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 224, d: directiveError.Policy().to_u64() }]))
                                 }
                                 contentmapper.DiagnosticDirectiveErrorKindExpectMissingUnusedDiagnostic => {
-                                    detail = ast.NewCompilerDiagnostic(diagnostics.Diagnostic_directive_0_returned_by_the_content_mapper_must_specify_unusedExpectDirectiveIndex_when_there_is_not_4457fb0f.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 27, d: directiveError.Index().to_u64() }]))
+                                    detail = ast.NewCompilerDiagnostic(diagnostics.Diagnostic_directive_0_returned_by_the_content_mapper_must_specify_unusedExpectDirectiveIndex_when_there_is_not_4457fb0f.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 20, d: directiveError.Index().to_u64() }]))
                                 }
                                 contentmapper.DiagnosticDirectiveErrorKindInvalidUnusedDiagnosticIndex => {
-                                    detail = ast.NewCompilerDiagnostic(diagnostics.Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_unusedExpectDirectiveIndex.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 27, d: directiveError.Index().to_u64() }]))
+                                    detail = ast.NewCompilerDiagnostic(diagnostics.Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_unusedExpectDirectiveIndex.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 20, d: directiveError.Index().to_u64() }]))
                                 }
                                 contentmapper.DiagnosticDirectiveErrorKindOverlap => {
                                     detail = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_returned_diagnostic_directives_with_overlapping_virtual_ranges.get(), rt.Slice<rt.Iface> {})
@@ -952,7 +1003,7 @@ pub fn contentMapperTransformDiagnostic(file: ast.SourceFilePtr, label: rt.Str, 
                             }
                             if !detail.is_nil() {
                                 if directiveError.SupplementalIndex() >= 0 {
-                                    detail = ast.NewDiagnosticChain(detail, diagnostics.The_invalid_diagnostic_directive_is_in_supplemental_output_0_returned_by_the_content_mapper.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 27, d: directiveError.SupplementalIndex().to_u64() }]))
+                                    detail = ast.NewDiagnosticChain(detail, diagnostics.The_invalid_diagnostic_directive_is_in_supplemental_output_0_returned_by_the_content_mapper.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 20, d: directiveError.SupplementalIndex().to_u64() }]))
                                 }
                                 return compiler.contentMapperTransformDiagnosticWithDetail(file, label, detail)
                             }
@@ -961,13 +1012,13 @@ pub fn contentMapperTransformDiagnostic(file: ast.SourceFilePtr, label: rt.Str, 
                     return compiler.contentMapperTransformDiagnosticChain(file, label, diagnostics.The_content_mapper_returned_an_invalid_transform_response.get(), rt.Slice<rt.Iface> {})
                 }
                 contentmapper.TransformErrorKindMappings => {
-                    return ast.NewDiagnostic(file, core.NewTextRange(0, 0), diagnostics.The_content_mapper_0_did_not_provide_the_required_position_mappings.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 9, k: 1, d: label.v }]))
+                    return ast.NewDiagnostic(file, core.NewTextRange(0, 0), diagnostics.The_content_mapper_0_did_not_provide_the_required_position_mappings.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 7, k: 1, d: label.v }]))
                 }
                 _ => {}
             }
         }
     }
-    return ast.NewDiagnostic(file, core.NewTextRange(0, 0), diagnostics.The_content_mapper_0_failed_to_transform_this_file.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 9, k: 1, d: label.v }]))
+    return ast.NewDiagnostic(file, core.NewTextRange(0, 0), diagnostics.The_content_mapper_0_failed_to_transform_this_file.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 7, k: 1, d: label.v }]))
 }
 
 // Go: fileloader.go:568
@@ -1011,7 +1062,7 @@ pub fn ContentMapperProjectErrorDiagnostic(err: rt.Iface) -> diagnostics.Message
 pub fn contentMapperTransformDiagnosticWithDetail(file: ast.SourceFilePtr, label: rt.Str, detail: ast.DiagnosticPtr) -> ast.DiagnosticPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
     defer { rt.unframe(frame_) }
-    return ast.NewDiagnostic(file, core.NewTextRange(0, 0), diagnostics.The_content_mapper_0_failed_to_transform_this_file.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: label.v }])).AddMessageChain(detail)
+    return ast.NewDiagnostic(file, core.NewTextRange(0, 0), diagnostics.The_content_mapper_0_failed_to_transform_this_file.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: label.v }])).AddMessageChain(detail)
 }
 
 // Go: fileloader.go:303
@@ -1041,9 +1092,9 @@ pub fn FileLoaderPtr.resolveAutomaticTypeDirectives(p: compiler.FileLoaderPtr, c
                 if !p.tracing().is_nil() {
                     let t3_ = resolved.IsResolved()
                     traceDone = p.tracing().Push(lit.s_program, lit.s_processTypeReferenceDirective, { let t4_ = rt.Map.make<rt.Str, rt.Iface>(3)
-t4_.set(lit.s_directive, rt.Iface { t: 9, k: 1, d: name.v })
-t4_.set(lit.s_hasResolved, rt.Iface { t: 4, d: gen.bool_bits(t3_) })
-t4_.set(lit.s_refKind, rt.Iface { t: 27, d: 6i64.to_u64() })
+t4_.set(lit.s_directive, rt.Iface { t: 7, k: 1, d: name.v })
+t4_.set(lit.s_hasResolved, rt.Iface { t: 6, d: gen.bool_bits(t3_) })
+t4_.set(lit.s_refKind, rt.Iface { t: 20, d: 6i64.to_u64() })
 t4_ }, false)
                 }
                 typeResolutionsInFile.set(module.ModeAwareCacheKey { Name: name, Mode: resolutionMode }, resolved)
@@ -1102,28 +1153,32 @@ pub fn getInferredLibraryNameResolveFrom(baseDirectory: rt.Str, libFileName: rt.
 pub fn FileLoaderPtr.resolveLibrary(p: compiler.FileLoaderPtr, libraryName: rt.Str, resolveFrom: rt.Str) -> (module.ResolvedModulePtr, rt.Slice<module.DiagAndArgs>) needs { rt.Go } {
     let frame_ = rt.frame(3)
     defer { rt.unframe(frame_) }
-    let t3_ = false
-    let t2_: rt.Func = rt.Func {}
-    defer { if t3_ { gen.call(t2_) } }
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     {
         let tr = p.tracing()
         if !tr.is_nil() {
-            t2_ = tr.Push(lit.s_program, lit.s_resolveLibrary, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
-t1_.set(lit.s_resolveFrom, rt.Iface { t: 9, k: 1, d: tspath.RootedFilePath_AsString(resolveFrom).v })
-t1_ }, false)
-            t3_ = true
+            rt.defer_call(rt.Func { id: 185, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_program, lit.s_resolveLibrary, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
+t1_.set(lit.s_resolveFrom, rt.Iface { t: 7, k: 1, d: tspath.RootedFilePath_AsString(resolveFrom).v })
+t1_ }, false)); new_env_ } })
         }
     }
     let (resolved, trace, err) = gen.m_ResolveModuleName(p.resolver(), libraryName, resolveFrom, core.ModuleKindCommonJS, rt.Iface {})
     if !err.is_nil() {
-        (go.sync.OncePtr { h: p.h + 37 }).Do(rt.Func { id: 76, env: { let new_env_ = frame_.at; rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_), p); rt.store<rt.Iface>(rt.addr(new_env_) + 8, err); new_env_ } })
+        (go.sync.OncePtr { h: p.h + 37 }).Do(rt.Func { id: 186, env: { let new_env_ = frame_.at; rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_), p); rt.store<rt.Iface>(rt.addr(new_env_) + 8, err); new_env_ } })
     }
     return (resolved, trace)
 }
 
+@overflow(wrap)
+pub fn FileLoaderPtr_resolveLibrary_go1(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
+}
+
 // Go: line 1031
 @overflow(wrap)
-pub fn FileLoaderPtr_resolveLibrary_f1(env: u32) needs { rt.Go } {
+pub fn FileLoaderPtr_resolveLibrary_f2(env: u32) needs { rt.Go } {
     let p = rt.load<compiler.FileLoaderPtr>(rt.addr(env))
     let err = rt.load<rt.Iface>(rt.addr(env) + 8)
     p.set_moduleResolutionError(err)

@@ -62,8 +62,10 @@ pub fn DiagnosticPtr.SetCategory(d: ast.DiagnosticPtr, category: i32) needs { rt
 // Go: diagnostic.go:269
 @overflow(wrap)
 pub fn DiagnosticsCollectionPtr.Add(c: ast.DiagnosticsCollectionPtr, diagnostic: ast.DiagnosticPtr) -> ast.DiagnosticPtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: c.h + 0 }).Unlock() }
+    rt.defer_call(rt.Func { id: 96, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
     let key = ast.getDiagnosticLocationKey(diagnostic)
     {
         let existing = c.diagnosticIndex().get(key)
@@ -72,14 +74,14 @@ pub fn DiagnosticsCollectionPtr.Add(c: ast.DiagnosticsCollectionPtr, diagnostic:
                 return existing
             }
             {
-                let t1_ = c.diagnosticCollisions().get(key)
-                let t2_: i64 = 0
-                while t2_ < t1_.len() {
-                    let collision = t1_.at(t2_)
+                let t2_ = c.diagnosticCollisions().get(key)
+                let t3_: i64 = 0
+                while t3_ < t2_.len() {
+                    let collision = t2_.at(t3_)
                     if ast.EqualDiagnostics(collision, diagnostic) {
                         return collision
                     }
-                    t2_ += 1
+                    t3_ += 1
                 }
             }
         }
@@ -93,8 +95,8 @@ pub fn DiagnosticsCollectionPtr.Add(c: ast.DiagnosticsCollectionPtr, diagnostic:
         if c.diagnosticCollisions().is_nil() {
             c.set_diagnosticCollisions(rt.Map.make<ast.DiagnosticLocationKey, rt.Slice<ast.DiagnosticPtr>>(0))
         }
-        let t3_ = c.diagnosticCollisions().get(key).push(diagnostic)
-        c.diagnosticCollisions().set(key, t3_)
+        let t4_ = c.diagnosticCollisions().get(key).push(diagnostic)
+        c.diagnosticCollisions().set(key, t4_)
     }
     c.set_count(c.count() + 1)
     if !diagnostic.File().is_nil() {
@@ -102,14 +104,20 @@ pub fn DiagnosticsCollectionPtr.Add(c: ast.DiagnosticsCollectionPtr, diagnostic:
         if c.fileDiagnostics().is_nil() {
             c.set_fileDiagnostics(rt.Map.make<rt.Str, rt.Slice<ast.DiagnosticPtr>>(0))
         }
-        let t4_ = c.fileDiagnostics().get(path).push(diagnostic)
-        c.fileDiagnostics().set(path, t4_)
+        let t5_ = c.fileDiagnostics().get(path).push(diagnostic)
+        c.fileDiagnostics().set(path, t5_)
         (collections.Set_PathKeyPtr { h: c.h + 3 }).Delete(path)
     } else {
         c.set_nonFileDiagnostics(c.nonFileDiagnostics().push(diagnostic))
         c.set_nonFileDiagnosticsSorted(false)
     }
     return diagnostic
+}
+
+@overflow(wrap)
+pub fn DiagnosticsCollectionPtr_Add_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: diagnostic.go:318
@@ -424,9 +432,17 @@ pub fn DiagnosticPtr.Clone(d: ast.DiagnosticPtr) -> ast.DiagnosticPtr needs { rt
 // Go: diagnostic.go:346
 @overflow(wrap)
 pub fn DiagnosticsCollectionPtr.GetGlobalDiagnostics(c: ast.DiagnosticsCollectionPtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: c.h + 0 }).Unlock() }
+    rt.defer_call(rt.Func { id: 159, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
     return c.getGlobalDiagnosticsLocked()
+}
+
+@overflow(wrap)
+pub fn DiagnosticsCollectionPtr_GetGlobalDiagnostics_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: diagnostic.go:353
@@ -526,9 +542,17 @@ pub fn DiagnosticPtr.SkippedOnNoEmit(d: ast.DiagnosticPtr) -> bool needs { rt.Go
 // Go: diagnostic.go:361
 @overflow(wrap)
 pub fn DiagnosticsCollectionPtr.GetDiagnosticsForFile(c: ast.DiagnosticsCollectionPtr, file: ast.SourceFilePtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: c.h + 0 }).Unlock() }
+    rt.defer_call(rt.Func { id: 339, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
     return c.getDiagnosticsForFileLocked(file)
+}
+
+@overflow(wrap)
+pub fn DiagnosticsCollectionPtr_GetDiagnosticsForFile_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
 
 // Go: diagnostic.go:368
@@ -545,19 +569,27 @@ pub fn DiagnosticsCollectionPtr.getDiagnosticsForFileLocked(c: ast.DiagnosticsCo
 // Go: diagnostic.go:377
 @overflow(wrap)
 pub fn DiagnosticsCollectionPtr.GetDiagnostics(c: ast.DiagnosticsCollectionPtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    defer { (go.sync.MutexPtr { h: c.h + 0 }).Unlock() }
+    rt.defer_call(rt.Func { id: 373, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
     let diagnostics_ = rt.Slice.make<ast.DiagnosticPtr>(0, c.count())
     diagnostics_ = diagnostics_.push_all(c.nonFileDiagnostics())
     {
-        let t1_ = c.fileDiagnostics()
-        let t2_ = t1_.first()
-        while t2_ >= 0 {
-            let diags = t1_.value_at(t2_)
+        let t2_ = c.fileDiagnostics()
+        let t3_ = t2_.first()
+        while t3_ >= 0 {
+            let diags = t2_.value_at(t3_)
             diagnostics_ = diagnostics_.push_all(diags)
-            t2_ = t1_.next(t2_)
+            t3_ = t2_.next(t3_)
         }
     }
     go.slices.SortFunc_Slice_DiagnosticPtr_DiagnosticPtr(diagnostics_, rt.Func { id: 1 })
     return diagnostics_
+}
+
+@overflow(wrap)
+pub fn DiagnosticsCollectionPtr_GetDiagnostics_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
 }
