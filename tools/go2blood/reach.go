@@ -61,6 +61,7 @@ type ifaceMethod struct {
 	iface *types.Interface
 	name  string
 	pkg   *types.Package
+	types int // how many of Reach.typeOrder it was compared with
 }
 
 func newReach(prog *Program, skip map[string]string) *Reach {
@@ -148,7 +149,9 @@ func (r *Reach) run() {
 		}
 		before := len(r.Funcs) + len(r.Natives)
 		for _, m := range r.callOrder {
-			for _, t := range r.typeOrder {
+			fresh := r.typeOrder[m.types:]
+			m.types = len(r.typeOrder)
+			for _, t := range fresh {
 				r.implement(m, t)
 			}
 		}
@@ -210,7 +213,7 @@ func (r *Reach) method(t types.Type, pkg *types.Package, name string, own []type
 func (r *Reach) ifaceMethod(i *types.Interface, fn *types.Func) {
 	key := r.prog.typeKey(i) + "." + fn.Name()
 	if r.ifaceCalls[key] == nil {
-		m := &ifaceMethod{i, fn.Name(), fn.Pkg()}
+		m := &ifaceMethod{iface: i, name: fn.Name(), pkg: fn.Pkg()}
 		r.ifaceCalls[key] = m
 		r.callOrder = append(r.callOrder, m)
 	}
