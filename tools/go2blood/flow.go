@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"math/big"
 	"strconv"
 	"strings"
 )
@@ -606,8 +607,8 @@ func usesVar(info *types.Info, body []ast.Stmt, v *types.Var) bool {
 	return found
 }
 
-// selectStmt writes a select. Each case tries its channel, and another one is the first each time, so that
-// all of them get their turn. If none is ready and there is no default, the thread waits for any channel
+// selectStmt writes a select. Each case tries its channel, in another order each time, so that all of them get
+// their turn. If none is ready and there is no default, the thread waits for any channel
 // to change.
 func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 	type ready struct {
@@ -661,9 +662,13 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 		}
 		return fmt.Sprintf("let (ready_, value_, ok_) = %s.try_receive(); if ready_ { %s = (value_, ok_); %s = %d }", cases[i].ch, received[i], which, i)
 	}
-	turn := c.tempName()
+	turn, step := c.tempName(), c.tempName()
+	prime := len(cases)
+	for !big.NewInt(int64(prime)).ProbablyPrime(0) {
+		prime++
+	}
 	if len(cases) > 1 {
-		c.line("let %s = rt.select_first(%d)", turn, len(cases))
+		c.line("let (%s, %s) = rt.select_order(%d)", turn, step, prime)
 	}
 	c.line("loop {")
 	c.depth++
@@ -673,18 +678,15 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 	case 1:
 		c.line("%s", try(0))
 	default: // a full round ends where it began
-		c.line("for _ in 0..%d {", len(cases))
+		c.line("for _ in 0..%d {", prime)
 		c.line("    match %s {", turn)
 		for i := range cases {
-			pat := strconv.Itoa(i)
-			if i == len(cases)-1 {
-				pat = "_"
-			}
-			c.line("        %s => { %s }", pat, try(i))
+			c.line("        %d => { %s }", i, try(i))
 		}
+		c.line("        _ => {}")
 		c.line("    }")
 		c.line("    if %s >= 0 { break }", which)
-		c.line("    %s = if %s == %d { 0 } else { %s + 1 }", turn, turn, len(cases)-1, turn)
+		c.line("    %s = (%s + %s) %% %d", turn, turn, step, prime)
 		c.line("}")
 	}
 	c.line("if %s >= 0 { break }", which)

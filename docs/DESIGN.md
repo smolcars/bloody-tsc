@@ -111,7 +111,7 @@ go(f: Func)          processors() -> i64      max_running(n) -> i64 (GOMAXPROCS)
 monotonic() -> i64   wall_clock() -> i64      (nanoseconds)
 Chan:  Chan.make<T>(size)   c.send(v)   c.receive() -> T   c.receive2() -> (T, bool)   c.close()   c.len()   c.cap()   c.is_nil()
 select: chan_ticket()   c.try_send(v) -> bool   c.try_receive() -> (ready, T, ok)   chan_wait(ticket)
-        select_first(n) -> i64: the case to try first, another one each time
+        select_order(n) -> (first, step): the order to try n cases in, another one each time. n is a prime number
 atomic_load_u32(addr), store, swap, cas, add, and, or, and the same for u64
 mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : each lock is one or two zeroed u32
 ```

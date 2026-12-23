@@ -27,6 +27,25 @@ func main() {
 		}
 	}
 	println(got[0] > 50, got[1], got[2] > 50, got[3] > 50, got[4])
+	// Those that are never ready must not give their turns to the next one.
+	closed, turns := make(chan int), 0
+	close(closed)
+	for range 10000 {
+		select {
+		case <-closed:
+			turns++
+		case <-closed:
+		case <-none:
+		case <-none:
+		case <-none:
+		case <-none:
+		case <-none:
+		case <-none:
+		case <-none:
+		case <-none:
+		}
+	}
+	println(turns > 4000, turns < 6000)
 	// Two goroutines meet in selects.
 	done := make(chan int)
 	go func() {
