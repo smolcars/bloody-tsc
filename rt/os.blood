@@ -126,7 +126,7 @@ pub fn file_close(fd: i64) -> i64 needs { Go } {
 
 /// Reads up to `n` bytes to `at`. 0 is the end of the file. If `wait`, the read may take long, as from
 /// a pipe or a terminal, so others can run meanwhile. It then returns EAGAIN from time to time, for the
-/// caller to see whether the file was closed. (Not on Windows, which cannot wait for a pipe.)
+/// caller to see whether the file was closed. (On Windows only from a named pipe: it cannot wait for others.)
 pub fn file_read(fd: i64, at: u64, n: u64, wait: bool) -> i64 needs { Go } {
     if !wait { return read_some(fd, at, n) }
     leave()
@@ -158,11 +158,13 @@ priv fn can_go_on(fd: i64, what: u64) -> bool needs { Go } {
 @overflow(wrap)
 priv fn read_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
     if std.os.target() is .Windows {
+        let part = if n > IO_MAX { IO_MAX } else { n }
         let done: [u32; 1] = [0]
-        if C.read_file(win_handle(fd), base() + at, (if n > IO_MAX { IO_MAX } else { n }).to_u32(), mut done, 0) != 0 { return done[0].to_i64() }
-        let e = C.last_error()
+        let got = if is_named_pipe(fd) { pipe_transfer(fd, at, part, false) }
+            else if C.read_file(win_handle(fd), base() + at, part.to_u32(), mut done, 0) != 0 { done[0].to_i64() }
+            else { win_error() }
         // ERROR_BROKEN_PIPE, ERROR_HANDLE_EOF: the end
-        return if e == 109 || e == 38 { 0 } else { win_code(e) }
+        return if got == win_code(109) || got == win_code(38) { 0 } else { got }
     }
     while true {
         let got = try { C.read(fd.to_i32(), base() + at, if n > IO_MAX { IO_MAX } else { n })? } catch { std.os.Errno { code } => error(code) }
@@ -190,7 +192,7 @@ pub fn file_write(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
 @overflow(wrap)
 pub fn write_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
     let part = if n > IO_MAX { IO_MAX } else { n }
-    if std.os.target() is .Windows { return win_write(win_handle(fd), at, part) }
+    if std.os.target() is .Windows { return if is_named_pipe(fd) { pipe_transfer(fd, at, part, true) } else { win_write(win_handle(fd), at, part) } }
     while true {
         let wrote = try { C.write_at(fd.to_i32(), base() + at, part)? } catch { std.os.Errno { code } => error(code) }
         if wrote != 0 - EINTR { return wrote }

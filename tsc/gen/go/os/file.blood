@@ -42,7 +42,7 @@ pub fn NewFile(fd: u64, name: rt.Str) -> go.os.FilePtr needs { rt.Go } {
 // [io/fs.ReadLinkFS].
 @overflow(wrap)
 pub fn DirFS(dir: rt.Str) -> rt.Iface needs { rt.Go } {
-    return rt.Iface { t: 11, k: 1, d: dir.v }
+    return rt.Iface { t: 12, k: 1, d: dir.v }
 }
 
 // Go: file.go:722
@@ -109,7 +109,7 @@ pub fn Mkdir(name: rt.Str, perm: u32) -> rt.Iface needs { rt.Go } {
     let longName = go.os.fixLongPath(name)
     let e = go.os.ignoringEINTR_with0_1(rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), longName); rt.store<u32>(rt.addr(new_env_) + 8, perm); new_env_ }))
     if !e.is_nil() {
-        let ret_: rt.Iface = rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_mkdir, Path: name, Err: e }).h.to_u64() }
+        let ret_: rt.Iface = rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_mkdir, Path: name, Err: e }).h.to_u64() }
         rt.unframe(frame_)
         return ret_
     }
@@ -170,6 +170,42 @@ pub fn Chmod(name: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
     return go.os.chmod(name, mode)
 }
 
+// Go: file.go:487
+// TempDir returns the default directory to use for temporary files.
+//
+// On Unix systems, it returns $TMPDIR if non-empty, else /tmp.
+// On Windows, it uses GetTempPath, returning the first non-empty
+// value from %TMP%, %TEMP%, %USERPROFILE%, or the Windows directory.
+// On Plan 9, it returns /tmp.
+//
+// The directory is neither guaranteed to exist nor have accessible
+// permissions.
+@overflow(wrap)
+pub fn TempDir() -> rt.Str needs { rt.Go } {
+    return go.os.tempDir()
+}
+
+// Go: file.go:389
+// Open opens the named file for reading. If successful, methods on
+// the returned file can be used for reading; the associated file
+// descriptor has mode [O_RDONLY].
+// If there is an error, it will be of type [*PathError].
+@overflow(wrap)
+pub fn Open(name: rt.Str) -> (go.os.FilePtr, rt.Iface) needs { rt.Go } {
+    return go.os.OpenFile(name, go.os.O_RDONLY, 0)
+}
+
+// Go: file.go:319
+// WriteString is like Write, but writes the contents of string s rather than
+// a slice of bytes.
+@overflow(wrap)
+pub fn FilePtr.WriteString(f: go.os.FilePtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    let n: i64 = 0i64
+    let err: rt.Iface = rt.Iface {}
+    let b = s.unsafe_bytes().first(s.len())
+    return f.Write(b)
+}
+
 // Go: file.go:211
 // Write writes len(b) bytes from b to the File.
 // It returns the number of bytes written and an error, if any.
@@ -198,6 +234,75 @@ pub fn FilePtr.Write(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs
         err = f.wrapErr(lit.s_write, e)
     }
     return (n, err)
+}
+
+// Go: file.go:466
+// wrapErr wraps an error that occurred during an operation on an open file.
+// It passes io.EOF through unchanged, otherwise converts
+// poll.ErrFileClosing to ErrClosed and wraps the error in a PathError.
+@overflow(wrap)
+pub fn FilePtr.wrapErr(f: go.os.FilePtr, op: rt.Str, err: rt.Iface) -> rt.Iface needs { rt.Go } {
+    let err = err
+    if err.is_nil() || rt.iface_eq(err, go.io.EOF.get()) {
+        return err
+    }
+    if rt.iface_eq(err, go.int.poll.ErrFileClosing.get()) {
+        err = go.os.ErrClosed.get()
+    } else if go.os.checkWrapErr.get() && go.errors.Is(err, go.int.poll.ErrFileClosing.get()) {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_unexpected_error_wrapping_poll_ErrFileCl.concat(gen.m_Error(err)).v })
+    }
+    return rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: op, Path: f.file().name(), Err: err }).h.to_u64() }
+}
+
+// Go: file.go:504
+// UserCacheDir returns the default root directory to use for user-specific
+// cached data. Users should create their own application-specific subdirectory
+// within this one and use that.
+//
+// On Unix systems, it returns $XDG_CACHE_HOME as specified by
+// https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html if
+// non-empty, else $HOME/.cache.
+// On Darwin, it returns $HOME/Library/Caches.
+// On Windows, it returns %LocalAppData%.
+// On Plan 9, it returns $home/lib/cache.
+//
+// If the location cannot be determined (for example, $HOME is not defined) or
+// the path in $XDG_CACHE_HOME is relative, then it will return an error.
+@overflow(wrap)
+pub fn UserCacheDir() -> (rt.Str, rt.Iface) needs { rt.Go } {
+    let dir: rt.Str = rt.Str {}
+    let t1_ = go.runtime.GOOS.get()
+    if rt.Str.eq(t1_, lit.s_windows) {
+        dir = go.os.Getenv(lit.s_LocalAppData)
+        if rt.Str.eq(dir, rt.Str { v: 0 }) {
+            return (rt.Str { v: 0 }, go.errors.New(lit.s__LocalAppData__is_not_defined))
+        }
+    } else if rt.Str.eq(t1_, lit.s_darwin) || rt.Str.eq(t1_, lit.s_ios) {
+        dir = go.os.Getenv(lit.s_HOME)
+        if rt.Str.eq(dir, rt.Str { v: 0 }) {
+            return (rt.Str { v: 0 }, go.errors.New(lit.s__HOME_is_not_defined))
+        }
+        dir = dir.concat(lit.s__Library_Caches)
+    } else if rt.Str.eq(t1_, lit.s_plan9) {
+        dir = go.os.Getenv(lit.s_home)
+        if rt.Str.eq(dir, rt.Str { v: 0 }) {
+            return (rt.Str { v: 0 }, go.errors.New(lit.s__home_is_not_defined))
+        }
+        dir = dir.concat(lit.s__lib_cache)
+    } else {
+        // Unix
+        dir = go.os.Getenv(lit.s_XDG_CACHE_HOME)
+        if rt.Str.eq(dir, rt.Str { v: 0 }) {
+            dir = go.os.Getenv(lit.s_HOME)
+            if rt.Str.eq(dir, rt.Str { v: 0 }) {
+                return (rt.Str { v: 0 }, go.errors.New(lit.s_neither__XDG_CACHE_HOME_nor__HOME_are_de))
+            }
+            dir = dir.concat(lit.s___cache)
+        } else if !go.int.filepathlite.IsAbs(dir) {
+            return (rt.Str { v: 0 }, go.errors.New(lit.s_path_in__XDG_CACHE_HOME_is_relative))
+        }
+    }
+    return (dir, rt.Iface {})
 }
 
 // Go: file.go:110
@@ -231,95 +336,6 @@ pub fn FilePtr.Read(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs 
     n = t1_
     let e = t2_
     return (n, f.wrapErr(lit.s_read, e))
-}
-
-// Go: file.go:389
-// Open opens the named file for reading. If successful, methods on
-// the returned file can be used for reading; the associated file
-// descriptor has mode [O_RDONLY].
-// If there is an error, it will be of type [*PathError].
-@overflow(wrap)
-pub fn Open(name: rt.Str) -> (go.os.FilePtr, rt.Iface) needs { rt.Go } {
-    return go.os.OpenFile(name, go.os.O_RDONLY, 0)
-}
-
-// Go: file.go:319
-// WriteString is like Write, but writes the contents of string s rather than
-// a slice of bytes.
-@overflow(wrap)
-pub fn FilePtr.WriteString(f: go.os.FilePtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    let n: i64 = 0i64
-    let err: rt.Iface = rt.Iface {}
-    let b = s.unsafe_bytes().first(s.len())
-    return f.Write(b)
-}
-
-// Go: file.go:446
-// Readlink returns the destination of the named symbolic link.
-// If there is an error, it will be of type [*PathError].
-//
-// If the link destination is relative, Readlink returns the relative path
-// without resolving it to an absolute one.
-@overflow(wrap)
-pub fn Readlink(name: rt.Str) -> (rt.Str, rt.Iface) needs { rt.Go } {
-    return go.os.readlink(name)
-}
-
-// Go: file.go:466
-// wrapErr wraps an error that occurred during an operation on an open file.
-// It passes io.EOF through unchanged, otherwise converts
-// poll.ErrFileClosing to ErrClosed and wraps the error in a PathError.
-@overflow(wrap)
-pub fn FilePtr.wrapErr(f: go.os.FilePtr, op: rt.Str, err: rt.Iface) -> rt.Iface needs { rt.Go } {
-    let err = err
-    if err.is_nil() || rt.iface_eq(err, go.io.EOF.get()) {
-        return err
-    }
-    if rt.iface_eq(err, go.int.poll.ErrFileClosing.get()) {
-        err = go.os.ErrClosed.get()
-    } else if go.os.checkWrapErr.get() && go.errors.Is(err, go.int.poll.ErrFileClosing.get()) {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_unexpected_error_wrapping_poll_ErrFileCl.concat(gen.m_Error(err)).v })
-    }
-    return rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: op, Path: f.file().name(), Err: err }).h.to_u64() }
-}
-
-// Go: file.go:809
-@overflow(wrap)
-pub fn dirFS_Stat(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.Go } {
-    let (fullname, err) = go.os.dirFS_join(dir, name)
-    if !err.is_nil() {
-        return (rt.Iface {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_stat, Path: name, Err: err }).h.to_u64() })
-    }
-    let (t1_, t2_) = go.os.Stat(fullname)
-    let f = t1_
-    err = t2_
-    if !err.is_nil() {
-        // See comment in dirFS.Open.
-        (go.io.fs.PathErrorPtr { h: gen.expect(err, 14).d.to_u32() }).set_Path(name)
-        return (rt.Iface {}, err)
-    }
-    return (f, rt.Iface {})
-}
-
-// Go: file.go:754
-@overflow(wrap)
-pub fn dirFS_Open(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.Go } {
-    let (fullname, err) = go.os.dirFS_join(dir, name)
-    if !err.is_nil() {
-        return (rt.Iface {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_open, Path: name, Err: err }).h.to_u64() })
-    }
-    let (t1_, t2_) = go.os.Open(fullname)
-    let f = t1_
-    err = t2_
-    if !err.is_nil() {
-        // DirFS takes a string appropriate for GOOS,
-        // while the name argument here is always slash separated.
-        // dir.join will have mixed the two; undo that for
-        // error reporting.
-        (go.io.fs.PathErrorPtr { h: gen.expect(err, 14).d.to_u32() }).set_Path(name)
-        return (rt.Iface {}, err)
-    }
-    return (rt.Iface { t: 10, d: f.h.to_u64() }, rt.Iface {})
 }
 
 // Go: file.go:265
@@ -368,6 +384,86 @@ pub fn FilePtr.ReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs 
     return (n, f.wrapErr(lit.s_write, e))
 }
 
+// Go: file.go:204
+@overflow(wrap)
+pub fn genericReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
+    return go.io.Copy(rt.Iface { t: 1225, k: 3, d: rt.Ptr.new<go.os.FileWithoutReadFrom>(go.os.FileWithoutReadFrom { File: f }).h.to_u64() }, r)
+}
+
+// Go: file.go:294
+@overflow(wrap)
+pub fn genericWriteTo(f: go.os.FilePtr, w: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
+    return go.io.Copy(w, rt.Iface { t: 1226, k: 3, d: rt.Ptr.new<go.os.FileWithoutWriteTo>(go.os.FileWithoutWriteTo { File: f }).h.to_u64() })
+}
+
+// Go: file.go:446
+// Readlink returns the destination of the named symbolic link.
+// If there is an error, it will be of type [*PathError].
+//
+// If the link destination is relative, Readlink returns the relative path
+// without resolving it to an absolute one.
+@overflow(wrap)
+pub fn Readlink(name: rt.Str) -> (rt.Str, rt.Iface) needs { rt.Go } {
+    return go.os.readlink(name)
+}
+
+// Go: file.go:282
+// WriteTo hides another WriteTo method.
+// It should never be called.
+@overflow(wrap)
+pub fn NoWriteTo.WriteTo(recv_: go.os.NoWriteTo, p0_: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_can_t_happen.v })
+    (0i64, rt.Iface {})
+}
+
+// Go: file.go:192
+// ReadFrom hides another ReadFrom method.
+// It should never be called.
+@overflow(wrap)
+pub fn NoReadFrom.ReadFrom(recv_: go.os.NoReadFrom, p0_: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_can_t_happen.v })
+    (0i64, rt.Iface {})
+}
+
+// Go: file.go:809
+@overflow(wrap)
+pub fn dirFS_Stat(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.Go } {
+    let (fullname, err) = go.os.dirFS_join(dir, name)
+    if !err.is_nil() {
+        return (rt.Iface {}, rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_stat, Path: name, Err: err }).h.to_u64() })
+    }
+    let (t1_, t2_) = go.os.Stat(fullname)
+    let f = t1_
+    err = t2_
+    if !err.is_nil() {
+        // See comment in dirFS.Open.
+        (go.io.fs.PathErrorPtr { h: gen.expect(err, 15).d.to_u32() }).set_Path(name)
+        return (rt.Iface {}, err)
+    }
+    return (f, rt.Iface {})
+}
+
+// Go: file.go:754
+@overflow(wrap)
+pub fn dirFS_Open(dir: rt.Str, name: rt.Str) -> (rt.Iface, rt.Iface) needs { rt.Go } {
+    let (fullname, err) = go.os.dirFS_join(dir, name)
+    if !err.is_nil() {
+        return (rt.Iface {}, rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_open, Path: name, Err: err }).h.to_u64() })
+    }
+    let (t1_, t2_) = go.os.Open(fullname)
+    let f = t1_
+    err = t2_
+    if !err.is_nil() {
+        // DirFS takes a string appropriate for GOOS,
+        // while the name argument here is always slash separated.
+        // dir.join will have mixed the two; undo that for
+        // error reporting.
+        (go.io.fs.PathErrorPtr { h: gen.expect(err, 15).d.to_u32() }).set_Path(name)
+        return (rt.Iface {}, err)
+    }
+    return (rt.Iface { t: 11, d: f.h.to_u64() }, rt.Iface {})
+}
+
 // Go: file.go:793
 // ReadDir reads the named directory, returning all its directory entries sorted
 // by filename. Through this method, dirFS implements [io/fs.ReadDirFS].
@@ -375,14 +471,14 @@ pub fn FilePtr.ReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs 
 pub fn dirFS_ReadDir(dir: rt.Str, name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
     let (fullname, err) = go.os.dirFS_join(dir, name)
     if !err.is_nil() {
-        return (rt.Slice<rt.Iface> {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdir, Path: name, Err: err }).h.to_u64() })
+        return (rt.Slice<rt.Iface> {}, rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdir, Path: name, Err: err }).h.to_u64() })
     }
     let (t1_, t2_) = go.os.ReadDir(fullname)
     let entries = t1_
     err = t2_
     if !err.is_nil() {
         {
-            let (e, ok) = { if err.t == 14 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
+            let (e, ok) = { if err.t == 15 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
             if ok {
                 // See comment in dirFS.Open.
                 e.set_Path(name)
@@ -402,14 +498,14 @@ pub fn dirFS_ReadDir(dir: rt.Str, name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface
 pub fn dirFS_ReadFile(dir: rt.Str, name: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let (fullname, err) = go.os.dirFS_join(dir, name)
     if !err.is_nil() {
-        return (rt.Slice<u8> {}, rt.Iface { t: 14, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readfile, Path: name, Err: err }).h.to_u64() })
+        return (rt.Slice<u8> {}, rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readfile, Path: name, Err: err }).h.to_u64() })
     }
     let (t1_, t2_) = go.os.ReadFile(fullname)
     let b = t1_
     err = t2_
     if !err.is_nil() {
         {
-            let (e, ok) = { if err.t == 14 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
+            let (e, ok) = { if err.t == 15 { (go.io.fs.PathErrorPtr { h: err.d.to_u32() }, true) } else { (go.io.fs.PathErrorPtr {}, false) } }
             if ok {
                 // See comment in dirFS.Open.
                 e.set_Path(name)
@@ -455,7 +551,7 @@ pub fn ReadFile(name: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
         rt.defer_end(mark_)
         return ret_
     }
-    rt.defer_call(rt.Func.of(487, f.h))
+    rt.defer_call(rt.Func.of(1058, f.h))
     let ret_: (rt.Slice<u8>, rt.Iface) = go.os.readFileContents_with1_1(go.os.statOrZero(f), rt.Func.of(1, f.h))
     rt.defer_end(mark_)
     return ret_
@@ -532,36 +628,6 @@ pub fn statOrZero(f: go.os.FilePtr) -> i64 needs { rt.Go } {
 pub fn openDir(name: rt.Str) -> (go.os.FilePtr, rt.Iface) needs { rt.Go } {
     go.int.testlog.Open(name)
     return go.os.openDirNolog(name)
-}
-
-// Go: file.go:204
-@overflow(wrap)
-pub fn genericReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    return go.io.Copy(rt.Iface { t: 424, k: 3, d: rt.Ptr.new<go.os.FileWithoutReadFrom>(go.os.FileWithoutReadFrom { File: f }).h.to_u64() }, r)
-}
-
-// Go: file.go:294
-@overflow(wrap)
-pub fn genericWriteTo(f: go.os.FilePtr, w: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    return go.io.Copy(w, rt.Iface { t: 425, k: 3, d: rt.Ptr.new<go.os.FileWithoutWriteTo>(go.os.FileWithoutWriteTo { File: f }).h.to_u64() })
-}
-
-// Go: file.go:282
-// WriteTo hides another WriteTo method.
-// It should never be called.
-@overflow(wrap)
-pub fn NoWriteTo.WriteTo(recv_: go.os.NoWriteTo, p0_: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_can_t_happen.v })
-    (0i64, rt.Iface {})
-}
-
-// Go: file.go:192
-// ReadFrom hides another ReadFrom method.
-// It should never be called.
-@overflow(wrap)
-pub fn NoReadFrom.ReadFrom(recv_: go.os.NoReadFrom, p0_: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_can_t_happen.v })
-    (0i64, rt.Iface {})
 }
 
 // Go: file.go:893

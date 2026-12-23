@@ -77,7 +77,7 @@ pub fn BufferPtr.Available(b: go.bytes.BufferPtr) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn BufferPtr.Grow(b: go.bytes.BufferPtr, n: i64) needs { rt.Go } {
     if n < 0 {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_bytes_Buffer_Grow__negative_count.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_bytes_Buffer_Grow__negative_count.v })
     }
     let m = b.grow(n)
     b.set_buf(b.r#buf().sub(0, m))
@@ -123,7 +123,7 @@ pub fn BufferPtr.grow(b: go.bytes.BufferPtr, n: i64) -> i64 needs { rt.Go } {
         // don't spend all our time copying.
         let _ = rt.Slice.copy_from<u8>(b.r#buf(), b.r#buf().from(b.off()))
     } else if c > ((go.bytes.maxInt - c) - n) {
-        gen.panic_value({ let v_ = go.bytes.ErrTooLarge.get(); if v_.t == 0 { rt.Iface { t: 36, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
+        gen.panic_value({ let v_ = go.bytes.ErrTooLarge.get(); if v_.t == 0 { rt.Iface { t: 37, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
     } else {
         // Add b.off to account for b.buf[:b.off] being sliced off the front.
         b.set_buf(go.bytes.growSlice(b.r#buf().from(b.off()), b.off() + n))
@@ -215,8 +215,35 @@ pub fn growSlice_body(b: rt.Slice<u8>, n: i64, t1__res: rt.Ptr<rt.Slice<u8>>) ne
 pub fn growSlice_f1(env: u32) needs { rt.Go } {
     let direct_ = rt.direct()
     if !gen.recovered(direct_).is_nil() {
-        gen.panic_value({ let v_ = go.bytes.ErrTooLarge.get(); if v_.t == 0 { rt.Iface { t: 36, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
+        gen.panic_value({ let v_ = go.bytes.ErrTooLarge.get(); if v_.t == 0 { rt.Iface { t: 37, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
     }
+}
+
+// Go: buffer.go:60
+// Bytes returns a slice of length b.Len() holding the unread portion of the buffer.
+// The slice is valid for use only until the next buffer modification (that is,
+// only until the next call to a method like [Buffer.Read], [Buffer.Write], [Buffer.Reset], or [Buffer.Truncate]).
+// The slice aliases the buffer content at least until the next buffer modification,
+// so immediate changes to the slice will affect the result of future reads.
+@overflow(wrap)
+pub fn BufferPtr.Bytes(b: go.bytes.BufferPtr) -> rt.Slice<u8> needs { rt.Go } {
+    return b.r#buf().from(b.off())
+}
+
+// Go: buffer.go:205
+// WriteString appends the contents of s to the buffer, growing the buffer as
+// needed. The return value n is the length of s; err is always nil. If the
+// buffer becomes too large, WriteString will panic with [ErrTooLarge].
+@overflow(wrap)
+pub fn BufferPtr.WriteString(b: go.bytes.BufferPtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    let n: i64 = 0i64
+    let err: rt.Iface = rt.Iface {}
+    b.set_lastRead(go.bytes.opInvalid)
+    let (m, ok) = b.tryGrowByReslice(s.len())
+    if !ok {
+        m = b.grow(s.len())
+    }
+    return (rt.copy_str(b.r#buf().from(m), s), rt.Iface {})
 }
 
 // Go: buffer.go:72
@@ -292,29 +319,6 @@ pub fn BufferPtr.Read(b: go.bytes.BufferPtr, p: rt.Slice<u8>) -> (i64, rt.Iface)
     return (n, rt.Iface {})
 }
 
-// Go: buffer.go:93
-// empty reports whether the unread portion of the buffer is empty.
-@overflow(wrap)
-pub fn BufferPtr.empty(b: go.bytes.BufferPtr) -> bool needs { rt.Go } {
-    return b.r#buf().len() <= b.off()
-}
-
-// Go: buffer.go:205
-// WriteString appends the contents of s to the buffer, growing the buffer as
-// needed. The return value n is the length of s; err is always nil. If the
-// buffer becomes too large, WriteString will panic with [ErrTooLarge].
-@overflow(wrap)
-pub fn BufferPtr.WriteString(b: go.bytes.BufferPtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    let n: i64 = 0i64
-    let err: rt.Iface = rt.Iface {}
-    b.set_lastRead(go.bytes.opInvalid)
-    let (m, ok) = b.tryGrowByReslice(s.len())
-    if !ok {
-        m = b.grow(s.len())
-    }
-    return (rt.copy_str(b.r#buf().from(m), s), rt.Iface {})
-}
-
 // Go: buffer.go:276
 // WriteTo writes data to w until the buffer is drained or an error occurs.
 // The return value n is the number of bytes written; it always fits into an
@@ -330,7 +334,7 @@ pub fn BufferPtr.WriteTo(b: go.bytes.BufferPtr, w: rt.Iface) -> (i64, rt.Iface) 
         if nBytes > 0 {
             let (m, e) = gen.m_Write(w, b.r#buf().from(b.off()))
             if m > nBytes {
-                gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_bytes_Buffer_WriteTo__invalid_Write_coun.v })
+                gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_bytes_Buffer_WriteTo__invalid_Write_coun.v })
             }
             b.set_off(b.off() + m)
             n = m
@@ -364,7 +368,7 @@ pub fn BufferPtr.ReadFrom(b: go.bytes.BufferPtr, r: rt.Iface) -> (i64, rt.Iface)
         b.set_buf(b.r#buf().sub(0, i))
         let (m, e) = gen.m_Read(r, b.r#buf().sub(i, b.r#buf().cap()))
         if m < 0 {
-            gen.panic_value({ let v_ = go.bytes.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 36, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
+            gen.panic_value({ let v_ = go.bytes.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 37, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
         }
         b.set_buf(b.r#buf().sub(0, i + m))
         n += m
@@ -377,6 +381,13 @@ pub fn BufferPtr.ReadFrom(b: go.bytes.BufferPtr, r: rt.Iface) -> (i64, rt.Iface)
         }
     }
     (0i64, rt.Iface {})
+}
+
+// Go: buffer.go:93
+// empty reports whether the unread portion of the buffer is empty.
+@overflow(wrap)
+pub fn BufferPtr.empty(b: go.bytes.BufferPtr) -> bool needs { rt.Go } {
+    return b.r#buf().len() <= b.off()
 }
 
 // Go: buffer.go:391

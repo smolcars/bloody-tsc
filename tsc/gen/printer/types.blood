@@ -286,6 +286,9 @@ pub fn PrinterPtr.Options_OmitBraceSourceMapPositions(p: PrinterPtr) -> bool nee
 pub fn PrinterPtr.IdToSymbol(p: PrinterPtr) -> rt.Map<ast.NodePtr, ast.SymbolPtr> needs { rt.Go } { rt.load<rt.Map<ast.NodePtr, ast.SymbolPtr>>(rt.addr(p.h) + 384) }
 @inline(always)
 @overflow(wrap)
+pub fn PrinterPtr.set_IdToSymbol(p: PrinterPtr, v: rt.Map<ast.NodePtr, ast.SymbolPtr>) needs { rt.Go } { rt.store<rt.Map<ast.NodePtr, ast.SymbolPtr>>(rt.addr(p.h) + 384, v) }
+@inline(always)
+@overflow(wrap)
 pub fn PrinterPtr.writeKind(p: PrinterPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 160) }
 @inline(always)
 @overflow(wrap)
@@ -320,6 +323,15 @@ pub fn PrinterPtr.set_nameGenerator_IsFileLevelUniqueNameInCurrentFile(p: Printe
 @inline(always)
 @overflow(wrap)
 pub fn PrinterPtr.HasGlobalName(p: PrinterPtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn PrinterPtr.ownWriter(p: PrinterPtr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h) + 128) }
+@inline(always)
+@overflow(wrap)
+pub fn PrinterPtr.set_ownWriter(p: PrinterPtr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h) + 128, v) }
+@inline(always)
+@overflow(wrap)
+pub fn PrinterPtr.Options_NewLine(p: PrinterPtr) -> i32 needs { rt.Go } { rt.load<i32>(rt.addr(p.h) + 68) }
 
 // Go: singlelinestringwriter.go:29
 @repr(C)
@@ -552,12 +564,6 @@ pub fn VarScopePtr.new_(v: printer.VarScope) -> VarScopePtr needs { rt.Go } {
 }
 @inline(always)
 @overflow(wrap)
-pub fn VarScopePtr.variables(p: VarScopePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h)) }
-@inline(always)
-@overflow(wrap)
-pub fn VarScopePtr.set_variables(p: VarScopePtr, v: rt.Slice<ast.NodePtr>) needs { rt.Go } { rt.store<rt.Slice<ast.NodePtr>>(rt.addr(p.h), v) }
-@inline(always)
-@overflow(wrap)
 pub fn VarScopePtr.flags(p: VarScopePtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 32) }
 @inline(always)
 @overflow(wrap)
@@ -565,6 +571,12 @@ pub fn VarScopePtr.set_flags(p: VarScopePtr, v: i64) needs { rt.Go } { rt.store<
 @inline(always)
 @overflow(wrap)
 pub fn VarScopePtr.functions(p: VarScopePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn VarScopePtr.variables(p: VarScopePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn VarScopePtr.set_variables(p: VarScopePtr, v: rt.Slice<ast.NodePtr>) needs { rt.Go } { rt.store<rt.Slice<ast.NodePtr>>(rt.addr(p.h), v) }
 @inline(always)
 @overflow(wrap)
 pub fn VarScopePtr.initializationStatements(p: VarScopePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } { rt.load<rt.Slice<ast.NodePtr>>(rt.addr(p.h) + 40) }
@@ -1239,30 +1251,46 @@ pub fn SymbolAccessibilityResultPtr.new_(v: printer.SymbolAccessibilityResult) -
     p
 }
 
-// Go: factory.go:502
+// Go: changetrackerwriter.go:12
 @repr(C)
 @derive(Copy)
-pub struct AssignedNameOptions {
-    AllowComments: bool = false,
-    AllowSourceMaps: bool = false,
-    IgnoreAssignedName: bool = false,
+pub struct ChangeTrackerWriter {
+    textWriter: printer.TextWriter = printer.TextWriter {},
+    lastNonTriviaPosition: i64 = 0,
+    pos: rt.Map<rt.Iface, i64> = rt.Map<rt.Iface, i64> {},
+    end: rt.Map<rt.Iface, i64> = rt.Map<rt.Iface, i64> {},
 }
-/// `*AssignedNameOptions`
+/// `*ChangeTrackerWriter`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct AssignedNameOptionsPtr { h: u32 = 0 }
+pub struct ChangeTrackerWriterPtr { h: u32 = 0 }
 @inline(always)
-pub fn AssignedNameOptionsPtr.is_nil(p: AssignedNameOptionsPtr) -> bool { p.h == 0 }
+pub fn ChangeTrackerWriterPtr.is_nil(p: ChangeTrackerWriterPtr) -> bool { p.h == 0 }
 @inline(always)
-pub fn AssignedNameOptionsPtr.get_(p: AssignedNameOptionsPtr) -> printer.AssignedNameOptions needs { rt.Go } { rt.load<printer.AssignedNameOptions>(rt.addr(p.h)) }
+pub fn ChangeTrackerWriterPtr.get_(p: ChangeTrackerWriterPtr) -> printer.ChangeTrackerWriter needs { rt.Go } { rt.load<printer.ChangeTrackerWriter>(rt.addr(p.h)) }
 @inline(always)
-pub fn AssignedNameOptionsPtr.set_(p: AssignedNameOptionsPtr, v: printer.AssignedNameOptions) needs { rt.Go } { rt.store<printer.AssignedNameOptions>(rt.addr(p.h), v) }
+pub fn ChangeTrackerWriterPtr.set_(p: ChangeTrackerWriterPtr, v: printer.ChangeTrackerWriter) needs { rt.Go } { rt.store<printer.ChangeTrackerWriter>(rt.addr(p.h), v) }
 @inline(always)
-pub fn AssignedNameOptionsPtr.new_(v: printer.AssignedNameOptions) -> AssignedNameOptionsPtr needs { rt.Go } {
-    let p = AssignedNameOptionsPtr { h: rt.alloc(3) }
+pub fn ChangeTrackerWriterPtr.new_(v: printer.ChangeTrackerWriter) -> ChangeTrackerWriterPtr needs { rt.Go } {
+    let p = ChangeTrackerWriterPtr { h: rt.alloc(96) }
     p.set_(v)
     p
 }
+@inline(always)
+@overflow(wrap)
+pub fn ChangeTrackerWriterPtr.pos(p: ChangeTrackerWriterPtr) -> rt.Map<rt.Iface, i64> needs { rt.Go } { rt.load<rt.Map<rt.Iface, i64>>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn ChangeTrackerWriterPtr.end(p: ChangeTrackerWriterPtr) -> rt.Map<rt.Iface, i64> needs { rt.Go } { rt.load<rt.Map<rt.Iface, i64>>(rt.addr(p.h) + 92) }
+@inline(always)
+@overflow(wrap)
+pub fn ChangeTrackerWriterPtr.lastNonTriviaPosition(p: ChangeTrackerWriterPtr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 80) }
+@inline(always)
+@overflow(wrap)
+pub fn ChangeTrackerWriterPtr.set_lastNonTriviaPosition(p: ChangeTrackerWriterPtr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 80, v) }
+@inline(always)
+@overflow(wrap)
+pub fn ChangeTrackerWriterPtr.textWriter(p: ChangeTrackerWriterPtr) -> printer.TextWriter needs { rt.Go } { rt.load<printer.TextWriter>(rt.addr(p.h)) }
 
 // Go: factory.go:497
 @repr(C)
@@ -1284,6 +1312,31 @@ pub fn NameOptionsPtr.set_(p: NameOptionsPtr, v: printer.NameOptions) needs { rt
 @inline(always)
 pub fn NameOptionsPtr.new_(v: printer.NameOptions) -> NameOptionsPtr needs { rt.Go } {
     let p = NameOptionsPtr { h: rt.alloc(2) }
+    p.set_(v)
+    p
+}
+
+// Go: factory.go:502
+@repr(C)
+@derive(Copy)
+pub struct AssignedNameOptions {
+    AllowComments: bool = false,
+    AllowSourceMaps: bool = false,
+    IgnoreAssignedName: bool = false,
+}
+/// `*AssignedNameOptions`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct AssignedNameOptionsPtr { h: u32 = 0 }
+@inline(always)
+pub fn AssignedNameOptionsPtr.is_nil(p: AssignedNameOptionsPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn AssignedNameOptionsPtr.get_(p: AssignedNameOptionsPtr) -> printer.AssignedNameOptions needs { rt.Go } { rt.load<printer.AssignedNameOptions>(rt.addr(p.h)) }
+@inline(always)
+pub fn AssignedNameOptionsPtr.set_(p: AssignedNameOptionsPtr, v: printer.AssignedNameOptions) needs { rt.Go } { rt.store<printer.AssignedNameOptions>(rt.addr(p.h), v) }
+@inline(always)
+pub fn AssignedNameOptionsPtr.new_(v: printer.AssignedNameOptions) -> AssignedNameOptionsPtr needs { rt.Go } {
+    let p = AssignedNameOptionsPtr { h: rt.alloc(3) }
     p.set_(v)
     p
 }

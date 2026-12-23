@@ -16,7 +16,7 @@ pub fn Join(s: rt.Slice<rt.Slice<u8>>, sep: rt.Slice<u8>) -> rt.Slice<u8> needs 
     let n: i64 = 0i64
     if sep.len() > 0 {
         if sep.len() >= rt.div<i64>(go.bytes.maxInt, s.len() - 1) {
-            gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_bytes__Join_output_length_overflow.v })
+            gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_bytes__Join_output_length_overflow.v })
         }
         n += sep.len() * (s.len() - 1)
     }
@@ -26,7 +26,7 @@ pub fn Join(s: rt.Slice<rt.Slice<u8>>, sep: rt.Slice<u8>) -> rt.Slice<u8> needs 
         while t2_ < t1_.len() {
             let v = t1_.at(t2_)
             if v.len() > (go.bytes.maxInt - n) {
-                gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_bytes__Join_output_length_overflow.v })
+                gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_bytes__Join_output_length_overflow.v })
             }
             n += v.len()
             t2_ += 1
@@ -620,151 +620,6 @@ pub fn shouldUseASCIISet(bufLen: i64) -> bool needs { rt.Go } {
     return bufLen > 8
 }
 
-// Go: bytes.go:1381
-// Cut slices s around the first instance of sep,
-// returning the text before and after sep.
-// The found result reports whether sep appears in s.
-// If sep does not appear in s, cut returns s, nil, false.
-//
-// Cut returns slices of the original slice s, not copies.
-@overflow(wrap)
-pub fn Cut(s: rt.Slice<u8>, sep: rt.Slice<u8>) -> (rt.Slice<u8>, rt.Slice<u8>, bool) needs { rt.Go } {
-    let before: rt.Slice<u8> = rt.Slice<u8> {}
-    let after: rt.Slice<u8> = rt.Slice<u8> {}
-    let found: bool = false
-    {
-        let i = go.bytes.Index(s, sep)
-        if i >= 0 {
-            return (s.sub(0, i), s.from(i + sep.len()), true)
-        }
-    }
-    return (s, rt.Slice<u8> {}, false)
-}
-
-// Go: bytes.go:1111
-// TrimSpace returns a subslice of s by slicing off all leading and
-// trailing white space, as defined by Unicode.
-@overflow(wrap)
-pub fn TrimSpace(s: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
-    let s = s
-    // Fast path for ASCII: look for the first ASCII non-space byte.
-    {
-        let t1_ = s
-        let lo: i64 = 0
-        while lo < t1_.len() {
-            let c = t1_.at(lo)
-            if c >= 128 {
-                // If we run into a non-ASCII byte, fall back to the
-                // slower unicode-aware method on the remaining bytes.
-                return go.bytes.TrimFunc_with1_2(s.from(lo), rt.Func.of(2, 0))
-            }
-            if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) != 0 {
-                lo += 1
-                continue
-            }
-            s = s.from(lo)
-            // Now look for the first ASCII non-space byte from the end.
-            {
-                let hi = s.len() - 1
-                while hi >= 0 {
-                    let c = s.at(hi)
-                    if c >= 128 {
-                        return go.bytes.TrimFunc_with1_2(s.sub(0, hi + 1), rt.Func.of(2, 0))
-                    }
-                    if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) == 0 {
-                        // At this point, s[:hi+1] starts and ends with ASCII
-                        // non-space bytes, so we're done. Non-ASCII cases have
-                        // already been handled above.
-                        return s.sub(0, hi + 1)
-                    }
-                    hi -= 1
-                }
-            }
-            lo += 1
-        }
-    }
-    // Special case to preserve previous TrimLeftFunc behavior,
-    // returning nil instead of empty slice if all spaces.
-    return rt.Slice<u8> {}
-}
-
-// Go: bytes.go:860
-// TrimFunc returns a subslice of s by slicing off all leading and trailing
-// UTF-8-encoded code points c that satisfy f(c).
-@overflow(wrap)
-pub fn TrimFunc(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
-    return go.bytes.TrimRightFunc(go.bytes.TrimLeftFunc(s, f), f)
-}
-
-// Go: bytes.go:847
-// TrimRightFunc returns a subslice of s by slicing off all trailing
-// UTF-8-encoded code points c that satisfy f(c).
-@overflow(wrap)
-pub fn TrimRightFunc(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
-    let i = go.bytes.lastIndexFunc(s, f, false)
-    if i >= 0 && s.at(i) >= 128 {
-        let (_, wid) = go.unicode.utf8.DecodeRune(s.from(i))
-        i += wid
-    } else {
-        i += 1
-    }
-    return s.sub(0, i)
-}
-
-// Go: bytes.go:837
-// TrimLeftFunc treats s as UTF-8-encoded bytes and returns a subslice of s by slicing off
-// all leading UTF-8-encoded code points c that satisfy f(c).
-@overflow(wrap)
-pub fn TrimLeftFunc(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
-    let i = go.bytes.indexFunc(s, f, false)
-    if i == (-1) {
-        return rt.Slice<u8> {}
-    }
-    return s.from(i)
-}
-
-// Go: bytes.go:899
-// indexFunc is the same as IndexFunc except that if
-// truth==false, the sense of the predicate function is
-// inverted.
-@overflow(wrap)
-pub fn indexFunc(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
-    let start = 0i64
-    while start < s.len() {
-        let (r, wid) = go.unicode.utf8.DecodeRune(s.from(start))
-        if gen.call_rune__bool(f, r) == truth {
-            return start
-        }
-        start += wid
-    }
-    return -1i64
-}
-
-// Go: bytes.go:914
-// lastIndexFunc is the same as LastIndexFunc except that if
-// truth==false, the sense of the predicate function is
-// inverted.
-@overflow(wrap)
-pub fn lastIndexFunc(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
-    {
-        let i = s.len()
-        while i > 0 {
-            let r = s.at(i - 1).to_i32()
-            let size = 1i64
-            if r >= 128 {
-                let (t1_, t2_) = go.unicode.utf8.DecodeLastRune(s.sub(0, i))
-                r = t1_
-                size = t2_
-            }
-            i -= size
-            if gen.call_rune__bool(f, r) == truth {
-                return i
-            }
-        }
-    }
-    return -1i64
-}
-
 // Go: bytes.go:1288
 // Index returns the index of the first instance of sep in s, or -1 if sep is not present in s.
 @overflow(wrap)
@@ -849,6 +704,245 @@ pub fn Index(s: rt.Slice<u8>, sep: rt.Slice<u8>) -> i64 needs { rt.Go } {
                 return -1i64
             }
             return i + j
+        }
+    }
+    return -1i64
+}
+
+// Go: bytes.go:1111
+// TrimSpace returns a subslice of s by slicing off all leading and
+// trailing white space, as defined by Unicode.
+@overflow(wrap)
+pub fn TrimSpace(s: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
+    let s = s
+    // Fast path for ASCII: look for the first ASCII non-space byte.
+    {
+        let t1_ = s
+        let lo: i64 = 0
+        while lo < t1_.len() {
+            let c = t1_.at(lo)
+            if c >= 128 {
+                // If we run into a non-ASCII byte, fall back to the
+                // slower unicode-aware method on the remaining bytes.
+                return go.bytes.TrimFunc_with1_2(s.from(lo), rt.Func.of(2, 0))
+            }
+            if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) != 0 {
+                lo += 1
+                continue
+            }
+            s = s.from(lo)
+            // Now look for the first ASCII non-space byte from the end.
+            {
+                let hi = s.len() - 1
+                while hi >= 0 {
+                    let c = s.at(hi)
+                    if c >= 128 {
+                        return go.bytes.TrimFunc_with1_2(s.sub(0, hi + 1), rt.Func.of(2, 0))
+                    }
+                    if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) == 0 {
+                        // At this point, s[:hi+1] starts and ends with ASCII
+                        // non-space bytes, so we're done. Non-ASCII cases have
+                        // already been handled above.
+                        return s.sub(0, hi + 1)
+                    }
+                    hi -= 1
+                }
+            }
+            lo += 1
+        }
+    }
+    // Special case to preserve previous TrimLeftFunc behavior,
+    // returning nil instead of empty slice if all spaces.
+    return rt.Slice<u8> {}
+}
+
+// Go: bytes.go:1381
+// Cut slices s around the first instance of sep,
+// returning the text before and after sep.
+// The found result reports whether sep appears in s.
+// If sep does not appear in s, cut returns s, nil, false.
+//
+// Cut returns slices of the original slice s, not copies.
+@overflow(wrap)
+pub fn Cut(s: rt.Slice<u8>, sep: rt.Slice<u8>) -> (rt.Slice<u8>, rt.Slice<u8>, bool) needs { rt.Go } {
+    let before: rt.Slice<u8> = rt.Slice<u8> {}
+    let after: rt.Slice<u8> = rt.Slice<u8> {}
+    let found: bool = false
+    {
+        let i = go.bytes.Index(s, sep)
+        if i >= 0 {
+            return (s.sub(0, i), s.from(i + sep.len()), true)
+        }
+    }
+    return (s, rt.Slice<u8> {}, false)
+}
+
+// Go: bytes.go:1213
+// EqualFold reports whether s and t, interpreted as UTF-8 strings,
+// are equal under simple Unicode case-folding, which is a more general
+// form of case-insensitivity.
+@overflow(wrap)
+pub fn EqualFold(s: rt.Slice<u8>, t: rt.Slice<u8>) -> bool needs { rt.Go } {
+    let s = s
+    let t = t
+    // ASCII fast path
+    let i = 0i64
+    let t1_: i64 = 0
+    loop {
+        {
+            let n = rt.min_i64(s.len(), t.len())
+            let t2_: i64 = 0
+            while i < n {
+                let sr = s.at(i)
+                let tr = t.at(i)
+                if (sr | tr) >= 128 {
+                    t2_ = 1
+                    break
+                }
+                // Easy case.
+                if tr == sr {
+                    i += 1
+                    continue
+                }
+                // Make sr < tr to simplify what follows.
+                if tr < sr {
+                    let t3_ = sr
+                    let t4_ = tr
+                    tr = t3_
+                    sr = t4_
+                }
+                // ASCII only, sr/tr must be upper/lower case
+                if 65u8 <= sr && sr <= 90 && tr == ((sr + 97) - 65) {
+                    i += 1
+                    continue
+                }
+                return false
+            }
+            if t2_ == 1 {
+                break
+            }
+        }
+        // Check if we've exhausted both strings.
+        return s.len() == t.len()
+        break
+    }
+    s = s.from(i)
+    t = t.from(i)
+    while s.len() != 0 && t.len() != 0 {
+        // Extract first rune from each.
+        let (sr, size) = go.unicode.utf8.DecodeRune(s)
+        s = s.from(size)
+        let (t5_, t6_) = go.unicode.utf8.DecodeRune(t)
+        let tr = t5_
+        size = t6_
+        t = t.from(size)
+        // If they match, keep going; if not, return false.
+        // Easy case.
+        if tr == sr {
+            continue
+        }
+        // Make sr < tr to simplify what follows.
+        if tr < sr {
+            let t7_ = sr
+            let t8_ = tr
+            tr = t7_
+            sr = t8_
+        }
+        // Fast check for ASCII.
+        if tr < 128 {
+            // ASCII only, sr/tr must be upper/lower case
+            if 65i32 <= sr && sr <= 90 && tr == ((sr + 97) - 65) {
+                continue
+            }
+            return false
+        }
+        // General case. SimpleFold(x) returns the next equivalent rune > x
+        // or wraps around to smaller values.
+        let r = go.unicode.SimpleFold(sr)
+        while r != sr && r < tr {
+            r = go.unicode.SimpleFold(r)
+        }
+        if r == tr {
+            continue
+        }
+        return false
+    }
+    // One string is empty. Are both?
+    return s.len() == t.len()
+}
+
+// Go: bytes.go:860
+// TrimFunc returns a subslice of s by slicing off all leading and trailing
+// UTF-8-encoded code points c that satisfy f(c).
+@overflow(wrap)
+pub fn TrimFunc(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    return go.bytes.TrimRightFunc(go.bytes.TrimLeftFunc(s, f), f)
+}
+
+// Go: bytes.go:847
+// TrimRightFunc returns a subslice of s by slicing off all trailing
+// UTF-8-encoded code points c that satisfy f(c).
+@overflow(wrap)
+pub fn TrimRightFunc(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    let i = go.bytes.lastIndexFunc(s, f, false)
+    if i >= 0 && s.at(i) >= 128 {
+        let (_, wid) = go.unicode.utf8.DecodeRune(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: bytes.go:837
+// TrimLeftFunc treats s as UTF-8-encoded bytes and returns a subslice of s by slicing off
+// all leading UTF-8-encoded code points c that satisfy f(c).
+@overflow(wrap)
+pub fn TrimLeftFunc(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    let i = go.bytes.indexFunc(s, f, false)
+    if i == (-1) {
+        return rt.Slice<u8> {}
+    }
+    return s.from(i)
+}
+
+// Go: bytes.go:899
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    let start = 0i64
+    while start < s.len() {
+        let (r, wid) = go.unicode.utf8.DecodeRune(s.from(start))
+        if gen.call_rune__bool(f, r) == truth {
+            return start
+        }
+        start += wid
+    }
+    return -1i64
+}
+
+// Go: bytes.go:914
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let r = s.at(i - 1).to_i32()
+            let size = 1i64
+            if r >= 128 {
+                let (t1_, t2_) = go.unicode.utf8.DecodeLastRune(s.sub(0, i))
+                r = t1_
+                size = t2_
+            }
+            i -= size
+            if gen.call_rune__bool(f, r) == truth {
+                return i
+            }
         }
     }
     return -1i64

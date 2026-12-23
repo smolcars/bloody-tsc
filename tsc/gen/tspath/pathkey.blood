@@ -85,10 +85,10 @@ pub fn PathKey_ExtensionIsOneOf(p: rt.Str, extensions: rt.Slice<rt.Str>) -> bool
 @overflow(wrap)
 pub fn PathKey_ReplaceCanonicalExtension(p: rt.Str, oldExt: rt.Str, newExt: rt.Str) -> rt.Str needs { rt.Go } {
     if (!go.strings.HasSuffix(p, oldExt)) || oldExt.len() == p.len() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_path_key_must_end_with_the_extension_bei.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_path_key_must_end_with_the_extension_bei.v })
     }
     if go.strings.ContainsAny(newExt, lit.s_x2f5c) {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_extension_must_not_contain_a_directory_s.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_extension_must_not_contain_a_directory_s.v })
     }
     return p.sub(0, p.len() - oldExt.len()).concat(newExt)
 }
@@ -117,18 +117,23 @@ pub fn TryPathKeyFromCanonical(path: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
     return (path, true)
 }
 
-// Go: pathkey.go:110
-// AppendCanonicalSuffix appends a suffix that is already canonical under the
-// CaseSensitivity used to construct p.
+// Go: pathkey.go:92
+// AppendCanonicalComponent appends an already canonical path component.
 @overflow(wrap)
-pub fn PathKey_AppendCanonicalSuffix(p: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
-    if rt.Str.eq(p, rt.Str { v: 0 }) && !rt.Str.eq(suffix, rt.Str { v: 0 }) {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_cannot_append_a_suffix_to_an_empty_path_.v })
+pub fn PathKey_AppendCanonicalComponent(p: rt.Str, component: rt.Str) -> rt.Str needs { rt.Go } {
+    if rt.Str.eq(p, rt.Str { v: 0 }) {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_cannot_append_a_component_to_an_empty_pa.v })
     }
-    if go.strings.ContainsAny(suffix, lit.s_x2f5c) {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_path_suffix_must_not_contain_a_directory.v })
+    if rt.Str.eq(component, rt.Str { v: 0 }) || go.strings.ContainsAny(component, lit.s_x2f5c) || rt.Str.eq(component, lit.s_x2e) || rt.Str.eq(component, lit.s_x2e2e) {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_invalid_canonical_path_component.v })
     }
-    return tspath.PathKeyFromCanonical(p.concat(suffix))
+    let result: rt.Str = rt.Str {}
+    if tspath.HasTrailingDirectorySeparator(p) {
+        result = p.concat(component)
+    } else {
+        result = p.concat(lit.s_x2f).concat(component)
+    }
+    return tspath.PathKeyFromCanonical(result)
 }
 
 // Go: pathkey.go:20
@@ -139,9 +144,127 @@ pub fn PathKey_AppendCanonicalSuffix(p: rt.Str, suffix: rt.Str) -> rt.Str needs 
 pub fn PathKeyFromCanonical(path: rt.Str) -> rt.Str needs { rt.Go } {
     let (result, ok) = tspath.TryPathKeyFromCanonical(path)
     if !ok {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_path_must_be_normalized.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_path_must_be_normalized.v })
     }
     return result
+}
+
+// Go: pathkey.go:199
+// ForEachAncestorDirectory calls callback for p and each of its ancestors.
+@overflow(wrap)
+pub fn PathKey_ForEachAncestorDirectory_Iface(p: rt.Str, callback: rt.Func) -> (rt.Iface, bool) needs { rt.Go } {
+    let p = p
+    let result: rt.Iface = rt.Iface {}
+    let ok: bool = false
+    while true {
+        let (result, stop) = gen.call_PathKey__Iface_bool(callback, p)
+        if stop {
+            return (result, true)
+        }
+        let parent = tspath.PathKey_Parent(p)
+        if rt.Str.eq(parent, p) {
+            let zero: rt.Iface = rt.Iface {}
+            return (zero, false)
+        }
+        p = parent
+    }
+    (rt.Iface {}, false)
+}
+
+// Go: pathkey.go:199
+// ForEachAncestorDirectory calls callback for p and each of its ancestors.
+@overflow(wrap)
+pub fn PathKey_ForEachAncestorDirectory_Slice_RootedFilePath(p: rt.Str, callback: rt.Func) -> (rt.Slice<rt.Str>, bool) needs { rt.Go } {
+    let p = p
+    let result: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
+    let ok: bool = false
+    while true {
+        let (t1_, t2_) = gen.call_PathKey__Slice_RootedFilePath_bool(callback, p)
+        let result = t1_
+        let stop = t2_
+        if stop {
+            return (result, true)
+        }
+        let parent = tspath.PathKey_Parent(p)
+        if rt.Str.eq(parent, p) {
+            let zero: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
+            return (zero, false)
+        }
+        p = parent
+    }
+    (rt.Slice<rt.Str> {}, false)
+}
+
+// Go: pathkey.go:199
+// ForEachAncestorDirectory calls callback for p and each of its ancestors.
+@overflow(wrap)
+pub fn PathKey_ForEachAncestorDirectory_DirectoryPtr(p: rt.Str, callback: rt.Func) -> (ls.autoimport.DirectoryPtr, bool) needs { rt.Go } {
+    let p = p
+    let result: ls.autoimport.DirectoryPtr = ls.autoimport.DirectoryPtr {}
+    let ok: bool = false
+    while true {
+        let (t1_, t2_) = gen.call_PathKey__DirectoryPtr_bool(callback, p)
+        let result = t1_
+        let stop = t2_
+        if stop {
+            return (result, true)
+        }
+        let parent = tspath.PathKey_Parent(p)
+        if rt.Str.eq(parent, p) {
+            let zero: ls.autoimport.DirectoryPtr = ls.autoimport.DirectoryPtr {}
+            return (zero, false)
+        }
+        p = parent
+    }
+    (ls.autoimport.DirectoryPtr {}, false)
+}
+
+// Go: pathkey.go:135
+// SplitAtCanonicalComponent finds component and returns the path before it and
+// the path through it. Both results retain the key's canonical casing.
+@overflow(wrap)
+pub fn PathKey_SplitAtCanonicalComponent(p: rt.Str, component: rt.Str) -> (rt.Str, rt.Str, bool) needs { rt.Go } {
+    let before: rt.Str = rt.Str {}
+    let through: rt.Str = rt.Str {}
+    let ok: bool = false
+    if rt.Str.eq(component, rt.Str { v: 0 }) || go.strings.ContainsAny(component, lit.s_x2f5c) || rt.Str.eq(component, lit.s_x2e) || rt.Str.eq(component, lit.s_x2e2e) {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_invalid_canonical_path_component.v })
+    }
+    let needle = lit.s_x2f.concat(component)
+    let path = p
+    let rootLength = tspath.GetRootLength(path)
+    if rootLength == 0 {
+        return (rt.Str { v: 0 }, rt.Str { v: 0 }, false)
+    }
+    {
+        let offset = rootLength - 1
+        while true {
+            let index = go.strings.Index(path.from(offset), needle)
+            if index == (-1) {
+                return (rt.Str { v: 0 }, rt.Str { v: 0 }, false)
+            }
+            index += offset
+            let end = index + needle.len()
+            if end == path.len() || path.at(end) == 47 {
+                let beforeEnd = rt.max_i64(index, rootLength)
+                return (path.sub(0, beforeEnd), path.sub(0, end), true)
+            }
+            offset = end
+        }
+    }
+    (rt.Str {}, rt.Str {}, false)
+}
+
+// Go: pathkey.go:80
+@overflow(wrap)
+pub fn PathKey_IsDynamic(p: rt.Str) -> bool needs { rt.Go } {
+    return tspath.IsDynamicFileName(p)
+}
+
+// Go: pathkey.go:76
+@overflow(wrap)
+pub fn PathKey_BaseName(p: rt.Str) -> rt.Str needs { rt.Go } {
+    return tspath.getBaseFileNameFromNormalized(p)
 }
 
 // Go: pathkey.go:162
@@ -150,4 +273,24 @@ pub fn PathKeyFromCanonical(path: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn PathKey_ContainsLowercaseDirectorySequence(p: rt.Str, sequence: rt.Str) -> bool needs { rt.Go } {
     return go.strings.Contains(p, sequence)
+}
+
+// Go: pathkey.go:60
+@overflow(wrap)
+pub fn PathKey_RemoveTrailingDirectorySeparator(p: rt.Str) -> rt.Str needs { rt.Go } {
+    return tspath.RemoveTrailingDirectorySeparator(p)
+}
+
+// Go: pathkey.go:110
+// AppendCanonicalSuffix appends a suffix that is already canonical under the
+// CaseSensitivity used to construct p.
+@overflow(wrap)
+pub fn PathKey_AppendCanonicalSuffix(p: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
+    if rt.Str.eq(p, rt.Str { v: 0 }) && !rt.Str.eq(suffix, rt.Str { v: 0 }) {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_cannot_append_a_suffix_to_an_empty_path_.v })
+    }
+    if go.strings.ContainsAny(suffix, lit.s_x2f5c) {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_path_suffix_must_not_contain_a_directory.v })
+    }
+    return tspath.PathKeyFromCanonical(p.concat(suffix))
 }

@@ -4,14 +4,15 @@ import (
 	"errors"
 	"io"
 	"os"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 )
 
-// Sockets with a path as their address: "unix" is the only network there is. Windows has none, where Go
-// uses named pipes.
+// Sockets with a path as their address: "unix" is the only network there is. On Windows they are named pipes,
+// which Go has only in other packages: the path is then \\.\pipe\name.
 
 type UnixAddr struct {
 	Name string
@@ -32,6 +33,9 @@ func socketListen(path string) int
 
 //blood:rt.native.socket_dial
 func socketDial(path string) int
+
+//blood:rt.native.socket_again
+func socketAgain(path string) int
 
 //blood:rt.native.socket_accept
 func socketAccept(fd int) int
@@ -66,7 +70,7 @@ func DialTimeout(network, address string, timeout time.Duration) (Conn, error) {
 type unixListener struct {
 	closed atomic.Bool
 	lock   sync.Mutex // whoever uses fd has it
-	fd     int
+	fd     int        // below 0 is an error
 	at     *UnixAddr
 }
 
@@ -82,7 +86,12 @@ func (l *unixListener) Accept() (Conn, error) {
 		l.lock.Lock()
 		fd := -int(syscall.EAGAIN)
 		if !l.closed.Load() {
-			fd = socketAccept(l.fd)
+			if fd = l.fd; fd >= 0 {
+				fd = socketAccept(l.fd)
+			}
+			if fd == l.fd && fd >= 0 { // A named pipe is for one connection.
+				l.fd = socketAgain(l.at.Name)
+			}
 		}
 		l.lock.Unlock()
 		if fd >= 0 {
@@ -102,7 +111,12 @@ func (l *unixListener) Close() error {
 	}
 	l.lock.Lock()
 	defer l.lock.Unlock()
-	os.Remove(l.at.Name)
+	if l.fd < 0 {
+		return nil
+	}
+	if runtime.GOOS != "windows" {
+		os.Remove(l.at.Name)
+	}
 	if err := syscall.Close(l.fd); err != nil {
 		return l.fail("close", err)
 	}

@@ -126,7 +126,8 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 ```
 
 - **Goroutines** are run by threads that stay. At most GOMAXPROCS goroutines run at once. One that waits for a lock, a
-  channel, a wait group or a timer lets another one start, so waiting never blocks the program.
+  channel, a wait group or a timer lets another one start, so waiting never blocks the program. If the system refuses another
+  thread, a goroutine waits until one of the threads is free.
 - An interface that holds a struct or an array points to a copy. The translator lists what each such type consists of
   (`gen.BOXES`), so that the runtime can compare and hash the copies: as keys of `map[any]` and `sync.Map`, and for `==`.
   The list also has the types that can't be compared: `==` and maps panic with their name, as in Go.
@@ -207,7 +208,8 @@ One translated program is for all systems: `runtime.GOOS` is a variable, set at 
 
 - **Errors** are minus Linux's number, on every system. Codes without such a number are `0x10000` plus the system's own.
 - **Everything that can block** is between `leave()` and `enter()`, so another goroutine runs meanwhile. A pipe is read and
-  written in parts, and only when it is ready: closing it ends the wait, as in Go. Not on Windows.
+  written in parts, and only when it is ready: closing it ends the wait, as in Go. On Windows only for reads from named pipes.
+- **Sockets** have a path as their address. On Windows they are named pipes (`rt/pipe_windows.blood`).
 - **Standard output and error** have a buffer. It is written out when the program waits, ends, or writes to the other
   stream, and at the latest with the first text after 20 ms.
 - **Signals** are blocked in all threads. The first thread has nothing else to do and waits for them (`sigwait`), so no
@@ -254,6 +256,27 @@ What a user can notice, compared with Go:
   waiting for the next change.
 - `BLOODY_TSC_WATCH_LIMIT` (bytes) sets another limit. It is for tests, and tsc then says on standard error when it starts again.
 
+### The language server is replaced
+
+An editor asks for the messages of a file after every key, and each time there is a new program with new type checkers.
+That memory is never given back, so a server alone would grow without end. So `tsc --lsp` is two processes. The first one,
+the front, has the connection to the editor and passes the messages on to the second one, the server. When the server is too
+large (512 MB, or twice what it used after the first answer if that is more), the front starts another one:
+
+1. The new server gets the editor's `initialize` message and settings again. The old one lists the open files with their text
+   (`bloody/documents`), and the new one gets them as `textDocument/didOpen`. Meanwhile the old one still answers.
+2. Everything that the editor tells from now on, such as edits, goes to both.
+3. The new server gets the editor's last request for messages. When it has answered, it knows the project, and all further
+   requests go to it. The old one takes back what it has registered with the editor (`bloody/retire`), finishes its requests and ends.
+
+The editor sees one server that never stops. The code is in the overlays: the package `lsp/front`, and `replaced.go` in `lsp`.
+
+- The front must not grow itself, so it uses its buffers again and only looks for the id, the method and the parameters of a message.
+- Each server has a million numbers for its own requests, and its number in the ids of what it registers.
+- A server with few edits is large because the project is: its limit grows instead. One with API clients is not replaced.
+- If a server crashes, the front ends with its status, and the editor starts it again as usual.
+- `BLOODY_TSC_SERVER_LIMIT` sets the limit in bytes, for `tools/ci/server.py`.
+
 ## Speed
 
 Seconds of processor time for one check on one thread, on a Ryzen 9 7900X (December 23, 2026):
@@ -277,7 +300,7 @@ projects. What keeps us from its speed there:
 - **Waiting for hash tables.** The slots of the large tables (relations and instantiations) are not in the processor's cache.
   On Sentry that is about 4 % of the time. A table with smaller entries gained less than 1 %.
 - **Threads.** A goroutine that waits is a sleeping thread, which costs more than in Go. So no more of them may wait than
-  needed: patches 50 to 53.
+  needed: patches 50 to 53 and 60.
 
 With all threads, the time is that of the slowest of four checkers. Go divides the files between them, and with other
 parts the counts of types would not be Go's.
@@ -318,6 +341,4 @@ their own: `tools/gotest.sh internal/fourslash/tests` (8 GB of memory and four m
   returns: its goroutine sleeps.
 - `testing/synctest` gives a test a clock of its own, which jumps ahead when all goroutines wait (`rt/bubble.blood`). The
   whole program is in the bubble: `t.Parallel` does nothing, so no other test runs meanwhile.
-- The tests of `cmd/tsc` use the language server and the API server. `tsc` itself is translated without them, unless
-  `SERVERS=1` is set: they work, but make it a third larger.
 - [`leave-out.txt`](../tools/go2blood/leave-out.txt) names the tests that can't pass here, with the reason.

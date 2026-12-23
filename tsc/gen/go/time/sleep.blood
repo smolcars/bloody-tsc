@@ -120,7 +120,7 @@ pub fn serveAlarms_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn TimerPtr.Stop(t: go.time.TimerPtr) -> bool needs { rt.Go } {
     if t.alarm().is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_time__Stop_called_on_uninitialized_Timer.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_time__Stop_called_on_uninitialized_Timer.v })
     }
     return t.alarm().lockedStop()
 }
@@ -178,6 +178,12 @@ pub fn AlarmPtr.stop(a: go.time.AlarmPtr) -> bool needs { rt.Go } {
     return was
 }
 
+// Go: sleep.go:172
+@overflow(wrap)
+pub fn After(d: i64) -> rt.Chan<go.time.Time> needs { rt.Go } {
+    return go.time.NewTimer(d).C()
+}
+
 // Go: sleep.go:153
 @overflow(wrap)
 pub fn NewTimer(d: i64) -> go.time.TimerPtr needs { rt.Go } {
@@ -185,8 +191,21 @@ pub fn NewTimer(d: i64) -> go.time.TimerPtr needs { rt.Go } {
     return go.time.TimerPtr.new_(go.time.Timer { C: c, alarm: go.time.newAlarm(c, rt.Func {}, d, 0) })
 }
 
-// Go: sleep.go:172
+// Go: sleep.go:165
 @overflow(wrap)
-pub fn After(d: i64) -> rt.Chan<go.time.Time> needs { rt.Go } {
-    return go.time.NewTimer(d).C()
+pub fn TimerPtr.Reset(t: go.time.TimerPtr, d: i64) -> bool needs { rt.Go } {
+    if t.alarm().is_nil() {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_time__Reset_called_on_uninitialized_Time.v })
+    }
+    return t.alarm().reset(d, 0)
+}
+
+// Go: sleep.go:145
+@overflow(wrap)
+pub fn AlarmPtr.reset(a: go.time.AlarmPtr, d: i64, period: i64) -> bool needs { rt.Go } {
+    (go.sync.MutexPtr { h: go.time.alarms.h + 0 }).Lock()
+    let was = a.stop()
+    a.start(go.time.when(d), period)
+    (go.sync.MutexPtr { h: go.time.alarms.h + 0 }).Unlock()
+    return was
 }

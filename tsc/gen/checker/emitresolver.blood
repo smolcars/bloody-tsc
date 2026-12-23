@@ -7,15 +7,33 @@ pub fn isConstEnumOrConstEnumOnlyModule(s: ast.SymbolPtr) -> bool needs { rt.Go 
     return checker.isConstEnumSymbol(s) || (s.Flags() & ast.SymbolFlagsConstEnumOnlyModule) != 0
 }
 
+// Go: emitresolver.go:123
+@overflow(wrap)
+pub fn EmitResolverPtr.IsDeclarationVisible(r: checker.EmitResolverPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    // Only lock on external API func to prevent deadlocks
+    r.checkerMu().Lock()
+    rt.defer_call(rt.Func.of(545, r.checkerMu().h))
+    let ret_: bool = r.checker().isDeclarationVisible(node)
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn EmitResolverPtr_IsDeclarationVisible_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
 // Go: emitresolver.go:50
 @overflow(wrap)
 pub fn newEmitResolver(checker_: checker.CheckerPtr, emitContext: printer.EmitContextPtr) -> checker.EmitResolverPtr needs { rt.Go } {
     if emitContext.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_EmitResolver_requires_an_EmitContext.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_EmitResolver_requires_an_EmitContext.v })
     }
     let e = checker.EmitResolverPtr.new_(checker.EmitResolver { checker: checker_, emitContext: emitContext })
-    e.set_isValueAliasDeclaration(rt.Func.of(235, e.h))
-    e.set_aliasMarkingVisitor(rt.Func.of(236, e.h))
+    e.set_isValueAliasDeclaration(rt.Func.of(203, e.h))
+    e.set_aliasMarkingVisitor(rt.Func.of(204, e.h))
     e.set_checkerMu(go.sync.MutexPtr { h: checker_.h + 384 })
     return e
 }
@@ -110,14 +128,14 @@ pub fn EmitResolverPtr.markLinkedAliases(r: checker.EmitResolverPtr, node: ast.N
     } else if node.Parent().Kind() == ast.KindExportSpecifier {
         exportSymbol = r.checker().getTargetOfExportSpecifier(node.Parent(), 2998271, false)
     }
-    let visited = rt.Map.make<u64, anon.S142>(2)
+    let visited = rt.Map.make<u64, anon.S62>(2)
     // guard against circular imports
     while !exportSymbol.is_nil() {
         let (_, seen) = visited.get2(ast.GetSymbolId(exportSymbol))
         if seen {
             break
         }
-        visited.set(ast.GetSymbolId(exportSymbol), anon.S142 {})
+        visited.set(ast.GetSymbolId(exportSymbol), anon.S62 {})
         let nextSymbol: ast.SymbolPtr = ast.SymbolPtr {}
         {
             let t2_ = exportSymbol.Declarations()
@@ -172,28 +190,6 @@ pub fn EmitResolverPtr.isAliasResolvedToValue(r: checker.EmitResolverPtr, symbol
     // excludeLocalMeanings
 }
 
-// Go: emitresolver.go:583
-@overflow(wrap)
-pub fn EmitResolverPtr.GetReferencedValueDeclaration(r: checker.EmitResolverPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    if !ast.IsParseTreeNode(node) {
-        let ret_: ast.NodePtr = ast.NodePtr {}
-        rt.defer_end(mark_)
-        return ret_
-    }
-    r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(444, r.checkerMu().h))
-    let ret_: ast.NodePtr = gen.m_GetReferencedValueDeclaration(r.getReferenceResolver(), node)
-    rt.defer_end(mark_)
-    return ret_
-}
-
-@overflow(wrap)
-pub fn EmitResolverPtr_GetReferencedValueDeclaration_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
 // Go: emitresolver.go:61
 @overflow(wrap)
 pub fn EmitResolverPtr.EmitContext(r: checker.EmitResolverPtr) -> printer.EmitContextPtr needs { rt.Go } {
@@ -237,7 +233,7 @@ pub fn EmitResolverPtr.CreateLiteralConstValue(r: checker.EmitResolverPtr, node:
     let enumResult: ast.NodePtr = ast.NodePtr {}
     if (t.flags() & checker.TypeFlagsEnumLike) != 0 {
         r.checkerMu().Lock()
-        rt.defer_call(rt.Func.of(449, r.checkerMu().h))
+        rt.defer_call(rt.Func.of(806, r.checkerMu().h))
         enumResult = r.nodeBuilder().SymbolToExpression(t.symbol(), ast.SymbolFlagsValue, node, nodebuilder.FlagsNone, nodebuilder.InternalFlagsNone, tracker)
         // What about regularTrueType/regularFalseType - since those aren't fresh, we never make initializers from them
         // TODO: handle those if this function is ever used for more than initializers in declaration emit
@@ -259,13 +255,13 @@ pub fn EmitResolverPtr.CreateLiteralConstValue(r: checker.EmitResolverPtr, node:
     {
         let t3_ = t.AsLiteralType().value()
         match t3_.t {
-            8 => {
+            9 => {
                 let value = rt.Str { v: t3_.d }
                 let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: r.emitContext().Factory().h + 0 }).NewStringLiteral(value, ast.TokenFlagsNone)
                 rt.defer_end(mark_)
                 return ret_
             }
-            74 => {
+            75 => {
                 let value = std.f64.from_bits(t3_.d)
                 if jsnum.Number_IsInf(value) {
                     if value > 0.0 {
@@ -297,14 +293,14 @@ pub fn EmitResolverPtr.CreateLiteralConstValue(r: checker.EmitResolverPtr, node:
                 rt.defer_end(mark_)
                 return ret_
             }
-            75 => {
+            76 => {
                 let value = rt.load<jsnum.PseudoBigInt>(t3_.d * 8)
                 let t9_ = checker.pseudoBigIntToString(value)
                 let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: r.emitContext().Factory().h + 0 }).NewBigIntLiteral(t9_.concat(lit.s_n), ast.TokenFlagsNone)
                 rt.defer_end(mark_)
                 return ret_
             }
-            6 => {
+            7 => {
                 let value = t3_.d != 0
                 let kind = ast.KindFalseKeyword
                 if value {
@@ -317,7 +313,7 @@ pub fn EmitResolverPtr.CreateLiteralConstValue(r: checker.EmitResolverPtr, node:
             _ => {}
         }
     }
-    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_unhandled_literal_const_value_kind.v })
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_unhandled_literal_const_value_kind.v })
     (ast.NodePtr {})
 }
 
@@ -333,7 +329,7 @@ pub fn EmitResolverPtr.GetEffectiveDeclarationFlags(r: checker.EmitResolverPtr, 
     let mark_ = rt.defer_mark()
     // node = emitContext.ParseNode(node)
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(450, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(807, r.checkerMu().h))
     let ret_: u32 = r.checker().GetEffectiveDeclarationFlags(node, flags)
     rt.defer_end(mark_)
     return ret_
@@ -354,7 +350,7 @@ pub fn EmitResolverPtr.RequiresAddingImplicitUndefined(r: checker.EmitResolverPt
         return false
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(451, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(808, r.checkerMu().h))
     let ret_: bool = r.checker().requiresAddingImplicitUndefined(declaration, symbol, enclosingDeclaration)
     rt.defer_end(mark_)
     return ret_
@@ -373,7 +369,7 @@ pub fn EmitResolverPtr.TryJSTypeNodeToTypeNode(r: checker.EmitResolverPtr, typeN
     let mark_ = rt.defer_mark()
     typeNode = r.emitContext().ParseNode(typeNode)
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(452, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(809, r.checkerMu().h))
     let ret_: ast.NodePtr = r.nodeBuilder().TryJSTypeNodeToTypeNode(typeNode, enclosingDeclaration, flags, internalFlags, tracker)
     rt.defer_end(mark_)
     return ret_
@@ -396,7 +392,7 @@ pub fn EmitResolverPtr.CreateTypeOfDeclaration(r: checker.EmitResolverPtr, decla
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(453, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(810, r.checkerMu().h))
     // // Get type of the symbol if this is the valid symbol otherwise get type at location
     let symbol = r.checker().getSymbolOfDeclaration(declaration)
     let ret_: ast.NodePtr = r.nodeBuilder().SerializeTypeForDeclaration(declaration, symbol, enclosingDeclaration, flags | nodebuilder.FlagsMultilineObjectLiterals, internalFlags, tracker)
@@ -421,7 +417,7 @@ pub fn EmitResolverPtr.CreateReturnTypeOfSignatureDeclaration(r: checker.EmitRes
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(454, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(811, r.checkerMu().h))
     let ret_: ast.NodePtr = r.nodeBuilder().SerializeReturnTypeForSignature(original, enclosingDeclaration, flags, internalFlags, tracker)
     rt.defer_end(mark_)
     return ret_
@@ -444,7 +440,7 @@ pub fn EmitResolverPtr.IsLiteralConstDeclaration(r: checker.EmitResolverPtr, nod
     }
     if checker.isDeclarationReadonly(node) || (ast.IsVariableDeclaration(node) && ast.IsVarConst(node)) {
         r.checkerMu().Lock()
-        rt.defer_call(rt.Func.of(455, r.checkerMu().h))
+        rt.defer_call(rt.Func.of(812, r.checkerMu().h))
         let s = r.checker().getSymbolOfDeclaration(node)
         if s.is_nil() {
             rt.defer_end(mark_)
@@ -469,7 +465,7 @@ pub fn EmitResolverPtr_IsLiteralConstDeclaration_go1(env: u32) needs { rt.Go } {
 pub fn EmitResolverPtr.IsOptionalParameter(r: checker.EmitResolverPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(456, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(813, r.checkerMu().h))
     let ret_: bool = r.isOptionalParameter(node)
     rt.defer_end(mark_)
     return ret_
@@ -507,7 +503,7 @@ pub fn EmitResolverPtr.IsExpandoFunctionDeclarationUnsafe(r: checker.EmitResolve
 // Go: emitresolver.go:594
 @overflow(wrap)
 pub fn EmitResolverPtr.GetReferencedValueDeclarationUnsafe(r: checker.EmitResolverPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return gen.m_GetReferencedValueDeclaration(r.getReferenceResolver(), node)
+    return gen.m_GetReferencedValueDeclaration_2(r.getReferenceResolver(), node)
 }
 
 // Go: emitresolver.go:655
@@ -521,7 +517,7 @@ pub fn EmitResolverPtr.CreateTypeParametersOfSignatureDeclaration(r: checker.Emi
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(457, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(814, r.checkerMu().h))
     let ret_: rt.Slice<ast.NodePtr> = r.nodeBuilder().SerializeTypeParametersForSignature(original, enclosingDeclaration, flags, internalFlags, tracker)
     rt.defer_end(mark_)
     return ret_
@@ -541,7 +537,7 @@ pub fn EmitResolverPtr.CreateLateBoundIndexSignatures(r: checker.EmitResolverPtr
     let mark_ = rt.defer_mark()
     container = r.emitContext().ParseNode(container)
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(458, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(815, r.checkerMu().h))
     let sym = container.Symbol()
     let t2_ = r.checker().getTypeOfSymbol(sym)
     let staticInfos = r.checker().getIndexInfosOfType(t2_)
@@ -582,7 +578,7 @@ pub fn EmitResolverPtr.CreateLateBoundIndexSignatures(r: checker.EmitResolverPtr
                     }
                     if info.components().len() != 0 {
                         // !!! TODO: Complete late-bound index info support - getObjectLiteralIndexInfo does not yet add late bound components to index signatures
-                        let allComponentComputedNamesSerializable = !enclosingDeclaration.is_nil() && core.Every_NodePtr_with1_250(info.components(), rt.Func.of(250, { let new_env_ = frame_.at + 4; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, enclosingDeclaration); new_env_ }))
+                        let allComponentComputedNamesSerializable = !enclosingDeclaration.is_nil() && core.Every_NodePtr_with1_386(info.components(), rt.Func.of(386, { let new_env_ = frame_.at + 4; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, enclosingDeclaration); new_env_ }))
                         if allComponentComputedNamesSerializable {
                             {
                                 let t8_ = info.components()
@@ -667,7 +663,7 @@ pub fn EmitResolverPtr_CreateLateBoundIndexSignatures_f2(env: u32, c: ast.NodePt
 pub fn EmitResolverPtr.IsNameResolvable(r: checker.EmitResolverPtr, location: ast.NodePtr, name: rt.Str) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(459, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(816, r.checkerMu().h))
     let symbol = gen.call_NodePtr_Str_SymbolFlags_MessagePtr_bool_bool__SymbolPtr(r.checker().resolveName(), location, name, 901119, diagnostics.MessagePtr {}, false, false)
     // nameNotFoundMessage
     // isUse
@@ -693,7 +689,7 @@ pub fn EmitResolverPtr.GetReferencedMemberValueDeclaration(r: checker.EmitResolv
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(460, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(817, r.checkerMu().h))
     let ret_: ast.NodePtr = gen.m_GetReferencedMemberValueDeclaration_2(r.getReferenceResolver(), node)
     rt.defer_end(mark_)
     return ret_
@@ -725,7 +721,7 @@ pub fn EmitResolverPtr.IsThisPropertyAssignmentDeclarationRedundant(r: checker.E
         return false
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(461, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(818, r.checkerMu().h))
     let s = r.checker().getSymbolOfDeclaration(node)
     if s.is_nil() || s.Parent().is_nil() {
         rt.defer_end(mark_)
@@ -774,7 +770,7 @@ pub fn EmitResolverPtr_IsThisPropertyAssignmentDeclarationRedundant_go1(env: u32
 pub fn EmitResolverPtr.IsEntityNameVisible(r: checker.EmitResolverPtr, entityName: ast.NodePtr, enclosingDeclaration: ast.NodePtr) -> printer.SymbolAccessibilityResult needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(462, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(819, r.checkerMu().h))
     let ret_: printer.SymbolAccessibilityResult = r.checker().isEntityNameVisible(entityName, enclosingDeclaration, true)
     rt.defer_end(mark_)
     return ret_
@@ -782,6 +778,28 @@ pub fn EmitResolverPtr.IsEntityNameVisible(r: checker.EmitResolverPtr, entityNam
 
 @overflow(wrap)
 pub fn EmitResolverPtr_IsEntityNameVisible_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: emitresolver.go:583
+@overflow(wrap)
+pub fn EmitResolverPtr.GetReferencedValueDeclaration(r: checker.EmitResolverPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    if !ast.IsParseTreeNode(node) {
+        let ret_: ast.NodePtr = ast.NodePtr {}
+        rt.defer_end(mark_)
+        return ret_
+    }
+    r.checkerMu().Lock()
+    rt.defer_call(rt.Func.of(820, r.checkerMu().h))
+    let ret_: ast.NodePtr = gen.m_GetReferencedValueDeclaration_2(r.getReferenceResolver(), node)
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn EmitResolverPtr_GetReferencedValueDeclaration_go1(env: u32) needs { rt.Go } {
     let t1_ = go.sync.MutexPtr { h: env }
     t1_.Unlock()
 }
@@ -802,7 +820,7 @@ pub fn EmitResolverPtr.IsImplementationOfOverload(r: checker.EmitResolverPtr, no
             // Get or set accessors can never be overload implementations, but can have up to 2 signatures
         }
         r.checkerMu().Lock()
-        rt.defer_call(rt.Func.of(463, r.checkerMu().h))
+        rt.defer_call(rt.Func.of(821, r.checkerMu().h))
         let symbol = r.checker().getSymbolOfDeclaration(node)
         let signaturesOfSymbol = r.checker().getSignaturesOfSymbol(symbol)
         // If this function body corresponds to function with multiple signature, it is implementation of overload
@@ -854,7 +872,7 @@ pub fn EmitResolverPtr.GetEnumMemberValue(r: checker.EmitResolverPtr, node: ast.
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(464, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(822, r.checkerMu().h))
     r.checker().computeEnumMemberValues(node.Parent())
     if !(core.LinkStore_NodePtr_EnumMemberLinksPtr { h: r.checker().h + 165 }).Has(node) {
         let ret_: evaluator.Result = evaluator.NewResult(rt.Iface {}, false, false, false)
@@ -872,24 +890,6 @@ pub fn EmitResolverPtr_GetEnumMemberValue_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: emitresolver.go:123
-@overflow(wrap)
-pub fn EmitResolverPtr.IsDeclarationVisible(r: checker.EmitResolverPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    // Only lock on external API func to prevent deadlocks
-    r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(465, r.checkerMu().h))
-    let ret_: bool = r.checker().isDeclarationVisible(node)
-    rt.defer_end(mark_)
-    return ret_
-}
-
-@overflow(wrap)
-pub fn EmitResolverPtr_IsDeclarationVisible_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
 // Go: emitresolver.go:739
 @overflow(wrap)
 pub fn EmitResolverPtr.CreateTypeOfExpression(r: checker.EmitResolverPtr, expression: ast.NodePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> ast.NodePtr needs { rt.Go } {
@@ -902,7 +902,7 @@ pub fn EmitResolverPtr.CreateTypeOfExpression(r: checker.EmitResolverPtr, expres
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(466, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(823, r.checkerMu().h))
     let ret_: ast.NodePtr = r.nodeBuilder().SerializeTypeForExpression(expression, enclosingDeclaration, flags | nodebuilder.FlagsMultilineObjectLiterals, internalFlags, tracker)
     rt.defer_end(mark_)
     return ret_
@@ -919,7 +919,7 @@ pub fn EmitResolverPtr_CreateTypeOfExpression_go1(env: u32) needs { rt.Go } {
 pub fn EmitResolverPtr.IsExpandoFunctionDeclaration(r: checker.EmitResolverPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(467, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(824, r.checkerMu().h))
     let ret_: bool = r.IsExpandoFunctionDeclarationUnsafe(node)
     rt.defer_end(mark_)
     return ret_
@@ -962,12 +962,12 @@ pub fn EmitResolverPtr.IsImportRequiredByAugmentation(r: checker.EmitResolverPtr
         return false
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(468, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(825, r.checkerMu().h))
     let exports = r.checker().getExportsOfModule(file.Symbol())
     {
         let t3_ = exports.Values()
         let t4_ = rt.Ptr.at<i64>(frame_.at, 0)
-        gen.call_Func_8(t3_, rt.Func.of(29, { let new_env_ = frame_.at + 1; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, importTarget); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t4_); new_env_ }))
+        gen.call_Func_8(t3_, rt.Func.of(59, { let new_env_ = frame_.at + 1; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, importTarget); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 12, t4_); new_env_ }))
         if t4_.get() == 1 {
             let ret_: bool = t1__res.get()
             rt.defer_end(mark_)
@@ -1026,7 +1026,7 @@ pub fn EmitResolverPtr.GetElementAccessExpressionName(r: checker.EmitResolverPtr
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(469, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(826, r.checkerMu().h))
     let ret_: rt.Str = gen.m_GetElementAccessExpressionName_2(r.getReferenceResolver(), expression)
     rt.defer_end(mark_)
     return ret_
@@ -1052,7 +1052,7 @@ pub fn EmitResolverPtr.IsDefinitelyReferenceToGlobalSymbolObject(r: checker.Emit
             return false
         }
         r.checkerMu().Lock()
-        rt.defer_call(rt.Func.of(470, r.checkerMu().h))
+        rt.defer_call(rt.Func.of(827, r.checkerMu().h))
         // Exactly `Symbol.something` and `Symbol` either does not resolve or definitely resolves to the global Symbol
         let t2_ = node.Expression()
         let ret_: bool = r.checker().getResolvedSymbol(t2_) == r.checker().getGlobalSymbol(lit.s_Symbol, 1160127, diagnostics.MessagePtr {})
@@ -1065,7 +1065,7 @@ pub fn EmitResolverPtr.IsDefinitelyReferenceToGlobalSymbolObject(r: checker.Emit
         return false
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(471, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(828, r.checkerMu().h))
     // Exactly `globalThis.Symbol.something` and `globalThis` resolves to the global `globalThis`
     let t4_ = node.Expression()
     let t5_ = t4_.Expression()
@@ -1101,7 +1101,7 @@ pub fn EmitResolverPtr.IsLateBound(r: checker.EmitResolverPtr, node: ast.NodePtr
         return false
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(472, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(829, r.checkerMu().h))
     let symbol = r.checker().getSymbolOfDeclaration(node)
     if symbol.is_nil() {
         rt.defer_end(mark_)
@@ -1123,7 +1123,7 @@ pub fn EmitResolverPtr_IsLateBound_go1(env: u32) needs { rt.Go } {
 pub fn EmitResolverPtr.PrecalculateDeclarationEmitVisibility(r: checker.EmitResolverPtr, file: ast.SourceFilePtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(473, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(830, r.checkerMu().h))
     let t2_ = (ast.NodePtr { h: file.h + 0 }).AsNode()
     if (core.LinkStore_NodePtr_DeclarationFileLinksPtr { h: r.checker().h + 363 }).Get(t2_).aliasesMarked() {
         rt.defer_end(mark_)
@@ -1161,7 +1161,7 @@ pub fn EmitResolverPtr.GetConstantValue(r: checker.EmitResolverPtr, node: ast.No
     let mark_ = rt.defer_mark()
     // node = emitContext.ParseNode(node)
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(474, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(831, r.checkerMu().h))
     let ret_: rt.Iface = r.checker().GetConstantValue(node)
     rt.defer_end(mark_)
     return ret_
@@ -1184,7 +1184,7 @@ pub fn EmitResolverPtr.GetReferencedExportContainer(r: checker.EmitResolverPtr, 
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(475, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(832, r.checkerMu().h))
     let ret_: ast.NodePtr = gen.m_GetReferencedExportContainer(r.getReferenceResolver(), node, prefixLocals)
     rt.defer_end(mark_)
     return ret_
@@ -1201,7 +1201,7 @@ pub fn EmitResolverPtr_GetReferencedExportContainer_go1(env: u32) needs { rt.Go 
 pub fn EmitResolverPtr.GetReferencedImportDeclaration(r: checker.EmitResolverPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(476, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(833, r.checkerMu().h))
     if !ast.IsParseTreeNode(node) {
         let ret_: ast.NodePtr = (core.LinkStore_NodePtr_JSXLinksPtr { h: r.checker().h + 361 }).Get(node).importRef()
         rt.defer_end(mark_)
@@ -1234,7 +1234,7 @@ pub fn EmitResolverPtr.GetReferencedValueDeclarations(r: checker.EmitResolverPtr
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(477, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(834, r.checkerMu().h))
     let ret_: rt.Slice<ast.NodePtr> = gen.m_GetReferencedValueDeclarations(r.getReferenceResolver(), node)
     rt.defer_end(mark_)
     return ret_
@@ -1256,7 +1256,7 @@ pub fn EmitResolverPtr.GetExternalModuleFileFromDeclaration(r: checker.EmitResol
         return ret_
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(478, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(835, r.checkerMu().h))
     let ret_: ast.SourceFilePtr = r.checker().getExternalModuleFileFromDeclaration(declaration)
     rt.defer_end(mark_)
     return ret_
@@ -1273,7 +1273,7 @@ pub fn EmitResolverPtr_GetExternalModuleFileFromDeclaration_go1(env: u32) needs 
 pub fn EmitResolverPtr.GetJsxFactoryEntity(r: checker.EmitResolverPtr, location: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(479, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(836, r.checkerMu().h))
     let ret_: ast.NodePtr = r.checker().getJsxFactoryEntity(location)
     rt.defer_end(mark_)
     return ret_
@@ -1290,7 +1290,7 @@ pub fn EmitResolverPtr_GetJsxFactoryEntity_go1(env: u32) needs { rt.Go } {
 pub fn EmitResolverPtr.GetJsxFragmentFactoryEntity(r: checker.EmitResolverPtr, location: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(480, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(837, r.checkerMu().h))
     let ret_: ast.NodePtr = r.checker().getJsxFragmentFactoryEntity(location)
     rt.defer_end(mark_)
     return ret_
@@ -1307,7 +1307,7 @@ pub fn EmitResolverPtr_GetJsxFragmentFactoryEntity_go1(env: u32) needs { rt.Go }
 pub fn EmitResolverPtr.SetReferencedImportDeclaration(r: checker.EmitResolverPtr, node: ast.NodePtr, ref: ast.NodePtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(481, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(838, r.checkerMu().h))
     (core.LinkStore_NodePtr_JSXLinksPtr { h: r.checker().h + 361 }).Get(node).set_importRef(ref)
     rt.defer_end(mark_)
 }
@@ -1329,10 +1329,10 @@ pub fn EmitResolverPtr.MarkLinkedReferencesRecursively(r: checker.EmitResolverPt
         return
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(482, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(839, r.checkerMu().h))
     if !file.is_nil() {
         let visit = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
-        visit.set(rt.Func.of(252, { let new_env_ = frame_.at + 1; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ }))
+        visit.set(rt.Func.of(388, { let new_env_ = frame_.at + 1; rt.store<checker.EmitResolverPtr>(rt.addr(new_env_), r); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ }))
         let _ = file.ForEachChild(visit.get())
     }
     rt.defer_end(mark_)
@@ -1375,7 +1375,7 @@ pub fn EmitResolverPtr.IsValueAliasDeclaration(r: checker.EmitResolverPtr, node:
         return true
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(483, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(840, r.checkerMu().h))
     let ret_: bool = r.isValueAliasDeclarationWorker(node)
     rt.defer_end(mark_)
     return ret_
@@ -1405,7 +1405,7 @@ pub fn EmitResolverPtr.IsTopLevelValueImportEqualsWithEntityName(r: checker.Emit
         return false
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(484, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(841, r.checkerMu().h))
     let ret_: bool = r.isAliasResolvedToValue(c.getSymbolOfDeclaration(node), false)
     rt.defer_end(mark_)
     return ret_
@@ -1428,7 +1428,7 @@ pub fn EmitResolverPtr.IsReferencedAliasDeclaration(r: checker.EmitResolverPtr, 
         return true
     }
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(485, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(842, r.checkerMu().h))
     if ast.IsAliasSymbolDeclaration(node) {
         {
             let symbol = c.getSymbolOfDeclaration(node)
@@ -1463,7 +1463,7 @@ pub fn EmitResolverPtr.GetTypeReferenceSerializationKind(r: checker.EmitResolver
     // typeName = emitContext.ParseNode(typeName)
     // location = emitContext.ParseNode(location)
     r.checkerMu().Lock()
-    rt.defer_call(rt.Func.of(486, r.checkerMu().h))
+    rt.defer_call(rt.Func.of(843, r.checkerMu().h))
     if typeName.is_nil() || location.is_nil() {
         rt.defer_end(mark_)
         return 0i32
@@ -1572,7 +1572,7 @@ pub fn EmitResolverPtr_GetTypeReferenceSerializationKind_go1(env: u32) needs { r
 @overflow(wrap)
 pub fn EmitResolverPtr.getReferenceResolver(r: checker.EmitResolverPtr) -> rt.Iface needs { rt.Go } {
     if r.referenceResolver().is_nil() {
-        r.set_referenceResolver(binder.NewReferenceResolver(r.checker().compilerOptions(), binder.ReferenceResolverHooks { ResolveName: r.checker().resolveName(), GetResolvedSymbol: rt.Func.of(5, r.checker().h), GetMergedSymbol: rt.Func.of(1, r.checker().h), GetParentOfSymbol: rt.Func.of(2, r.checker().h), GetSymbolOfDeclaration: rt.Func.of(1, r.checker().h), GetTypeOnlyAliasDeclaration: rt.Func.of(1, r.checker().h), GetExportSymbolOfValueSymbolIfExported: rt.Func.of(3, r.checker().h), GetElementAccessExpressionName: rt.Func.of(1, r.checker().h) }))
+        r.set_referenceResolver(binder.NewReferenceResolver(r.checker().compilerOptions(), binder.ReferenceResolverHooks { ResolveName: r.checker().resolveName(), GetResolvedSymbol: rt.Func.of(6, r.checker().h), GetMergedSymbol: rt.Func.of(4, r.checker().h), GetParentOfSymbol: rt.Func.of(5, r.checker().h), GetSymbolOfDeclaration: rt.Func.of(1, r.checker().h), GetTypeOnlyAliasDeclaration: rt.Func.of(1, r.checker().h), GetExportSymbolOfValueSymbolIfExported: rt.Func.of(6, r.checker().h), GetElementAccessExpressionName: rt.Func.of(1, r.checker().h) }))
     }
     return r.referenceResolver()
 }

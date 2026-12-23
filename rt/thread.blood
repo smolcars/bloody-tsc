@@ -248,7 +248,16 @@ priv fn start_thread(block: u64, main: u64) needs { Go } {
         }
         stack = stack >> 1
     }
-    if !ok { fatal("fatal error: cannot start a thread\n") }
+    if ok { return }
+    // The system has a limit on threads. The goroutine still waits for one, and those that run go on: they take it
+    // when they are done.
+    lock(ST_SCHED)
+    let running = load<u32>(ST_SCHED + AT_RUNNING) - 1
+    store<u32>(ST_SCHED + AT_RUNNING, running)
+    store<u32>(ST_SCHED + AT_THREADS, load<u32>(ST_SCHED + AT_THREADS) - 1)
+    store<u32>(ST_SCHED + AT_STARTING, 0)
+    unlock(ST_SCHED)
+    if main != 0 || running == 0 { fatal("fatal error: cannot start a thread\n") }
 }
 
 /// Linux counts the stack of `pthread_attr_setstacksize` as memory in use, which can fail. So there

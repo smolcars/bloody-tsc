@@ -39,3 +39,34 @@ pub fn ProfileSessionPtr.logWriter(p: ProfileSessionPtr) -> rt.Iface needs { rt.
 @inline(always)
 @overflow(wrap)
 pub fn ProfileSessionPtr.cpuFilePath(p: ProfileSessionPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+
+// Go: pprof.go:100
+@repr(C)
+@derive(Copy)
+pub struct CPUProfiler {
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    session: pprof.ProfileSessionPtr = pprof.ProfileSessionPtr {},
+    pad0_: [u8; 4] = [0; 4],
+}
+/// `*CPUProfiler`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct CPUProfilerPtr { h: u32 = 0 }
+@inline(always)
+pub fn CPUProfilerPtr.is_nil(p: CPUProfilerPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn CPUProfilerPtr.get_(p: CPUProfilerPtr) -> pprof.CPUProfiler needs { rt.Go } { rt.load<pprof.CPUProfiler>(rt.addr(p.h)) }
+@inline(always)
+pub fn CPUProfilerPtr.set_(p: CPUProfilerPtr, v: pprof.CPUProfiler) needs { rt.Go } { rt.store<pprof.CPUProfiler>(rt.addr(p.h), v) }
+@inline(always)
+pub fn CPUProfilerPtr.new_(v: pprof.CPUProfiler) -> CPUProfilerPtr needs { rt.Go } {
+    let p = CPUProfilerPtr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn CPUProfilerPtr.session(p: CPUProfilerPtr) -> pprof.ProfileSessionPtr needs { rt.Go } { rt.load<pprof.ProfileSessionPtr>(rt.addr(p.h) + 8) }
+@inline(always)
+@overflow(wrap)
+pub fn CPUProfilerPtr.set_session(p: CPUProfilerPtr, v: pprof.ProfileSessionPtr) needs { rt.Go } { rt.store<pprof.ProfileSessionPtr>(rt.addr(p.h) + 8, v) }

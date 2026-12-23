@@ -40,7 +40,7 @@ pub fn ProjectReferenceFileMapperPtr.getProjectReferenceFromSource(mapper: compi
 @overflow(wrap)
 pub fn ProjectReferenceFileMapperPtr.getCompilerOptionsForFile(mapper: compiler.ProjectReferenceFileMapperPtr, file: rt.Iface) -> core.CompilerOptionsPtr needs { rt.Go } {
     let redirect = mapper.getRedirectParsedCommandLineForResolution(file)
-    return module.GetCompilerOptionsWithRedirect(mapper.config().CompilerOptions(), rt.Iface { t: 202, d: redirect.h.to_u64() })
+    return module.GetCompilerOptionsWithRedirect(mapper.config().CompilerOptions(), rt.Iface { t: 203, d: redirect.h.to_u64() })
 }
 
 // Go: projectreferencefilemapper.go:131
@@ -55,7 +55,7 @@ pub fn ProjectReferenceFileMapperPtr.getRedirectParsedCommandLineForResolution(m
 pub fn ProjectReferenceFileMapperPtr.getRedirectForResolution(mapper: compiler.ProjectReferenceFileMapperPtr, file: rt.Iface) -> (tsoptions.ParsedCommandLinePtr, rt.Str) needs { rt.Go } {
     let path = gen.m_PathKey(file)
     {
-        let (source, ok) = { if file.t == 78 { (ast.SourceFilePtr { h: file.d.to_u32() }, true) } else { (ast.SourceFilePtr {}, false) } }
+        let (source, ok) = { if file.t == 79 { (ast.SourceFilePtr { h: file.d.to_u32() }, true) } else { (ast.SourceFilePtr {}, false) } }
         if ok && !source.CanonicalSourceFile().is_nil() {
             path = source.CanonicalSourceFile().PathKey()
         }
@@ -241,7 +241,7 @@ pub fn ProjectReferenceFileMapperBuilderPtr.resolveSymlink(builder: compiler.Pro
 @overflow(wrap)
 pub fn ProjectReferenceFileMapperBuilderPtr.getCompilerOptionsForFile(builder: compiler.ProjectReferenceFileMapperBuilderPtr, file: rt.Iface) -> core.CompilerOptionsPtr needs { rt.Go } {
     let (redirect, _) = builder.getRedirectForResolution(file)
-    return module.GetCompilerOptionsWithRedirect(builder.projectReferenceFileMapper().config().CompilerOptions(), rt.Iface { t: 202, d: redirect.h.to_u64() })
+    return module.GetCompilerOptionsWithRedirect(builder.projectReferenceFileMapper().config().CompilerOptions(), rt.Iface { t: 203, d: redirect.h.to_u64() })
 }
 
 // Go: projectreferencefilemapper.go:31
@@ -257,6 +257,41 @@ pub fn ProjectReferenceFileMapperPtr.resolutionHost(mapper: compiler.ProjectRefe
 @overflow(wrap)
 pub fn ProjectReferenceFileMapperPtr.isSourceFromProjectReference(mapper: compiler.ProjectReferenceFileMapperPtr, path: rt.Str) -> bool needs { rt.Go } {
     return mapper.useSourceOfProjectReference() && !mapper.getProjectReferenceFromSource(path).is_nil()
+}
+
+// Go: projectreferencefilemapper.go:65
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.getResolvedProjectReferences(mapper: compiler.ProjectReferenceFileMapperPtr) -> rt.Slice<tsoptions.ParsedCommandLinePtr> needs { rt.Go } {
+    let t1_ = mapper.rootConfigPath()
+    let (refs, ok) = mapper.referencesInConfigFile().get2(t1_)
+    let result: rt.Slice<tsoptions.ParsedCommandLinePtr> = rt.Slice<tsoptions.ParsedCommandLinePtr> {}
+    if ok {
+        result = rt.Slice.make<tsoptions.ParsedCommandLinePtr>(0, refs.len())
+        {
+            let t2_ = refs
+            let t3_: i64 = 0
+            while t3_ < t2_.len() {
+                let refPath = t2_.at(t3_)
+                let (refConfig, _) = mapper.configToProjectReference().get2(refPath)
+                result = result.push(refConfig)
+                t3_ += 1
+            }
+        }
+    }
+    return result
+}
+
+// Go: projectreferencefilemapper.go:199
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReferenceInChildConfig(mapper: compiler.ProjectReferenceFileMapperPtr, childConfig: tsoptions.ParsedCommandLinePtr, f: rt.Func) -> bool needs { rt.Go } {
+    if childConfig.is_nil() || childConfig.ConfigFile().is_nil() {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    seenRef.Add(childConfig.ConfigFile().SourceFile().PathKey())
+    let t1_ = childConfig.ConfigFile().SourceFile().PathKey()
+    let refs = mapper.referencesInConfigFile().get(t1_)
+    return mapper.rangeResolvedReferenceWorker(refs, f, mapper.config(), seenRef)
 }
 
 // Go: projectreferencefilemapper.go:165
@@ -323,6 +358,84 @@ pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_3(mapper
     return true
 }
 
+// Go: projectreferencefilemapper.go:165
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReference_with0_4(mapper: compiler.ProjectReferenceFileMapperPtr, f: rt.Func) -> bool needs { rt.Go } {
+    if mapper.config().ProjectReferences().len() == 0 {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    let rootConfigPath = mapper.rootConfigPath()
+    seenRef.Add(rootConfigPath)
+    let refs = mapper.referencesInConfigFile().get(rootConfigPath)
+    return mapper.rangeResolvedReferenceWorker_with1_4(refs, rt.Func.of(4, f.env()), mapper.config(), seenRef)
+}
+
+// Go: projectreferencefilemapper.go:199
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReferenceInChildConfig_with1_5(mapper: compiler.ProjectReferenceFileMapperPtr, childConfig: tsoptions.ParsedCommandLinePtr, f: rt.Func) -> bool needs { rt.Go } {
+    if childConfig.is_nil() || childConfig.ConfigFile().is_nil() {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    seenRef.Add(childConfig.ConfigFile().SourceFile().PathKey())
+    let t1_ = childConfig.ConfigFile().SourceFile().PathKey()
+    let refs = mapper.referencesInConfigFile().get(t1_)
+    return mapper.rangeResolvedReferenceWorker_with1_5(refs, rt.Func.of(5, f.env()), mapper.config(), seenRef)
+}
+
+// Go: projectreferencefilemapper.go:165
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReference_with0_6(mapper: compiler.ProjectReferenceFileMapperPtr, f: rt.Func) -> bool needs { rt.Go } {
+    if mapper.config().ProjectReferences().len() == 0 {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    let rootConfigPath = mapper.rootConfigPath()
+    seenRef.Add(rootConfigPath)
+    let refs = mapper.referencesInConfigFile().get(rootConfigPath)
+    return mapper.rangeResolvedReferenceWorker_with1_6(refs, rt.Func.of(6, f.env()), mapper.config(), seenRef)
+}
+
+// Go: projectreferencefilemapper.go:165
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReference_with0_7(mapper: compiler.ProjectReferenceFileMapperPtr, f: rt.Func) -> bool needs { rt.Go } {
+    if mapper.config().ProjectReferences().len() == 0 {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    let rootConfigPath = mapper.rootConfigPath()
+    seenRef.Add(rootConfigPath)
+    let refs = mapper.referencesInConfigFile().get(rootConfigPath)
+    return mapper.rangeResolvedReferenceWorker_with1_7(refs, rt.Func.of(7, f.env()), mapper.config(), seenRef)
+}
+
+// Go: projectreferencefilemapper.go:165
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReference_with0_8(mapper: compiler.ProjectReferenceFileMapperPtr, f: rt.Func) -> bool needs { rt.Go } {
+    if mapper.config().ProjectReferences().len() == 0 {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    let rootConfigPath = mapper.rootConfigPath()
+    seenRef.Add(rootConfigPath)
+    let refs = mapper.referencesInConfigFile().get(rootConfigPath)
+    return mapper.rangeResolvedReferenceWorker_with1_8(refs, rt.Func.of(8, f.env()), mapper.config(), seenRef)
+}
+
+// Go: projectreferencefilemapper.go:165
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedProjectReference_with0_9(mapper: compiler.ProjectReferenceFileMapperPtr, f: rt.Func) -> bool needs { rt.Go } {
+    if mapper.config().ProjectReferences().len() == 0 {
+        return false
+    }
+    let seenRef = collections.NewSetWithSizeHint_PathKey(mapper.referencesInConfigFile().len())
+    let rootConfigPath = mapper.rootConfigPath()
+    seenRef.Add(rootConfigPath)
+    let refs = mapper.referencesInConfigFile().get(rootConfigPath)
+    return mapper.rangeResolvedReferenceWorker_with1_9(refs, rt.Func.of(9, f.env()), mapper.config(), seenRef)
+}
+
 // Go: projectreferencefilemapper.go:178
 @overflow(wrap)
 pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_1(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
@@ -365,6 +478,156 @@ pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_2(mapper
                 return false
             }
             if !mapper.rangeResolvedReferenceWorker_with1_2(mapper.referencesInConfigFile().get(path), rt.Func.of(2, f.env()), config, seenRef) {
+                return false
+            }
+            index += 1
+        }
+    }
+    return true
+}
+
+// Go: projectreferencefilemapper.go:178
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_4(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
+    {
+        let t1_ = references
+        let index: i64 = 0
+        while index < t1_.len() {
+            let path = t1_.at(index)
+            if !seenRef.AddIfAbsent(path) {
+                index += 1
+                continue
+            }
+            let (config, _) = mapper.configToProjectReference().get2(path)
+            if !({ let t2_: rt.Str = path; let t3_: tsoptions.ParsedCommandLinePtr = config; let t4_: tsoptions.ParsedCommandLinePtr = parent; let t5_: i64 = index; project.ProjectCollectionBuilderPtr_cleanupConfiguredProjects_f3(f.env(), t2_, t3_, t4_, t5_) }) {
+                return false
+            }
+            if !mapper.rangeResolvedReferenceWorker_with1_4(mapper.referencesInConfigFile().get(path), rt.Func.of(4, f.env()), config, seenRef) {
+                return false
+            }
+            index += 1
+        }
+    }
+    return true
+}
+
+// Go: projectreferencefilemapper.go:178
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_5(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
+    {
+        let t1_ = references
+        let index: i64 = 0
+        while index < t1_.len() {
+            let path = t1_.at(index)
+            if !seenRef.AddIfAbsent(path) {
+                index += 1
+                continue
+            }
+            let (config, _) = mapper.configToProjectReference().get2(path)
+            if !({ let t2_: rt.Str = path; let t3_: tsoptions.ParsedCommandLinePtr = config; let t4_: tsoptions.ParsedCommandLinePtr = parent; let t5_: i64 = index; project.ProjectCollectionBuilderPtr_ensureProjectTree_f2(f.env(), t2_, t3_, t4_, t5_) }) {
+                return false
+            }
+            if !mapper.rangeResolvedReferenceWorker_with1_5(mapper.referencesInConfigFile().get(path), rt.Func.of(5, f.env()), config, seenRef) {
+                return false
+            }
+            index += 1
+        }
+    }
+    return true
+}
+
+// Go: projectreferencefilemapper.go:178
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_6(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
+    {
+        let t1_ = references
+        let index: i64 = 0
+        while index < t1_.len() {
+            let path = t1_.at(index)
+            if !seenRef.AddIfAbsent(path) {
+                index += 1
+                continue
+            }
+            let (config, _) = mapper.configToProjectReference().get2(path)
+            if !({ let t2_: rt.Str = path; let t3_: tsoptions.ParsedCommandLinePtr = config; let t4_: tsoptions.ParsedCommandLinePtr = parent; let t5_: i64 = index; project.ProjectCollectionBuilderPtr_deleteProject_f1(f.env(), t2_, t3_, t4_, t5_) }) {
+                return false
+            }
+            if !mapper.rangeResolvedReferenceWorker_with1_6(mapper.referencesInConfigFile().get(path), rt.Func.of(6, f.env()), config, seenRef) {
+                return false
+            }
+            index += 1
+        }
+    }
+    return true
+}
+
+// Go: projectreferencefilemapper.go:178
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_7(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
+    {
+        let t1_ = references
+        let index: i64 = 0
+        while index < t1_.len() {
+            let path = t1_.at(index)
+            if !seenRef.AddIfAbsent(path) {
+                index += 1
+                continue
+            }
+            let (config, _) = mapper.configToProjectReference().get2(path)
+            if !({ let t2_: rt.Str = path; let t3_: tsoptions.ParsedCommandLinePtr = config; let t4_: tsoptions.ParsedCommandLinePtr = parent; let t5_: i64 = index; project.ProjectCollectionBuilderPtr_releaseDroppedProjectReferences_f1(f.env(), t2_, t3_, t4_, t5_) }) {
+                return false
+            }
+            if !mapper.rangeResolvedReferenceWorker_with1_7(mapper.referencesInConfigFile().get(path), rt.Func.of(7, f.env()), config, seenRef) {
+                return false
+            }
+            index += 1
+        }
+    }
+    return true
+}
+
+// Go: projectreferencefilemapper.go:178
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_8(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
+    {
+        let t1_ = references
+        let index: i64 = 0
+        while index < t1_.len() {
+            let path = t1_.at(index)
+            if !seenRef.AddIfAbsent(path) {
+                index += 1
+                continue
+            }
+            let (config, _) = mapper.configToProjectReference().get2(path)
+            if !({ let t2_: rt.Str = path; let t3_: tsoptions.ParsedCommandLinePtr = config; let t4_: tsoptions.ParsedCommandLinePtr = parent; let t5_: i64 = index; project.ProjectCollectionBuilderPtr_releaseDroppedProjectReferences_f2(f.env(), t2_, t3_, t4_, t5_) }) {
+                return false
+            }
+            if !mapper.rangeResolvedReferenceWorker_with1_8(mapper.referencesInConfigFile().get(path), rt.Func.of(8, f.env()), config, seenRef) {
+                return false
+            }
+            index += 1
+        }
+    }
+    return true
+}
+
+// Go: projectreferencefilemapper.go:178
+@overflow(wrap)
+pub fn ProjectReferenceFileMapperPtr.rangeResolvedReferenceWorker_with1_9(mapper: compiler.ProjectReferenceFileMapperPtr, references: rt.Slice<rt.Str>, f: rt.Func, parent: tsoptions.ParsedCommandLinePtr, seenRef: collections.Set_PathKeyPtr) -> bool needs { rt.Go } {
+    {
+        let t1_ = references
+        let index: i64 = 0
+        while index < t1_.len() {
+            let path = t1_.at(index)
+            if !seenRef.AddIfAbsent(path) {
+                index += 1
+                continue
+            }
+            let (config, _) = mapper.configToProjectReference().get2(path)
+            if !({ let t2_: rt.Str = path; let t3_: tsoptions.ParsedCommandLinePtr = config; let t4_: tsoptions.ParsedCommandLinePtr = parent; let t5_: i64 = index; project.ProjectCollectionBuilderPtr_deleteInferredProject_f1(f.env(), t2_, t3_, t4_, t5_) }) {
+                return false
+            }
+            if !mapper.rangeResolvedReferenceWorker_with1_9(mapper.referencesInConfigFile().get(path), rt.Func.of(9, f.env()), config, seenRef) {
                 return false
             }
             index += 1

@@ -92,7 +92,7 @@ pub fn GlobPatternPtr.matchPathParts(p: vfs.vfsmatch.GlobPatternPtr, prefix: rt.
             }
             vfs.vfsmatch.kindLiteral => {
                 if comp.skipPackageFolders && vfs.vfsmatch.isPackageFolder(pathPart) {
-                    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_unreachable__literal_components_never_ha.v })
+                    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_unreachable__literal_components_never_ha.v })
                 }
                 if !p.stringsEqual(comp.literal, pathPart) {
                     return false
@@ -866,4 +866,145 @@ pub fn getIncludeBasePath(absolute: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn matchFileNames_PathPattern(path: rt.Str, extensions: rt.Slice<rt.Str>, excludes: rt.Slice<rt.Str>, includes: rt.Slice<rt.Str>, depth: i64, host: rt.Iface) -> rt.Slice<rt.Str> needs { rt.Go } {
     return vfs.vfsmatch.matchFileNamesWithPrefetch_PathPattern(path, extensions, excludes, includes, depth, host, rt.max_running(0))
+}
+
+// Go: vfsmatch.go:39
+// ReadDirectory returns the files below path matching the include and exclude
+// patterns. Directories may be read concurrently.
+@overflow(wrap)
+pub fn ReadDirectory_Str(host: rt.Iface, path: rt.Str, extensions: rt.Slice<rt.Str>, excludes: rt.Slice<rt.Str>, includes: rt.Slice<rt.Str>, depth: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
+    return vfs.vfsmatch.matchFileNames_Str(path, extensions, excludes, includes, depth, host)
+}
+
+// Go: vfsmatch.go:671
+@overflow(wrap)
+pub fn matchFileNames_Str(path: rt.Str, extensions: rt.Slice<rt.Str>, excludes: rt.Slice<rt.Str>, includes: rt.Slice<rt.Str>, depth: i64, host: rt.Iface) -> rt.Slice<rt.Str> needs { rt.Go } {
+    return vfs.vfsmatch.matchFileNamesWithPrefetch_Str(path, extensions, excludes, includes, depth, host, rt.max_running(0))
+}
+
+// Go: vfsmatch.go:677
+// matchFileNamesWithPrefetch is matchFileNames with prefetchWorkers concurrent
+// directory readers; zero disables the prefetch.
+@overflow(wrap)
+pub fn matchFileNamesWithPrefetch_Str(path: rt.Str, extensions: rt.Slice<rt.Str>, excludes: rt.Slice<rt.Str>, includes: rt.Slice<rt.Str>, depth: i64, host: rt.Iface, prefetchWorkers: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let caseSensitivity = gen.m_CaseSensitivity(host)
+    let fileMatcher = vfs.vfsmatch.newGlobMatcher_Str(includes, excludes, path, caseSensitivity, vfs.vfsmatch.UsageFiles)
+    let directoryMatcher = vfs.vfsmatch.newGlobMatcher_Str(includes, excludes, path, caseSensitivity, vfs.vfsmatch.UsageDirectories)
+    let v = vfs.vfsmatch.GlobVisitorPtr.new_(vfs.vfsmatch.GlobVisitor { host: host, fileMatcher: fileMatcher, directoryMatcher: directoryMatcher, extensions: extensions, caseSensitivity: caseSensitivity, results: { let t1_ = rt.max_i64(fileMatcher.includes().len(), 1i64); rt.Slice.make<rt.Slice<rt.Str>>(t1_, t1_) } })
+    let basePaths = vfs.vfsmatch.getBasePaths_Str(path, includes, caseSensitivity)
+    if prefetchWorkers > 0 {
+        v.set_prefetched(vfs.vfsmatch.prefetchDirectories(host, directoryMatcher, caseSensitivity, basePaths, depth, prefetchWorkers))
+    }
+    {
+        let t2_ = basePaths
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let basePath = t2_.at(t3_)
+            v.visit(basePath, depth, rt.Str { v: 0 })
+            t3_ += 1
+        }
+    }
+    // Fast path: a single include bucket (or no includes) doesn't need flattening.
+    if v.results().len() == 1 {
+        return v.results().at(0)
+    }
+    return core.Flatten_RootedFilePath(v.results())
+}
+
+// Go: vfsmatch.go:534
+@overflow(wrap)
+pub fn newGlobMatcher_Str(includeSpecs: rt.Slice<rt.Str>, excludeSpecs: rt.Slice<rt.Str>, basePath: rt.Str, caseSensitivity: u8, usage: i8) -> vfs.vfsmatch.GlobMatcherPtr needs { rt.Go } {
+    let m = vfs.vfsmatch.GlobMatcherPtr.new_(vfs.vfsmatch.GlobMatcher { hadIncludes: includeSpecs.len() > 0, includes: rt.Slice.make<vfs.vfsmatch.GlobPattern>(0, includeSpecs.len()), excludes: rt.Slice.make<vfs.vfsmatch.GlobPattern>(0, excludeSpecs.len()) })
+    {
+        let t1_ = includeSpecs
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let spec = t1_.at(t2_)
+            {
+                let (p, ok) = vfs.vfsmatch.compileGlobPattern(spec, basePath, usage, caseSensitivity)
+                if ok {
+                    m.set_includes(m.includes().push(p))
+                }
+            }
+            t2_ += 1
+        }
+    }
+    {
+        let t3_ = excludeSpecs
+        let t4_: i64 = 0
+        while t4_ < t3_.len() {
+            let spec = t3_.at(t4_)
+            {
+                let (p, ok) = vfs.vfsmatch.compileGlobPattern(spec, basePath, vfs.vfsmatch.UsageExclude, caseSensitivity)
+                if ok {
+                    m.set_excludes(m.excludes().push(p))
+                }
+            }
+            t4_ += 1
+        }
+    }
+    return m
+}
+
+// Go: vfsmatch.go:72
+// getBasePaths computes the unique non-wildcard base paths amongst the provided include patterns.
+@overflow(wrap)
+pub fn getBasePaths_Str(path: rt.Str, includes: rt.Slice<rt.Str>, caseSensitivity: u8) -> rt.Slice<rt.Str> needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    // Storage for our results in the form of literal paths (e.g. the paths as written by the user).
+    let basePaths = rt.slice_of<rt.Str>([path])
+    if includes.len() > 0 {
+        // Storage for literal base paths amongst the include patterns.
+        let includeBasePaths = rt.Slice.make<rt.Str>(0, 0)
+        {
+            let t1_ = includes
+            let t2_: i64 = 0
+            while t2_ < t1_.len() {
+                let include = t1_.at(t2_)
+                // We also need to check the relative paths by converting them to absolute and normalizing
+                // in case they escape the base path (e.g "..\somedirectory")
+                let absolute: rt.Str = rt.Str {}
+                if tspath.IsRootedDiskPath(include) {
+                    absolute = tspath.NormalizePath(include)
+                } else {
+                    absolute = tspath.NormalizePath(tspath.CombinePaths(tspath.RootedDirectoryPath_AsString(path), rt.slice_at<rt.Str>(frame_.at, [include])))
+                }
+                // Append the literal and canonical candidate base paths.
+                includeBasePaths = includeBasePaths.push(tspath.ToRootedDirectoryPath(vfs.vfsmatch.getIncludeBasePath(absolute), path))
+                t2_ += 1
+            }
+        }
+        // Sort the offsets array using either the literal or canonical path representations.
+        go.slices.SortStableFunc_Slice_RootedDirectoryPath_RootedDirectoryPath_with1_6(includeBasePaths, rt.Func.of(6, { let new_env_ = frame_.at + 1; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ }))
+        // Iterate over each include base path and include unique base paths that are not a
+        // subpath of an existing base path
+        {
+            let t3_ = includeBasePaths
+            let t4_: i64 = 0
+            while t4_ < t3_.len() {
+                let includeBasePath = t3_.at(t4_)
+                if core.Every_RootedDirectoryPath_with1_9(basePaths, rt.Func.of(9, { let new_env_ = frame_.at + 2; rt.store<u8>(rt.addr(new_env_), caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, includeBasePath); new_env_ })) {
+                    basePaths = basePaths.push(includeBasePath)
+                }
+                t4_ += 1
+            }
+        }
+    }
+    rt.unframe(frame_)
+    return basePaths
+}
+
+// Go: line 93
+@overflow(wrap)
+pub fn getBasePaths_Str_f1(env: u32, a: rt.Str, b: rt.Str) -> i64 needs { rt.Go } {
+    let caseSensitivity = rt.load<u8>(rt.addr(env))
+    return tspath.CaseSensitivity_ComparePaths(caseSensitivity, tspath.RootedDirectoryPath_AsPath(a), tspath.RootedDirectoryPath_AsPath(b))
+}
+
+// Go: line 100
+@overflow(wrap)
+pub fn getBasePaths_Str_f2(env: u32, basepath: rt.Str) -> bool needs { rt.Go } {
+    let caseSensitivity = rt.load<u8>(rt.addr(env))
+    let includeBasePath = rt.load<rt.Str>(rt.addr(env) + 8)
+    return !tspath.CaseSensitivity_ContainsPath(caseSensitivity, basepath, tspath.RootedDirectoryPath_AsPath(includeBasePath))
 }

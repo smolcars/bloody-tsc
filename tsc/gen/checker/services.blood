@@ -46,6 +46,451 @@ pub fn CheckerPtr.IsLibTypeForHoverVerbosity(c: checker.CheckerPtr, t: checker.T
     return checker.isTupleType(t)
 }
 
+// Go: services.go:128
+@overflow(wrap)
+pub fn CheckerPtr.GetExportsOfModule(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    return checker.symbolsToArray(c.getExportsOfModule(symbol))
+}
+
+// Go: services.go:423
+@overflow(wrap)
+pub fn CheckerPtr.GetMappedTypeSymbolOfProperty(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
+    {
+        let valueLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).TryGet(symbol)
+        if !valueLinks.is_nil() {
+            return valueLinks.getContainingType().symbol()
+        }
+    }
+    return ast.SymbolPtr {}
+}
+
+// Go: services.go:411
+@overflow(wrap)
+pub fn CheckerPtr.GetRootSymbols(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let roots = c.getImmediateRootSymbols(symbol)
+    if roots.len() == 0 {
+        return rt.slice_of<ast.SymbolPtr>([symbol])
+    }
+    let result: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+    {
+        let t1_ = roots
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let root = t1_.at(t2_)
+            result = result.push_all(c.GetRootSymbols(root))
+            t2_ += 1
+        }
+    }
+    return result
+}
+
+// Go: services.go:269
+@overflow(wrap)
+pub fn CheckerPtr.GetCallSignatures(c: checker.CheckerPtr, t: checker.TypePtr) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    return c.getSignaturesOfType(t, checker.SignatureKindCall)
+}
+
+// Go: services.go:244
+@overflow(wrap)
+pub fn CheckerPtr.IsUndefinedSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return symbol == c.undefinedSymbol()
+}
+
+// Go: services.go:430
+@overflow(wrap)
+pub fn CheckerPtr.getImmediateRootSymbols(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    if (symbol.CheckFlags() & ast.CheckFlagsSynthetic) != 0 {
+        let ret_: rt.Slice<ast.SymbolPtr> = core.MapNonNil_TypePtr_SymbolPtr_with1_1((checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).Get(symbol).getContainingType().Types(), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, symbol); new_env_ }))
+        rt.unframe(frame_)
+        return ret_
+    }
+    if (symbol.Flags() & ast.SymbolFlagsTransient) != 0 {
+        if (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 199 }).Has(symbol) {
+            let leftSpread = (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 199 }).Get(symbol).leftSpread()
+            let rightSpread = (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 199 }).Get(symbol).rightSpread()
+            if !leftSpread.is_nil() {
+                let ret_: rt.Slice<ast.SymbolPtr> = rt.slice_of<ast.SymbolPtr>([leftSpread, rightSpread])
+                rt.unframe(frame_)
+                return ret_
+            }
+        }
+        if (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 178 }).Has(symbol) {
+            let syntheticOrigin = (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 178 }).Get(symbol).syntheticOrigin()
+            if !syntheticOrigin.is_nil() {
+                let ret_: rt.Slice<ast.SymbolPtr> = rt.slice_of<ast.SymbolPtr>([syntheticOrigin])
+                rt.unframe(frame_)
+                return ret_
+            }
+        }
+        let target = c.tryGetTarget(symbol)
+        if !target.is_nil() {
+            let ret_: rt.Slice<ast.SymbolPtr> = rt.slice_of<ast.SymbolPtr>([target])
+            rt.unframe(frame_)
+            return ret_
+        }
+    }
+    let ret_: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 434
+@overflow(wrap)
+pub fn CheckerPtr_getImmediateRootSymbols_f1(env: u32, t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let symbol = rt.load<ast.SymbolPtr>(rt.addr(env) + 4)
+    return c.getPropertyOfType(t, symbol.Name())
+}
+
+// Go: services.go:461
+@overflow(wrap)
+pub fn CheckerPtr.tryGetTarget(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
+    let target: ast.SymbolPtr = ast.SymbolPtr {}
+    let next = symbol
+    while true {
+        if (checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).Has(next) {
+            next = (checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).Get(next).target()
+        } else if (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 189 }).Has(next) {
+            next = (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 189 }).Get(next).target()
+        } else {
+            next = ast.SymbolPtr {}
+        }
+        if next.is_nil() {
+            break
+        }
+        target = next
+    }
+    return target
+}
+
+// Go: services.go:240
+@overflow(wrap)
+pub fn CheckerPtr.IsUnknownSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return symbol == c.unknownSymbol()
+}
+
+// Go: services.go:484
+@overflow(wrap)
+pub fn CheckerPtr.GetExportSpecifierLocalTargetSymbol(c: checker.CheckerPtr, node: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
+    // node should be ExportSpecifier | Identifier
+    match node.Kind() {
+        ast.KindExportSpecifier => {
+            if !node.Parent().Parent().ModuleSpecifier().is_nil() {
+                return c.getExternalModuleMember(node.Parent().Parent(), node, false)
+                // dontResolveAlias
+            }
+            let name = node.PropertyNameOrName()
+            if name.Kind() == ast.KindStringLiteral {
+                // Skip for invalid syntax like this: export { "x" }
+                return ast.SymbolPtr {}
+            }
+            return c.resolveEntityName(name, 2998271, true, false, ast.NodePtr {})
+            // ignoreErrors
+        }
+        ast.KindIdentifier => {
+            return c.resolveEntityName(node, 2998271, true, false, ast.NodePtr {})
+            // ignoreErrors
+        }
+        _ => {}
+    }
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Unhandled_case_in_getExportSpecifierLoca.v })
+    (ast.SymbolPtr {})
+}
+
+// Go: services.go:503
+@overflow(wrap)
+pub fn CheckerPtr.GetShorthandAssignmentValueSymbol(c: checker.CheckerPtr, location: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
+    if !location.is_nil() && location.Kind() == ast.KindShorthandPropertyAssignment {
+        return c.resolveEntityName(location.Name(), 2208703, true, false, ast.NodePtr {})
+        // ignoreErrors
+    }
+    return ast.SymbolPtr {}
+}
+
+// Go: services.go:335
+@overflow(wrap)
+pub fn CheckerPtr.GetContextualType(c: checker.CheckerPtr, node: ast.NodePtr, contextFlags: u32) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    if (contextFlags & checker.ContextFlagsIgnoreNodeInferences) != 0 {
+        let ret_: checker.TypePtr = c.runWithInferenceBlockedFromSourceNode_TypePtr(node, rt.Func.of(6, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<u32>(rt.addr(new_env_) + 8, contextFlags); new_env_ }))
+        rt.unframe(frame_)
+        return ret_
+    }
+    let ret_: checker.TypePtr = c.getContextualType(node, contextFlags)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 337
+@overflow(wrap)
+pub fn CheckerPtr_GetContextualType_f1(env: u32) -> checker.TypePtr needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    let contextFlags = rt.load<u32>(rt.addr(env) + 8)
+    return c.getContextualType(node, contextFlags)
+}
+
+// Go: services.go:979
+// Gets all symbols for one property. Does not get symbols for every property.
+@overflow(wrap)
+pub fn CheckerPtr.GetPropertySymbolsFromContextualType(c: checker.CheckerPtr, node: ast.NodePtr, contextualType: checker.TypePtr, unionSymbolOk: bool) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    let name = ast.GetTextOfPropertyName(node.Name())
+    if rt.Str.eq(name, rt.Str { v: 0 }) {
+        let ret_: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+        rt.unframe(frame_)
+        return ret_
+    }
+    if (contextualType.flags() & checker.TypeFlagsUnion) == 0 {
+        {
+            let symbol = c.getPropertyOfType(contextualType, name)
+            if !symbol.is_nil() {
+                let ret_: rt.Slice<ast.SymbolPtr> = rt.slice_of<ast.SymbolPtr>([symbol])
+                rt.unframe(frame_)
+                return ret_
+            }
+        }
+        let ret_: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+        rt.unframe(frame_)
+        return ret_
+    }
+    let filteredTypes = contextualType.Types()
+    if ast.IsObjectLiteralExpression(node.Parent()) || ast.IsJsxAttributes(node.Parent()) {
+        filteredTypes = core.Filter_TypePtr_with1_160(filteredTypes, rt.Func.of(160, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); new_env_ }))
+    }
+    let discriminatedPropertySymbols = core.MapNonNil_TypePtr_SymbolPtr_with1_2(filteredTypes, rt.Func.of(2, { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); new_env_ }))
+    if unionSymbolOk && (discriminatedPropertySymbols.len() == 0 || discriminatedPropertySymbols.len() == contextualType.Types().len()) {
+        {
+            let symbol = c.getPropertyOfType(contextualType, name)
+            if !symbol.is_nil() {
+                let ret_: rt.Slice<ast.SymbolPtr> = rt.slice_of<ast.SymbolPtr>([symbol])
+                rt.unframe(frame_)
+                return ret_
+            }
+        }
+    }
+    if filteredTypes.len() == 0 && discriminatedPropertySymbols.len() == 0 {
+        // Bad discriminant -- do again without discriminating
+        let ret_: rt.Slice<ast.SymbolPtr> = core.MapNonNil_TypePtr_SymbolPtr_with1_3(contextualType.Types(), rt.Func.of(3, { let new_env_ = frame_.at + 3; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); new_env_ }))
+        rt.unframe(frame_)
+        return ret_
+    }
+    // by eliminating duplicates we might even end up with a single symbol
+    // that helps with displaying better quick infos on properties of union types
+    let ret_: rt.Slice<ast.SymbolPtr> = core.Deduplicate_SymbolPtr(discriminatedPropertySymbols)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 992
+@overflow(wrap)
+pub fn CheckerPtr_GetPropertySymbolsFromContextualType_f1(env: u32, t: checker.TypePtr) -> bool needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    return !c.IsTypeInvalidDueToUnionDiscriminant(t, node.Parent())
+}
+
+// Go: line 996
+@overflow(wrap)
+pub fn CheckerPtr_GetPropertySymbolsFromContextualType_f2(env: u32, t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let name = rt.load<rt.Str>(rt.addr(env) + 8)
+    return c.getPropertyOfType(t, name)
+}
+
+// Go: line 1006
+@overflow(wrap)
+pub fn CheckerPtr_GetPropertySymbolsFromContextualType_f3(env: u32, t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let name = rt.load<rt.Str>(rt.addr(env) + 8)
+    return c.getPropertyOfType(t, name)
+}
+
+// Go: services.go:1024
+// Gets the property symbol corresponding to the property in destructuring assignment
+// 'property1' from
+//
+//	for ( { property1: a } of elems) {
+//	}
+//
+// 'property1' at location 'a' from:
+//
+//	[a] = [ property1, property2 ]
+@overflow(wrap)
+pub fn CheckerPtr.GetPropertySymbolOfDestructuringAssignment(c: checker.CheckerPtr, location: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
+    if ast.IsArrayLiteralOrObjectLiteralDestructuringPattern(location.Parent().Parent()) {
+        // Get the type of the object or array literal and then look for property of given name in the type
+        {
+            let typeOfObjectLiteral = c.getTypeOfAssignmentPattern(location.Parent().Parent())
+            if !typeOfObjectLiteral.is_nil() {
+                return c.getPropertyOfType(typeOfObjectLiteral, location.Text())
+            }
+        }
+    }
+    return ast.SymbolPtr {}
+}
+
+// Go: services.go:516
+// *
+// * Get symbols that represent parameter-property-declaration as parameter and as property declaration
+// * @param parameter a parameterDeclaration node
+// * @param parameterName a name of the parameter to get the symbols for.
+// * @return a tuple of two symbols
+// 
+@overflow(wrap)
+pub fn CheckerPtr.GetSymbolsOfParameterPropertyDeclaration(c: checker.CheckerPtr, parameter: ast.NodePtr, parameterName: rt.Str) -> (ast.SymbolPtr, ast.SymbolPtr) needs { rt.Go } {
+    // ParameterPropertyDeclaration
+    let constructorDeclaration = parameter.Parent()
+    let classDeclaration = parameter.Parent().Parent()
+    let parameterSymbol = c.getSymbol(constructorDeclaration.Locals(), parameterName, ast.SymbolFlagsValue)
+    let propertySymbol = c.getSymbol(c.getMembersOfSymbol(classDeclaration.Symbol()), parameterName, ast.SymbolFlagsValue)
+    if !parameterSymbol.is_nil() && !propertySymbol.is_nil() {
+        return (parameterSymbol, propertySymbol)
+    }
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_There_should_exist_two_symbols__one_as_p.v })
+    (ast.SymbolPtr {}, ast.SymbolPtr {})
+}
+
+// Go: services.go:1047
+@overflow(wrap)
+pub fn CheckerPtr.getTypeOfAssignmentPattern(c: checker.CheckerPtr, expr: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    // If this is from "for of"
+    //     for ( { a } of elems) {
+    //     }
+    if ast.IsForOfStatement(expr.Parent()) {
+        let iteratedType = c.checkRightHandSideOfForOf(expr.Parent())
+        return c.checkDestructuringAssignment(expr, core.OrElse_TypePtr(iteratedType, c.errorType()), checker.CheckModeNormal, false)
+    }
+    // If this is from "for" initializer
+    //     for ({a } = elems[0];.....) { }
+    if ast.IsBinaryExpression(expr.Parent()) {
+        let iteratedType = c.getTypeOfExpression(expr.Parent().AsBinaryExpression().Right())
+        return c.checkDestructuringAssignment(expr, core.OrElse_TypePtr(iteratedType, c.errorType()), checker.CheckModeNormal, false)
+    }
+    // If this is from nested object binding pattern
+    //     for ({ skills: { primary, secondary } } = multiRobot, i = 0; i < 1; i++) {
+    if ast.IsPropertyAssignment(expr.Parent()) {
+        let node = expr.Parent().Parent()
+        let typeOfParentObjectLiteral = core.OrElse_TypePtr(c.getTypeOfAssignmentPattern(node), c.errorType())
+        let propertyIndex = go.slices.Index_Slice_NodePtr_NodePtr(node.Properties(), expr.Parent())
+        return c.checkObjectLiteralDestructuringPropertyAssignment(node, typeOfParentObjectLiteral, propertyIndex, ast.NodeListPtr {}, false)
+    }
+    // Array literal assignment - array destructuring pattern
+    let node = expr.Parent()
+    //    [{ property1: p1, property2 }] = elems;
+    let typeOfArrayLiteral = core.OrElse_TypePtr(c.getTypeOfAssignmentPattern(node), c.errorType())
+    let elementType = core.OrElse_TypePtr(c.checkIteratedTypeOrElementType(checker.IterationUseDestructuring, typeOfArrayLiteral, c.undefinedType(), expr.Parent()), c.errorType())
+    return c.checkArrayLiteralDestructuringElementAssignment(node, typeOfArrayLiteral, go.slices.Index_Slice_NodePtr_NodePtr(node.Elements(), expr), elementType, checker.CheckModeNormal)
+}
+
+// Go: services.go:770
+@overflow(wrap)
+pub fn CheckerPtr.IsTypeInvalidDueToUnionDiscriminant(c: checker.CheckerPtr, contextualType: checker.TypePtr, obj: ast.NodePtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    let properties = obj.Properties()
+    let ret_: bool = core.Some_NodePtr_with1_220(properties, rt.Func.of(220, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ }))
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 772
+@overflow(wrap)
+pub fn CheckerPtr_IsTypeInvalidDueToUnionDiscriminant_f1(env: u32, property: ast.NodePtr) -> bool needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let contextualType = rt.load<checker.TypePtr>(rt.addr(env) + 4)
+    let nameType: checker.TypePtr = checker.TypePtr {}
+    let propertyName = property.Name()
+    if !propertyName.is_nil() {
+        if ast.IsJsxNamespacedName(propertyName) {
+            nameType = c.getStringLiteralType(propertyName.Text())
+        } else {
+            nameType = c.getLiteralTypeFromPropertyName(propertyName)
+        }
+    }
+    let name: rt.Str = rt.Str {}
+    if !nameType.is_nil() && checker.isTypeUsableAsPropertyName(nameType) {
+        name = checker.getPropertyNameFromType(nameType)
+    }
+    let expected: checker.TypePtr = checker.TypePtr {}
+    if !rt.Str.eq(name, rt.Str { v: 0 }) {
+        expected = c.getTypeOfPropertyOfType(contextualType, name)
+    }
+    return !expected.is_nil() && checker.isLiteralType(expected) && (!c.isTypeAssignableTo(c.getTypeOfNode(property), expected))
+}
+
+// Go: services.go:342
+@overflow(wrap)
+pub fn CheckerPtr.runWithInferenceBlockedFromSourceNode_TypePtr(c: checker.CheckerPtr, node: ast.NodePtr, r#fn: rt.Func) -> checker.TypePtr needs { rt.Go } {
+    let containingCall = ast.FindAncestor_with1_221(node, rt.Func.of(221, 0))
+    if !containingCall.is_nil() {
+        let toMarkSkip = node
+        while true {
+            (collections.Set_NodePtrPtr { h: c.h + 366 }).Add(toMarkSkip)
+            toMarkSkip = toMarkSkip.Parent()
+            if toMarkSkip.is_nil() || toMarkSkip == containingCall {
+                break
+            }
+        }
+    }
+    c.set_isInferencePartiallyBlocked(true)
+    let result = c.runWithoutResolvedSignatureCaching_TypePtr(node, r#fn)
+    c.set_isInferencePartiallyBlocked(false)
+    (collections.Set_NodePtrPtr { h: c.h + 366 }).Clear()
+    return result
+}
+
+// Go: services.go:375
+@overflow(wrap)
+pub fn CheckerPtr.runWithoutResolvedSignatureCaching_TypePtr(c: checker.CheckerPtr, node: ast.NodePtr, r#fn: rt.Func) -> checker.TypePtr needs { rt.Go } {
+    let ancestorNode = ast.FindAncestor_with1_222(node, rt.Func.of(222, 0))
+    if !ancestorNode.is_nil() {
+        let cachedResolvedSignatures = rt.Map.make<checker.SignatureLinksPtr, checker.SignaturePtr>(0)
+        let cachedTypes = rt.Map.make<checker.ValueSymbolLinksPtr, checker.TypePtr>(0)
+        while !ancestorNode.is_nil() {
+            let signatureLinks = (checker.NodeLinkStore_SignatureLinksPtr { h: c.h + 152 }).Get(ancestorNode)
+            cachedResolvedSignatures.set(signatureLinks, signatureLinks.resolvedSignature())
+            signatureLinks.set_resolvedSignature(checker.SignaturePtr {})
+            if ast.IsFunctionExpressionOrArrowFunction(ancestorNode) {
+                let symbolLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).Get(c.getSymbolOfDeclaration(ancestorNode))
+                let resolvedType = symbolLinks.resolvedType()
+                cachedTypes.set(symbolLinks, resolvedType)
+                symbolLinks.set_resolvedType(checker.TypePtr {})
+            }
+            ancestorNode = ast.FindAncestor_with1_222(ancestorNode.Parent(), rt.Func.of(222, 0))
+        }
+        let result = gen.call__TypePtr(r#fn)
+        {
+            let t1_ = cachedResolvedSignatures
+            let t2_ = t1_.first()
+            while t2_ >= 0 {
+                let signatureLinks = t1_.key_at(t2_)
+                let resolvedSignature = t1_.value_at(t2_)
+                signatureLinks.set_resolvedSignature(resolvedSignature)
+                t2_ = t1_.next(t2_)
+            }
+        }
+        {
+            let t3_ = cachedTypes
+            let t4_ = t3_.first()
+            while t4_ >= 0 {
+                let symbolLinks = t3_.key_at(t4_)
+                let resolvedType = t3_.value_at(t4_)
+                symbolLinks.set_resolvedType(resolvedType)
+                t4_ = t3_.next(t4_)
+            }
+        }
+        return result
+    }
+    return gen.call__TypePtr(r#fn)
+}
+
+// Go: services.go:1077
+@overflow(wrap)
+pub fn CheckerPtr.GetSignatureFromDeclaration(c: checker.CheckerPtr, node: ast.NodePtr) -> checker.SignaturePtr needs { rt.Go } {
+    return c.getSignatureFromDeclaration(node)
+}
+
 // Go: services.go:824
 @overflow(wrap)
 pub fn CheckerPtr.GetConstantValue(c: checker.CheckerPtr, node: ast.NodePtr) -> rt.Iface needs { rt.Go } {
@@ -71,4 +516,1024 @@ pub fn CheckerPtr.GetConstantValue(c: checker.CheckerPtr, node: ast.NodePtr) -> 
         }
     }
     return rt.Iface {}
+}
+
+// Go: services.go:304
+@overflow(wrap)
+pub fn CheckerPtr.TryGetMemberInModuleExportsAndProperties(c: checker.CheckerPtr, memberName: rt.Str, moduleSymbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
+    let symbol = c.TryGetMemberInModuleExports(memberName, moduleSymbol)
+    if !symbol.is_nil() {
+        return symbol
+    }
+    let exportEquals = c.resolveExternalModuleSymbol(moduleSymbol, false)
+    // dontResolveAlias
+    if exportEquals == moduleSymbol {
+        return ast.SymbolPtr {}
+    }
+    let t = c.getTypeOfSymbol(exportEquals)
+    if c.shouldTreatPropertiesOfExternalModuleAsExports(t) {
+        return c.getPropertyOfType(t, memberName)
+    }
+    return ast.SymbolPtr {}
+}
+
+// Go: services.go:257
+@overflow(wrap)
+pub fn CheckerPtr.GetStringIndexType(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    return c.getIndexTypeOfType(t, c.stringType())
+}
+
+// Go: services.go:277
+@overflow(wrap)
+pub fn CheckerPtr.GetApparentProperties(c: checker.CheckerPtr, t: checker.TypePtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    return c.getAugmentedPropertiesOfType(t)
+}
+
+// Go: services.go:207
+// Checks if an existing property access is valid for completions purposes.
+// node: a property access-like node where we want to check if we can access a property.
+// This node does not need to be an access of the property we are checking.
+// e.g. in completions, this node will often be an incomplete property access node, as in `foo.`.
+// Besides providing a location (i.e. scope) used to check property accessibility, we use this node for
+// computing whether this is a `super` property access.
+// type: the type whose property we are checking.
+// property: the accessed property's symbol.
+@overflow(wrap)
+pub fn CheckerPtr.IsValidPropertyAccessForCompletions(c: checker.CheckerPtr, node: ast.NodePtr, t: checker.TypePtr, property: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return c.isPropertyAccessible(node, node.Kind() == ast.KindPropertyAccessExpression && node.Expression().Kind() == ast.KindSuperKeyword, false, t, property)
+    // isWrite
+    // Previously we validated the 'this' type of methods but this adversely affected performance. See #31377 for more context.
+}
+
+// Go: services.go:173
+@overflow(wrap)
+pub fn CheckerPtr.IsValidPropertyAccess(c: checker.CheckerPtr, node: ast.NodePtr, propertyName: rt.Str) -> bool needs { rt.Go } {
+    return c.isValidPropertyAccess(node, propertyName)
+}
+
+// Go: services.go:253
+// Originally from services.ts
+@overflow(wrap)
+pub fn CheckerPtr.GetNonOptionalType(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    return c.removeOptionalTypeMarker(t)
+}
+
+// Go: services.go:261
+@overflow(wrap)
+pub fn CheckerPtr.GetNumberIndexType(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    return c.getIndexTypeOfType(t, c.numberType())
+}
+
+// Go: services.go:795
+// Unlike `getExportsOfModule`, this includes properties of an `export =` value.
+@overflow(wrap)
+pub fn CheckerPtr.GetExportsAndPropertiesOfModule(c: checker.CheckerPtr, moduleSymbol: ast.SymbolPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let exports = c.getExportsOfModuleAsArray(moduleSymbol)
+    let exportEquals = c.resolveExternalModuleSymbol(moduleSymbol, false)
+    // dontResolveAlias
+    if exportEquals != moduleSymbol {
+        let t = c.getTypeOfSymbol(exportEquals)
+        if c.shouldTreatPropertiesOfExternalModuleAsExports(t) {
+            exports = exports.push_all(c.getPropertiesOfType(t))
+        }
+    }
+    return exports
+}
+
+// Go: services.go:13
+@overflow(wrap)
+pub fn CheckerPtr.GetSymbolsInScope(c: checker.CheckerPtr, location: ast.NodePtr, meaning: u32) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    return c.getSymbolsInScope(location, meaning)
+}
+
+// Go: services.go:812
+// Returns all the properties of the Jsx.IntrinsicElements interface.
+@overflow(wrap)
+pub fn CheckerPtr.GetJsxIntrinsicTagNamesAt(c: checker.CheckerPtr, location: ast.NodePtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let intrinsics = c.getJsxType(anon.S60Ptr.IntrinsicElements(checker.JsxNames), location)
+    if intrinsics.is_nil() {
+        return rt.Slice<ast.SymbolPtr> {}
+    }
+    return c.GetPropertiesOfType(intrinsics)
+}
+
+// Go: services.go:820
+@overflow(wrap)
+pub fn CheckerPtr.GetContextualTypeForJsxAttribute(c: checker.CheckerPtr, attribute: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    return c.getContextualTypeForJsxAttribute(attribute, checker.ContextFlagsNone)
+}
+
+// Go: services.go:906
+// GetContextualTypeForArrayLiteralAtPosition returns the contextual type for an element at the given position
+// in an array with the given contextual type.
+@overflow(wrap)
+pub fn CheckerPtr.GetContextualTypeForArrayLiteralAtPosition(c: checker.CheckerPtr, contextualArrayType: checker.TypePtr, arrayLiteral: ast.NodePtr, position: i64) -> checker.TypePtr needs { rt.Go } {
+    if contextualArrayType.is_nil() {
+        return checker.TypePtr {}
+    }
+    let firstSpreadIndex = -1i64
+    let lastSpreadIndex = -1i64
+    let elementIndex = 0i64
+    let elements = arrayLiteral.Elements()
+    {
+        let t1_ = elements
+        let i: i64 = 0
+        while i < t1_.len() {
+            let elem = t1_.at(i)
+            if elem.Pos() < position {
+                elementIndex += 1
+            }
+            if ast.IsSpreadElement(elem) {
+                if firstSpreadIndex == (-1) {
+                    firstSpreadIndex = i
+                }
+                lastSpreadIndex = i
+            }
+            i += 1
+        }
+    }
+    // The array may be incomplete, so we don't know its final length.
+    return c.getContextualTypeForElementExpression(contextualArrayType, elementIndex, -1, firstSpreadIndex, lastSpreadIndex)
+    // length
+}
+
+// Go: services.go:17
+@overflow(wrap)
+pub fn CheckerPtr.getSymbolsInScope(c: checker.CheckerPtr, location: ast.NodePtr, meaning: u32) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let frame_ = rt.frame(11)
+    let location = rt.Ptr.at<ast.NodePtr>(frame_.at, location)
+    if (location.get().Flags() & ast.NodeFlagsInWithStatement) != 0 {
+        // We cannot answer semantic questions within a with block, do not proceed any further
+        let ret_: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+        rt.unframe(frame_)
+        return ret_
+    }
+    let symbols = ast.NewSymbolTable()
+    let isStaticSymbol = rt.Ptr.at<bool>(frame_.at + 1, false)
+    // Copy the given symbol into symbol tables if the symbol has the given meaning
+    // and it doesn't already exists in the symbol table.
+    let copySymbol = rt.Func.of(2, symbols.h)
+    let copySymbols = rt.Func.of(1, { let new_env_ = frame_.at + 2; rt.store<rt.Func>(rt.addr(new_env_), copySymbol); new_env_ })
+    let copyLocallyVisibleExportSymbols = rt.Func.of(2, { let new_env_ = frame_.at + 3; rt.store<rt.Func>(rt.addr(new_env_), copySymbol); new_env_ })
+    let populateSymbols = rt.Func.of(566, { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), location); rt.store<rt.Func>(rt.addr(new_env_) + 8, copySymbols); rt.store<u32>(rt.addr(new_env_) + 16, meaning); rt.store<rt.Func>(rt.addr(new_env_) + 24, copyLocallyVisibleExportSymbols); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 32, c); rt.store<rt.Func>(rt.addr(new_env_) + 40, copySymbol); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 48, isStaticSymbol); new_env_ })
+    gen.call(populateSymbols)
+    symbols.Delete(lit.s_this)
+    // Not a symbol, a keyword
+    let ret_: rt.Slice<ast.SymbolPtr> = checker.symbolsToArray(symbols)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 28
+@overflow(wrap)
+pub fn CheckerPtr_getSymbolsInScope_f1(env: u32, symbol: ast.SymbolPtr, meaning: u32) needs { rt.Go } {
+    let symbols = ast.SymbolMapPtr { h: env }
+    if (symbol.CombinedLocalAndExportSymbolFlags() & meaning) != 0 {
+        let id = symbol.Name()
+        // We will copy all symbol regardless of its reserved name because
+        // symbolsToArray will check whether the key is a reserved name and
+        // it will not copy symbol with reserved name to the array
+        {
+            let (_, ok) = symbols.Lookup(id)
+            if !ok {
+                symbols.Set(id, symbol)
+            }
+        }
+    }
+}
+
+// Go: line 42
+@overflow(wrap)
+pub fn CheckerPtr_getSymbolsInScope_f3(env: u32, p0_: rt.Str, p1_: ast.SymbolPtr) -> bool needs { rt.Go } {
+    let copySymbol = rt.load<rt.Func>(rt.addr(env))
+    let meaning = rt.load<u32>(rt.addr(env) + 8)
+    let symbol = p1_
+    gen.call_SymbolPtr_SymbolFlags(copySymbol, symbol, meaning)
+    return true
+}
+
+// Go: line 40
+@overflow(wrap)
+pub fn CheckerPtr_getSymbolsInScope_f2(env: u32, source: ast.SymbolMapPtr, meaning: u32) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    let copySymbol = rt.load<rt.Func>(rt.addr(env))
+    if meaning != 0 {
+        {
+            let t1_ = source.All()
+            let t2_ = rt.Ptr.at<i64>(frame_.at, 0)
+            gen.call_Func_4(t1_, rt.Func.of(34, { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), copySymbol); rt.store<u32>(rt.addr(new_env_) + 8, meaning); new_env_ }))
+        }
+    }
+    rt.unframe(frame_)
+}
+
+// Go: line 50
+@overflow(wrap)
+pub fn CheckerPtr_getSymbolsInScope_f5(env: u32, p0_: rt.Str, p1_: ast.SymbolPtr) -> bool needs { rt.Go } {
+    let copySymbol = rt.load<rt.Func>(rt.addr(env))
+    let meaning = rt.load<u32>(rt.addr(env) + 8)
+    let symbol = p1_
+    // Similar condition as in `resolveNameHelper`
+    if ast.GetDeclarationOfKind(symbol, ast.KindExportSpecifier).is_nil() && ast.GetDeclarationOfKind(symbol, ast.KindNamespaceExport).is_nil() && !rt.Str.eq(symbol.Name(), lit.s_default) {
+        gen.call_SymbolPtr_SymbolFlags(copySymbol, symbol, meaning)
+    }
+    return true
+}
+
+// Go: line 48
+@overflow(wrap)
+pub fn CheckerPtr_getSymbolsInScope_f4(env: u32, source: ast.SymbolMapPtr, meaning: u32) needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    let copySymbol = rt.load<rt.Func>(rt.addr(env))
+    if meaning != 0 {
+        {
+            let t3_ = source.All()
+            let t4_ = rt.Ptr.at<i64>(frame_.at, 0)
+            gen.call_Func_4(t3_, rt.Func.of(35, { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), copySymbol); rt.store<u32>(rt.addr(new_env_) + 8, meaning); new_env_ }))
+        }
+    }
+    rt.unframe(frame_)
+}
+
+// Go: line 61
+@overflow(wrap)
+pub fn CheckerPtr_getSymbolsInScope_f6(env: u32) needs { rt.Go } {
+    let location = rt.load<rt.Ptr<ast.NodePtr>>(rt.addr(env))
+    let copySymbols = rt.load<rt.Func>(rt.addr(env) + 8)
+    let meaning = rt.load<u32>(rt.addr(env) + 16)
+    let copyLocallyVisibleExportSymbols = rt.load<rt.Func>(rt.addr(env) + 24)
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 32)
+    let copySymbol = rt.load<rt.Func>(rt.addr(env) + 40)
+    let isStaticSymbol = rt.load<rt.Ptr<bool>>(rt.addr(env) + 48)
+    let lastLocation: ast.NodePtr = ast.NodePtr {}
+    while !location.get().is_nil() {
+        if ast.IsModuleDeclaration(location.get()) && !location.get().AsModuleDeclaration().Attributes().is_nil() && lastLocation == location.get().AsModuleDeclaration().Attributes() {
+            // Module declaration is not in scope inside its attributes.
+            lastLocation = location.get()
+            location.set(location.get().Parent())
+            continue
+        }
+        if checker.canHaveLocals(location.get()) && !location.get().Locals().is_nil() && (!ast.IsGlobalSourceFile(location.get())) {
+            gen.call_SymbolMapPtr_SymbolFlags(copySymbols, location.get().Locals(), meaning)
+        }
+        loop {
+            match location.get().Kind() {
+                ast.KindSourceFile => {
+                    if !ast.IsExternalModule(location.get().AsSourceFile()) {
+                        break
+                    }
+                    gen.call_SymbolMapPtr_SymbolFlags(copyLocallyVisibleExportSymbols, c.getSymbolOfDeclaration(location.get()).Exports(), meaning & ast.SymbolFlagsModuleMember)
+                }
+                ast.KindModuleDeclaration => {
+                    gen.call_SymbolMapPtr_SymbolFlags(copyLocallyVisibleExportSymbols, c.getSymbolOfDeclaration(location.get()).Exports(), meaning & ast.SymbolFlagsModuleMember)
+                }
+                ast.KindEnumDeclaration => {
+                    gen.call_SymbolMapPtr_SymbolFlags(copySymbols, c.getSymbolOfDeclaration(location.get()).Exports(), meaning & ast.SymbolFlagsEnumMember)
+                }
+                ast.KindClassExpression => {
+                    {
+                        let className = location.get().AsClassExpression().Name()
+                        if !className.is_nil() {
+                            gen.call_SymbolPtr_SymbolFlags(copySymbol, location.get().Symbol(), meaning)
+                        }
+                        // this fall-through is necessary because we would like to handle
+                        // type parameter inside class expression similar to how we handle it in classDeclaration and interface Declaration.
+                    }
+                    // If we didn't come from static member of class or interface,
+                    // add the type parameters into the symbol table
+                    // (type parameters of classDeclaration/classExpression and interface are in member property of the symbol.
+                    // Note: that the memberFlags come from previous iteration.
+                    if !isStaticSymbol.get() {
+                        gen.call_SymbolMapPtr_SymbolFlags(copySymbols, c.getMembersOfSymbol(c.getSymbolOfDeclaration(location.get())), meaning & ast.SymbolFlagsType)
+                    }
+                }
+                ast.KindClassDeclaration | ast.KindInterfaceDeclaration => {
+                    if !isStaticSymbol.get() {
+                        gen.call_SymbolMapPtr_SymbolFlags(copySymbols, c.getMembersOfSymbol(c.getSymbolOfDeclaration(location.get())), meaning & ast.SymbolFlagsType)
+                    }
+                }
+                ast.KindFunctionExpression => {
+                    let funcName = location.get().Name()
+                    if !funcName.is_nil() {
+                        gen.call_SymbolPtr_SymbolFlags(copySymbol, location.get().Symbol(), meaning)
+                    }
+                }
+                _ => {}
+            }
+            break
+        }
+        if checker.introducesArgumentsExoticObject(location.get()) {
+            gen.call_SymbolPtr_SymbolFlags(copySymbol, c.argumentsSymbol(), meaning)
+        }
+        isStaticSymbol.set(ast.IsStatic(location.get()))
+        lastLocation = location.get()
+        location.set(location.get().Parent())
+    }
+    gen.call_SymbolMapPtr_SymbolFlags(copySymbols, c.globals(), meaning)
+}
+
+// Go: services.go:807
+@overflow(wrap)
+pub fn CheckerPtr.getExportsOfModuleAsArray(c: checker.CheckerPtr, moduleSymbol: ast.SymbolPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    return checker.symbolsToArray(c.getExportsOfModule(moduleSymbol))
+}
+
+// Go: services.go:327
+@overflow(wrap)
+pub fn CheckerPtr.shouldTreatPropertiesOfExternalModuleAsExports(c: checker.CheckerPtr, resolvedExternalModuleType: checker.TypePtr) -> bool needs { rt.Go } {
+    return (resolvedExternalModuleType.flags() & checker.TypeFlagsPrimitive) == 0 || (resolvedExternalModuleType.objectFlags() & checker.ObjectFlagsClass) != 0 || c.isArrayType(resolvedExternalModuleType) || checker.isTupleType(resolvedExternalModuleType)
+    // `isArrayOrTupleLikeType` is too expensive to use in this auto-imports hot path.
+}
+
+// Go: services.go:218
+@overflow(wrap)
+pub fn CheckerPtr.GetAllPossiblePropertiesOfTypes(c: checker.CheckerPtr, types: rt.Slice<checker.TypePtr>) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let unionType = c.getUnionType(types)
+    if (unionType.flags() & checker.TypeFlagsUnion) == 0 {
+        return c.getAugmentedPropertiesOfType(unionType)
+    }
+    let props = ast.NewSymbolTable()
+    {
+        let t1_ = types
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let memberType = t1_.at(t2_)
+            let augmentedProps = c.getAugmentedPropertiesOfType(memberType)
+            {
+                let t3_ = augmentedProps
+                let t4_: i64 = 0
+                while t4_ < t3_.len() {
+                    let p = t3_.at(t4_)
+                    {
+                        let (_, ok) = props.Lookup(p.Name())
+                        if !ok {
+                            let r#prop = c.createUnionOrIntersectionProperty(unionType, p.Name(), false)
+                            // skipObjectFunctionPropertyAugment
+                            // May be undefined if the property is private
+                            if !r#prop.is_nil() {
+                                props.Set(p.Name(), r#prop)
+                            }
+                        }
+                    }
+                    t4_ += 1
+                }
+            }
+            t2_ += 1
+        }
+    }
+    return go.slices.Collect_SymbolPtr(props.Values())
+}
+
+// Go: services.go:281
+@overflow(wrap)
+pub fn CheckerPtr.getAugmentedPropertiesOfType(c: checker.CheckerPtr, t: checker.TypePtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let t = t
+    t = c.getApparentType(t)
+    let propsByName = checker.createSymbolTable(c.getPropertiesOfType(t))
+    let functionType: checker.TypePtr = checker.TypePtr {}
+    if c.getSignaturesOfType(t, checker.SignatureKindCall).len() > 0 {
+        functionType = c.globalCallableFunctionType()
+    } else if c.getSignaturesOfType(t, checker.SignatureKindConstruct).len() > 0 {
+        functionType = c.globalNewableFunctionType()
+    }
+    if propsByName.is_nil() {
+        propsByName = ast.NewSymbolTable()
+    }
+    if !functionType.is_nil() {
+        {
+            let t1_ = c.getPropertiesOfType(functionType)
+            let t2_: i64 = 0
+            while t2_ < t1_.len() {
+                let p = t1_.at(t2_)
+                {
+                    let (_, ok) = propsByName.Lookup(p.Name())
+                    if !ok {
+                        propsByName.Set(p.Name(), p)
+                    }
+                }
+                t2_ += 1
+            }
+        }
+    }
+    return c.getNamedMembers(propsByName)
+}
+
+// Go: services.go:654
+@overflow(wrap)
+pub fn CheckerPtr.GetTypeArgumentConstraint(c: checker.CheckerPtr, node: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    if !ast.IsTypeNode(node) {
+        return checker.TypePtr {}
+    }
+    return c.getTypeArgumentConstraint(node)
+}
+
+// Go: services.go:265
+@overflow(wrap)
+pub fn CheckerPtr.GetElementTypeOfArrayType(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    return c.getElementTypeOfArrayType(t)
+}
+
+// Go: services.go:696
+@overflow(wrap)
+pub fn CheckerPtr.getTypeArgumentConstraint(c: checker.CheckerPtr, node: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    let typeArgumentPosition: i64 = -1
+    if ast.HasTypeArguments(node.Parent()) {
+        let typeArgs = node.Parent().TypeArguments()
+        {
+            let t1_ = typeArgs
+            let i: i64 = 0
+            while i < t1_.len() {
+                let arg = t1_.at(i)
+                if arg == node {
+                    typeArgumentPosition = i
+                    break
+                }
+                i += 1
+            }
+        }
+    }
+    if typeArgumentPosition >= 0 {
+        // The node could be a type argument of a call, a `new` expression, a decorator, an
+        // instantiation expression, or a generic type instantiation.
+        if ast.IsCallLikeExpression(node.Parent()) {
+            let ret_: checker.TypePtr = c.getTypeParameterConstraintForPositionAcrossSignatures(c.getUninstantiatedSignatures(node.Parent()), typeArgumentPosition)
+            rt.unframe(frame_)
+            return ret_
+        }
+        if ast.IsDecorator(node.Parent().Parent()) {
+            let ret_: checker.TypePtr = c.getTypeParameterConstraintForPositionAcrossSignatures(c.getUninstantiatedSignatures(node.Parent().Parent()), typeArgumentPosition)
+            rt.unframe(frame_)
+            return ret_
+        }
+        if ast.IsExpressionWithTypeArguments(node.Parent()) && ast.IsExpressionStatement(node.Parent().Parent()) {
+            let uninstantiatedType = c.checkExpression(node.Parent().Expression())
+            let callConstraint = c.getTypeParameterConstraintForPositionAcrossSignatures(c.getSignaturesOfType(uninstantiatedType, checker.SignatureKindCall), typeArgumentPosition)
+            let constructConstraint = c.getTypeParameterConstraintForPositionAcrossSignatures(c.getSignaturesOfType(uninstantiatedType, checker.SignatureKindConstruct), typeArgumentPosition)
+            // An instantiation expression instantiates both call and construct signatures, so
+            // if both exist type arguments must be assignable to both constraints.
+            if (constructConstraint.flags() & checker.TypeFlagsNever) != 0 {
+                rt.unframe(frame_)
+                return callConstraint
+            }
+            if (callConstraint.flags() & checker.TypeFlagsNever) != 0 {
+                rt.unframe(frame_)
+                return constructConstraint
+            }
+            let ret_: checker.TypePtr = c.getIntersectionType(rt.slice_at<checker.TypePtr>(frame_.at, [callConstraint, constructConstraint]))
+            rt.unframe(frame_)
+            return ret_
+        }
+        if ast.IsTypeReferenceType(node.Parent()) {
+            let typeParameters = c.getTypeParametersForTypeReferenceOrImport(node.Parent())
+            if typeParameters.len() == 0 {
+                let ret_: checker.TypePtr = checker.TypePtr {}
+                rt.unframe(frame_)
+                return ret_
+            }
+            if typeArgumentPosition >= typeParameters.len() {
+                let ret_: checker.TypePtr = checker.TypePtr {}
+                rt.unframe(frame_)
+                return ret_
+            }
+            let relevantTypeParameter = typeParameters.at(typeArgumentPosition)
+            let constraint = c.getConstraintOfTypeParameter(relevantTypeParameter)
+            if !constraint.is_nil() {
+                let ret_: checker.TypePtr = c.instantiateType(constraint, checker.newTypeMapper(typeParameters, c.getEffectiveTypeArguments(node.Parent(), typeParameters)))
+                rt.unframe(frame_)
+                return ret_
+            }
+        }
+    }
+    let ret_: checker.TypePtr = checker.TypePtr {}
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: services.go:681
+@overflow(wrap)
+pub fn CheckerPtr.getTypeParameterConstraintForPositionAcrossSignatures(c: checker.CheckerPtr, signatures: rt.Slice<checker.SignaturePtr>, position: i64) -> checker.TypePtr needs { rt.Go } {
+    let relevantConstraints: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
+    {
+        let t1_ = signatures
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let signature = t1_.at(t2_)
+            if position >= signature.TypeParameters().len() {
+                t2_ += 1
+                continue
+            }
+            let relevantTypeParameter = signature.TypeParameters().at(position)
+            let relevantConstraint = c.getConstraintOfTypeParameter(relevantTypeParameter)
+            if !relevantConstraint.is_nil() {
+                relevantConstraints = relevantConstraints.push(relevantConstraint)
+            }
+            t2_ += 1
+        }
+    }
+    return c.getUnionType(relevantConstraints)
+}
+
+// Go: services.go:662
+// getUninstantiatedSignatures gets generic signatures from the function's/constructor's type.
+@overflow(wrap)
+pub fn CheckerPtr.getUninstantiatedSignatures(c: checker.CheckerPtr, node: ast.NodePtr) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    match node.Kind() {
+        ast.KindCallExpression | ast.KindDecorator => {
+            return c.getSignaturesOfType(c.getTypeOfExpression(node.Expression()), checker.SignatureKindCall)
+        }
+        ast.KindNewExpression => {
+            return c.getSignaturesOfType(c.getTypeOfExpression(node.Expression()), checker.SignatureKindConstruct)
+        }
+        ast.KindJsxSelfClosingElement | ast.KindJsxOpeningElement => {
+            if checker.isJsxIntrinsicTagName(node.TagName()) {
+                return rt.Slice<checker.SignaturePtr> {}
+            }
+            return c.getSignaturesOfType(c.getTypeOfExpression(node.TagName()), checker.SignatureKindCall)
+        }
+        ast.KindTaggedTemplateExpression => {
+            return c.getSignaturesOfType(c.getTypeOfExpression(node.AsTaggedTemplateExpression().Tag()), checker.SignatureKindCall)
+        }
+        ast.KindBinaryExpression | ast.KindJsxOpeningFragment => {
+            return rt.Slice<checker.SignaturePtr> {}
+        }
+        _ => {}
+    }
+    return rt.Slice<checker.SignaturePtr> {}
+}
+
+// Go: services.go:177
+@overflow(wrap)
+pub fn CheckerPtr.isValidPropertyAccess(c: checker.CheckerPtr, node: ast.NodePtr, propertyName: rt.Str) -> bool needs { rt.Go } {
+    match node.Kind() {
+        ast.KindPropertyAccessExpression => {
+            let t1_ = node.Expression()
+            let t2_ = node.Expression()
+            let t3_ = c.checkExpression(t2_)
+            let t4_ = c.getWidenedType(t3_)
+            return c.isValidPropertyAccessWithType(node, t1_.Kind() == ast.KindSuperKeyword, propertyName, t4_)
+        }
+        ast.KindQualifiedName => {
+            return c.isValidPropertyAccessWithType(node, false, propertyName, c.getWidenedType(c.checkExpression(node.AsQualifiedName().Left())))
+            // isSuper
+        }
+        ast.KindImportType => {
+            return c.isValidPropertyAccessWithType(node, false, propertyName, c.getTypeFromTypeNode(node))
+            // isSuper
+        }
+        _ => {}
+    }
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Unexpected_node_kind_in_isValidPropertyA.concat(ast.Kind_String(node.Kind())).v })
+    (false)
+}
+
+// Go: services.go:189
+@overflow(wrap)
+pub fn CheckerPtr.isValidPropertyAccessWithType(c: checker.CheckerPtr, node: ast.NodePtr, isSuper: bool, propertyName: rt.Str, t: checker.TypePtr) -> bool needs { rt.Go } {
+    // Short-circuiting for improved performance.
+    if checker.IsTypeAny(t) {
+        return true
+    }
+    let r#prop = c.getPropertyOfType(t, propertyName)
+    return !r#prop.is_nil() && c.isPropertyAccessible(node, isSuper, false, t, r#prop)
+    // isWrite
+}
+
+// Go: services.go:322
+@overflow(wrap)
+pub fn CheckerPtr.TryGetMemberInModuleExports(c: checker.CheckerPtr, memberName: rt.Str, moduleSymbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
+    let symbolTable = c.getExportsOfModule(moduleSymbol)
+    return symbolTable.Get(memberName)
+}
+
+// Go: services.go:864
+@overflow(wrap)
+pub fn CheckerPtr.GetCandidateSignaturesForStringLiteralCompletions(c: checker.CheckerPtr, call: ast.NodePtr, editingArgument: ast.NodePtr) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    // first, get candidates when inference is blocked from the source node.
+    let candidates = c.runWithInferenceBlockedFromSourceNode_Slice_SignaturePtr(editingArgument, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, call); new_env_ }))
+    let candidatesSet = collections.NewSetFromItems_SignaturePtr(candidates)
+    // next, get candidates where the source node is considered for inference.
+    let otherCandidates = c.runWithoutResolvedSignatureCaching_Slice_SignaturePtr(editingArgument, rt.Func.of(2, { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, call); new_env_ }))
+    {
+        let t1_ = otherCandidates
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let candidate = t1_.at(t2_)
+            if candidatesSet.Has(candidate) {
+                t2_ += 1
+                continue
+            }
+            candidates = candidates.push(candidate)
+            t2_ += 1
+        }
+    }
+    rt.unframe(frame_)
+    return candidates
+}
+
+// Go: line 866
+@overflow(wrap)
+pub fn CheckerPtr_GetCandidateSignaturesForStringLiteralCompletions_f1(env: u32) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let call = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    let (_, blockedInferenceCandidates) = c.getResolvedSignatureWorker(call, checker.CheckModeNormal, 0)
+    return blockedInferenceCandidates
+}
+
+// Go: line 873
+@overflow(wrap)
+pub fn CheckerPtr_GetCandidateSignaturesForStringLiteralCompletions_f2(env: u32) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let call = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    let (_, inferenceCandidates) = c.getResolvedSignatureWorker(call, checker.CheckModeNormal, 0)
+    return inferenceCandidates
+}
+
+// Go: services.go:893
+@overflow(wrap)
+pub fn CheckerPtr.GetTypeParameterAtPosition(c: checker.CheckerPtr, s: checker.SignaturePtr, pos: i64) -> checker.TypePtr needs { rt.Go } {
+    let t = c.getTypeAtPosition(s, pos)
+    if t.IsIndex() && checker.isThisTypeParameter(t.AsIndexType().target()) {
+        let constraint = c.getBaseConstraintOfType(t.AsIndexType().target())
+        if !constraint.is_nil() {
+            return c.getIndexType(constraint)
+        }
+    }
+    return t
+}
+
+// Go: services.go:342
+@overflow(wrap)
+pub fn CheckerPtr.runWithInferenceBlockedFromSourceNode_Slice_SignaturePtr(c: checker.CheckerPtr, node: ast.NodePtr, r#fn: rt.Func) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let containingCall = ast.FindAncestor_with1_221(node, rt.Func.of(221, 0))
+    if !containingCall.is_nil() {
+        let toMarkSkip = node
+        while true {
+            (collections.Set_NodePtrPtr { h: c.h + 366 }).Add(toMarkSkip)
+            toMarkSkip = toMarkSkip.Parent()
+            if toMarkSkip.is_nil() || toMarkSkip == containingCall {
+                break
+            }
+        }
+    }
+    c.set_isInferencePartiallyBlocked(true)
+    let result = c.runWithoutResolvedSignatureCaching_Slice_SignaturePtr(node, r#fn)
+    c.set_isInferencePartiallyBlocked(false)
+    (collections.Set_NodePtrPtr { h: c.h + 366 }).Clear()
+    return result
+}
+
+// Go: services.go:853
+@overflow(wrap)
+pub fn CheckerPtr.getResolvedSignatureWorker(c: checker.CheckerPtr, node: ast.NodePtr, checkMode: u32, argumentCount: i64) -> (checker.SignaturePtr, rt.Slice<checker.SignaturePtr>) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let argumentCount = rt.Ptr.new<i64>(argumentCount)
+    c.set_apparentArgumentCount(argumentCount)
+    let candidatesOutArray = rt.Ptr.at<rt.Slice<checker.SignaturePtr>>(frame_.at, rt.Slice.make<checker.SignaturePtr>(0, 0))
+    let res: checker.SignaturePtr = checker.SignaturePtr {}
+    if !node.is_nil() && ast.IsParseTreeNode(node) {
+        res = c.getResolvedSignature(node, candidatesOutArray, checkMode)
+    }
+    c.set_apparentArgumentCount(rt.Ptr<i64> {})
+    let ret_: (checker.SignaturePtr, rt.Slice<checker.SignaturePtr>) = (res, candidatesOutArray.get())
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: services.go:375
+@overflow(wrap)
+pub fn CheckerPtr.runWithoutResolvedSignatureCaching_Slice_SignaturePtr(c: checker.CheckerPtr, node: ast.NodePtr, r#fn: rt.Func) -> rt.Slice<checker.SignaturePtr> needs { rt.Go } {
+    let ancestorNode = ast.FindAncestor_with1_222(node, rt.Func.of(222, 0))
+    if !ancestorNode.is_nil() {
+        let cachedResolvedSignatures = rt.Map.make<checker.SignatureLinksPtr, checker.SignaturePtr>(0)
+        let cachedTypes = rt.Map.make<checker.ValueSymbolLinksPtr, checker.TypePtr>(0)
+        while !ancestorNode.is_nil() {
+            let signatureLinks = (checker.NodeLinkStore_SignatureLinksPtr { h: c.h + 152 }).Get(ancestorNode)
+            cachedResolvedSignatures.set(signatureLinks, signatureLinks.resolvedSignature())
+            signatureLinks.set_resolvedSignature(checker.SignaturePtr {})
+            if ast.IsFunctionExpressionOrArrowFunction(ancestorNode) {
+                let symbolLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).Get(c.getSymbolOfDeclaration(ancestorNode))
+                let resolvedType = symbolLinks.resolvedType()
+                cachedTypes.set(symbolLinks, resolvedType)
+                symbolLinks.set_resolvedType(checker.TypePtr {})
+            }
+            ancestorNode = ast.FindAncestor_with1_222(ancestorNode.Parent(), rt.Func.of(222, 0))
+        }
+        let result = gen.call__Slice_SignaturePtr(r#fn)
+        {
+            let t1_ = cachedResolvedSignatures
+            let t2_ = t1_.first()
+            while t2_ >= 0 {
+                let signatureLinks = t1_.key_at(t2_)
+                let resolvedSignature = t1_.value_at(t2_)
+                signatureLinks.set_resolvedSignature(resolvedSignature)
+                t2_ = t1_.next(t2_)
+            }
+        }
+        {
+            let t3_ = cachedTypes
+            let t4_ = t3_.first()
+            while t4_ >= 0 {
+                let symbolLinks = t3_.key_at(t4_)
+                let resolvedType = t3_.value_at(t4_)
+                symbolLinks.set_resolvedType(resolvedType)
+                t4_ = t3_.next(t4_)
+            }
+        }
+        return result
+    }
+    return gen.call__Slice_SignaturePtr(r#fn)
+}
+
+// Go: services.go:480
+@overflow(wrap)
+pub fn CheckerPtr.GetExportSymbolOfSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
+    return c.getMergedSymbol(core.IfElse_SymbolPtr(!symbol.ExportSymbol().is_nil(), symbol.ExportSymbol(), symbol))
+}
+
+// Go: services.go:404
+@overflow(wrap)
+pub fn CheckerPtr.SkipAlias(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
+    if (symbol.Flags() & ast.SymbolFlagsAlias) != 0 {
+        return c.GetAliasedSymbol(symbol)
+    }
+    return symbol
+}
+
+// Go: services.go:532
+// IsDeclarationUsed checks if an import declaration identifier is used in the source file.
+// This is primarily used for organizing imports to determine which imports can be removed.
+@overflow(wrap)
+pub fn CheckerPtr.IsDeclarationUsed(c: checker.CheckerPtr, sourceFile: ast.SourceFilePtr, identifier: ast.IdentifierPtr, jsxElementsPresent: bool, jsxModeNeedsExplicitImport: bool) -> bool needs { rt.Go } {
+    if jsxElementsPresent && jsxModeNeedsExplicitImport {
+        let jsxNamespace = c.getJsxNamespace((ast.NodePtr { h: sourceFile.h + 0 }).AsNode())
+        let jsxFragmentFactory = c.GetJsxFragmentFactory((ast.NodePtr { h: sourceFile.h + 0 }).AsNode())
+        let identifierText = identifier.Text()
+        if rt.Str.eq(identifierText, jsxNamespace) {
+            return true
+        }
+        if !rt.Str.eq(jsxFragmentFactory, rt.Str { v: 0 }) && rt.Str.eq(identifierText, jsxFragmentFactory) {
+            return true
+        }
+    }
+    let symbol = c.GetSymbolAtLocation((ast.NodePtr { h: identifier.h + 0 }).AsNode())
+    if symbol.is_nil() {
+        return true
+    }
+    return c.IsSymbolReferencedInFile(sourceFile, identifier, symbol)
+}
+
+// Go: services.go:560
+// IsSymbolReferencedInFile checks if a symbol is referenced in the source file (besides its definition).
+// This is used as a quick check for whether a symbol is used at all in a file.
+@overflow(wrap)
+pub fn CheckerPtr.IsSymbolReferencedInFile(c: checker.CheckerPtr, sourceFile: ast.SourceFilePtr, definition: ast.IdentifierPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
+    let identifierText = definition.Text()
+    {
+        let t1_ = astnav.GetPossibleSymbolReferenceNodes(sourceFile, identifierText, (ast.NodePtr { h: sourceFile.h + 0 }).AsNode())
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let token = t1_.at(t2_)
+            if !ast.IsIdentifier(token) {
+                t2_ += 1
+                continue
+            }
+            let id = token.AsIdentifier()
+            if id == definition || !rt.Str.eq(id.Text(), identifierText) {
+                t2_ += 1
+                continue
+            }
+            let refSymbol = c.GetSymbolAtLocation(token)
+            if refSymbol == symbol {
+                return true
+            }
+            if !token.Parent().is_nil() && token.Parent().Kind() == ast.KindShorthandPropertyAssignment {
+                let shorthandSymbol = c.GetShorthandAssignmentValueSymbol(token.Parent())
+                if shorthandSymbol == symbol {
+                    return true
+                }
+            }
+            if !token.Parent().is_nil() && ast.IsExportSpecifier(token.Parent()) {
+                let localSymbol = c.getLocalSymbolForExportSpecifier(token.AsIdentifier(), refSymbol, token.Parent().AsExportSpecifier())
+                if localSymbol == symbol {
+                    return true
+                }
+            }
+            t2_ += 1
+        }
+    }
+    return false
+}
+
+// Go: services.go:632
+@overflow(wrap)
+pub fn CheckerPtr.getLocalSymbolForExportSpecifier(c: checker.CheckerPtr, referenceLocation: ast.IdentifierPtr, referenceSymbol: ast.SymbolPtr, exportSpecifier: ast.ExportSpecifierPtr) -> ast.SymbolPtr needs { rt.Go } {
+    if checker.isExportSpecifierAlias(referenceLocation, exportSpecifier) {
+        {
+            let symbol = c.GetExportSpecifierLocalTargetSymbol((ast.NodePtr { h: exportSpecifier.h + 0 }).AsNode())
+            if !symbol.is_nil() {
+                return symbol
+            }
+        }
+    }
+    return referenceSymbol
+}
+
+// Go: services.go:641
+@overflow(wrap)
+pub fn isExportSpecifierAlias(referenceLocation: ast.IdentifierPtr, exportSpecifier: ast.ExportSpecifierPtr) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let t1_ = (ast.NodePtr { h: referenceLocation.h + 0 }).AsNode()
+    debug.Assert(exportSpecifier.PropertyName() == t1_ || exportSpecifier.Name() == (ast.NodePtr { h: referenceLocation.h + 0 }).AsNode(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_referenceLocation_is_not_export_specifie.v }]))
+    let propertyName = exportSpecifier.PropertyName()
+    if !propertyName.is_nil() {
+        // Given `export { foo as bar } [from "someModule"]`: It's an alias at `foo`, but at `bar` it's a new symbol.
+        let ret_: bool = propertyName == (ast.NodePtr { h: referenceLocation.h + 0 }).AsNode()
+        rt.unframe(frame_)
+        return ret_
+    } else {
+        // `export { foo } from "foo"` is a re-export.
+        // `export { foo };` is not a re-export, it creates an alias for the local variable `foo`.
+        let ret_: bool = exportSpecifier.Parent().Parent().ModuleSpecifier().is_nil()
+        rt.unframe(frame_)
+        return ret_
+    }
+    (false)
+}
+
+// Go: services.go:363
+@overflow(wrap)
+pub fn GetResolvedSignatureForSignatureHelp(node: ast.NodePtr, argumentCount: i64, c: checker.CheckerPtr) -> (checker.SignaturePtr, rt.Slice<checker.SignaturePtr>) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let res = c.runWithoutResolvedSignatureCaching_Result(node, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<i64>(rt.addr(new_env_) + 8, argumentCount); new_env_ }))
+    let ret_: (checker.SignaturePtr, rt.Slice<checker.SignaturePtr>) = (res.signature, res.candidates)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 368
+@overflow(wrap)
+pub fn GetResolvedSignatureForSignatureHelp_f1(env: u32) -> checker.Result needs { rt.Go } {
+    let c = rt.load<checker.CheckerPtr>(rt.addr(env))
+    let node = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    let argumentCount = rt.load<i64>(rt.addr(env) + 8)
+    let (signature, candidates) = c.getResolvedSignatureWorker(node, checker.CheckModeIsForSignatureHelp, argumentCount)
+    return checker.Result { signature: signature, candidates: candidates }
+}
+
+// Go: services.go:375
+@overflow(wrap)
+pub fn CheckerPtr.runWithoutResolvedSignatureCaching_Result(c: checker.CheckerPtr, node: ast.NodePtr, r#fn: rt.Func) -> checker.Result needs { rt.Go } {
+    let ancestorNode = ast.FindAncestor_with1_222(node, rt.Func.of(222, 0))
+    if !ancestorNode.is_nil() {
+        let cachedResolvedSignatures = rt.Map.make<checker.SignatureLinksPtr, checker.SignaturePtr>(0)
+        let cachedTypes = rt.Map.make<checker.ValueSymbolLinksPtr, checker.TypePtr>(0)
+        while !ancestorNode.is_nil() {
+            let signatureLinks = (checker.NodeLinkStore_SignatureLinksPtr { h: c.h + 152 }).Get(ancestorNode)
+            cachedResolvedSignatures.set(signatureLinks, signatureLinks.resolvedSignature())
+            signatureLinks.set_resolvedSignature(checker.SignaturePtr {})
+            if ast.IsFunctionExpressionOrArrowFunction(ancestorNode) {
+                let symbolLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 174 }).Get(c.getSymbolOfDeclaration(ancestorNode))
+                let resolvedType = symbolLinks.resolvedType()
+                cachedTypes.set(symbolLinks, resolvedType)
+                symbolLinks.set_resolvedType(checker.TypePtr {})
+            }
+            ancestorNode = ast.FindAncestor_with1_222(ancestorNode.Parent(), rt.Func.of(222, 0))
+        }
+        let result = gen.call__Result(r#fn)
+        {
+            let t1_ = cachedResolvedSignatures
+            let t2_ = t1_.first()
+            while t2_ >= 0 {
+                let signatureLinks = t1_.key_at(t2_)
+                let resolvedSignature = t1_.value_at(t2_)
+                signatureLinks.set_resolvedSignature(resolvedSignature)
+                t2_ = t1_.next(t2_)
+            }
+        }
+        {
+            let t3_ = cachedTypes
+            let t4_ = t3_.first()
+            while t4_ >= 0 {
+                let symbolLinks = t3_.key_at(t4_)
+                let resolvedType = t3_.value_at(t4_)
+                symbolLinks.set_resolvedType(resolvedType)
+                t4_ = t3_.next(t4_)
+            }
+        }
+        return result
+    }
+    return gen.call__Result(r#fn)
+}
+
+// Go: services.go:962
+@overflow(wrap)
+pub fn CheckerPtr.GetFirstTypeArgumentFromKnownType(c: checker.CheckerPtr, t: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
+    if (t.objectFlags() & checker.ObjectFlagsReference) != 0 && !t.symbol().is_nil() && checker.isKnownGenericTypeName(t.symbol().Name()) {
+        let symbol = c.getGlobalSymbol(t.symbol().Name(), ast.SymbolFlagsType, diagnostics.MessagePtr {})
+        if !symbol.is_nil() && symbol == t.Target().symbol() {
+            return core.FirstOrNil_TypePtr(c.getTypeArguments(t))
+        }
+    }
+    if !t.alias().is_nil() && checker.isKnownGenericTypeName(t.alias().symbol().Name()) {
+        let symbol = c.getGlobalSymbol(t.alias().symbol().Name(), ast.SymbolFlagsType, diagnostics.MessagePtr {})
+        if !symbol.is_nil() && symbol == t.alias().symbol() {
+            return core.FirstOrNil_TypePtr(t.alias().typeArguments())
+        }
+    }
+    return checker.TypePtr {}
+}
+
+// Go: services.go:957
+@overflow(wrap)
+pub fn isKnownGenericTypeName(name: rt.Str) -> bool needs { rt.Go } {
+    let (_, exists) = checker.knownGenericTypeNames.get().get2(name)
+    return exists
+}
+
+// Go: services.go:595
+// GetReferencesToSymbolInFile returns all identifier nodes in the file that reference the given symbol.
+@overflow(wrap)
+pub fn CheckerPtr.GetReferencesToSymbolInFile(c: checker.CheckerPtr, sourceFile: ast.SourceFilePtr, symbol: ast.SymbolPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let identifierText = symbol.Name()
+    let result: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t1_ = astnav.GetPossibleSymbolReferenceNodes(sourceFile, identifierText, (ast.NodePtr { h: sourceFile.h + 0 }).AsNode())
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let token = t1_.at(t2_)
+            if !ast.IsIdentifier(token) {
+                t2_ += 1
+                continue
+            }
+            let id = token.AsIdentifier()
+            if !rt.Str.eq(id.Text(), identifierText) {
+                t2_ += 1
+                continue
+            }
+            let refSymbol = c.GetSymbolAtLocation(token)
+            if refSymbol == symbol {
+                result = result.push(token)
+                t2_ += 1
+                continue
+            }
+            if !token.Parent().is_nil() && token.Parent().Kind() == ast.KindShorthandPropertyAssignment {
+                let shorthandSymbol = c.GetShorthandAssignmentValueSymbol(token.Parent())
+                if shorthandSymbol == symbol {
+                    result = result.push(token)
+                    t2_ += 1
+                    continue
+                }
+            }
+            if !token.Parent().is_nil() && ast.IsExportSpecifier(token.Parent()) {
+                let localSymbol = c.getLocalSymbolForExportSpecifier(token.AsIdentifier(), refSymbol, token.Parent().AsExportSpecifier())
+                if localSymbol == symbol {
+                    result = result.push(token)
+                    t2_ += 1
+                    continue
+                }
+            }
+            t2_ += 1
+        }
+    }
+    return result
+}
+
+// Go: services.go:889
+// GetTypeAtPosition returns the type of a parameter at a given index in a signature.
+@overflow(wrap)
+pub fn CheckerPtr.GetTypeAtPosition(c: checker.CheckerPtr, s: checker.SignaturePtr, pos: i64) -> checker.TypePtr needs { rt.Go } {
+    return c.getTypeAtPosition(s, pos)
+}
+
+// Go: services.go:1043
+// Gets the type of object literal or array literal of destructuring assignment.
+// { a } from
+//
+//	for ( { a } of elems) {
+//	}
+//
+// [ a ] from
+//
+//	[a] = [ some array ...]
+@overflow(wrap)
+pub fn CheckerPtr.GetTypeOfAssignmentPattern(c: checker.CheckerPtr, expr: ast.NodePtr) -> checker.TypePtr needs { rt.Go } {
+    return c.getTypeOfAssignmentPattern(expr)
+}
+
+// Go: services.go:161
+@overflow(wrap)
+pub fn CheckerPtr.IsOptionalParameter(c: checker.CheckerPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
+    return c.isOptionalParameter(node)
+}
+
+// Go: services.go:165
+@overflow(wrap)
+pub fn CheckerPtr.GetTypeArgumentsForResolvedSignature(c: checker.CheckerPtr, signature: checker.SignaturePtr) -> rt.Slice<checker.TypePtr> needs { rt.Go } {
+    if signature.mapper().is_nil() {
+        return rt.Slice<checker.TypePtr> {}
+    }
+    let target = core.OrElse_SignaturePtr(signature.target(), signature)
+    return c.instantiateTypes(target.TypeParameters(), signature.mapper())
 }

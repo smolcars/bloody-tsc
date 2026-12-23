@@ -61,7 +61,7 @@ pub fn NodeBuilderPtr.enterContext(b: checker.NodeBuilderPtr, enclosingDeclarati
     b.set_ctxStack(b.ctxStack().push(b.r#impl().ctx()))
     let t1_ = ast.GetSourceFileOfNode(enclosingDeclaration)
     b.r#impl().set_ctx(checker.NodeBuilderContextPtr.new_(checker.NodeBuilderContext { host: b.host(), tracker: tracker, flags: flags, internalFlags: internalFlags, maxExpansionDepth: verbosityLevel, maxTruncationLength: maxTruncationLength, enclosingDeclaration: enclosingDeclaration, enclosingFile: t1_, inferTypeParameters: rt.Slice.make<checker.TypePtr>(0, 0), symbolDepth: rt.Map.make<checker.CompositeSymbolIdentity, i64>(0), trackedSymbols: rt.Slice.make<checker.TrackedSymbolArgsPtr>(0, 0), reverseMappedStack: rt.Slice.make<ast.SymbolPtr>(0, 0), enclosingSymbolTypes: rt.Map.make<u64, checker.TypePtr>(0), remappedSymbolReferences: rt.Map.make<u64, ast.SymbolPtr>(0) }))
-    tracker = rt.Iface { t: 93, d: checker.NewSymbolTrackerImpl(b.r#impl().ctx(), tracker).h.to_u64() }
+    tracker = rt.Iface { t: 94, d: checker.NewSymbolTrackerImpl(b.r#impl().ctx(), tracker).h.to_u64() }
     b.r#impl().ctx().set_tracker(tracker)
 }
 
@@ -160,12 +160,114 @@ pub fn NewNodeBuilderEx(ch: checker.CheckerPtr, e: printer.EmitContextPtr, idToS
     return checker.NodeBuilderPtr.new_(checker.NodeBuilder { r#impl: r#impl, ctxStack: rt.Slice.make<checker.NodeBuilderContextPtr>(0, 1), host: ch.program() })
 }
 
-// Go: nodebuilder.go:140
-// SerializeTypeForExpression implements NodeBuilderInterface.
+// Go: nodebuilder.go:255
+// TypeParameterToDeclaration implements NodeBuilderInterface.
 @overflow(wrap)
-pub fn NodeBuilderPtr.SerializeTypeForExpression(b: checker.NodeBuilderPtr, expr: ast.NodePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> ast.NodePtr needs { rt.Go } {
+pub fn NodeBuilderPtr.TypeParameterToDeclaration(b: checker.NodeBuilderPtr, parameter: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> ast.NodePtr needs { rt.Go } {
     b.enterContext(enclosingDeclaration, flags, internalFlags, tracker)
-    return b.exitContext(b.r#impl().serializeTypeForExpression(expr))
+    return b.exitContext(b.r#impl().typeParameterToDeclaration(parameter))
+}
+
+// Go: nodebuilder.go:152
+// ExpandSymbolForHover produces declaration nodes for a symbol with verbosity level support.
+@overflow(wrap)
+pub fn NodeBuilderPtr.ExpandSymbolForHover(b: checker.NodeBuilderPtr, symbol: ast.SymbolPtr, meaning: u32) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    b.enterContext(ast.NodePtr {}, 70239232, nodebuilder.InternalFlagsNone, rt.Iface {})
+    // Push the declared type onto the type stack to prevent re-expansion.
+    // We push a nil sentinel after the real type so that isTypeOnStack
+    // (which skips the last element) still checks declaredType.
+    let declaredType = b.r#impl().ch().getDeclaredTypeOfSymbol(symbol)
+    let t1_ = b.r#impl().ctx().typeStack().push(declaredType)
+    b.r#impl().ctx().set_typeStack(t1_)
+    let t2_ = b.r#impl().ctx().typeStack().push(checker.TypePtr {})
+    b.r#impl().ctx().set_typeStack(t2_)
+    let nodes = b.r#impl().expandSymbolForHover(symbol)
+    b.r#impl().ctx().set_typeStack(b.r#impl().ctx().typeStack().sub(0, b.r#impl().ctx().typeStack().len() - 2))
+    b.propagateVerbosityOut()
+    // Simplify declarations by applying original modifiers
+    let result = rt.Slice.make<ast.NodePtr>(0, nodes.len())
+    {
+        let t3_ = nodes
+        let t4_: i64 = 0
+        while t4_ < t3_.len() {
+            let node = t3_.at(t4_)
+            match node.Kind() {
+                ast.KindClassDeclaration => {
+                    result = result.push(checker.simplifyClassDeclaration(b.r#impl().f(), node, symbol))
+                }
+                ast.KindEnumDeclaration => {
+                    result = result.push(checker.simplifyModifiers_with2_243(b.r#impl().f(), node, rt.Func.of(243, 0), symbol))
+                }
+                ast.KindInterfaceDeclaration => {
+                    if (meaning & ast.SymbolFlagsInterface) != 0 {
+                        result = result.push(checker.simplifyModifiers_with2_241(b.r#impl().f(), node, rt.Func.of(241, 0), symbol))
+                    }
+                }
+                ast.KindModuleDeclaration => {
+                    result = result.push(checker.simplifyModifiers_with2_244(b.r#impl().f(), node, rt.Func.of(244, 0), symbol))
+                }
+                _ => {}
+            }
+            t4_ += 1
+        }
+    }
+    return b.exitContextSlice(result)
+}
+
+// Go: nodebuilder.go:188
+@overflow(wrap)
+pub fn simplifyClassDeclaration(f: ast.NodeFactoryPtr, classDecl: ast.NodePtr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let classDecl = classDecl
+    let classDeclarations = core.Filter_NodePtr_with1_78(symbol.Declarations(), rt.Func.of(78, 0))
+    let originalClassDecl: ast.NodePtr = ast.NodePtr {}
+    if classDeclarations.len() > 0 {
+        originalClassDecl = classDeclarations.at(0)
+    } else {
+        originalClassDecl = classDecl
+    }
+    let modifiers = originalClassDecl.ModifierFlags() & 4294967135
+    let isAnonymous = ast.IsClassExpression(originalClassDecl)
+    if isAnonymous {
+        let cd = classDecl.AsClassDeclaration()
+        classDecl = f.UpdateClassDeclaration(cd, classDecl.Modifiers(), ast.NodePtr {}, cd.TypeParameters(), cd.HeritageClauses(), cd.Members())
+    }
+    return ast.ReplaceModifiers(f, classDecl, f.NewModifierList(ast.CreateModifiersFromModifierFlags(modifiers, rt.Func.of(1, f.h))))
+}
+
+// Go: nodebuilder.go:212
+@overflow(wrap)
+pub fn simplifyModifiers(f: ast.NodeFactoryPtr, newDecl: ast.NodePtr, isDeclKind: rt.Func, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let decls = core.Filter_NodePtr(symbol.Declarations(), isDeclKind)
+    let declWithModifiers: ast.NodePtr = ast.NodePtr {}
+    if decls.len() > 0 {
+        declWithModifiers = decls.at(0)
+    } else {
+        declWithModifiers = newDecl
+    }
+    let modifiers = declWithModifiers.ModifierFlags() & 4294967135
+    return ast.ReplaceModifiers(f, newDecl, f.NewModifierList(ast.CreateModifiersFromModifierFlags(modifiers, rt.Func.of(1, f.h))))
+}
+
+// Go: nodebuilder.go:94
+@overflow(wrap)
+pub fn NodeBuilderPtr.exitContextSlice(b: checker.NodeBuilderPtr, result: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    b.propagateVerbosityOut()
+    b.exitContextCheck()
+    rt.defer_call(rt.Func.of(562, b.h))
+    if b.r#impl().ctx().encounteredError() {
+        let ret_: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+        rt.defer_end(mark_)
+        return ret_
+    }
+    rt.defer_end(mark_)
+    return result
+}
+
+@overflow(wrap)
+pub fn NodeBuilderPtr_exitContextSlice_go1(env: u32) needs { rt.Go } {
+    let t1_ = checker.NodeBuilderPtr { h: env }
+    t1_.popContext()
 }
 
 // Go: nodebuilder.go:279
@@ -183,6 +285,26 @@ pub fn NodeBuilderPtr.IndexInfoToIndexSignatureDeclaration(b: checker.NodeBuilde
     return b.exitContext(b.r#impl().indexInfoToIndexSignatureDeclarationHelper(info, ast.NodePtr {}))
 }
 
+// Go: nodebuilder.go:243
+// SymbolToParameterDeclaration implements NodeBuilderInterface.
+@overflow(wrap)
+pub fn NodeBuilder.SymbolToParameterDeclaration(b: checker.NodeBuilder, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    let b = { let t1_ = checker.NodeBuilderPtr { h: frame_.at }; t1_.set_(b); t1_ }
+    b.enterContext(enclosingDeclaration, flags, internalFlags, tracker)
+    let ret_: ast.NodePtr = b.exitContext(b.r#impl().symbolToParameterDeclaration(symbol, false))
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: nodebuilder.go:140
+// SerializeTypeForExpression implements NodeBuilderInterface.
+@overflow(wrap)
+pub fn NodeBuilderPtr.SerializeTypeForExpression(b: checker.NodeBuilderPtr, expr: ast.NodePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> ast.NodePtr needs { rt.Go } {
+    b.enterContext(enclosingDeclaration, flags, internalFlags, tracker)
+    return b.exitContext(b.r#impl().serializeTypeForExpression(expr))
+}
+
 // Go: nodebuilder.go:126
 @overflow(wrap)
 pub fn NodeBuilderPtr.SerializeTypeParametersForSignature(b: checker.NodeBuilderPtr, signatureDeclaration: ast.NodePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
@@ -198,28 +320,6 @@ pub fn NodeBuilderPtr.SerializeTypeParametersForSignature(b: checker.NodeBuilder
 pub fn NodeBuilderPtr.SymbolToTypeParameterDeclarations(b: checker.NodeBuilderPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     b.enterContext(enclosingDeclaration, flags, internalFlags, tracker)
     return b.exitContextSlice(b.r#impl().symbolToTypeParameterDeclarations(symbol))
-}
-
-// Go: nodebuilder.go:94
-@overflow(wrap)
-pub fn NodeBuilderPtr.exitContextSlice(b: checker.NodeBuilderPtr, result: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    b.propagateVerbosityOut()
-    b.exitContextCheck()
-    rt.defer_call(rt.Func.of(488, b.h))
-    if b.r#impl().ctx().encounteredError() {
-        let ret_: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
-        rt.defer_end(mark_)
-        return ret_
-    }
-    rt.defer_end(mark_)
-    return result
-}
-
-@overflow(wrap)
-pub fn NodeBuilderPtr_exitContextSlice_go1(env: u32) needs { rt.Go } {
-    let t1_ = checker.NodeBuilderPtr { h: env }
-    t1_.popContext()
 }
 
 // Go: nodebuilder.go:117
@@ -255,4 +355,46 @@ pub fn NodeBuilderPtr.TryJSTypeNodeToTypeNode(b: checker.NodeBuilderPtr, node: a
 pub fn NodeBuilderPtr.SymbolToExpression(b: checker.NodeBuilderPtr, symbol: ast.SymbolPtr, meaning: u32, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, tracker: rt.Iface) -> ast.NodePtr needs { rt.Go } {
     b.enterContext(enclosingDeclaration, flags, internalFlags, tracker)
     return b.exitContext(b.r#impl().symbolToExpression(symbol, meaning))
+}
+
+// Go: nodebuilder.go:212
+@overflow(wrap)
+pub fn simplifyModifiers_with2_243(f: ast.NodeFactoryPtr, newDecl: ast.NodePtr, isDeclKind: rt.Func, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let decls = core.Filter_NodePtr_with1_243(symbol.Declarations(), rt.Func.of(243, isDeclKind.env()))
+    let declWithModifiers: ast.NodePtr = ast.NodePtr {}
+    if decls.len() > 0 {
+        declWithModifiers = decls.at(0)
+    } else {
+        declWithModifiers = newDecl
+    }
+    let modifiers = declWithModifiers.ModifierFlags() & 4294967135
+    return ast.ReplaceModifiers(f, newDecl, f.NewModifierList(ast.CreateModifiersFromModifierFlags(modifiers, rt.Func.of(1, f.h))))
+}
+
+// Go: nodebuilder.go:212
+@overflow(wrap)
+pub fn simplifyModifiers_with2_241(f: ast.NodeFactoryPtr, newDecl: ast.NodePtr, isDeclKind: rt.Func, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let decls = core.Filter_NodePtr_with1_241(symbol.Declarations(), rt.Func.of(241, isDeclKind.env()))
+    let declWithModifiers: ast.NodePtr = ast.NodePtr {}
+    if decls.len() > 0 {
+        declWithModifiers = decls.at(0)
+    } else {
+        declWithModifiers = newDecl
+    }
+    let modifiers = declWithModifiers.ModifierFlags() & 4294967135
+    return ast.ReplaceModifiers(f, newDecl, f.NewModifierList(ast.CreateModifiersFromModifierFlags(modifiers, rt.Func.of(1, f.h))))
+}
+
+// Go: nodebuilder.go:212
+@overflow(wrap)
+pub fn simplifyModifiers_with2_244(f: ast.NodeFactoryPtr, newDecl: ast.NodePtr, isDeclKind: rt.Func, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let decls = core.Filter_NodePtr_with1_244(symbol.Declarations(), rt.Func.of(244, isDeclKind.env()))
+    let declWithModifiers: ast.NodePtr = ast.NodePtr {}
+    if decls.len() > 0 {
+        declWithModifiers = decls.at(0)
+    } else {
+        declWithModifiers = newDecl
+    }
+    let modifiers = declWithModifiers.ModifierFlags() & 4294967135
+    return ast.ReplaceModifiers(f, newDecl, f.NewModifierList(ast.CreateModifiersFromModifierFlags(modifiers, rt.Func.of(1, f.h))))
 }

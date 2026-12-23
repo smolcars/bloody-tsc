@@ -17,7 +17,8 @@ cp out/bloody-tsc.exe "out/release/$name/$program"
 cp -R LICENSE NOTICE.md licenses "out/release/$name/"
 cd out/release
 case $1 in
-  windows-*) powershell -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip'" ;;
+  # Not Compress-Archive: it writes backslashes into the names.
+  windows-*) "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -acf "$name.zip" "$name" ;;
   *) tar -czf "$name.tar.gz" "$name" ;;
 esac
 rm -r "$name"

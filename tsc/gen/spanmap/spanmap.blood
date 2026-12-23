@@ -39,44 +39,12 @@ pub fn SpanMapPtr_segmentIndexAt_f1(env: u32, s: spanmap.Segment, p: i32) -> i64
     return (s.VirtualStart - p).to_i64()
 }
 
-// Go: spanmap.go:79
-// Error describes the invalid mapping and the coordinate at which it was detected.
+// Go: spanmap.go:35
+// IsNone reports whether the input had no original counterpart, meaning the mapped result is a synthesized
+// gap that does not correspond to any location in the original text.
 @overflow(wrap)
-pub fn MappingErrorPtr.Error(p: spanmap.MappingErrorPtr) -> rt.Str needs { rt.Go } {
-    let frame_ = rt.frame(12)
-    match p.Kind() {
-        spanmap.MappingErrorKindOverlap => {
-            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mappings_overlap, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 324, d: p.VirtualPos().to_u64() }]))
-            rt.unframe(frame_)
-            return ret_
-        }
-        spanmap.MappingErrorKindOutOfBounds => {
-            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mapping_points_o, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 324, d: p.OriginalPos().to_u64() }]))
-            rt.unframe(frame_)
-            return ret_
-        }
-        spanmap.MappingErrorKindVerbatimMismatch => {
-            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_verbatim_mapping_does_not, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 324, d: p.VirtualPos().to_u64() }, rt.Iface { t: 324, d: p.OriginalPos().to_u64() }]))
-            rt.unframe(frame_)
-            return ret_
-        }
-        spanmap.MappingErrorKindKind => {
-            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mapping_has_an_i, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 324, d: p.VirtualPos().to_u64() }]))
-            rt.unframe(frame_)
-            return ret_
-        }
-        spanmap.MappingErrorKindFeature => {
-            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mappings_have_in, rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 324, d: p.OriginalPos().to_u64() }]))
-            rt.unframe(frame_)
-            return ret_
-        }
-        _ => {
-            let ret_: rt.Str = lit.s_content_mapper_produced_an_invalid_posit
-            rt.unframe(frame_)
-            return ret_
-        }
-    }
-    (rt.Str {})
+pub fn Fidelity_IsNone(f: i32) -> bool needs { rt.Go } {
+    return f == spanmap.FidelityNone
 }
 
 // Go: spanmap.go:154
@@ -114,6 +82,51 @@ pub fn SpanMapPtr.VirtualToOriginalSpan(m: spanmap.SpanMapPtr, r: core.TextRange
     let origStart = m.mapLow(virtualStart, startIdx, startIn)
     let origEnd = rt.max_i32(m.mapHigh(virtualEnd, endIdx, endIn), origStart)
     return (core.NewTextRange(origStart.to_i64(), origEnd.to_i64()), spanmap.FidelityApproximate)
+}
+
+// Go: spanmap.go:192
+// VirtualToOriginalSpanForFeature maps r only when every virtual position in the non-empty range is
+// covered by contiguous segments participating in feature. A zero-length range requires its containing
+// segment to participate. Diagnostics and edit write-back intentionally use VirtualToOriginalSpan instead.
+@overflow(wrap)
+pub fn SpanMapPtr.VirtualToOriginalSpanForFeature(m: spanmap.SpanMapPtr, r: core.TextRange, feature: i32) -> (core.TextRange, i32) needs { rt.Go } {
+    let (mapped, fidelity) = m.VirtualToOriginalSpan(r)
+    if m.is_nil() || m.virtualSpanSupportsFeature(r, feature) {
+        return (mapped, fidelity)
+    }
+    return (mapped, spanmap.FidelityNone)
+}
+
+// Go: spanmap.go:200
+@overflow(wrap)
+pub fn SpanMapPtr.virtualSpanSupportsFeature(m: spanmap.SpanMapPtr, r: core.TextRange, feature: i32) -> bool needs { rt.Go } {
+    let start = r.Pos().to_i32()
+    let end = rt.max_i32(r.End().to_i32(), start)
+    if start == end {
+        let (index, inside) = m.segmentIndexAt(start)
+        return inside && spanmap.supportsFeature(m.segments().at(index), feature)
+    }
+    let (index, inside) = m.segmentIndexAt(start)
+    if !inside {
+        return false
+    }
+    let coveredThrough = start
+    while index < m.segments().len() && coveredThrough < end {
+        let segment = m.segments().at(index)
+        if segment.VirtualStart > coveredThrough || segment.VirtualEnd <= coveredThrough || (!spanmap.supportsFeature(segment, feature)) {
+            return false
+        }
+        coveredThrough = segment.VirtualEnd
+        index += 1
+    }
+    return coveredThrough >= end
+}
+
+// Go: spanmap.go:677
+// supportsFeature reports whether segment participates in feature.
+@overflow(wrap)
+pub fn supportsFeature(segment: spanmap.Segment, feature: i32) -> bool needs { rt.Go } {
+    return (segment.Features & feature) != 0
 }
 
 // Go: spanmap.go:226
@@ -184,6 +197,569 @@ pub fn SpanMapPtr.mapHigh(m: spanmap.SpanMapPtr, pos: i32, idx: i64, r#in: bool)
     return seg.OriginalEnd()
 }
 
+// Go: spanmap.go:395
+// OriginalToVirtualSpans returns every feature-compatible virtual projection of an original range.
+// A range contained by one or more segments produces one exact or atom result per matching segment.
+//
+// A range that starts in one group and ends in another can have several possible virtual ranges. For
+// example, suppose two original segments are each copied twice into the virtual text:
+//
+//	original:   [ A ][ B ]
+//	               [---)       range from inside A to inside B
+//
+//	virtual:    [ A ][ B ]      [ A ][ B ]
+//	               ^   ^          ^   ^
+//	             start end      start end
+//	               1   3          11  13
+//
+// The map says that the range may start at 1 or 11 and end at 3 or 13, but it does not say which copy of A
+// belongs with which copy of B. We choose the smallest range around each possible location, producing [1,3)
+// and [11,13). We do not return [1,13), because it contains both smaller candidates and would include code
+// that may be unrelated to the original range. These cross-group results have approximate fidelity.
+// If either boundary is uncovered or disabled for feature, there are no results. A nil SpanMap maps identically.
+@overflow(wrap)
+pub fn SpanMapPtr.OriginalToVirtualSpans(m: spanmap.SpanMapPtr, r: core.TextRange, feature: i32) -> rt.Slice<spanmap.MappedSpan> needs { rt.Go } {
+    if m.is_nil() {
+        return rt.slice_of<spanmap.MappedSpan>([spanmap.MappedSpan { Span: r, Fidelity: spanmap.FidelityExact }])
+    }
+    let start = r.Pos().to_i32()
+    let end = rt.max_i32(r.End().to_i32(), start)
+    if start == end {
+        return core.Map_MappedPosition_MappedSpan_with1_1(m.OriginalToVirtualPositions(start, feature), rt.Func.of(1, 0))
+    }
+    let lastCharacter = end - 1
+    let originalIndex = m.origIndex()
+    let (startSegments, startInside) = originalIndex.segmentsAtOriginalPosition(start)
+    let (endSegments, endInside) = originalIndex.segmentsAtOriginalPosition(lastCharacter)
+    if (!startInside) || (!endInside) {
+        return rt.Slice<spanmap.MappedSpan> {}
+    }
+    let containing: rt.Slice<spanmap.Segment> = rt.Slice<spanmap.Segment> {}
+    {
+        let t1_ = startSegments
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let segment = t1_.at(t2_)
+            if end <= segment.OriginalEnd {
+                containing = containing.push(segment)
+            }
+            t2_ += 1
+        }
+    }
+    if containing.len() > 0 {
+        let results = spanmap.originalToVirtualSpansInSegments(containing, start, end, feature)
+        if results.len() > 0 {
+            go.slices.SortFunc_Slice_MappedSpan_MappedSpan(results, rt.Func.of(1, 0))
+            return results
+        }
+    }
+    let starts = spanmap.originalStartProjections(startSegments, start, feature)
+    let ends = spanmap.originalEndProjections(endSegments, end, feature)
+    if starts.len() == 0 || ends.len() == 0 {
+        return rt.Slice<spanmap.MappedSpan> {}
+    }
+    go.slices.Sort_Slice_TextPos_TextPos(starts)
+    go.slices.Sort_Slice_TextPos_TextPos(ends)
+    let results = rt.Slice.make<spanmap.MappedSpan>(0, rt.min_i64(starts.len(), ends.len()))
+    {
+        let t3_ = starts
+        let i: i64 = 0
+        while i < t3_.len() {
+            let virtualStart = t3_.at(i)
+            let (endIndex, _) = go.slices.BinarySearch_Slice_TextPos_TextPos(ends, virtualStart)
+            if endIndex == ends.len() || ((i + 1) < starts.len() && starts.at(i + 1) <= ends.at(endIndex)) {
+                i += 1
+                continue
+            }
+            results = results.push(spanmap.MappedSpan { Span: core.NewTextRange(virtualStart.to_i64(), ends.at(endIndex).to_i64()), Fidelity: spanmap.FidelityApproximate })
+            i += 1
+        }
+    }
+    return results
+}
+
+// Go: line 402
+@overflow(wrap)
+pub fn SpanMapPtr_OriginalToVirtualSpans_f1(env: u32, position: spanmap.MappedPosition) -> spanmap.MappedSpan needs { rt.Go } {
+    return spanmap.MappedSpan { Span: core.NewTextRange(position.Position.to_i64(), position.Position.to_i64()), Fidelity: position.Fidelity }
+}
+
+// Go: line 425
+@overflow(wrap)
+pub fn SpanMapPtr_OriginalToVirtualSpans_f2(env: u32, a: spanmap.MappedSpan, b: spanmap.MappedSpan) -> i64 needs { rt.Go } {
+    return core.TextRange.Pos(a.Span) - core.TextRange.Pos(b.Span)
+}
+
+// Go: spanmap.go:344
+// OriginalToVirtualPositions returns every virtual projection of an original position whose segment
+// participates in feature. Segment ends are inclusive for point mapping, so a position shared by adjacent
+// original spans returns projections from both sides. Results are ordered by virtual position. It returns
+// no results for an uncovered position or when all touching segments reject feature. A nil SpanMap maps identically.
+@overflow(wrap)
+pub fn SpanMapPtr.OriginalToVirtualPositions(m: spanmap.SpanMapPtr, pos: i32, feature: i32) -> rt.Slice<spanmap.MappedPosition> needs { rt.Go } {
+    if m.is_nil() {
+        return rt.slice_of<spanmap.MappedPosition>([spanmap.MappedPosition { Position: pos, Fidelity: spanmap.FidelityExact }])
+    }
+    let groups = m.origIndex().segmentGroupsAtOriginalPosition(pos)
+    if groups.len() == 0 {
+        return rt.Slice<spanmap.MappedPosition> {}
+    }
+    let results: rt.Slice<spanmap.MappedPosition> = rt.Slice<spanmap.MappedPosition> {}
+    {
+        let t1_ = groups
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let group = t1_.at(t2_)
+            {
+                let t3_ = group.segments
+                let t4_: i64 = 0
+                while t4_ < t3_.len() {
+                    let segment = t3_.at(t4_)
+                    if !spanmap.supportsFeature(segment, feature) {
+                        t4_ += 1
+                        continue
+                    }
+                    let mapped = spanmap.MappedPosition { Fidelity: spanmap.FidelityAtom }
+                    if segment.Kind == spanmap.KindVerbatim {
+                        mapped.Position = spanmap.clamp(segment.VirtualStart + (pos - segment.OriginalStart), segment.VirtualStart, segment.VirtualEnd)
+                        mapped.Fidelity = spanmap.FidelityExact
+                    } else if group.atEnd {
+                        mapped.Position = segment.VirtualEnd
+                    } else {
+                        mapped.Position = segment.VirtualStart
+                    }
+                    if !go.slices.Contains_Slice_MappedPosition_MappedPosition(results, mapped) {
+                        results = results.push(mapped)
+                    }
+                    t4_ += 1
+                }
+            }
+            t2_ += 1
+        }
+    }
+    go.slices.SortFunc_Slice_MappedPosition_MappedPosition(results, rt.Func.of(1, 0))
+    return results
+}
+
+// Go: line 372
+@overflow(wrap)
+pub fn SpanMapPtr_OriginalToVirtualPositions_f1(env: u32, a: spanmap.MappedPosition, b: spanmap.MappedPosition) -> i64 needs { rt.Go } {
+    return (a.Position - b.Position).to_i64()
+}
+
+// Go: spanmap.go:576
+// origIndex builds the immutable original-text interval index on first use. Sorting dominates the O(n) tree
+// construction, so the first lookup remains O(n log n); later point lookups visit only tree branches that can
+// contain a match.
+@overflow(wrap)
+pub fn SpanMapPtr.origIndex(m: spanmap.SpanMapPtr) -> spanmap.OriginalIndexPtr needs { rt.Go } {
+    (go.sync.OncePtr { h: m.h + 2 }).Do(rt.Func.of(432, m.h))
+    return m.originalIndex()
+}
+
+// Go: line 579
+@overflow(wrap)
+pub fn SpanMapPtr_origIndex_f2(env: u32, a: spanmap.Segment, b: spanmap.Segment) -> i64 needs { rt.Go } {
+    {
+        let c = (a.OriginalStart - b.OriginalStart).to_i64()
+        if c != 0 {
+            return c
+        }
+    }
+    {
+        let c = (a.OriginalEnd - b.OriginalEnd).to_i64()
+        if c != 0 {
+            return c
+        }
+    }
+    return (a.VirtualStart - b.VirtualStart).to_i64()
+}
+
+// Go: line 577
+@overflow(wrap)
+pub fn SpanMapPtr_origIndex_f1(env: u32) needs { rt.Go } {
+    let m = spanmap.SpanMapPtr { h: env }
+    let segments = go.slices.Clone_Slice_Segment_Segment(m.segments())
+    go.slices.SortFunc_Slice_Segment_Segment(segments, rt.Func.of(1, 0))
+    let leafCount = 1i64
+    while leafCount < segments.len() {
+        leafCount *= 2
+    }
+    let maxEnds = { let t1_ = 2i64 * leafCount; rt.Slice.make<i32>(t1_, t1_) }
+    {
+        let t2_ = segments
+        let i: i64 = 0
+        while i < t2_.len() {
+            let segment = t2_.at(i)
+            maxEnds.set(leafCount + i, segment.OriginalEnd)
+            i += 1
+        }
+    }
+    {
+        let i = leafCount - 1
+        while i > 0 {
+            maxEnds.set(i, rt.max_i32(maxEnds.at(2i64 * i), maxEnds.at((2i64 * i) + 1)))
+            i -= 1
+        }
+    }
+    m.set_originalIndex(spanmap.OriginalIndexPtr.new_(spanmap.OriginalIndex { segments: segments, leafCount: leafCount, maxEnds: maxEnds }))
+}
+
+// Go: spanmap.go:606
+// segmentsAtOriginalPosition returns every mapping segment containing the original-text position pos.
+// Segment ends are exclusive; a segment start, including a zero-length segment, is considered contained.
+@overflow(wrap)
+pub fn OriginalIndexPtr.segmentsAtOriginalPosition(i: spanmap.OriginalIndexPtr, pos: i32) -> (rt.Slice<spanmap.Segment>, bool) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    // Query intervals that contain pos strictly before their exclusive end. Segments starting exactly at pos
+    // are appended separately so zero-length segments are included without preventing maxEnd <= pos pruning.
+    let start = go.sort.Search_with1_7(i.segments().len(), rt.Func.of(7, { let new_env_ = frame_.at; rt.store<spanmap.OriginalIndexPtr>(rt.addr(new_env_), i); rt.store<i32>(rt.addr(new_env_) + 4, pos); new_env_ }))
+    let results = i.segmentsEndingAfterPosition(start, pos)
+    let end = go.sort.Search_with1_8(i.segments().len(), rt.Func.of(8, { let new_env_ = frame_.at + 1; rt.store<spanmap.OriginalIndexPtr>(rt.addr(new_env_), i); rt.store<i32>(rt.addr(new_env_) + 4, pos); new_env_ }))
+    results = results.push_all(i.segments().sub(start, end))
+    let ret_: (rt.Slice<spanmap.Segment>, bool) = (results, results.len() > 0)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 609
+@overflow(wrap)
+pub fn OriginalIndexPtr_segmentsAtOriginalPosition_f1(env: u32, index: i64) -> bool needs { rt.Go } {
+    let i = rt.load<spanmap.OriginalIndexPtr>(rt.addr(env))
+    let pos = rt.load<i32>(rt.addr(env) + 4)
+    return rt.load<i32>(i.segments().addr(index) + 8) >= pos
+}
+
+// Go: line 611
+@overflow(wrap)
+pub fn OriginalIndexPtr_segmentsAtOriginalPosition_f2(env: u32, index: i64) -> bool needs { rt.Go } {
+    let i = rt.load<spanmap.OriginalIndexPtr>(rt.addr(env))
+    let pos = rt.load<i32>(rt.addr(env) + 4)
+    return rt.load<i32>(i.segments().addr(index) + 8) > pos
+}
+
+// Go: spanmap.go:542
+// originalToVirtualSpansInSegments maps a range fully contained by each segment.
+@overflow(wrap)
+pub fn originalToVirtualSpansInSegments(segments: rt.Slice<spanmap.Segment>, start: i32, end: i32, feature: i32) -> rt.Slice<spanmap.MappedSpan> needs { rt.Go } {
+    let results = rt.Slice.make<spanmap.MappedSpan>(0, segments.len())
+    {
+        let t1_ = segments
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let segment = t1_.at(t2_)
+            if !spanmap.supportsFeature(segment, feature) {
+                t2_ += 1
+                continue
+            }
+            if segment.Kind == spanmap.KindVerbatim {
+                let virtualStart = spanmap.clamp(segment.VirtualStart + (start - segment.OriginalStart), segment.VirtualStart, segment.VirtualEnd)
+                let virtualEnd = spanmap.clamp(segment.VirtualStart + (end - segment.OriginalStart), virtualStart, segment.VirtualEnd)
+                results = results.push(spanmap.MappedSpan { Span: core.NewTextRange(virtualStart.to_i64(), virtualEnd.to_i64()), Fidelity: spanmap.FidelityExact })
+            } else {
+                results = results.push(spanmap.MappedSpan { Span: core.NewTextRange(segment.VirtualStart.to_i64(), segment.VirtualEnd.to_i64()), Fidelity: spanmap.FidelityAtom })
+            }
+            t2_ += 1
+        }
+    }
+    return results
+}
+
+// Go: spanmap.go:498
+// originalStartProjections maps the inclusive start of an original range through every matching segment.
+// Verbatim segments preserve the offset within the segment; atoms map to their virtual start.
+//
+// For duplicate verbatim segments, the start keeps the same relative offset in every copy:
+//
+//	original:       [---------)
+//	                   ^ start
+//
+//	virtual:    [---------)   [---------)
+//	               ^             ^
+//	             result        result
+@overflow(wrap)
+pub fn originalStartProjections(segments: rt.Slice<spanmap.Segment>, start: i32, feature: i32) -> rt.Slice<i32> needs { rt.Go } {
+    let results = rt.Slice.make<i32>(0, segments.len())
+    {
+        let t1_ = segments
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let segment = t1_.at(t2_)
+            if !spanmap.supportsFeature(segment, feature) {
+                t2_ += 1
+                continue
+            }
+            if segment.Kind == spanmap.KindVerbatim {
+                results = results.push(spanmap.clamp(segment.VirtualStart + (start - segment.OriginalStart), segment.VirtualStart, segment.VirtualEnd))
+            } else {
+                results = results.push(segment.VirtualStart)
+            }
+            t2_ += 1
+        }
+    }
+    return results
+}
+
+// Go: spanmap.go:526
+// originalEndProjections maps the exclusive end of an original range through every matching segment.
+// The caller uses end-1 to find the segment containing the final character, while this helper maps the end
+// boundary itself. Verbatim segments preserve that boundary; atoms map to their virtual end.
+//
+// The lookup uses end-1 so an end at a segment boundary selects the segment on its left, not the next one:
+//
+//	original:       [---------)[ next segment )
+//	                         ^`-- end
+//	                         `--- end-1
+//
+//	virtual:    [---------)   [---------)
+//	                      ^             ^
+//	                    result        result
+@overflow(wrap)
+pub fn originalEndProjections(segments: rt.Slice<spanmap.Segment>, end: i32, feature: i32) -> rt.Slice<i32> needs { rt.Go } {
+    let results = rt.Slice.make<i32>(0, segments.len())
+    {
+        let t1_ = segments
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let segment = t1_.at(t2_)
+            if !spanmap.supportsFeature(segment, feature) {
+                t2_ += 1
+                continue
+            }
+            if segment.Kind == spanmap.KindVerbatim {
+                results = results.push(spanmap.clamp(segment.VirtualStart + (end - segment.OriginalStart), segment.VirtualStart, segment.VirtualEnd))
+            } else {
+                results = results.push(segment.VirtualEnd)
+            }
+            t2_ += 1
+        }
+    }
+    return results
+}
+
+// Go: spanmap.go:617
+// segmentsEndingAfterPosition returns segments among [0, limit) whose OriginalEnd is greater than pos.
+@overflow(wrap)
+pub fn OriginalIndexPtr.segmentsEndingAfterPosition(i: spanmap.OriginalIndexPtr, limit: i64, pos: i32) -> rt.Slice<spanmap.Segment> needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let results = rt.Ptr.at<rt.Slice<spanmap.Segment>>(frame_.at, rt.Slice<spanmap.Segment> {})
+    i.collectSegmentsEndingAtOrAfter(1, 0, i.leafCount(), limit, pos, false, results)
+    let ret_: rt.Slice<spanmap.Segment> = results.get()
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: spanmap.go:625
+// collectSegmentsEndingAtOrAfter walks the flat max-end tree left-to-right, preserving original-text order.
+// Nodes beyond limit or whose maximum end cannot reach pos are discarded without visiting their leaves.
+@overflow(wrap)
+pub fn OriginalIndexPtr.collectSegmentsEndingAtOrAfter(i: spanmap.OriginalIndexPtr, node: i64, start: i64, end: i64, limit: i64, pos: i32, includeEnd: bool, results: rt.Ptr<rt.Slice<spanmap.Segment>>) needs { rt.Go } {
+    if start >= limit || i.maxEnds().at(node) < pos || ((!includeEnd) && i.maxEnds().at(node) == pos) {
+        return
+    }
+    if (end - start) == 1 {
+        results.set(results.get().push(i.segments().at(start)))
+        return
+    }
+    let middle = start + ((end - start) / 2)
+    i.collectSegmentsEndingAtOrAfter(2i64 * node, start, middle, limit, pos, includeEnd, results)
+    i.collectSegmentsEndingAtOrAfter((2i64 * node) + 1, middle, end, limit, pos, includeEnd, results)
+}
+
+// Go: spanmap.go:654
+// segmentGroupsAtOriginalPosition returns every group of equal-range mapping segments containing or touching
+// the original-text position pos. Segment ends are included for point mapping.
+//
+// At a shared boundary, segments ending at pos and segments starting there form separate groups:
+//
+//	original:  [--- A ---)[--- B ---)
+//	                      ^ pos
+//
+//	virtual:   [ A1 ) [ A2 )    [ B1 ) [ B2 )
+//	             left group       right group
+//	             atEnd: true      atEnd: false
+@overflow(wrap)
+pub fn OriginalIndexPtr.segmentGroupsAtOriginalPosition(i: spanmap.OriginalIndexPtr, pos: i32) -> rt.Slice<spanmap.SegmentGroupAtOriginalPosition> needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    let limit = go.sort.Search_with1_9(i.segments().len(), rt.Func.of(9, { let new_env_ = frame_.at; rt.store<spanmap.OriginalIndexPtr>(rt.addr(new_env_), i); rt.store<i32>(rt.addr(new_env_) + 4, pos); new_env_ }))
+    let segments = rt.Ptr.at<rt.Slice<spanmap.Segment>>(frame_.at + 1, rt.Slice<spanmap.Segment> {})
+    i.collectSegmentsEndingAtOrAfter(1, 0, i.leafCount(), limit, pos, true, segments)
+    let groups: rt.Slice<spanmap.SegmentGroupAtOriginalPosition> = rt.Slice<spanmap.SegmentGroupAtOriginalPosition> {}
+    {
+        let start = 0i64
+        while start < segments.get().len() {
+            let end = start + 1
+            while end < segments.get().len() && spanmap.sameOriginalRange(segments.get().at(start), segments.get().at(end)) {
+                end += 1
+            }
+            let segment = segments.get().at(start)
+            if pos <= segment.OriginalEnd {
+                groups = groups.push(spanmap.SegmentGroupAtOriginalPosition { segments: segments.get().sub(start, end), atEnd: pos == segment.OriginalEnd && pos != segment.OriginalStart })
+            }
+            start = end
+        }
+    }
+    rt.unframe(frame_)
+    return groups
+}
+
+// Go: line 655
+@overflow(wrap)
+pub fn OriginalIndexPtr_segmentGroupsAtOriginalPosition_f1(env: u32, index: i64) -> bool needs { rt.Go } {
+    let i = rt.load<spanmap.OriginalIndexPtr>(rt.addr(env))
+    let pos = rt.load<i32>(rt.addr(env) + 4)
+    return rt.load<i32>(i.segments().addr(index) + 8) > pos
+}
+
+// Go: spanmap.go:560
+// sameOriginalRange reports whether two segments belong to the same duplicate group.
+@overflow(wrap)
+pub fn sameOriginalRange(left: spanmap.Segment, right: spanmap.Segment) -> bool needs { rt.Go } {
+    return left.OriginalStart == right.OriginalStart && left.OriginalEnd == right.OriginalEnd
+}
+
+// Go: spanmap.go:23
+// IsExact reports whether the mapping was fully faithful — the input fell within a single verbatim span —
+// so the result maps 1:1 and can host a text edit written back to the original.
+@overflow(wrap)
+pub fn Fidelity_IsExact(f: i32) -> bool needs { rt.Go } {
+    return f == spanmap.FidelityExact
+}
+
+// Go: spanmap.go:452
+// OriginalToVirtualIntersectingSpans maps every feature-enabled segment intersection with r.
+// Unlike OriginalToVirtualSpans, uncovered range endpoints do not suppress covered interior segments.
+@overflow(wrap)
+pub fn SpanMapPtr.OriginalToVirtualIntersectingSpans(m: spanmap.SpanMapPtr, r: core.TextRange, feature: i32) -> rt.Slice<spanmap.MappedSpan> needs { rt.Go } {
+    if m.is_nil() {
+        return rt.slice_of<spanmap.MappedSpan>([spanmap.MappedSpan { Span: r, Fidelity: spanmap.FidelityExact }])
+    }
+    if r.Pos() == r.End() {
+        return m.OriginalToVirtualSpans(r, feature)
+    }
+    let results = rt.Slice.make<spanmap.MappedSpan>(0, 0)
+    {
+        let t1_ = m.segments()
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let segment = t1_.at(t2_)
+            if !spanmap.supportsFeature(segment, feature) {
+                t2_ += 1
+                continue
+            }
+            let start = rt.max_i32(r.Pos().to_i32(), segment.OriginalStart)
+            let end = rt.min_i32(r.End().to_i32(), segment.OriginalEnd)
+            if start >= end {
+                t2_ += 1
+                continue
+            }
+            if segment.Kind == spanmap.KindVerbatim {
+                results = results.push(spanmap.MappedSpan { Span: core.NewTextRange((segment.VirtualStart + (start - segment.OriginalStart)).to_i64(), (segment.VirtualStart + (end - segment.OriginalStart)).to_i64()), Fidelity: spanmap.FidelityExact })
+            } else {
+                results = results.push(spanmap.MappedSpan { Span: core.NewTextRange(segment.VirtualStart.to_i64(), segment.VirtualEnd.to_i64()), Fidelity: spanmap.FidelityAtom })
+            }
+            t2_ += 1
+        }
+    }
+    return results
+}
+
+// Go: spanmap.go:29
+// IsSingleSegment reports whether the input fell within one segment, verbatim or atom, so the result is a
+// concrete location rather than a best-effort approximation across boundaries or a synthesized gap.
+@overflow(wrap)
+pub fn Fidelity_IsSingleSegment(f: i32) -> bool needs { rt.Go } {
+    return f == spanmap.FidelityExact || f == spanmap.FidelityAtom
+}
+
+// Go: spanmap.go:263
+// VirtualToOriginalPositionForFeature maps pos only when its virtual segment participates in feature.
+// Diagnostics and edit write-back intentionally use VirtualToOriginalPosition instead.
+@overflow(wrap)
+pub fn SpanMapPtr.VirtualToOriginalPositionForFeature(m: spanmap.SpanMapPtr, pos: i32, feature: i32) -> (i32, i32) needs { rt.Go } {
+    let (mapped, fidelity) = m.VirtualToOriginalPosition(pos)
+    if m.is_nil() {
+        return (mapped, fidelity)
+    }
+    let (index, inside) = m.segmentIndexAt(pos)
+    if (!inside) || (!spanmap.supportsFeature(m.segments().at(index), feature)) {
+        return (mapped, spanmap.FidelityNone)
+    }
+    return (mapped, fidelity)
+}
+
+// Go: spanmap.go:144
+// Segments returns the map's segments ordered by virtual start.
+@overflow(wrap)
+pub fn SpanMapPtr.Segments(m: spanmap.SpanMapPtr) -> rt.Slice<spanmap.Segment> needs { rt.Go } {
+    if m.is_nil() {
+        return rt.Slice<spanmap.Segment> {}
+    }
+    return go.slices.Clone_Slice_Segment_Segment(m.segments())
+}
+
+// Go: spanmap.go:243
+// VirtualToOriginalPositionExact maps a position only when it is unambiguously in verbatim content.
+// A boundary touching an atom is rejected because the same virtual position can describe either side.
+@overflow(wrap)
+pub fn SpanMapPtr.VirtualToOriginalPositionExact(m: spanmap.SpanMapPtr, pos: i32) -> (i32, bool) needs { rt.Go } {
+    let (mapped, fidelity) = m.VirtualToOriginalPosition(pos)
+    if fidelity != spanmap.FidelityExact || m.is_nil() {
+        return (mapped, fidelity == spanmap.FidelityExact)
+    }
+    let (index, inside) = m.segmentIndexAt(pos)
+    if (!inside) || rt.load<i32>(m.segments().addr(index) + 16) != spanmap.KindVerbatim {
+        return (mapped, false)
+    }
+    if index > 0 {
+        let previous = m.segments().at(index - 1)
+        if previous.VirtualEnd == pos && (previous.Kind != spanmap.KindVerbatim || previous.OriginalEnd != rt.load<i32>(m.segments().addr(index) + 8)) {
+            return (mapped, false)
+        }
+    }
+    return (mapped, true)
+}
+
+// Go: spanmap.go:79
+// Error describes the invalid mapping and the coordinate at which it was detected.
+@overflow(wrap)
+pub fn MappingErrorPtr.Error(p: spanmap.MappingErrorPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(12)
+    match p.Kind() {
+        spanmap.MappingErrorKindOverlap => {
+            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mappings_overlap, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 603, d: p.VirtualPos().to_u64() }]))
+            rt.unframe(frame_)
+            return ret_
+        }
+        spanmap.MappingErrorKindOutOfBounds => {
+            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mapping_points_o, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 603, d: p.OriginalPos().to_u64() }]))
+            rt.unframe(frame_)
+            return ret_
+        }
+        spanmap.MappingErrorKindVerbatimMismatch => {
+            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_verbatim_mapping_does_not, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 603, d: p.VirtualPos().to_u64() }, rt.Iface { t: 603, d: p.OriginalPos().to_u64() }]))
+            rt.unframe(frame_)
+            return ret_
+        }
+        spanmap.MappingErrorKindKind => {
+            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mapping_has_an_i, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 603, d: p.VirtualPos().to_u64() }]))
+            rt.unframe(frame_)
+            return ret_
+        }
+        spanmap.MappingErrorKindFeature => {
+            let ret_: rt.Str = go.fmt.Sprintf(lit.s_content_mapper_position_mappings_have_in, rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 603, d: p.OriginalPos().to_u64() }]))
+            rt.unframe(frame_)
+            return ret_
+        }
+        _ => {
+            let ret_: rt.Str = lit.s_content_mapper_produced_an_invalid_posit
+            rt.unframe(frame_)
+            return ret_
+        }
+    }
+    (rt.Str {})
+}
+
 // Go: spanmap.go:101
 // Validate enforces the content-mapper span map contract against the virtual and original text: the
 // segments must be ordered and disjoint in virtual space and stay within the virtual text, every
@@ -227,28 +803,6 @@ pub fn SpanMapPtr.Validate(m: spanmap.SpanMapPtr, virtual: rt.Str, original: rt.
     return spanmap.MappingErrorPtr {}
 }
 
-// Go: spanmap.go:243
-// VirtualToOriginalPositionExact maps a position only when it is unambiguously in verbatim content.
-// A boundary touching an atom is rejected because the same virtual position can describe either side.
-@overflow(wrap)
-pub fn SpanMapPtr.VirtualToOriginalPositionExact(m: spanmap.SpanMapPtr, pos: i32) -> (i32, bool) needs { rt.Go } {
-    let (mapped, fidelity) = m.VirtualToOriginalPosition(pos)
-    if fidelity != spanmap.FidelityExact || m.is_nil() {
-        return (mapped, fidelity == spanmap.FidelityExact)
-    }
-    let (index, inside) = m.segmentIndexAt(pos)
-    if (!inside) || rt.load<i32>(m.segments().addr(index) + 16) != spanmap.KindVerbatim {
-        return (mapped, false)
-    }
-    if index > 0 {
-        let previous = m.segments().at(index - 1)
-        if previous.VirtualEnd == pos && (previous.Kind != spanmap.KindVerbatim || previous.OriginalEnd != rt.load<i32>(m.segments().addr(index) + 8)) {
-            return (mapped, false)
-        }
-    }
-    return (mapped, true)
-}
-
 // Go: spanmap.go:698
 // FromTuples decodes span map tuples, defaulting omitted features to FeatureAll.
 @overflow(wrap)
@@ -261,7 +815,7 @@ pub fn FromTuples(tuples: rt.Slice<rt.Slice<i32>>) -> (spanmap.SpanMapPtr, rt.If
         while i < t2_.len() {
             let t = t2_.at(i)
             if t.len() != 5 && t.len() != 6 {
-                let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_span_map_segment__d__expected_5_or_6_val, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 21, d: i.to_u64() }, rt.Iface { t: 21, d: t.len().to_u64() }])))
+                let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_span_map_segment__d__expected_5_or_6_val, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 22, d: i.to_u64() }, rt.Iface { t: 22, d: t.len().to_u64() }])))
                 rt.unframe(frame_)
                 return ret_
             }
@@ -283,7 +837,7 @@ pub fn FromTuples(tuples: rt.Slice<rt.Slice<i32>>) -> (spanmap.SpanMapPtr, rt.If
 @overflow(wrap)
 pub fn New(segments: rt.Slice<spanmap.Segment>) -> spanmap.SpanMapPtr needs { rt.Go } {
     let sorted = go.slices.Clone_Slice_Segment_Segment(segments)
-    go.slices.SortFunc_Slice_Segment_Segment(sorted, rt.Func.of(1, 0))
+    go.slices.SortFunc_Slice_Segment_Segment(sorted, rt.Func.of(2, 0))
     return spanmap.SpanMapPtr.new_(spanmap.SpanMap { segments: sorted })
 }
 
@@ -291,14 +845,4 @@ pub fn New(segments: rt.Slice<spanmap.Segment>) -> spanmap.SpanMapPtr needs { rt
 @overflow(wrap)
 pub fn New_f1(env: u32, a: spanmap.Segment, b: spanmap.Segment) -> i64 needs { rt.Go } {
     return (a.VirtualStart - b.VirtualStart).to_i64()
-}
-
-// Go: spanmap.go:144
-// Segments returns the map's segments ordered by virtual start.
-@overflow(wrap)
-pub fn SpanMapPtr.Segments(m: spanmap.SpanMapPtr) -> rt.Slice<spanmap.Segment> needs { rt.Go } {
-    if m.is_nil() {
-        return rt.Slice<spanmap.Segment> {}
-    }
-    return go.slices.Clone_Slice_Segment_Segment(m.segments())
 }

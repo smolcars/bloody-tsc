@@ -1,0 +1,41 @@
+package front
+
+import (
+	"bufio"
+	"strings"
+	"testing"
+)
+
+func TestParse(t *testing.T) {
+	for _, test := range []struct{ body, id, method, params string }{
+		{`{"jsonrpc":"2.0","id":1,"method":"a/b","params":{"x":[1,"}\\\"]"],"y":{}}}`, `1`, `a/b`, `{"x":[1,"}\\\"]"],"y":{}}`},
+		{` { "params" : null , "method" : "exit" } `, ``, `exit`, `null`},
+		{`{"jsonrpc":"2.0","id":"ts7","result":{"method":"no"}}`, `"ts7"`, ``, ``},
+		{`{"result":{"method":"no"},"id":"a\\"}`, `"a\\"`, ``, ``},
+		{`{"jsonrpc":"2.0","method":"a","params":"\\\\"}`, ``, `a`, `"\\\\"`},
+		{`{"id":3}`, `3`, ``, ``},
+		{`{"method":"unfinished`, ``, `unfinished`, ``},
+		{`[]`, ``, ``, ``},
+	} {
+		m := parse([]byte(test.body))
+		if string(m.id) != test.id || string(m.method) != test.method || string(m.params) != test.params {
+			t.Errorf("%s: id %s, method %s, params %s", test.body, m.id, m.method, m.params)
+		}
+	}
+}
+
+func TestReader(t *testing.T) {
+	first, second := "Content-Length: 2\r\nX: y\r\n\r\n{}", "content-length:4\r\n\r\nnull"
+	r := reader{r: bufio.NewReader(strings.NewReader(first + second + "Content-Length: 9\r\n\r\n{}"))}
+	for _, want := range []string{first, second} {
+		if !r.next() || string(r.message) != want {
+			t.Errorf("%q instead of %q", r.message, want)
+		}
+	}
+	if string(r.body()) != "null" {
+		t.Errorf("%q", r.body())
+	}
+	if r.next() {
+		t.Errorf("a cut off message: %q", r.message)
+	}
+}

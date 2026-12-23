@@ -399,7 +399,7 @@ pub fn SortFunc_Slice_TraceRecord_TraceRecord(x: rt.Slice<tracing.TraceRecord>, 
 @overflow(wrap)
 pub fn Max_Slice_int_int(x: rt.Slice<i64>) -> i64 needs { rt.Go } {
     if x.len() < 1 {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_slices_Max__empty_list.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_slices_Max__empty_list.v })
     }
     let m = x.at(0)
     {
@@ -560,9 +560,611 @@ pub fn SortStableFunc_Slice_ScheduleEntry_ScheduleEntry(x: rt.Slice<execute.buil
 // See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
 // The function should return 0 for incomparable items.
 @overflow(wrap)
+pub fn SortFunc_Slice_ProjectPtr_ProjectPtr(x: rt.Slice<project.ProjectPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_ProjectPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:126
+// BinarySearch searches for target in a sorted slice and returns the earliest
+// position where target is found, or the position where target would appear
+// in the sort order; it also returns a bool saying whether the target is
+// really found in the slice. The slice must be sorted in increasing order.
+@overflow(wrap)
+pub fn BinarySearch_LSPLineStarts_TextPos(x: rt.Slice<i32>, target: i32) -> (i64, bool) needs { rt.Go } {
+    // Inlining is faster than calling BinarySearchFunc with a lambda.
+    let n = x.len()
+    // Define x[-1] < target and x[n] >= target.
+    // Invariant: x[i-1] < target, x[j] >= target.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if go.cmp.Less_TextPos(x.at(h), target) {
+            i = h + 1
+            // preserves x[i-1] < target
+        } else {
+            j = h
+            // preserves x[j] >= target
+        }
+    }
+    // i == j, x[i-1] < target, and x[j] (= x[i]) >= target  =>  answer is i.
+    return (i, i < n && (x.at(i) == target || (go.slices.isNaN_TextPos(x.at(i)) && go.slices.isNaN_TextPos(target))))
+}
+
+// Go: sort.go:194
+// isNaN reports whether x is a NaN without requiring the math package.
+// This will always return false if T is not floating-point.
+@overflow(wrap)
+pub fn isNaN_TextPos(x: i32) -> bool needs { rt.Go } {
+    return x != x
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_ContentMapperSelector_ContentMapperSelector(x: rt.Slice<project.ContentMapperSelector>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_ContentMapperSelector(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_RootedDirectoryPath_RootedDirectoryPath(x: rt.Slice<rt.Str>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_RootedDirectoryPath(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_BucketStats_BucketStats(x: rt.Slice<ls.autoimport.BucketStats>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_BucketStats(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:16
+// Sort sorts a slice of any ordered type in ascending order.
+// When sorting floating-point numbers, NaNs are ordered before other values.
+@overflow(wrap)
+pub fn Sort_Slice_RootedPath_RootedPath(x: rt.Slice<rt.Str>) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortOrdered_RootedPath(x, 0, n, go.math.bits.Len(n.to_u64()))
+}
+
+// Go: sort.go:16
+// Sort sorts a slice of any ordered type in ascending order.
+// When sorting floating-point numbers, NaNs are ordered before other values.
+@overflow(wrap)
+pub fn Sort_Slice_RootedDirectoryPath_RootedDirectoryPath(x: rt.Slice<rt.Str>) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortOrdered_RootedDirectoryPath(x, 0, n, go.math.bits.Len(n.to_u64()))
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_MappedSpan_MappedSpan(x: rt.Slice<spanmap.MappedSpan>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_MappedSpan(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:16
+// Sort sorts a slice of any ordered type in ascending order.
+// When sorting floating-point numbers, NaNs are ordered before other values.
+@overflow(wrap)
+pub fn Sort_Slice_TextPos_TextPos(x: rt.Slice<i32>) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortOrdered_TextPos(x, 0, n, go.math.bits.Len(n.to_u64()))
+}
+
+// Go: sort.go:126
+// BinarySearch searches for target in a sorted slice and returns the earliest
+// position where target is found, or the position where target would appear
+// in the sort order; it also returns a bool saying whether the target is
+// really found in the slice. The slice must be sorted in increasing order.
+@overflow(wrap)
+pub fn BinarySearch_Slice_TextPos_TextPos(x: rt.Slice<i32>, target: i32) -> (i64, bool) needs { rt.Go } {
+    // Inlining is faster than calling BinarySearchFunc with a lambda.
+    let n = x.len()
+    // Define x[-1] < target and x[n] >= target.
+    // Invariant: x[i-1] < target, x[j] >= target.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if go.cmp.Less_TextPos(x.at(h), target) {
+            i = h + 1
+            // preserves x[i-1] < target
+        } else {
+            j = h
+            // preserves x[j] >= target
+        }
+    }
+    // i == j, x[i-1] < target, and x[j] (= x[i]) >= target  =>  answer is i.
+    return (i, i < n && (x.at(i) == target || (go.slices.isNaN_TextPos(x.at(i)) && go.slices.isNaN_TextPos(target))))
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_Segment_Segment(x: rt.Slice<spanmap.Segment>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_Segment(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_MappedPosition_MappedPosition(x: rt.Slice<spanmap.MappedPosition>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_MappedPosition(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
 pub fn SortFunc_Slice_FlagPtr_FlagPtr(x: rt.Slice<go.flag.FlagPtr>, cmp: rt.Func) needs { rt.Go } {
     let n = x.len()
     go.slices.pdqsortCmpFunc_FlagPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_SemanticToken_SemanticToken(x: rt.Slice<ls.SemanticToken>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_SemanticToken(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:152
+// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
+// function. The slice must be sorted in increasing order, where "increasing"
+// is defined by cmp. cmp should return 0 if the slice element matches
+// the target, a negative number if the slice element precedes the target,
+// or a positive number if the slice element follows the target.
+// cmp must implement the same ordering as the slice, such that if
+// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
+@overflow(wrap)
+pub fn BinarySearchFunc_Slice_MappedPositionPtr_MappedPositionPtr_int(x: rt.Slice<sourcemap.MappedPositionPtr>, target: i64, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let n = x.len()
+    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
+    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if gen.call_MappedPositionPtr_int__int(cmp, x.at(h), target) < 0 {
+            i = h + 1
+            // preserves cmp(x[i - 1], target) < 0
+        } else {
+            j = h
+            // preserves cmp(x[j], target) >= 0
+        }
+    }
+    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
+    return (i, i < n && gen.call_MappedPositionPtr_int__int(cmp, x.at(i), target) == 0)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_MappedPositionPtr_MappedPositionPtr(x: rt.Slice<sourcemap.MappedPositionPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_MappedPositionPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_ReferenceEntryPtr_ReferenceEntryPtr(x: rt.Slice<ls.ReferenceEntryPtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_ReferenceEntryPtr(x, x.len(), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_FixAndExportPtr_FixAndExportPtr(x: rt.Slice<ls.autoimport.FixAndExportPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_FixAndExportPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_TextChange_TextChange(x: rt.Slice<core.TextChange>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_TextChange(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_RootedFilePath_RootedFilePath(x: rt.Slice<rt.Str>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_RootedFilePath(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_TextEditPtr_TextEditPtr(x: rt.Slice<lsp.lsproto.TextEditPtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_TextEditPtr(x, x.len(), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_DeclarationInfo_DeclarationInfo(x: rt.Slice<ls.DeclarationInfo>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_DeclarationInfo(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_CallHierarchyOutgoingCallPtr_CallHierarchyOutgoingCallPtr(x: rt.Slice<lsp.lsproto.CallHierarchyOutgoingCallPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_CallHierarchyOutgoingCallPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_Range_Range(x: rt.Slice<lsp.lsproto.Range>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_Range(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_int_int(x: rt.Slice<i64>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_int(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_CallHierarchyIncomingCallPtr_CallHierarchyIncomingCallPtr(x: rt.Slice<lsp.lsproto.CallHierarchyIncomingCallPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_CallHierarchyIncomingCallPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_FoldingRangePtr_FoldingRangePtr(x: rt.Slice<lsp.lsproto.FoldingRangePtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_FoldingRangePtr(x, x.len(), cmp)
+}
+
+// Go: sort.go:152
+// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
+// function. The slice must be sorted in increasing order, where "increasing"
+// is defined by cmp. cmp should return 0 if the slice element matches
+// the target, a negative number if the slice element precedes the target,
+// or a positive number if the slice element follows the target.
+// cmp must implement the same ordering as the slice, such that if
+// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
+@overflow(wrap)
+pub fn BinarySearchFunc_Slice_CodeActionPtr_CodeActionPtr_CodeActionPtr(x: rt.Slice<ls.CodeActionPtr>, target: ls.CodeActionPtr, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let n = x.len()
+    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
+    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if gen.call_CodeActionPtr_CodeActionPtr__int(cmp, x.at(h), target) < 0 {
+            i = h + 1
+            // preserves cmp(x[i - 1], target) < 0
+        } else {
+            j = h
+            // preserves cmp(x[j], target) >= 0
+        }
+    }
+    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
+    return (i, i < n && gen.call_CodeActionPtr_CodeActionPtr__int(cmp, x.at(i), target) == 0)
+}
+
+// Go: sort.go:152
+// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
+// function. The slice must be sorted in increasing order, where "increasing"
+// is defined by cmp. cmp should return 0 if the slice element matches
+// the target, a negative number if the slice element precedes the target,
+// or a positive number if the slice element follows the target.
+// cmp must implement the same ordering as the slice, such that if
+// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
+@overflow(wrap)
+pub fn BinarySearchFunc_Slice_DiagnosticPtr_DiagnosticPtr_DiagnosticPtr(x: rt.Slice<ast.DiagnosticPtr>, target: ast.DiagnosticPtr, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let n = x.len()
+    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
+    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if gen.call_DiagnosticPtr_DiagnosticPtr__int(cmp, x.at(h), target) < 0 {
+            i = h + 1
+            // preserves cmp(x[i - 1], target) < 0
+        } else {
+            j = h
+            // preserves cmp(x[j], target) >= 0
+        }
+    }
+    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
+    return (i, i < n && gen.call_DiagnosticPtr_DiagnosticPtr__int(cmp, x.at(i), target) == 0)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_FixInfoPtr_FixInfoPtr(x: rt.Slice<ls.FixInfoPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_FixInfoPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_Str_Str(x: rt.Slice<rt.Str>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_Str(x, x.len(), cmp)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_NodePtr_NodePtr(x: rt.Slice<ast.NodePtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_NodePtr(x, x.len(), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_Slice_NodePtr_Slice_NodePtr(x: rt.Slice<rt.Slice<ast.NodePtr>>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_Slice_NodePtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_DocumentSymbolPtr_DocumentSymbolPtr(x: rt.Slice<lsp.lsproto.DocumentSymbolPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_DocumentSymbolPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_MappedFormattingRange_MappedFormattingRange(x: rt.Slice<ls.MappedFormattingRange>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_MappedFormattingRange(x, x.len(), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_FixPtr_FixPtr(x: rt.Slice<ls.autoimport.FixPtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_FixPtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_uint32_uint32(x: rt.Slice<u32>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_uint32(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
+}
+
+// Go: sort.go:30
+// SortFunc sorts the slice x in ascending order as determined by the cmp
+// function. This sort is not guaranteed to be stable.
+// cmp(a, b) should return a negative number when a < b, a positive number when
+// a > b and zero when a == b or a and b are incomparable in the sense of
+// a strict weak ordering.
+//
+// SortFunc requires that cmp is a strict weak ordering.
+// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
+// The function should return 0 for incomparable items.
+@overflow(wrap)
+pub fn SortFunc_Slice_EmitOutputFilePtr_EmitOutputFilePtr(x: rt.Slice<api.EmitOutputFilePtr>, cmp: rt.Func) needs { rt.Go } {
+    let n = x.len()
+    go.slices.pdqsortCmpFunc_EmitOutputFilePtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
 }
 
 // Go: sort.go:30
@@ -606,37 +1208,6 @@ pub fn SortFunc_Slice_SourceFilePtr_SourceFilePtr(x: rt.Slice<ast.SourceFilePtr>
     go.slices.pdqsortCmpFunc_SourceFilePtr(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
 }
 
-// Go: sort.go:152
-// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
-// function. The slice must be sorted in increasing order, where "increasing"
-// is defined by cmp. cmp should return 0 if the slice element matches
-// the target, a negative number if the slice element precedes the target,
-// or a positive number if the slice element follows the target.
-// cmp must implement the same ordering as the slice, such that if
-// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
-@overflow(wrap)
-pub fn BinarySearchFunc_Slice_DiagnosticPtr_DiagnosticPtr_DiagnosticPtr(x: rt.Slice<ast.DiagnosticPtr>, target: ast.DiagnosticPtr, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
-    let n = x.len()
-    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
-    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
-    let i = 0i64
-    let j = n
-    while i < j {
-        let h = ((i + j).to_u64() >> 1).to_i64()
-        // avoid overflow when computing h
-        // i ≤ h < j
-        if gen.call_DiagnosticPtr_DiagnosticPtr__int(cmp, x.at(h), target) < 0 {
-            i = h + 1
-            // preserves cmp(x[i - 1], target) < 0
-        } else {
-            j = h
-            // preserves cmp(x[j], target) >= 0
-        }
-    }
-    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
-    return (i, i < n && gen.call_DiagnosticPtr_DiagnosticPtr__int(cmp, x.at(i), target) == 0)
-}
-
 // Go: sort.go:37
 // SortStableFunc sorts the slice x while keeping the original order of equal
 // elements, using cmp to compare elements in the same way as [SortFunc].
@@ -659,22 +1230,6 @@ pub fn SortStableFunc_Slice_ExtensionRewrite_ExtensionRewrite(x: rt.Slice<tspath
 pub fn SortFunc_Slice_IndexedDirective_IndexedDirective(x: rt.Slice<contentmapper.IndexedDirective>, cmp: rt.Func) needs { rt.Go } {
     let n = x.len()
     go.slices.pdqsortCmpFunc_IndexedDirective(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
-}
-
-// Go: sort.go:30
-// SortFunc sorts the slice x in ascending order as determined by the cmp
-// function. This sort is not guaranteed to be stable.
-// cmp(a, b) should return a negative number when a < b, a positive number when
-// a > b and zero when a == b or a and b are incomparable in the sense of
-// a strict weak ordering.
-//
-// SortFunc requires that cmp is a strict weak ordering.
-// See https://en.wikipedia.org/wiki/Weak_ordering#Strict_weak_orderings.
-// The function should return 0 for incomparable items.
-@overflow(wrap)
-pub fn SortFunc_Slice_Segment_Segment(x: rt.Slice<spanmap.Segment>, cmp: rt.Func) needs { rt.Go } {
-    let n = x.len()
-    go.slices.pdqsortCmpFunc_Segment(x, 0, n, go.math.bits.Len(n.to_u64()), cmp)
 }
 
 // Go: sort.go:37
@@ -873,6 +1428,131 @@ pub fn SortStableFunc_Slice_ScheduleEntry_ScheduleEntry_with1_1(x: rt.Slice<exec
     go.slices.stableCmpFunc_ScheduleEntry_with2_1(x, x.len(), rt.Func.of(1, cmp.env()))
 }
 
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_RootedDirectoryPath_RootedDirectoryPath_with1_6(x: rt.Slice<rt.Str>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_RootedDirectoryPath_with2_6(x, x.len(), rt.Func.of(6, cmp.env()))
+}
+
+// Go: sort.go:152
+// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
+// function. The slice must be sorted in increasing order, where "increasing"
+// is defined by cmp. cmp should return 0 if the slice element matches
+// the target, a negative number if the slice element precedes the target,
+// or a positive number if the slice element follows the target.
+// cmp must implement the same ordering as the slice, such that if
+// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
+@overflow(wrap)
+pub fn BinarySearchFunc_Slice_MappedPositionPtr_MappedPositionPtr_int_with2_1(x: rt.Slice<sourcemap.MappedPositionPtr>, target: i64, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let n = x.len()
+    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
+    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if ({ let t1_: sourcemap.MappedPositionPtr = x.at(h); let t2_: i64 = target; sourcemap.DocumentPositionMapperPtr_GetSourcePosition_f1(cmp.env(), t1_, t2_) }) < 0 {
+            i = h + 1
+            // preserves cmp(x[i - 1], target) < 0
+        } else {
+            j = h
+            // preserves cmp(x[j], target) >= 0
+        }
+    }
+    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
+    return (i, i < n && ({ let t3_: sourcemap.MappedPositionPtr = x.at(i); let t4_: i64 = target; sourcemap.DocumentPositionMapperPtr_GetSourcePosition_f1(cmp.env(), t3_, t4_) }) == 0)
+}
+
+// Go: sort.go:152
+// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
+// function. The slice must be sorted in increasing order, where "increasing"
+// is defined by cmp. cmp should return 0 if the slice element matches
+// the target, a negative number if the slice element precedes the target,
+// or a positive number if the slice element follows the target.
+// cmp must implement the same ordering as the slice, such that if
+// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
+@overflow(wrap)
+pub fn BinarySearchFunc_Slice_MappedPositionPtr_MappedPositionPtr_int_with2_2(x: rt.Slice<sourcemap.MappedPositionPtr>, target: i64, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let n = x.len()
+    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
+    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if ({ let t1_: sourcemap.MappedPositionPtr = x.at(h); let t2_: i64 = target; sourcemap.DocumentPositionMapperPtr_GetGeneratedPosition_f1(cmp.env(), t1_, t2_) }) < 0 {
+            i = h + 1
+            // preserves cmp(x[i - 1], target) < 0
+        } else {
+            j = h
+            // preserves cmp(x[j], target) >= 0
+        }
+    }
+    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
+    return (i, i < n && ({ let t3_: sourcemap.MappedPositionPtr = x.at(i); let t4_: i64 = target; sourcemap.DocumentPositionMapperPtr_GetGeneratedPosition_f1(cmp.env(), t3_, t4_) }) == 0)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_ReferenceEntryPtr_ReferenceEntryPtr_with1_1(x: rt.Slice<ls.ReferenceEntryPtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_ReferenceEntryPtr_with2_1(x, x.len(), rt.Func.of(1, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_TextEditPtr_TextEditPtr_with1_1(x: rt.Slice<lsp.lsproto.TextEditPtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_TextEditPtr_with2_1(x, x.len(), rt.Func.of(1, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_FoldingRangePtr_FoldingRangePtr_with1_1(x: rt.Slice<lsp.lsproto.FoldingRangePtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_FoldingRangePtr_with2_1(x, x.len(), rt.Func.of(1, cmp.env()))
+}
+
+// Go: sort.go:152
+// BinarySearchFunc works like [BinarySearch], but uses a custom comparison
+// function. The slice must be sorted in increasing order, where "increasing"
+// is defined by cmp. cmp should return 0 if the slice element matches
+// the target, a negative number if the slice element precedes the target,
+// or a positive number if the slice element follows the target.
+// cmp must implement the same ordering as the slice, such that if
+// cmp(a, t) < 0 and cmp(b, t) >= 0, then a must precede b in the slice.
+@overflow(wrap)
+pub fn BinarySearchFunc_Slice_CodeActionPtr_CodeActionPtr_CodeActionPtr_with2_1(x: rt.Slice<ls.CodeActionPtr>, target: ls.CodeActionPtr, cmp: rt.Func) -> (i64, bool) needs { rt.Go } {
+    let n = x.len()
+    // Define cmp(x[-1], target) < 0 and cmp(x[n], target) >= 0 .
+    // Invariant: cmp(x[i - 1], target) < 0, cmp(x[j], target) >= 0.
+    let i = 0i64
+    let j = n
+    while i < j {
+        let h = ((i + j).to_u64() >> 1).to_i64()
+        // avoid overflow when computing h
+        // i ≤ h < j
+        if ({ let t1_: ls.CodeActionPtr = x.at(h); let t2_: ls.CodeActionPtr = target; t1_.Compare(t2_) }) < 0 {
+            i = h + 1
+            // preserves cmp(x[i - 1], target) < 0
+        } else {
+            j = h
+            // preserves cmp(x[j], target) >= 0
+        }
+    }
+    // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
+    return (i, i < n && ({ let t3_: ls.CodeActionPtr = x.at(i); let t4_: ls.CodeActionPtr = target; t3_.Compare(t4_) }) == 0)
+}
+
 // Go: sort.go:152
 // BinarySearchFunc works like [BinarySearch], but uses a custom comparison
 // function. The slice must be sorted in increasing order, where "increasing"
@@ -902,6 +1582,54 @@ pub fn BinarySearchFunc_Slice_DiagnosticPtr_DiagnosticPtr_DiagnosticPtr_with2_1(
     }
     // i == j, cmp(x[i-1], target) < 0, and cmp(x[j], target) (= cmp(x[i], target)) >= 0  =>  answer is i.
     return (i, i < n && ({ let t3_: ast.DiagnosticPtr = x.at(i); let t4_: ast.DiagnosticPtr = target; ast.CompareDiagnostics(t3_, t4_) }) == 0)
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_NodePtr_NodePtr_with1_6(x: rt.Slice<ast.NodePtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_NodePtr_with2_6(x, x.len(), rt.Func.of(6, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_Str_Str_with1_10(x: rt.Slice<rt.Str>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_Str_with2_10(x, x.len(), rt.Func.of(10, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_NodePtr_NodePtr_with1_8(x: rt.Slice<ast.NodePtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_NodePtr_with2_8(x, x.len(), rt.Func.of(8, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_DiagnosticPtr_DiagnosticPtr_with1_2(x: rt.Slice<ast.DiagnosticPtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_DiagnosticPtr_with2_2(x, x.len(), rt.Func.of(2, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_TextEditPtr_TextEditPtr_with1_2(x: rt.Slice<lsp.lsproto.TextEditPtr>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_TextEditPtr_with2_2(x, x.len(), rt.Func.of(2, cmp.env()))
+}
+
+// Go: sort.go:37
+// SortStableFunc sorts the slice x while keeping the original order of equal
+// elements, using cmp to compare elements in the same way as [SortFunc].
+@overflow(wrap)
+pub fn SortStableFunc_Slice_MappedFormattingRange_MappedFormattingRange_with1_1(x: rt.Slice<ls.MappedFormattingRange>, cmp: rt.Func) needs { rt.Go } {
+    go.slices.stableCmpFunc_MappedFormattingRange_with2_1(x, x.len(), rt.Func.of(1, cmp.env()))
 }
 
 // Go: sort.go:37

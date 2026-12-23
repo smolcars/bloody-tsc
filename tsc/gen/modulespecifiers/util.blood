@@ -83,7 +83,7 @@ pub fn replaceFirstStar(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go 
 pub fn getJSExtensionForFileName(fileName: rt.Str, options: core.CompilerOptionsPtr) -> rt.Str needs { rt.Go } {
     let result = module.TryGetJSExtensionForFileName(fileName, options)
     if result.len() == 0 {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 8, k: 1, d: tspath.RootedFilePath_Extension(fileName).v }, rt.Iface { t: 39, k: 1, d: fileName.v }])).v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: tspath.RootedFilePath_Extension(fileName).v }, rt.Iface { t: 40, k: 1, d: fileName.v }])).v })
     }
     return result
 }
@@ -110,7 +110,7 @@ pub fn GetJSExtensionForDeclarationFileExtension(ext: rt.Str) -> rt.Str needs { 
 pub fn getJSExtensionForFile(fileName: rt.Str, options: core.CompilerOptionsPtr) -> rt.Str needs { rt.Go } {
     let result = module.TryGetJSExtensionForFile(fileName, options)
     if result.len() == 0 {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 8, k: 1, d: modulespecifiers.extensionFromPath(fileName).v }, rt.Iface { t: 8, k: 1, d: fileName.v }])).v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: go.fmt.Sprintf(lit.s_Extension__s_is_unsupported___FileName__, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: modulespecifiers.extensionFromPath(fileName).v }, rt.Iface { t: 9, k: 1, d: fileName.v }])).v })
     }
     return result
 }
@@ -172,7 +172,7 @@ pub fn tryGetAnyFileFromPath(host: rt.Iface, path: rt.Str) -> bool needs { rt.Go
 pub fn extensionFromPath(path: rt.Str) -> rt.Str needs { rt.Go } {
     let ext = tspath.TryGetExtensionFromPath(path)
     if ext.len() == 0 {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: go.fmt.Sprintf(lit.s_File__s_has_unknown_extension_, rt.slice_of<rt.Iface>([rt.Iface { t: 8, k: 1, d: path.v }])).v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: go.fmt.Sprintf(lit.s_File__s_has_unknown_extension_, rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: path.v }])).v })
     }
     return ext
 }
@@ -365,4 +365,171 @@ pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
 pub fn stringToRegex_go1(env: u32) needs { rt.Go } {
     let t5_ = go.sync.RWMutexPtr { h: env }
     t5_.Unlock()
+}
+
+// Go: util.go:380
+@overflow(wrap)
+pub fn GetPackageNameFromDirectory(path: rt.Str) -> rt.Str needs { rt.Go } {
+    let fileOrDirectoryPath = tspath.RootedPath_AsString(path)
+    let (_, basename, found) = go.strings.CutLast(fileOrDirectoryPath, lit.s__node_modules_)
+    if !found {
+        return rt.Str { v: 0 }
+    }
+    if basename.at(0) == 46 {
+        return rt.Str { v: 0 }
+    }
+    let nextSlash = go.strings.Index(basename, lit.s_x2f)
+    if nextSlash == (-1) {
+        return basename
+    }
+    if basename.at(0) != 64 || nextSlash == (basename.len() - 1) {
+        return basename.sub(0, nextSlash)
+    }
+    let secondSlash = go.strings.Index(basename.from(nextSlash + 1), lit.s_x2f)
+    if secondSlash == (-1) {
+        return basename
+    }
+    return basename.sub(0, (nextSlash + 1) + secondSlash)
+}
+
+// Go: util.go:410
+// ProcessEntrypointEnding processes a pre-computed module specifier from a package.json exports
+// entrypoint according to the entrypoint's Ending type and the user's preferred endings.
+@overflow(wrap)
+pub fn ProcessEntrypointEnding(entrypoint: module.ResolvedEntrypointPtr, prefs: modulespecifiers.UserPreferences, host: rt.Iface, options: core.CompilerOptionsPtr, importingSourceFile: rt.Iface, allowedEndings: rt.Slice<u8>) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(11)
+    let allowedEndings = allowedEndings
+    let specifier = tspath.ModuleSpecifier_AsString(entrypoint.ModuleSpecifier())
+    if entrypoint.Ending() == module.EndingFixed {
+        let ret_: rt.Str = entrypoint.ModuleSpecifier()
+        rt.unframe(frame_)
+        return ret_
+    }
+    if allowedEndings.len() == 0 {
+        allowedEndings = modulespecifiers.GetAllowedEndingsInPreferredOrder(prefs, host, options, importingSourceFile, rt.Str { v: 0 }, gen.m_GetDefaultResolutionModeForFile_2(host, importingSourceFile))
+    }
+    let preferredEnding = allowedEndings.at(0)
+    // Handle declaration file extensions
+    let dtsExtension = tspath.GetDeclarationFileExtension(specifier)
+    if !rt.Str.eq(dtsExtension, rt.Str { v: 0 }) {
+        match preferredEnding {
+            modulespecifiers.ModuleSpecifierEndingTsExtension | modulespecifiers.ModuleSpecifierEndingJsExtension => {
+                // Map .d.ts -> .js, .d.mts -> .mjs, .d.cts -> .cjs
+                let jsExtension = modulespecifiers.GetJSExtensionForDeclarationFileExtension(dtsExtension)
+                let ret_: rt.Str = tspath.ToModuleSpecifier(tspath.ChangeAnyExtension(specifier, jsExtension, rt.slice_at<rt.Str>(frame_.at, [dtsExtension]), tspath.CaseSensitive))
+                rt.unframe(frame_)
+                return ret_
+            }
+            modulespecifiers.ModuleSpecifierEndingMinimal | modulespecifiers.ModuleSpecifierEndingIndex => {
+                if entrypoint.Ending() == module.EndingChangeable {
+                    // .d.mts/.d.cts must keep an extension; rewrite to .mjs/.cjs instead of dropping
+                    if rt.Str.eq(dtsExtension, lit.s__d_ts) {
+                        specifier = tspath.RemoveExtension(specifier, dtsExtension)
+                        if preferredEnding == modulespecifiers.ModuleSpecifierEndingMinimal {
+                            specifier = go.strings.TrimSuffix(specifier, lit.s__index_2)
+                        }
+                        let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                        rt.unframe(frame_)
+                        return ret_
+                    }
+                    let jsExtension = modulespecifiers.GetJSExtensionForDeclarationFileExtension(dtsExtension)
+                    let ret_: rt.Str = tspath.ToModuleSpecifier(tspath.ChangeAnyExtension(specifier, jsExtension, rt.slice_at<rt.Str>(frame_.at + 1, [dtsExtension]), tspath.CaseSensitive))
+                    rt.unframe(frame_)
+                    return ret_
+                }
+                // EndingExtensionChangeable - can only change extension, not remove it
+                let jsExtension = modulespecifiers.GetJSExtensionForDeclarationFileExtension(dtsExtension)
+                let ret_: rt.Str = tspath.ToModuleSpecifier(tspath.ChangeAnyExtension(specifier, jsExtension, rt.slice_at<rt.Str>(frame_.at + 2, [dtsExtension]), tspath.CaseSensitive))
+                rt.unframe(frame_)
+                return ret_
+            }
+            _ => {}
+        }
+        let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+        rt.unframe(frame_)
+        return ret_
+    }
+    // Handle .ts/.tsx/.mts/.cts extensions
+    if tspath.FileExtensionIsOneOf(specifier, rt.slice_at<rt.Str>(frame_.at + 3, [lit.s__ts, lit.s__tsx, lit.s__mts, lit.s__cts])) {
+        match preferredEnding {
+            modulespecifiers.ModuleSpecifierEndingTsExtension => {
+                let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                rt.unframe(frame_)
+                return ret_
+            }
+            modulespecifiers.ModuleSpecifierEndingJsExtension => {
+                {
+                    let jsExtension = module.TryGetJSExtensionForFile(specifier, options)
+                    if !rt.Str.eq(jsExtension, rt.Str { v: 0 }) {
+                        let ret_: rt.Str = tspath.ToModuleSpecifier(tspath.RemoveFileExtension(specifier).concat(jsExtension))
+                        rt.unframe(frame_)
+                        return ret_
+                    }
+                }
+                let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                rt.unframe(frame_)
+                return ret_
+            }
+            modulespecifiers.ModuleSpecifierEndingMinimal | modulespecifiers.ModuleSpecifierEndingIndex => {
+                if entrypoint.Ending() == module.EndingChangeable {
+                    specifier = tspath.RemoveFileExtension(specifier)
+                    if preferredEnding == modulespecifiers.ModuleSpecifierEndingMinimal {
+                        specifier = go.strings.TrimSuffix(specifier, lit.s__index_2)
+                    }
+                    let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                    rt.unframe(frame_)
+                    return ret_
+                }
+                // EndingExtensionChangeable - can only change extension, not remove it
+                {
+                    let jsExtension = module.TryGetJSExtensionForFile(specifier, options)
+                    if !rt.Str.eq(jsExtension, rt.Str { v: 0 }) {
+                        let ret_: rt.Str = tspath.ToModuleSpecifier(tspath.RemoveFileExtension(specifier).concat(jsExtension))
+                        rt.unframe(frame_)
+                        return ret_
+                    }
+                }
+                let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                rt.unframe(frame_)
+                return ret_
+            }
+            _ => {}
+        }
+        let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+        rt.unframe(frame_)
+        return ret_
+    }
+    // Handle .js/.jsx/.mjs/.cjs extensions
+    if tspath.FileExtensionIsOneOf(specifier, rt.slice_at<rt.Str>(frame_.at + 7, [lit.s__js, lit.s__jsx, lit.s__mjs, lit.s__cjs])) {
+        match preferredEnding {
+            modulespecifiers.ModuleSpecifierEndingTsExtension | modulespecifiers.ModuleSpecifierEndingJsExtension => {
+                let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                rt.unframe(frame_)
+                return ret_
+            }
+            modulespecifiers.ModuleSpecifierEndingMinimal | modulespecifiers.ModuleSpecifierEndingIndex => {
+                if entrypoint.Ending() == module.EndingChangeable {
+                    specifier = tspath.RemoveFileExtension(specifier)
+                    if preferredEnding == modulespecifiers.ModuleSpecifierEndingMinimal {
+                        specifier = go.strings.TrimSuffix(specifier, lit.s__index_2)
+                    }
+                    let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                    rt.unframe(frame_)
+                    return ret_
+                }
+                // EndingExtensionChangeable - keep the extension
+                let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+                rt.unframe(frame_)
+                return ret_
+            }
+            _ => {}
+        }
+        let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+        rt.unframe(frame_)
+        return ret_
+    }
+    // For other extensions (like .json), return as-is
+    let ret_: rt.Str = tspath.ToModuleSpecifier(specifier)
+    rt.unframe(frame_)
+    return ret_
 }

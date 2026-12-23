@@ -7,3 +7,939 @@ namespace checker
 pub fn isExpanding(ctx: checker.NodeBuilderContextPtr) -> bool needs { rt.Go } {
     return ctx.maxExpansionDepth() != (-1)
 }
+
+// Go: nodebuilder_hover.go:25
+// expandSymbolForHover produces declaration nodes (class, interface, enum, module) for a symbol
+// for expandable hover. This is a focused alternative to the full symbolTableToDeclarationStatements
+// machinery used by declaration emit — it directly builds the declaration nodes hover needs
+// without the declaration-emit scaffolding (deferred privates, symbol name remapping, export
+// modifier computation, alias resolution, visited symbols tracking).
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.expandSymbolForHover(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let results: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    if (symbol.Flags() & ast.SymbolFlagsEnum) != 0 {
+        {
+            let node = b.expandEnumDecl(symbol)
+            if !node.is_nil() {
+                results = results.push(node)
+            }
+        }
+    }
+    if (symbol.Flags() & ast.SymbolFlagsClass) != 0 {
+        {
+            let node = b.expandClassDecl(symbol)
+            if !node.is_nil() {
+                results = results.push(node)
+            }
+        }
+    }
+    // Module/namespace before interface (matching Strada ordering for merged declarations)
+    if (symbol.Flags() & 1536) != 0 {
+        {
+            let node = b.expandModuleDecl(symbol)
+            if !node.is_nil() {
+                results = results.push(node)
+            }
+        }
+    }
+    if (symbol.Flags() & ast.SymbolFlagsInterface) != 0 && (symbol.Flags() & ast.SymbolFlagsClass) == 0 {
+        {
+            let node = b.expandInterfaceDecl(symbol)
+            if !node.is_nil() {
+                results = results.push(node)
+            }
+        }
+    }
+    return results
+}
+
+// Go: nodebuilder_hover.go:52
+// expandEnumDecl produces an EnumDeclaration node with all members.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.expandEnumDecl(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let name = ast.SymbolName(symbol)
+    let t1_ = b.ctx()
+    t1_.set_approximateLength(t1_.approximateLength() + (9i64 + name.len()))
+    let t2_ = b.ch().getTypeOfSymbol(symbol)
+    let memberProps = core.Filter_SymbolPtr_with1_35(b.ch().getPropertiesOfType(t2_), rt.Func.of(35, 0))
+    let members: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t3_ = memberProps
+        let i: i64 = 0
+        while i < t3_.len() {
+            let p = t3_.at(i)
+            if b.checkTruncationLengthIfExpanding() && (i + 3) < (memberProps.len() - 1) {
+                b.ctx().set_expansionTruncated(true)
+                let t4_ = go.fmt.Sprintf(lit.s_______d_more_____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 22, d: ((memberProps.len() - i) - 1).to_u64() }]))
+                let t5_ = b.f().NewStringLiteral(t4_, 0)
+                members = members.push(b.f().NewEnumMember(t5_, ast.NodePtr {}))
+                let last = memberProps.at(memberProps.len() - 1)
+                let t6_ = last.Name()
+                let t7_ = b.f().NewIdentifier(t6_)
+                let t8_ = b.enumMemberInitializer(last)
+                members = members.push(b.f().NewEnumMember(t7_, t8_))
+                break
+            }
+            let memberDecl = core.Find_NodePtr_with1_246(p.Declarations(), rt.Func.of(246, 0))
+            let initializer: ast.NodePtr = ast.NodePtr {}
+            if !memberDecl.is_nil() && !memberDecl.AsEnumMember().Initializer().is_nil() {
+                let t9_ = memberDecl.AsEnumMember()
+                initializer = b.f().DeepCloneNode(t9_.Initializer())
+            } else {
+                initializer = b.enumMemberInitializer(p)
+            }
+            let t10_ = p.Name()
+            let t11_ = b.ctx()
+            t11_.set_approximateLength(t11_.approximateLength() + (4i64 + t10_.len()))
+            if !initializer.is_nil() {
+                let t12_ = b.ctx()
+                t12_.set_approximateLength(t12_.approximateLength() + 5)
+                // " = " + value estimate
+            }
+            let t13_ = p.Name()
+            let t14_ = b.f().NewIdentifier(t13_)
+            members = members.push(b.f().NewEnumMember(t14_, initializer))
+            i += 1
+        }
+    }
+    let constModifier = ast.ModifierFlagsNone
+    if checker.isConstEnumSymbol(symbol) {
+        constModifier = ast.ModifierFlagsConst
+    }
+    let mods: ast.ModifierListPtr = ast.ModifierListPtr {}
+    if constModifier != 0 {
+        let t15_ = ast.CreateModifiersFromModifierFlags(constModifier, rt.Func.of(1, b.f().h))
+        mods = b.f().NewModifierList(t15_)
+    }
+    let t16_ = b.f().NewIdentifier(name)
+    let t17_ = b.f().NewNodeList(members)
+    let ret_: ast.NodePtr = b.f().NewEnumDeclaration(mods, t16_, t17_)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 55
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandEnumDecl_f1(env: u32, p: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return (p.Flags() & ast.SymbolFlagsEnumMember) != 0
+}
+
+// Go: nodebuilder_hover.go:111
+// expandClassDecl produces a ClassDeclaration node with heritage clauses and members.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.expandClassDecl(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    let mark_ = rt.defer_mark()
+    let name = ast.SymbolName(symbol)
+    let t1_ = b.ctx()
+    t1_.set_approximateLength(t1_.approximateLength() + (9i64 + name.len()))
+    let classLikeDeclarations = core.Filter_NodePtr_with1_78(symbol.Declarations(), rt.Func.of(78, 0))
+    let originalDecl = core.FirstOrNil_NodePtr(classLikeDeclarations)
+    let oldEnclosing = b.ctx().enclosingDeclaration()
+    if !originalDecl.is_nil() {
+        b.ctx().set_enclosingDeclaration(originalDecl)
+    }
+    rt.defer_call(rt.Func.of(563, { let new_env_ = frame_.at; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, oldEnclosing); new_env_ }))
+    let localParams = b.ch().getLocalTypeParametersOfClassOrInterfaceOrTypeAlias(symbol)
+    let typeParamDecls = core.Map_TypePtr_NodePtr_with1_1(localParams, rt.Func.of(1, b.h))
+    let declaredType = b.ch().getDeclaredTypeOfClassOrInterface(symbol)
+    let classType = b.ch().getTypeWithThisArgument(declaredType, checker.TypePtr {}, false)
+    let t2_ = b.ch().getTargetType(classType)
+    let baseTypes = b.ch().getBaseTypes(t2_)
+    let staticType = b.ch().getTypeOfSymbol(symbol)
+    let isClass = !staticType.symbol().is_nil() && !staticType.symbol().ValueDeclaration().is_nil() && ast.IsClassLike(staticType.symbol().ValueDeclaration())
+    let staticBaseType: checker.TypePtr = checker.TypePtr {}
+    if isClass {
+        staticBaseType = b.ch().getBaseConstructorTypeOfClass(declaredType)
+    } else {
+        staticBaseType = b.ch().anyType()
+    }
+    // Heritage clauses
+    let heritageClauses = b.hoverHeritageClauses(classLikeDeclarations)
+    // Instance members via addPropertyToElementList (reusing existing serialization),
+    // then convert TypeElements to ClassElements and add class-specific modifiers
+    let allProps = b.ch().getPropertiesOfType(classType)
+    let symbolProps = b.filterInheritedProperties(classType, baseTypes, allProps)
+    let publicProps = core.Filter_SymbolPtr_with1_36(symbolProps, rt.Func.of(36, 0))
+    let hasPrivate = core.Some_SymbolPtr_with1_37(symbolProps, rt.Func.of(37, 0))
+    let instanceMembers: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    instanceMembers = b.serializePropertiesWithTruncation(publicProps, instanceMembers)
+    instanceMembers = checker.typeElementsToClassElements(b.f(), instanceMembers)
+    instanceMembers = b.addClassModifiers(instanceMembers, false)
+    // Static members
+    let staticProps = core.Filter_SymbolPtr_with1_38(b.ch().getPropertiesOfType(staticType), rt.Func.of(38, b.h))
+    let staticMembers: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    staticMembers = b.serializePropertiesWithTruncation(staticProps, staticMembers)
+    staticMembers = checker.typeElementsToClassElements(b.f(), staticMembers)
+    staticMembers = b.addClassModifiers(staticMembers, true)
+    // Hash-private members
+    let privateMembers: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    if hasPrivate {
+        privateMembers = b.serializePropertiesWithTruncation(core.Filter_SymbolPtr_with1_37(symbolProps, rt.Func.of(37, 0)), privateMembers)
+        privateMembers = checker.typeElementsToClassElements(b.f(), privateMembers)
+    }
+    // Constructors
+    let constructors = b.serializeConstructors(staticType, staticBaseType, isClass, symbol)
+    // Index signatures
+    let indexSigs = b.serializeIndexSignaturesOfType(classType, core.FirstOrNil_TypePtr(baseTypes))
+    let allMembers = rt.Slice.make<ast.NodePtr>(0, (((indexSigs.len() + staticMembers.len()) + constructors.len()) + instanceMembers.len()) + privateMembers.len())
+    allMembers = allMembers.push_all(indexSigs)
+    allMembers = allMembers.push_all(staticMembers)
+    allMembers = allMembers.push_all(constructors)
+    allMembers = allMembers.push_all(instanceMembers)
+    allMembers = allMembers.push_all(privateMembers)
+    let t3_ = b.f().NewIdentifier(name)
+    let t4_ = b.f().NewNodeList(typeParamDecls)
+    let t5_ = b.f().NewNodeList(heritageClauses)
+    let t6_ = b.f().NewNodeList(allMembers)
+    let ret_: ast.NodePtr = b.f().NewClassDeclaration(ast.ModifierListPtr {}, t3_, t4_, t5_, t6_)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 121
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandClassDecl_f1(env: u32) needs { rt.Go } {
+    let b = rt.load<checker.NodeBuilderImplPtr>(rt.addr(env))
+    let oldEnclosing = rt.load<ast.NodePtr>(rt.addr(env) + 4)
+    b.ctx().set_enclosingDeclaration(oldEnclosing)
+}
+
+// Go: line 124
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandClassDecl_f2(env: u32, p: checker.TypePtr) -> ast.NodePtr needs { rt.Go } {
+    let b = checker.NodeBuilderImplPtr { h: env }
+    return b.typeParameterToDeclaration(p)
+}
+
+// Go: line 145
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandClassDecl_f3(env: u32, s: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return !checker.isHashPrivate(s)
+}
+
+// Go: line 154
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandClassDecl_f4(env: u32, p: ast.SymbolPtr) -> bool needs { rt.Go } {
+    let b = checker.NodeBuilderImplPtr { h: env }
+    return (p.Flags() & ast.SymbolFlagsPrototype) == 0 && !rt.Str.eq(p.Name(), lit.s_prototype) && (!b.isNamespaceMember(p))
+}
+
+// Go: nodebuilder_hover.go:413
+// expandModuleDecl produces a ModuleDeclaration with exported members.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.expandModuleDecl(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(11)
+    let mark_ = rt.defer_mark()
+    let exports = b.ch().getExportsOfSymbol(symbol)
+    let members = rt.Ptr.at<rt.Slice<ast.SymbolPtr>>(frame_.at, rt.Slice<ast.SymbolPtr> {})
+    {
+        let t1_ = exports.All()
+        let t2_ = rt.Ptr.at<i64>(frame_.at + 2, 0)
+        gen.call_Func_4(t1_, rt.Func.of(32, { let new_env_ = frame_.at + 3; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 4, members); new_env_ }))
+    }
+    b.ch().sortSymbols(members.get())
+    let t3_ = b.ctx()
+    t3_.set_approximateLength(t3_.approximateLength() + 14)
+    // Use the same name as symbol display.
+    let oldFlags = b.ctx().flags()
+    rt.defer_call(rt.Func.of(564, { let new_env_ = frame_.at + 4; rt.store<checker.NodeBuilderImplPtr>(rt.addr(new_env_), b); rt.store<u32>(rt.addr(new_env_) + 4, oldFlags); new_env_ }))
+    let t4_ = b.ctx()
+    t4_.set_flags(t4_.flags() | 514)
+    let localName = b.symbolToNode(symbol, ast.SymbolFlagsAll)
+    b.ctx().set_flags(oldFlags)
+    // local declarations (e.g. alias targets) should not get export modifier
+    let bodyStmts: rt.Slice<checker.HoverStatement> = rt.Slice<checker.HoverStatement> {}
+    let emittedLocals = { let t5_ = collections.Set_SymbolPtrPtr { h: frame_.at + 5 }; t5_.set_(collections.Set_SymbolPtr {}); t5_ }
+    {
+        let i = 0i64
+        while i < members.get().len() {
+            let m = members.get().at(i)
+            if b.checkTruncationLengthIfExpanding() && (i + 3) < (members.get().len() - 1) {
+                b.ctx().set_expansionTruncated(true)
+                let t6_ = members.get().len()
+                let t7_ = go.fmt.Sprintf(lit.s_______d_more______2, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 22, d: ((t6_ - i) - 1).to_u64() }]))
+                let t8_ = b.f().NewIdentifier(t7_)
+                bodyStmts = bodyStmts.push(checker.HoverStatement { node: b.f().NewExpressionStatement(t8_) })
+                i = members.get().len() - 2
+                // skip to last member after i++ at end of iteration
+                i += 1
+                continue
+            }
+            // Handle alias/re-export symbols
+            if (m.Flags() & ast.SymbolFlagsAlias) != 0 {
+                let aliasDecl = b.ch().getDeclarationOfAliasSymbol(m)
+                let t9_ = b.ch().getTargetOfAliasDeclaration(aliasDecl, false)
+                let target = b.ch().getMergedSymbol(t9_)
+                // dontRecursivelyResolve
+                if !target.is_nil() {
+                    // If the alias target is a local symbol (not itself an export), emit its declaration first
+                    if (target.Flags() & 7) != 0 {
+                        if emittedLocals.AddIfAbsent(target) {
+                            let t10_ = b.ch().getTypeOfSymbol(target)
+                            let localType = b.ch().getWidenedType(t10_)
+                            let t11_ = target.Name()
+                            let t12_ = b.ctx()
+                            t12_.set_approximateLength(t12_.approximateLength() + (t11_.len() + 5))
+                            let t13_ = target.Name()
+                            let t14_ = b.f().NewIdentifier(t13_)
+                            let t15_ = b.serializeTypeForDeclaration(ast.NodePtr {}, localType, target, true)
+                            let t16_ = b.f().NewVariableDeclaration(t14_, ast.NodePtr {}, t15_, ast.NodePtr {})
+                            let t17_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([t16_]))
+                            let t18_ = b.f().NewVariableDeclarationList(t17_, ast.NodeFlagsLet)
+                            let localStmt = b.f().NewVariableStatement(ast.ModifierListPtr {}, t18_)
+                            bodyStmts = bodyStmts.push(checker.HoverStatement { node: localStmt, isLocal: true })
+                        }
+                    }
+                    let targetName = target.Name()
+                    let t19_ = m.Name()
+                    let t20_ = b.ctx()
+                    t20_.set_approximateLength(t20_.approximateLength() + (16i64 + t19_.len()))
+                    let propertyName: ast.NodePtr = ast.NodePtr {}
+                    if !rt.Str.eq(m.Name(), targetName) {
+                        propertyName = b.f().NewIdentifier(targetName)
+                    }
+                    let t21_ = m.Name()
+                    let t22_ = b.f().NewIdentifier(t21_)
+                    let t23_ = b.f().NewExportSpecifier(false, propertyName, t22_)
+                    let t24_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([t23_]))
+                    let t25_ = b.f().NewNamedExports(t24_)
+                    let stmt = b.f().NewExportDeclaration(ast.ModifierListPtr {}, false, t25_, ast.NodePtr {}, ast.NodePtr {})
+                    bodyStmts = bodyStmts.push(checker.HoverStatement { node: stmt })
+                    i += 1
+                    continue
+                }
+            }
+            let resolved = b.ch().resolveSymbol(m)
+            // Handle functions as function declarations
+            if (resolved.Flags() & 8208) != 0 {
+                let t = b.ch().getTypeOfSymbol(resolved)
+                let sigs = b.ch().getSignaturesOfType(t, checker.SignatureKindCall)
+                {
+                    let t26_ = sigs
+                    let t27_: i64 = 0
+                    while t27_ < t26_.len() {
+                        let sig = t26_.at(t27_)
+                        let t28_ = b.ctx()
+                        t28_.set_approximateLength(t28_.approximateLength() + 1)
+                        let t29_ = m.Name()
+                        let decl = b.signatureToSignatureDeclarationHelper(sig, ast.KindFunctionDeclaration, { let t30_ = checker.SignatureToSignatureDeclarationOptionsPtr { h: frame_.at + 8 }; t30_.set_(checker.SignatureToSignatureDeclarationOptions { name: b.f().NewIdentifier(t29_) }); t30_ })
+                        bodyStmts = bodyStmts.push(checker.HoverStatement { node: decl })
+                        t27_ += 1
+                    }
+                }
+                // If the function also has namespace characteristics, emit an empty namespace.
+                let merged = b.ch().getMergedSymbol(resolved)
+                let hasModuleExports = (merged.Flags() & 1536) != 0 && !merged.Exports().is_nil() && merged.Exports().Len() != 0
+                if !hasModuleExports {
+                    let t31_ = m.Name()
+                    let t32_ = b.f().NewIdentifier(t31_)
+                    let t33_ = b.f().NewNodeList(rt.Slice<ast.NodePtr> {})
+                    let t34_ = b.f().NewModuleBlock(t33_)
+                    bodyStmts = bodyStmts.push(checker.HoverStatement { node: b.f().NewModuleDeclaration(ast.ModifierListPtr {}, ast.KindNamespaceKeyword, t32_, ast.NodePtr {}, t34_) })
+                    // attributes
+                }
+                i += 1
+                continue
+            }
+            // Handle remaining member kinds (type alias, enum, class, interface, namespace, variable)
+            {
+                let node = b.serializeNamespaceMember(resolved, m.Name())
+                if !node.is_nil() {
+                    bodyStmts = bodyStmts.push(checker.HoverStatement { node: node })
+                }
+            }
+            i += 1
+        }
+    }
+    // Add export modifier to exported statements (skip local declarations and ExportDeclarations).
+    {
+        let t35_ = bodyStmts
+        let i: i64 = 0
+        while i < t35_.len() {
+            let s = checker.HoverStatementPtr { h: rt.handle(bodyStmts.addr(i)) }
+            if s.isLocal() || ast.IsExportDeclaration(s.node()) {
+                i += 1
+                continue
+            }
+            if ast.CanHaveModifiers(s.node()) {
+                let mf = s.node().ModifierFlags() | ast.ModifierFlagsExport
+                let t36_ = ast.CreateModifiersFromModifierFlags(mf, rt.Func.of(1, b.f().h))
+                let t37_ = b.f().NewModifierList(t36_)
+                s.set_node(ast.ReplaceModifiers(b.f(), s.node(), t37_))
+            }
+            i += 1
+        }
+    }
+    // Collect nodes, stripping export if all statements are exported.
+    let bodyStatements = { let t38_ = bodyStmts.len(); rt.Slice.make<ast.NodePtr>(t38_, t38_) }
+    {
+        let t39_ = bodyStmts
+        let i: i64 = 0
+        while i < t39_.len() {
+            bodyStatements.set(i, rt.load<ast.NodePtr>(bodyStmts.addr(i)))
+            i += 1
+        }
+    }
+    let allExported = bodyStatements.len() > 0 && core.Every_NodePtr_with1_247(bodyStatements, rt.Func.of(247, 0))
+    if allExported {
+        {
+            let t40_ = bodyStatements
+            let i: i64 = 0
+            while i < t40_.len() {
+                let stmt = t40_.at(i)
+                if ast.CanHaveModifiers(stmt) {
+                    let mf = stmt.ModifierFlags() & ~ast.ModifierFlagsExport
+                    let t41_ = ast.CreateModifiersFromModifierFlags(mf, rt.Func.of(1, b.f().h))
+                    let t42_ = b.f().NewModifierList(t41_)
+                    bodyStatements.set(i, ast.ReplaceModifiers(b.f(), stmt, t42_))
+                }
+                i += 1
+            }
+        }
+    }
+    let keyword = ast.KindNamespaceKeyword
+    if !ast.IsIdentifier(localName) {
+        keyword = ast.KindModuleKeyword
+    }
+    let attributes: ast.NodePtr = ast.NodePtr {}
+    {
+        let declaration = core.Find_NodePtr_with1_248(symbol.Declarations(), rt.Func.of(248, 0))
+        if !declaration.is_nil() {
+            let t43_ = declaration.AsModuleDeclaration()
+            attributes = b.f().DeepCloneNode(t43_.Attributes())
+            b.e().SetEmitFlags(attributes, printer.EFSingleLine)
+        }
+    }
+    let t44_ = b.f().NewNodeList(bodyStatements)
+    let t45_ = b.f().NewModuleBlock(t44_)
+    let ret_: ast.NodePtr = b.f().NewModuleDeclaration(ast.ModifierListPtr {}, keyword, localName, attributes, t45_)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 416
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandModuleDecl_f1(env: u32, p0_: rt.Str, p1_: ast.SymbolPtr) -> bool needs { rt.Go } {
+    let b = rt.load<checker.NodeBuilderImplPtr>(rt.addr(env))
+    let members = rt.load<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(env) + 4)
+    let sym = p1_
+    // Filter to namespace-relevant members
+    if !b.isNamespaceMember(sym) {
+        return true
+    }
+    if !scanner.IsIdentifierText(sym.Name(), core.LanguageVariantStandard) {
+        return true
+    }
+    members.set(members.get().push(sym))
+    return true
+}
+
+// Go: line 431
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandModuleDecl_f2(env: u32) needs { rt.Go } {
+    let b = rt.load<checker.NodeBuilderImplPtr>(rt.addr(env))
+    let oldFlags = rt.load<u32>(rt.addr(env) + 4)
+    b.ctx().set_flags(oldFlags)
+}
+
+// Go: line 531
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandModuleDecl_f3(env: u32, d: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.HasSyntacticModifier(d, ast.ModifierFlagsExport)
+}
+
+// Go: line 548
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandModuleDecl_f4(env: u32, declaration: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsModuleDeclaration(declaration) && !declaration.AsModuleDeclaration().Attributes().is_nil()
+}
+
+// Go: nodebuilder_hover.go:234
+// expandInterfaceDecl produces an InterfaceDeclaration with members.
+// Reuses addPropertyToElementList for property serialization and
+// signatureToSignatureDeclarationHelper for signatures.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.expandInterfaceDecl(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let name = ast.SymbolName(symbol)
+    let t1_ = b.ctx()
+    t1_.set_approximateLength(t1_.approximateLength() + (14i64 + name.len()))
+    let interfaceType = b.ch().getDeclaredTypeOfClassOrInterface(symbol)
+    let interfaceDeclarations = core.Filter_NodePtr_with1_241(symbol.Declarations(), rt.Func.of(241, 0))
+    let localParams = b.ch().getLocalTypeParametersOfClassOrInterfaceOrTypeAlias(symbol)
+    let typeParamDecls = core.Map_TypePtr_NodePtr_with1_2(localParams, rt.Func.of(2, b.h))
+    let baseTypes = b.ch().getBaseTypes(interfaceType)
+    let baseType: checker.TypePtr = checker.TypePtr {}
+    if baseTypes.len() > 0 {
+        baseType = b.ch().getIntersectionType(baseTypes)
+    }
+    // Members: reuse existing serialization functions
+    let resolved = b.ch().resolveStructuredTypeMembers(interfaceType)
+    let members: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    // Index signatures, filtering those identical to base
+    members = members.push_all(b.serializeIndexSignaturesOfType(interfaceType, baseType))
+    // Construct signatures (skip abstract)
+    {
+        let t2_ = resolved.ConstructSignatures()
+        let t3_: i64 = 0
+        while t3_ < t2_.len() {
+            let sig = t2_.at(t3_)
+            if (sig.flags() & checker.SignatureFlagsAbstract) != 0 {
+                t3_ += 1
+                continue
+            }
+            members = members.push(b.signatureToSignatureDeclarationHelper(sig, ast.KindConstructSignature, checker.SignatureToSignatureDeclarationOptionsPtr {}))
+            t3_ += 1
+        }
+    }
+    // Call signatures
+    {
+        let t4_ = resolved.CallSignatures()
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let sig = t4_.at(t5_)
+            members = members.push(b.signatureToSignatureDeclarationHelper(sig, ast.KindCallSignature, checker.SignatureToSignatureDeclarationOptionsPtr {}))
+            t5_ += 1
+        }
+    }
+    // Properties, filtering inherited
+    let filteredProps = b.filterInheritedProperties(interfaceType, baseTypes, resolved.getProperties())
+    members = b.serializePropertiesWithTruncation(filteredProps, members)
+    // Heritage clauses
+    let heritageClauses = b.hoverHeritageClauses(interfaceDeclarations)
+    let t6_ = b.f().NewIdentifier(name)
+    let t7_ = b.f().NewNodeList(typeParamDecls)
+    let t8_ = b.f().NewNodeList(heritageClauses)
+    let t9_ = b.f().NewNodeList(members)
+    return b.f().NewInterfaceDeclaration(ast.ModifierListPtr {}, t6_, t7_, t8_, t9_)
+}
+
+// Go: line 241
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_expandInterfaceDecl_f1(env: u32, p: checker.TypePtr) -> ast.NodePtr needs { rt.Go } {
+    let b = checker.NodeBuilderImplPtr { h: env }
+    return b.typeParameterToDeclaration(p)
+}
+
+// Go: nodebuilder_hover.go:369
+// serializeIndexSignaturesOfType builds index signature declarations, filtering those identical to baseType.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.serializeIndexSignaturesOfType(b: checker.NodeBuilderImplPtr, input: checker.TypePtr, baseType: checker.TypePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let result: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t1_ = b.ch().getIndexInfosOfType(input)
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let info = t1_.at(t2_)
+            if !baseType.is_nil() {
+                let baseInfo = b.ch().getIndexInfoOfType(baseType, info.keyType())
+                if !baseInfo.is_nil() && b.ch().isTypeIdenticalTo(info.valueType(), baseInfo.valueType()) {
+                    t2_ += 1
+                    continue
+                }
+            }
+            result = result.push(b.indexInfoToIndexSignatureDeclarationHelper(info, ast.NodePtr {}))
+            t2_ += 1
+        }
+    }
+    return result
+}
+
+// Go: nodebuilder_hover.go:571
+// filterInheritedProperties removes properties already present in base types.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.filterInheritedProperties(b: checker.NodeBuilderImplPtr, t: checker.TypePtr, baseTypes: rt.Slice<checker.TypePtr>, properties: rt.Slice<ast.SymbolPtr>) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    if baseTypes.len() == 0 {
+        rt.unframe(frame_)
+        return properties
+    }
+    // Build a lookup from property name to symbol for parent-identity comparison.
+    let propsByName = rt.Map.make<rt.Str, ast.SymbolPtr>(properties.len())
+    {
+        let t1_ = properties
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let p = t1_.at(t2_)
+            propsByName.set(p.Name(), p)
+            t2_ += 1
+        }
+    }
+    // Collect names of properties inherited unchanged from base types.
+    let inherited = { let t3_ = collections.Set_StrPtr { h: frame_.at }; t3_.set_(collections.Set_Str {}); t3_ }
+    {
+        let t4_ = baseTypes
+        let t5_: i64 = 0
+        while t5_ < t4_.len() {
+            let base = t4_.at(t5_)
+            let t6_ = b.ch().getTargetType(t)
+            let t7_ = t6_.AsInterfaceType()
+            let baseWithThis = b.ch().getTypeWithThisArgument(base, t7_.thisType(), false)
+            {
+                let t8_ = b.ch().getPropertiesOfType(baseWithThis)
+                let t9_: i64 = 0
+                while t9_ < t8_.len() {
+                    let r#prop = t8_.at(t9_)
+                    {
+                        let (existing, ok) = propsByName.get2(r#prop.Name())
+                        if ok && r#prop.Parent() == existing.Parent() {
+                            inherited.Add(r#prop.Name())
+                        }
+                    }
+                    t9_ += 1
+                }
+            }
+            t5_ += 1
+        }
+    }
+    if inherited.Len() == 0 {
+        rt.unframe(frame_)
+        return properties
+    }
+    let ret_: rt.Slice<ast.SymbolPtr> = core.Filter_SymbolPtr_with1_39(properties, rt.Func.of(39, inherited.h))
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 593
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_filterInheritedProperties_f1(env: u32, p: ast.SymbolPtr) -> bool needs { rt.Go } {
+    let inherited = collections.Set_StrPtr { h: env }
+    return !inherited.Has(p.Name())
+}
+
+// Go: nodebuilder_hover.go:299
+// serializePropertiesWithTruncation iterates properties using addPropertyToElementList,
+// with truncation checks matching Strada's createTypeNodesFromResolvedType behavior.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.serializePropertiesWithTruncation(b: checker.NodeBuilderImplPtr, properties: rt.Slice<ast.SymbolPtr>, elements: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let properties = properties
+    let elements = elements
+    properties = core.Filter_SymbolPtr_with1_40(properties, rt.Func.of(40, 0))
+    {
+        let t1_ = properties
+        let i: i64 = 0
+        while i < t1_.len() {
+            let p = t1_.at(i)
+            if b.checkTruncationLengthIfExpanding() && (i + 3) < (properties.len() - 1) {
+                b.ctx().set_expansionTruncated(true)
+                let text = go.fmt.Sprintf(lit.s______d_more____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 22, d: ((properties.len() - i) - 1).to_u64() }]))
+                let t2_ = b.f().NewIdentifier(text)
+                elements = elements.push(b.f().NewPropertySignatureDeclaration(ast.ModifierListPtr {}, t2_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {}))
+                elements = b.addPropertyToElementList(properties.at(properties.len() - 1), elements)
+                break
+            }
+            elements = b.addPropertyToElementList(p, elements)
+            i += 1
+        }
+    }
+    rt.unframe(frame_)
+    return elements
+}
+
+// Go: line 300
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_serializePropertiesWithTruncation_f1(env: u32, p: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return (p.Flags() & ast.SymbolFlagsPrototype) == 0
+}
+
+// Go: nodebuilder_hover.go:275
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.hoverHeritageClauses(b: checker.NodeBuilderImplPtr, declarations: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let extendsTypes: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    let implementsTypes: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t1_ = declarations
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let declaration = t1_.at(t2_)
+            {
+                let t3_ = ast.GetExtendsHeritageClauseElements(declaration)
+                let t4_: i64 = 0
+                while t4_ < t3_.len() {
+                    let heritageElement = t3_.at(t4_)
+                    let t5_ = heritageElement.AsNode()
+                    extendsTypes = extendsTypes.push(b.f().DeepCloneNode(t5_))
+                    t4_ += 1
+                }
+            }
+            {
+                let t6_ = ast.GetImplementsHeritageClauseElements(declaration)
+                let t7_: i64 = 0
+                while t7_ < t6_.len() {
+                    let heritageElement = t6_.at(t7_)
+                    let t8_ = heritageElement.AsNode()
+                    implementsTypes = implementsTypes.push(b.f().DeepCloneNode(t8_))
+                    t7_ += 1
+                }
+            }
+            t2_ += 1
+        }
+    }
+    let heritageClauses: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    if extendsTypes.len() > 0 {
+        let t9_ = b.f().NewNodeList(extendsTypes)
+        heritageClauses = heritageClauses.push(b.f().NewHeritageClause(ast.KindExtendsKeyword, t9_))
+    }
+    if implementsTypes.len() > 0 {
+        let t10_ = b.f().NewNodeList(implementsTypes)
+        heritageClauses = heritageClauses.push(b.f().NewHeritageClause(ast.KindImplementsKeyword, t10_))
+    }
+    return heritageClauses
+}
+
+// Go: nodebuilder_hover.go:598
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.isNamespaceMember(b: checker.NodeBuilderImplPtr, p: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return (p.Flags() & 2887656) != 0 || (!((p.Flags() & ast.SymbolFlagsPrototype) != 0 || rt.Str.eq(p.Name(), lit.s_prototype) || (!p.ValueDeclaration().is_nil() && ast.HasStaticModifier(p.ValueDeclaration()) && ast.IsClassLike(p.ValueDeclaration().Parent()))))
+}
+
+// Go: nodebuilder_hover.go:385
+// serializeNamespaceMember produces the appropriate declaration node for a namespace member
+// based on its symbol flags (type alias, enum, class, interface, nested namespace, or variable).
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.serializeNamespaceMember(b: checker.NodeBuilderImplPtr, resolved: ast.SymbolPtr, name: rt.Str) -> ast.NodePtr needs { rt.Go } {
+    if (resolved.Flags() & ast.SymbolFlagsTypeAlias) != 0 {
+        return b.serializeTypeAliasForNamespace(resolved, name)
+    } else if (resolved.Flags() & ast.SymbolFlagsEnum) != 0 {
+        return b.expandEnumDecl(resolved)
+    } else if (resolved.Flags() & ast.SymbolFlagsClass) != 0 {
+        return b.expandClassDecl(resolved)
+    } else if (resolved.Flags() & ast.SymbolFlagsInterface) != 0 {
+        return b.expandInterfaceDecl(resolved)
+    } else if (resolved.Flags() & 1536) != 0 {
+        return b.expandModuleDecl(resolved)
+    } else {
+        let t1_ = b.ch().getTypeOfSymbol(resolved)
+        let t = b.ch().getWidenedType(t1_)
+        let t2_ = b.ctx()
+        t2_.set_approximateLength(t2_.approximateLength() + (name.len() + 5))
+        let t3_ = b.f().NewIdentifier(name)
+        let t4_ = b.serializeTypeForDeclaration(ast.NodePtr {}, t, resolved, true)
+        let t5_ = b.f().NewVariableDeclaration(t3_, ast.NodePtr {}, t4_, ast.NodePtr {})
+        let t6_ = b.f().NewNodeList(rt.slice_of<ast.NodePtr>([t5_]))
+        let t7_ = b.f().NewVariableDeclarationList(t6_, ast.NodeFlagsLet)
+        return b.f().NewVariableStatement(ast.ModifierListPtr {}, t7_)
+    }
+    (ast.NodePtr {})
+}
+
+// Go: nodebuilder_hover.go:558
+// serializeTypeAliasForNamespace produces a TypeAliasDeclaration for a type alias inside a namespace body.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.serializeTypeAliasForNamespace(b: checker.NodeBuilderImplPtr, symbol: ast.SymbolPtr, name: rt.Str) -> ast.NodePtr needs { rt.Go } {
+    let aliasType = b.ch().getDeclaredTypeOfTypeAlias(symbol)
+    let typeParams = b.ch().getLocalTypeParametersOfClassOrInterfaceOrTypeAlias(symbol)
+    let typeParamDecls = core.Map_TypePtr_NodePtr_with1_3(typeParams, rt.Func.of(3, b.h))
+    let restoreFlags = b.saveRestoreFlags()
+    let t1_ = b.ctx()
+    t1_.set_flags(t1_.flags() | nodebuilder.FlagsInTypeAlias)
+    let typeNode = b.typeToTypeNode(aliasType)
+    gen.call(restoreFlags)
+    let t2_ = b.ctx()
+    t2_.set_approximateLength(t2_.approximateLength() + (8i64 + name.len()))
+    let t3_ = b.f().NewIdentifier(name)
+    let t4_ = b.f().NewNodeList(typeParamDecls)
+    return b.f().NewTypeAliasDeclaration(ast.ModifierListPtr {}, t3_, t4_, typeNode)
+}
+
+// Go: line 561
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_serializeTypeAliasForNamespace_f1(env: u32, p: checker.TypePtr) -> ast.NodePtr needs { rt.Go } {
+    let b = checker.NodeBuilderImplPtr { h: env }
+    return b.typeParameterToDeclaration(p)
+}
+
+// Go: nodebuilder_hover.go:603
+@overflow(wrap)
+pub fn isHashPrivate(s: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return !s.ValueDeclaration().is_nil() && !s.ValueDeclaration().Name().is_nil() && ast.IsPrivateIdentifier(s.ValueDeclaration().Name())
+}
+
+// Go: nodebuilder_hover.go:217
+// typeElementsToClassElements converts TypeElement nodes (PropertySignature, MethodSignature)
+// to their ClassElement equivalents (PropertyDeclaration, MethodDeclaration) so they can be
+// used as members of a ClassDeclaration. Nodes that are already ClassElements pass through unchanged.
+@overflow(wrap)
+pub fn typeElementsToClassElements(f: ast.NodeFactoryPtr, members: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    {
+        let t1_ = members
+        let i: i64 = 0
+        while i < t1_.len() {
+            let m = t1_.at(i)
+            match m.Kind() {
+                ast.KindPropertySignature => {
+                    let ps = m.AsPropertySignatureDeclaration()
+                    members.set(i, f.NewPropertyDeclaration(m.Modifiers(), ps.Name(), (ast.NodePtr { h: ps.h + 0 }).QuestionToken(), ps.Type(), ast.NodePtr {}))
+                }
+                ast.KindMethodSignature => {
+                    let ms = m.AsMethodSignatureDeclaration()
+                    members.set(i, f.NewMethodDeclaration(m.Modifiers(), ast.NodePtr {}, ms.Name(), (ast.NodePtr { h: ms.h + 0 }).QuestionToken(), ms.TypeParameters(), ms.Parameters(), ms.Type(), ast.NodePtr {}, ast.NodePtr {}))
+                }
+                _ => {}
+            }
+            i += 1
+        }
+    }
+    return members
+}
+
+// Go: nodebuilder_hover.go:187
+// addClassModifiers post-processes class member nodes to add class-specific modifiers
+// (private, protected, public, abstract, static) based on the original symbol declarations.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.addClassModifiers(b: checker.NodeBuilderImplPtr, members: rt.Slice<ast.NodePtr>, isStatic: bool) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    {
+        let t1_ = members
+        let i: i64 = 0
+        while i < t1_.len() {
+            let m = t1_.at(i)
+            // Find the symbol for this member by matching the property name
+            let memberSymbol: ast.SymbolPtr = ast.SymbolPtr {}
+            let memberName = m.Name()
+            if !memberName.is_nil() {
+                {
+                    let (sym, ok) = b.idToSymbol().get2(memberName)
+                    if ok {
+                        memberSymbol = sym
+                    }
+                }
+            }
+            if memberSymbol.is_nil() {
+                i += 1
+                continue
+            }
+            let modFlags = checker.getDeclarationModifierFlagsFromSymbol(memberSymbol) & ~ast.ModifierFlagsAsync
+            if isStatic {
+                modFlags |= ast.ModifierFlagsStatic
+            }
+            if modFlags != 0 && ast.CanHaveModifiers(m) {
+                let existing = m.ModifierFlags()
+                if modFlags != existing {
+                    let t2_ = ast.CreateModifiersFromModifierFlags(modFlags | existing, rt.Func.of(1, b.f().h))
+                    let t3_ = b.f().NewModifierList(t2_)
+                    members.set(i, ast.ReplaceModifiers(b.f(), m, t3_))
+                }
+            }
+            i += 1
+        }
+    }
+    return members
+}
+
+// Go: nodebuilder_hover.go:317
+// serializeConstructors builds constructor signature(s) for a class, with base type filtering.
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.serializeConstructors(b: checker.NodeBuilderImplPtr, staticType: checker.TypePtr, staticBaseType: checker.TypePtr, isClass: bool, symbol: ast.SymbolPtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let isNonConstructable = (!isClass) && !symbol.ValueDeclaration().is_nil() && ast.IsInJSFile(symbol.ValueDeclaration()) && b.ch().getSignaturesOfType(staticType, checker.SignatureKindConstruct).len() == 0
+    if isNonConstructable {
+        let t1_ = b.ctx()
+        t1_.set_approximateLength(t1_.approximateLength() + 21)
+        let modifiers = ast.CreateModifiersFromModifierFlags(ast.ModifierFlagsPrivate, rt.Func.of(1, b.f().h))
+        let t2_ = b.f().NewModifierList(modifiers)
+        let t3_ = b.f().NewNodeList(rt.Slice<ast.NodePtr> {})
+        return rt.slice_of<ast.NodePtr>([b.f().NewConstructorDeclaration(t2_, ast.NodeListPtr {}, t3_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})])
+    }
+    let signatures = b.ch().getSignaturesOfType(staticType, checker.SignatureKindConstruct)
+    if !staticBaseType.is_nil() {
+        let baseSigs = b.ch().getSignaturesOfType(staticBaseType, checker.SignatureKindConstruct)
+        if baseSigs.len() == 0 && core.Every_SignaturePtr_with1_21(signatures, rt.Func.of(21, 0)) {
+            return rt.Slice<ast.NodePtr> {}
+        }
+        if baseSigs.len() == signatures.len() {
+            let allMatch = true
+            {
+                let t4_ = baseSigs
+                let i: i64 = 0
+                while i < t4_.len() {
+                    if b.ch().compareSignaturesIdentical(signatures.at(i), baseSigs.at(i), false, false, true, rt.Func.of(3, b.ch().h)) != checker.TernaryTrue {
+                        allMatch = false
+                        break
+                    }
+                    i += 1
+                }
+            }
+            if allMatch {
+                return rt.Slice<ast.NodePtr> {}
+            }
+        }
+        let privateProtected: u32 = 0u32
+        {
+            let t5_ = signatures
+            let t6_: i64 = 0
+            while t6_ < t5_.len() {
+                let sig = t5_.at(t6_)
+                if !sig.declaration().is_nil() {
+                    privateProtected |= sig.declaration().ModifierFlags() & 6
+                }
+                t6_ += 1
+            }
+        }
+        if privateProtected != 0 {
+            let t7_ = ast.CreateModifiersFromModifierFlags(privateProtected, rt.Func.of(1, b.f().h))
+            let t8_ = b.f().NewModifierList(t7_)
+            let t9_ = b.f().NewNodeList(rt.Slice<ast.NodePtr> {})
+            return rt.slice_of<ast.NodePtr>([b.f().NewConstructorDeclaration(t8_, ast.NodeListPtr {}, t9_, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})])
+        }
+    } else if core.Every_SignaturePtr_with1_22(signatures, rt.Func.of(22, 0)) {
+        return rt.Slice<ast.NodePtr> {}
+    }
+    let result: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
+    {
+        let t10_ = signatures
+        let t11_: i64 = 0
+        while t11_ < t10_.len() {
+            let sig = t10_.at(t11_)
+            let t12_ = b.ctx()
+            t12_.set_approximateLength(t12_.approximateLength() + 1)
+            result = result.push(b.signatureToSignatureDeclarationHelper(sig, ast.KindConstructor, checker.SignatureToSignatureDeclarationOptionsPtr {}))
+            t11_ += 1
+        }
+    }
+    return result
+}
+
+// Go: line 330
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_serializeConstructors_f1(env: u32, sig: checker.SignaturePtr) -> bool needs { rt.Go } {
+    return sig.parameters().len() == 0
+}
+
+// Go: line 357
+@overflow(wrap)
+pub fn NodeBuilderImplPtr_serializeConstructors_f2(env: u32, sig: checker.SignaturePtr) -> bool needs { rt.Go } {
+    return sig.parameters().len() == 0
+}
+
+// Go: nodebuilder_hover.go:92
+@overflow(wrap)
+pub fn NodeBuilderImplPtr.enumMemberInitializer(b: checker.NodeBuilderImplPtr, p: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
+    let memberDecl = core.Find_NodePtr_with1_246(p.Declarations(), rt.Func.of(246, 0))
+    if memberDecl.is_nil() {
+        return ast.NodePtr {}
+    }
+    let val = b.ch().GetConstantValue(memberDecl)
+    if val.is_nil() {
+        return ast.NodePtr {}
+    }
+    {
+        let t1_ = val
+        match t1_.t {
+            9 => {
+                let v = rt.Str { v: t1_.d }
+                return b.f().NewStringLiteral(v, 0)
+            }
+            75 => {
+                let v = std.f64.from_bits(t1_.d)
+                let t2_ = jsnum.Number_String(v)
+                return b.f().NewNumericLiteral(t2_, 0)
+            }
+            _ => {}
+        }
+    }
+    return ast.NodePtr {}
+}

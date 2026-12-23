@@ -45,14 +45,14 @@ pub fn ParseUint(s: rt.Str, base: i64, bitSize: i64) -> (u64, rt.Iface) needs { 
 @overflow(wrap)
 pub fn toError(r#fn: rt.Str, s: rt.Str, base: i64, bitSize: i64, err: rt.Iface) -> rt.Iface needs { rt.Go } {
     let t1_ = err
-    if rt.iface_eq(t1_, rt.Iface { t: 61, d: 2i64.to_u64() }) {
-        return rt.Iface { t: 62, d: go.strconv.syntaxError(r#fn, s).h.to_u64() }
-    } else if rt.iface_eq(t1_, rt.Iface { t: 61, d: 1i64.to_u64() }) {
-        return rt.Iface { t: 62, d: go.strconv.rangeError(r#fn, s).h.to_u64() }
-    } else if rt.iface_eq(t1_, rt.Iface { t: 61, d: 3i64.to_u64() }) {
-        return rt.Iface { t: 62, d: go.strconv.baseError(r#fn, s, base).h.to_u64() }
-    } else if rt.iface_eq(t1_, rt.Iface { t: 61, d: 4i64.to_u64() }) {
-        return rt.Iface { t: 62, d: go.strconv.bitSizeError(r#fn, s, bitSize).h.to_u64() }
+    if rt.iface_eq(t1_, rt.Iface { t: 62, d: 2i64.to_u64() }) {
+        return rt.Iface { t: 63, d: go.strconv.syntaxError(r#fn, s).h.to_u64() }
+    } else if rt.iface_eq(t1_, rt.Iface { t: 62, d: 1i64.to_u64() }) {
+        return rt.Iface { t: 63, d: go.strconv.rangeError(r#fn, s).h.to_u64() }
+    } else if rt.iface_eq(t1_, rt.Iface { t: 62, d: 3i64.to_u64() }) {
+        return rt.Iface { t: 63, d: go.strconv.baseError(r#fn, s, base).h.to_u64() }
+    } else if rt.iface_eq(t1_, rt.Iface { t: 62, d: 4i64.to_u64() }) {
+        return rt.Iface { t: 63, d: go.strconv.bitSizeError(r#fn, s, bitSize).h.to_u64() }
     }
     return err
 }
@@ -213,6 +213,26 @@ pub fn NumErrorPtr.Unwrap(e: go.strconv.NumErrorPtr) -> rt.Iface needs { rt.Go }
     return e.Err()
 }
 
+// Go: number.go:19
+// ParseBool returns the boolean value represented by the string.
+// It accepts 1, t, T, TRUE, true, True, 0, f, F, FALSE, false, False.
+// Any other value returns an error.
+@overflow(wrap)
+pub fn ParseBool(str: rt.Str) -> (bool, rt.Iface) needs { rt.Go } {
+    let (x, err) = go.int.strconv.ParseBool(str)
+    if !err.is_nil() {
+        return (x, go.strconv.toError(lit.s_ParseBool, str, 0, 0, err))
+    }
+    return (x, rt.Iface {})
+}
+
+// Go: number.go:28
+// FormatBool returns "true" or "false" according to the value of b.
+@overflow(wrap)
+pub fn FormatBool(b: bool) -> rt.Str needs { rt.Go } {
+    return go.int.strconv.FormatBool(b)
+}
+
 // Go: number.go:189
 // FormatFloat converts the floating-point number f to a string,
 // according to the format fmt and precision prec. It rounds the
@@ -241,11 +261,4 @@ pub fn NumErrorPtr.Unwrap(e: go.strconv.NumErrorPtr) -> rt.Iface needs { rt.Go }
 @overflow(wrap)
 pub fn FormatFloat(f: f64, fmt: u8, prec: i64, bitSize: i64) -> rt.Str needs { rt.Go } {
     return go.int.strconv.FormatFloat(f, fmt, prec, bitSize)
-}
-
-// Go: number.go:28
-// FormatBool returns "true" or "false" according to the value of b.
-@overflow(wrap)
-pub fn FormatBool(b: bool) -> rt.Str needs { rt.Go } {
-    return go.int.strconv.FormatBool(b)
 }

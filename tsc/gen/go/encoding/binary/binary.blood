@@ -56,16 +56,47 @@ pub fn LittleEndian_.PutUint32(recv_: go.encoding.binary.LittleEndian_, b: rt.Sl
     b.set(3, (v >> 24).to_u8())
 }
 
+// Go: binary.go:201
+// Uint64 returns the uint64 representation of b[0:8].
+@overflow(wrap)
+pub fn BigEndian_.Uint64(recv_: go.encoding.binary.BigEndian_, b: rt.Slice<u8>) -> u64 needs { rt.Go } {
+    let _ = b.at(7)
+    // bounds check hint to compiler; see golang.org/issue/14808
+    return ((((((b.at(7).to_u64() | (b.at(6).to_u64() << 8)) | (b.at(5).to_u64() << 16)) | (b.at(4).to_u64() << 24)) | (b.at(3).to_u64() << 32)) | (b.at(2).to_u64() << 40)) | (b.at(1).to_u64() << 48)) | (b.at(0).to_u64() << 56)
+}
+
 // Go: binary.go:150
 @overflow(wrap)
 pub fn LittleEndian_.GoString(recv_: go.encoding.binary.LittleEndian_) -> rt.Str needs { rt.Go } {
     return lit.s_binary_LittleEndian
 }
 
+// Go: binary.go:236
+@overflow(wrap)
+pub fn BigEndian_.GoString(recv_: go.encoding.binary.BigEndian_) -> rt.Str needs { rt.Go } {
+    return lit.s_binary_BigEndian
+}
+
 // Go: binary.go:148
 @overflow(wrap)
 pub fn LittleEndian_.String(recv_: go.encoding.binary.LittleEndian_) -> rt.Str needs { rt.Go } {
     return lit.s_LittleEndian
+}
+
+// Go: binary.go:234
+@overflow(wrap)
+pub fn BigEndian_.String(recv_: go.encoding.binary.BigEndian_) -> rt.Str needs { rt.Go } {
+    return lit.s_BigEndian
+}
+
+// Go: binary.go:105
+// AppendUint32 appends the bytes of v to b and returns the appended slice.
+@overflow(wrap)
+pub fn LittleEndian_.AppendUint32(recv_: go.encoding.binary.LittleEndian_, b: rt.Slice<u8>, v: u32) -> rt.Slice<u8> needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    let ret_: rt.Slice<u8> = b.push_all(rt.slice_at<u8>(frame_.at, [v.to_u8(), (v >> 8).to_u8(), (v >> 16).to_u8(), (v >> 24).to_u8()]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: binary.go:258
@@ -148,65 +179,65 @@ pub fn intDataSize(data: rt.Iface) -> (i64, rt.Slice<u8>) needs { rt.Go } {
     {
         let t1_ = data
         match t1_.t {
-            6 | 22 | 27 | 142 | 398 | 399 => {
+            7 | 23 | 28 | 143 | 1272 | 1273 => {
                 return (1i64, rt.Slice<u8> {})
             }
-            400 => {
+            1274 => {
                 let data = rt.load<rt.Slice<bool>>(t1_.d * 8)
                 return (data.len(), rt.Slice<u8> {})
             }
-            401 => {
+            1275 => {
                 let data = rt.load<rt.Slice<i8>>(t1_.d * 8)
                 return (data.len(), rt.Slice<u8> {})
             }
-            32 => {
+            33 => {
                 let data = rt.load<rt.Slice<u8>>(t1_.d * 8)
                 return (data.len(), data)
             }
-            23 | 28 | 402 | 403 => {
+            24 | 29 | 1276 | 1277 => {
                 return (2i64, rt.Slice<u8> {})
             }
-            404 => {
+            1278 => {
                 let data = rt.load<rt.Slice<i16>>(t1_.d * 8)
                 return (2i64 * data.len(), rt.Slice<u8> {})
             }
-            405 => {
+            1279 => {
                 let data = rt.load<rt.Slice<u16>>(t1_.d * 8)
                 return (2i64 * data.len(), rt.Slice<u8> {})
             }
-            24 | 29 | 344 | 406 => {
+            25 | 30 | 776 | 996 => {
                 return (4i64, rt.Slice<u8> {})
             }
-            151 => {
+            152 => {
                 let data = rt.load<rt.Slice<i32>>(t1_.d * 8)
                 return (4i64 * data.len(), rt.Slice<u8> {})
             }
-            407 => {
+            1280 => {
                 let data = rt.load<rt.Slice<u32>>(t1_.d * 8)
                 return (4i64 * data.len(), rt.Slice<u8> {})
             }
-            25 | 30 | 408 | 409 => {
+            26 | 31 | 1281 | 1282 => {
                 return (8i64, rt.Slice<u8> {})
             }
-            410 => {
+            1283 => {
                 let data = rt.load<rt.Slice<i64>>(t1_.d * 8)
                 return (8i64 * data.len(), rt.Slice<u8> {})
             }
-            411 => {
+            1284 => {
                 let data = rt.load<rt.Slice<u64>>(t1_.d * 8)
                 return (8i64 * data.len(), rt.Slice<u8> {})
             }
-            17 | 412 => {
+            18 | 1285 => {
                 return (4i64, rt.Slice<u8> {})
             }
-            18 | 140 => {
+            19 | 141 => {
                 return (8i64, rt.Slice<u8> {})
             }
-            413 => {
+            1286 => {
                 let data = rt.load<rt.Slice<f32>>(t1_.d * 8)
                 return (4i64 * data.len(), rt.Slice<u8> {})
             }
-            414 => {
+            1287 => {
                 let data = rt.load<rt.Slice<f64>>(t1_.d * 8)
                 return (8i64 * data.len(), rt.Slice<u8> {})
             }
@@ -222,51 +253,51 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
     {
         let t1_ = data
         match t1_.t {
-            142 => {
+            143 => {
                 let data = rt.Ptr<bool> { h: t1_.d.to_u32() }
                 data.set(bs.at(0) != 0)
             }
-            398 => {
+            1272 => {
                 let data = rt.Ptr<i8> { h: t1_.d.to_u32() }
                 data.set(bs.at(0).to_i8())
             }
-            399 => {
+            1273 => {
                 let data = rt.Ptr<u8> { h: t1_.d.to_u32() }
                 data.set(bs.at(0))
             }
-            402 => {
+            1276 => {
                 let data = rt.Ptr<i16> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint16(order, bs).to_i16())
             }
-            403 => {
+            1277 => {
                 let data = rt.Ptr<u16> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint16(order, bs))
             }
-            344 => {
+            776 => {
                 let data = rt.Ptr<i32> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint32(order, bs).to_i32())
             }
-            406 => {
+            996 => {
                 let data = rt.Ptr<u32> { h: t1_.d.to_u32() }
                 data.set(gen.m_Uint32(order, bs))
             }
-            408 => {
+            1281 => {
                 let data = rt.Ptr<i64> { h: t1_.d.to_u32() }
-                data.set(gen.m_Uint64(order, bs).to_i64())
+                data.set(gen.m_Uint64_2(order, bs).to_i64())
             }
-            409 => {
+            1282 => {
                 let data = rt.Ptr<u64> { h: t1_.d.to_u32() }
-                data.set(gen.m_Uint64(order, bs))
+                data.set(gen.m_Uint64_2(order, bs))
             }
-            412 => {
+            1285 => {
                 let data = rt.Ptr<f32> { h: t1_.d.to_u32() }
                 data.set(go.math.Float32frombits(gen.m_Uint32(order, bs)))
             }
-            140 => {
+            141 => {
                 let data = rt.Ptr<f64> { h: t1_.d.to_u32() }
-                data.set(go.math.Float64frombits(gen.m_Uint64(order, bs)))
+                data.set(go.math.Float64frombits(gen.m_Uint64_2(order, bs)))
             }
-            400 => {
+            1274 => {
                 let data = rt.load<rt.Slice<bool>>(t1_.d * 8)
                 {
                     let t2_ = bs
@@ -279,7 +310,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            401 => {
+            1275 => {
                 let data = rt.load<rt.Slice<i8>>(t1_.d * 8)
                 {
                     let t3_ = bs
@@ -291,11 +322,11 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            32 => {
+            33 => {
                 let data = rt.load<rt.Slice<u8>>(t1_.d * 8)
                 let _ = rt.Slice.copy_from<u8>(data, bs)
             }
-            404 => {
+            1278 => {
                 let data = rt.load<rt.Slice<i16>>(t1_.d * 8)
                 {
                     let t4_ = data
@@ -306,7 +337,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            405 => {
+            1279 => {
                 let data = rt.load<rt.Slice<u16>>(t1_.d * 8)
                 {
                     let t5_ = data
@@ -317,7 +348,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            151 => {
+            152 => {
                 let data = rt.load<rt.Slice<i32>>(t1_.d * 8)
                 {
                     let t6_ = data
@@ -328,7 +359,7 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            407 => {
+            1280 => {
                 let data = rt.load<rt.Slice<u32>>(t1_.d * 8)
                 {
                     let t7_ = data
@@ -339,29 +370,29 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            410 => {
+            1283 => {
                 let data = rt.load<rt.Slice<i64>>(t1_.d * 8)
                 {
                     let t8_ = data
                     let i: i64 = 0
                     while i < t8_.len() {
-                        data.set(i, gen.m_Uint64(order, bs.from(8i64 * i)).to_i64())
+                        data.set(i, gen.m_Uint64_2(order, bs.from(8i64 * i)).to_i64())
                         i += 1
                     }
                 }
             }
-            411 => {
+            1284 => {
                 let data = rt.load<rt.Slice<u64>>(t1_.d * 8)
                 {
                     let t9_ = data
                     let i: i64 = 0
                     while i < t9_.len() {
-                        data.set(i, gen.m_Uint64(order, bs.from(8i64 * i)))
+                        data.set(i, gen.m_Uint64_2(order, bs.from(8i64 * i)))
                         i += 1
                     }
                 }
             }
-            413 => {
+            1286 => {
                 let data = rt.load<rt.Slice<f32>>(t1_.d * 8)
                 {
                     let t10_ = data
@@ -372,13 +403,13 @@ pub fn decodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) -> bool nee
                     }
                 }
             }
-            414 => {
+            1287 => {
                 let data = rt.load<rt.Slice<f64>>(t1_.d * 8)
                 {
                     let t11_ = data
                     let i: i64 = 0
                     while i < t11_.len() {
-                        data.set(i, go.math.Float64frombits(gen.m_Uint64(order, bs.from(8i64 * i))))
+                        data.set(i, go.math.Float64frombits(gen.m_Uint64_2(order, bs.from(8i64 * i))))
                         i += 1
                     }
                 }
@@ -404,13 +435,13 @@ pub fn dataSize(v: go.reflect.Value) -> i64 needs { rt.Go } {
             {
                 let (size, ok) = go.encoding.binary.structSize.Load(t)
                 if ok {
-                    return gen.expect(size, 21).d.to_i64() * v.Len()
+                    return gen.expect(size, 22).d.to_i64() * v.Len()
                 }
             }
             let size = go.encoding.binary.sizeof(t)
             if size >= 0 {
                 if gen.m_Kind(t) == go.reflect.Struct {
-                    go.encoding.binary.structSize.Store(t, rt.Iface { t: 21, d: size.to_u64() })
+                    go.encoding.binary.structSize.Store(t, rt.Iface { t: 22, d: size.to_u64() })
                 }
                 return size * v.Len()
             }
@@ -420,11 +451,11 @@ pub fn dataSize(v: go.reflect.Value) -> i64 needs { rt.Go } {
             {
                 let (size, ok) = go.encoding.binary.structSize.Load(t)
                 if ok {
-                    return gen.expect(size, 21).d.to_i64()
+                    return gen.expect(size, 22).d.to_i64()
                 }
             }
             let size = go.encoding.binary.sizeof(t)
-            go.encoding.binary.structSize.Store(t, rt.Iface { t: 21, d: size.to_u64() })
+            go.encoding.binary.structSize.Store(t, rt.Iface { t: 22, d: size.to_u64() })
             return size
         }
         _ => {
@@ -592,7 +623,7 @@ pub fn DecoderPtr.uint32(d: go.encoding.binary.DecoderPtr) -> u32 needs { rt.Go 
 // Go: binary.go:818
 @overflow(wrap)
 pub fn DecoderPtr.uint64(d: go.encoding.binary.DecoderPtr) -> u64 needs { rt.Go } {
-    let x = gen.m_Uint64(d.order(), d.r#buf().sub(d.offset(), d.offset() + 8))
+    let x = gen.m_Uint64_2(d.order(), d.r#buf().sub(d.offset(), d.offset() + 8))
     d.set_offset(d.offset() + 8)
     return x
 }
@@ -634,27 +665,6 @@ pub fn sizeof(t: rt.Iface) -> i64 needs { rt.Go } {
     return -1i64
 }
 
-// Go: binary.go:236
-@overflow(wrap)
-pub fn BigEndian_.GoString(recv_: go.encoding.binary.BigEndian_) -> rt.Str needs { rt.Go } {
-    return lit.s_binary_BigEndian
-}
-
-// Go: binary.go:234
-@overflow(wrap)
-pub fn BigEndian_.String(recv_: go.encoding.binary.BigEndian_) -> rt.Str needs { rt.Go } {
-    return lit.s_BigEndian
-}
-
-// Go: binary.go:201
-// Uint64 returns the uint64 representation of b[0:8].
-@overflow(wrap)
-pub fn BigEndian_.Uint64(recv_: go.encoding.binary.BigEndian_, b: rt.Slice<u8>) -> u64 needs { rt.Go } {
-    let _ = b.at(7)
-    // bounds check hint to compiler; see golang.org/issue/14808
-    return ((((((b.at(7).to_u64() | (b.at(6).to_u64() << 8)) | (b.at(5).to_u64() << 16)) | (b.at(4).to_u64() << 24)) | (b.at(3).to_u64() << 32)) | (b.at(2).to_u64() << 40)) | (b.at(1).to_u64() << 48)) | (b.at(0).to_u64() << 56)
-}
-
 // Go: binary.go:176
 // Uint32 returns the uint32 representation of b[0:4].
 @overflow(wrap)
@@ -671,4 +681,489 @@ pub fn BigEndian_.Uint16(recv_: go.encoding.binary.BigEndian_, b: rt.Slice<u8>) 
     let _ = b.at(1)
     // bounds check hint to compiler; see golang.org/issue/14808
     return b.at(1).to_u16() | (b.at(0).to_u16() << 8)
+}
+
+// Go: binary.go:410
+// Write writes the binary representation of data into w.
+// Data must be a fixed-size value or a slice of fixed-size
+// values, or a pointer to such data.
+// Boolean values encode as one byte: 1 for true, and 0 for false.
+// Bytes written to w are encoded using the specified byte order
+// and read from successive fields of the data.
+// When writing structs, zero values are written for fields
+// with blank (_) field names.
+@overflow(wrap)
+pub fn Write(w: rt.Iface, order: rt.Iface, data: rt.Iface) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(5)
+    // Fast path for basic types and slices.
+    {
+        let (n, bs) = go.encoding.binary.intDataSize(data)
+        if n != 0 {
+            if bs.is_nil() {
+                bs = rt.Slice.make<u8>(n, n)
+                go.encoding.binary.encodeFast(bs, order, data)
+            }
+            let (_, err) = gen.m_Write(w, bs)
+            rt.unframe(frame_)
+            return err
+        }
+    }
+    // Fallback to reflect-based encoding.
+    let v = go.reflect.Indirect(go.reflect.ValueOf(data))
+    let size = go.encoding.binary.dataSize(v)
+    if size < 0 {
+        let ret_: rt.Iface = go.errors.New(lit.s_binary_Write__some_values_are_not_fixed_.concat(gen.m_String(go.reflect.TypeOf(data))))
+        rt.unframe(frame_)
+        return ret_
+    }
+    let r#buf = rt.Slice.make<u8>(size, size)
+    let e = { let t1_ = go.encoding.binary.EncoderPtr { h: frame_.at }; t1_.set_(go.encoding.binary.Encoder { order: order, r#buf: r#buf }); t1_ }
+    e.value(v)
+    let (_, err) = gen.m_Write(w, r#buf)
+    rt.unframe(frame_)
+    return err
+}
+
+// Go: binary.go:491
+@overflow(wrap)
+pub fn encodeFast(bs: rt.Slice<u8>, order: rt.Iface, data: rt.Iface) needs { rt.Go } {
+    {
+        let t1_ = data
+        match t1_.t {
+            143 => {
+                let v = rt.Ptr<bool> { h: t1_.d.to_u32() }
+                if v.get() {
+                    bs.set(0, 1)
+                } else {
+                    bs.set(0, 0)
+                }
+            }
+            7 => {
+                let v = t1_.d != 0
+                if v {
+                    bs.set(0, 1)
+                } else {
+                    bs.set(0, 0)
+                }
+            }
+            1274 => {
+                let v = rt.load<rt.Slice<bool>>(t1_.d * 8)
+                {
+                    let t2_ = v
+                    let i: i64 = 0
+                    while i < t2_.len() {
+                        let x = t2_.at(i)
+                        if x {
+                            bs.set(i, 1)
+                        } else {
+                            bs.set(i, 0)
+                        }
+                        i += 1
+                    }
+                }
+            }
+            1272 => {
+                let v = rt.Ptr<i8> { h: t1_.d.to_u32() }
+                bs.set(0, v.get().to_u8())
+            }
+            23 => {
+                let v = t1_.d.to_i8()
+                bs.set(0, v.to_u8())
+            }
+            1275 => {
+                let v = rt.load<rt.Slice<i8>>(t1_.d * 8)
+                {
+                    let t3_ = v
+                    let i: i64 = 0
+                    while i < t3_.len() {
+                        let x = t3_.at(i)
+                        bs.set(i, x.to_u8())
+                        i += 1
+                    }
+                }
+            }
+            1273 => {
+                let v = rt.Ptr<u8> { h: t1_.d.to_u32() }
+                bs.set(0, v.get())
+            }
+            28 => {
+                let v = t1_.d.to_u8()
+                bs.set(0, v)
+            }
+            33 => {
+                let v = rt.load<rt.Slice<u8>>(t1_.d * 8)
+                let _ = rt.Slice.copy_from<u8>(bs, v)
+            }
+            1276 => {
+                let v = rt.Ptr<i16> { h: t1_.d.to_u32() }
+                gen.m_PutUint16(order, bs, v.get().to_u16())
+            }
+            24 => {
+                let v = t1_.d.to_i16()
+                gen.m_PutUint16(order, bs, v.to_u16())
+            }
+            1278 => {
+                let v = rt.load<rt.Slice<i16>>(t1_.d * 8)
+                {
+                    let t4_ = v
+                    let i: i64 = 0
+                    while i < t4_.len() {
+                        let x = t4_.at(i)
+                        gen.m_PutUint16(order, bs.from(2i64 * i), x.to_u16())
+                        i += 1
+                    }
+                }
+            }
+            1277 => {
+                let v = rt.Ptr<u16> { h: t1_.d.to_u32() }
+                gen.m_PutUint16(order, bs, v.get())
+            }
+            29 => {
+                let v = t1_.d.to_u16()
+                gen.m_PutUint16(order, bs, v)
+            }
+            1279 => {
+                let v = rt.load<rt.Slice<u16>>(t1_.d * 8)
+                {
+                    let t5_ = v
+                    let i: i64 = 0
+                    while i < t5_.len() {
+                        let x = t5_.at(i)
+                        gen.m_PutUint16(order, bs.from(2i64 * i), x)
+                        i += 1
+                    }
+                }
+            }
+            776 => {
+                let v = rt.Ptr<i32> { h: t1_.d.to_u32() }
+                gen.m_PutUint32(order, bs, v.get().to_u32())
+            }
+            25 => {
+                let v = t1_.d.to_i32()
+                gen.m_PutUint32(order, bs, v.to_u32())
+            }
+            152 => {
+                let v = rt.load<rt.Slice<i32>>(t1_.d * 8)
+                {
+                    let t6_ = v
+                    let i: i64 = 0
+                    while i < t6_.len() {
+                        let x = t6_.at(i)
+                        gen.m_PutUint32(order, bs.from(4i64 * i), x.to_u32())
+                        i += 1
+                    }
+                }
+            }
+            996 => {
+                let v = rt.Ptr<u32> { h: t1_.d.to_u32() }
+                gen.m_PutUint32(order, bs, v.get())
+            }
+            30 => {
+                let v = t1_.d.to_u32()
+                gen.m_PutUint32(order, bs, v)
+            }
+            1280 => {
+                let v = rt.load<rt.Slice<u32>>(t1_.d * 8)
+                {
+                    let t7_ = v
+                    let i: i64 = 0
+                    while i < t7_.len() {
+                        let x = t7_.at(i)
+                        gen.m_PutUint32(order, bs.from(4i64 * i), x)
+                        i += 1
+                    }
+                }
+            }
+            1281 => {
+                let v = rt.Ptr<i64> { h: t1_.d.to_u32() }
+                gen.m_PutUint64(order, bs, v.get().to_u64())
+            }
+            26 => {
+                let v = t1_.d.to_i64()
+                gen.m_PutUint64(order, bs, v.to_u64())
+            }
+            1283 => {
+                let v = rt.load<rt.Slice<i64>>(t1_.d * 8)
+                {
+                    let t8_ = v
+                    let i: i64 = 0
+                    while i < t8_.len() {
+                        let x = t8_.at(i)
+                        gen.m_PutUint64(order, bs.from(8i64 * i), x.to_u64())
+                        i += 1
+                    }
+                }
+            }
+            1282 => {
+                let v = rt.Ptr<u64> { h: t1_.d.to_u32() }
+                gen.m_PutUint64(order, bs, v.get())
+            }
+            31 => {
+                let v = t1_.d
+                gen.m_PutUint64(order, bs, v)
+            }
+            1284 => {
+                let v = rt.load<rt.Slice<u64>>(t1_.d * 8)
+                {
+                    let t9_ = v
+                    let i: i64 = 0
+                    while i < t9_.len() {
+                        let x = t9_.at(i)
+                        gen.m_PutUint64(order, bs.from(8i64 * i), x)
+                        i += 1
+                    }
+                }
+            }
+            1285 => {
+                let v = rt.Ptr<f32> { h: t1_.d.to_u32() }
+                gen.m_PutUint32(order, bs, go.math.Float32bits(v.get()))
+            }
+            18 => {
+                let v = std.f64.from_bits(t1_.d).to_f32()
+                gen.m_PutUint32(order, bs, go.math.Float32bits(v))
+            }
+            1286 => {
+                let v = rt.load<rt.Slice<f32>>(t1_.d * 8)
+                {
+                    let t10_ = v
+                    let i: i64 = 0
+                    while i < t10_.len() {
+                        let x = t10_.at(i)
+                        gen.m_PutUint32(order, bs.from(4i64 * i), go.math.Float32bits(x))
+                        i += 1
+                    }
+                }
+            }
+            141 => {
+                let v = rt.Ptr<f64> { h: t1_.d.to_u32() }
+                gen.m_PutUint64(order, bs, go.math.Float64bits(v.get()))
+            }
+            19 => {
+                let v = std.f64.from_bits(t1_.d)
+                gen.m_PutUint64(order, bs, go.math.Float64bits(v))
+            }
+            1287 => {
+                let v = rt.load<rt.Slice<f64>>(t1_.d * 8)
+                {
+                    let t11_ = v
+                    let i: i64 = 0
+                    while i < t11_.len() {
+                        let x = t11_.at(i)
+                        gen.m_PutUint64(order, bs.from(8i64 * i), go.math.Float64bits(x))
+                        i += 1
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+// Go: binary.go:914
+@overflow(wrap)
+pub fn EncoderPtr.value(e: go.encoding.binary.EncoderPtr, v: go.reflect.Value) needs { rt.Go } {
+    match v.Kind() {
+        go.reflect.Array => {
+            let l = v.Len()
+            {
+                let i = 0i64
+                while i < l {
+                    e.value(v.Index(i))
+                    i += 1
+                }
+            }
+        }
+        go.reflect.Struct => {
+            let t = v.Type()
+            let l = v.NumField()
+            {
+                let i = 0i64
+                while i < l {
+                    // see comment for corresponding code in decoder.value()
+                    {
+                        let v = v.Field(i)
+                        if v.CanSet() || !rt.Str.eq(gen.m_Field(t, i).Name, lit.s_x5f) {
+                            e.value(v)
+                        } else {
+                            e.skip(v)
+                        }
+                    }
+                    i += 1
+                }
+            }
+        }
+        go.reflect.Slice => {
+            let l = v.Len()
+            {
+                let i = 0i64
+                while i < l {
+                    e.value(v.Index(i))
+                    i += 1
+                }
+            }
+        }
+        go.reflect.Bool => {
+            e.bool(v.Bool())
+        }
+        go.reflect.Int8 => {
+            e.int8(v.Int().to_i8())
+        }
+        go.reflect.Int16 => {
+            e.int16(v.Int().to_i16())
+        }
+        go.reflect.Int32 => {
+            e.int32(v.Int().to_i32())
+        }
+        go.reflect.Int64 => {
+            e.int64(v.Int())
+        }
+        go.reflect.Uint8 => {
+            e.uint8(v.Uint().to_u8())
+        }
+        go.reflect.Uint16 => {
+            e.uint16(v.Uint().to_u16())
+        }
+        go.reflect.Uint32 => {
+            e.uint32(v.Uint().to_u32())
+        }
+        go.reflect.Uint64 => {
+            e.uint64(v.Uint())
+        }
+        go.reflect.Float32 => {
+            e.uint32(go.math.Float32bits(v.Float().to_f32()))
+        }
+        go.reflect.Float64 => {
+            e.uint64(go.math.Float64bits(v.Float()))
+        }
+        go.reflect.Complex64 => {
+            let x = v.Complex()
+            e.uint32(go.math.Float32bits(x.re.to_f32()))
+            e.uint32(go.math.Float32bits(x.im.to_f32()))
+        }
+        go.reflect.Complex128 => {
+            let x = v.Complex()
+            e.uint64(go.math.Float64bits(x.re))
+            e.uint64(go.math.Float64bits(x.im))
+        }
+        _ => {}
+    }
+}
+
+// Go: binary.go:981
+@overflow(wrap)
+pub fn EncoderPtr.skip(e: go.encoding.binary.EncoderPtr, v: go.reflect.Value) needs { rt.Go } {
+    let n = go.encoding.binary.dataSize(v)
+    e.r#buf().sub(e.offset(), e.offset() + n).clear()
+    e.set_offset(e.offset() + n)
+}
+
+// Go: binary.go:776
+@overflow(wrap)
+pub fn EncoderPtr.bool(e: go.encoding.binary.EncoderPtr, x: bool) needs { rt.Go } {
+    if x {
+        e.r#buf().set(e.offset(), 1)
+    } else {
+        e.r#buf().set(e.offset(), 0)
+    }
+    e.set_offset(e.offset() + 1)
+}
+
+// Go: binary.go:831
+@overflow(wrap)
+pub fn EncoderPtr.int8(e: go.encoding.binary.EncoderPtr, x: i8) needs { rt.Go } {
+    e.uint8(x.to_u8())
+}
+
+// Go: binary.go:835
+@overflow(wrap)
+pub fn EncoderPtr.int16(e: go.encoding.binary.EncoderPtr, x: i16) needs { rt.Go } {
+    e.uint16(x.to_u16())
+}
+
+// Go: binary.go:839
+@overflow(wrap)
+pub fn EncoderPtr.int32(e: go.encoding.binary.EncoderPtr, x: i32) needs { rt.Go } {
+    e.uint32(x.to_u32())
+}
+
+// Go: binary.go:843
+@overflow(wrap)
+pub fn EncoderPtr.int64(e: go.encoding.binary.EncoderPtr, x: i64) needs { rt.Go } {
+    e.uint64(x.to_u64())
+}
+
+// Go: binary.go:791
+@overflow(wrap)
+pub fn EncoderPtr.uint8(e: go.encoding.binary.EncoderPtr, x: u8) needs { rt.Go } {
+    e.r#buf().set(e.offset(), x)
+    e.set_offset(e.offset() + 1)
+}
+
+// Go: binary.go:802
+@overflow(wrap)
+pub fn EncoderPtr.uint16(e: go.encoding.binary.EncoderPtr, x: u16) needs { rt.Go } {
+    gen.m_PutUint16(e.order(), e.r#buf().sub(e.offset(), e.offset() + 2), x)
+    e.set_offset(e.offset() + 2)
+}
+
+// Go: binary.go:813
+@overflow(wrap)
+pub fn EncoderPtr.uint32(e: go.encoding.binary.EncoderPtr, x: u32) needs { rt.Go } {
+    gen.m_PutUint32(e.order(), e.r#buf().sub(e.offset(), e.offset() + 4), x)
+    e.set_offset(e.offset() + 4)
+}
+
+// Go: binary.go:824
+@overflow(wrap)
+pub fn EncoderPtr.uint64(e: go.encoding.binary.EncoderPtr, x: u64) needs { rt.Go } {
+    gen.m_PutUint64(e.order(), e.r#buf().sub(e.offset(), e.offset() + 8), x)
+    e.set_offset(e.offset() + 8)
+}
+
+// Go: binary.go:208
+// PutUint64 stores v into b[0:8].
+@overflow(wrap)
+pub fn BigEndian_.PutUint64(recv_: go.encoding.binary.BigEndian_, b: rt.Slice<u8>, v: u64) needs { rt.Go } {
+    let _ = b.at(7)
+    // early bounds check to guarantee safety of writes below
+    b.set(0, (v >> 56).to_u8())
+    b.set(1, (v >> 48).to_u8())
+    b.set(2, (v >> 40).to_u8())
+    b.set(3, (v >> 32).to_u8())
+    b.set(4, (v >> 24).to_u8())
+    b.set(5, (v >> 16).to_u8())
+    b.set(6, (v >> 8).to_u8())
+    b.set(7, v.to_u8())
+}
+
+// Go: binary.go:182
+// PutUint32 stores v into b[0:4].
+@overflow(wrap)
+pub fn BigEndian_.PutUint32(recv_: go.encoding.binary.BigEndian_, b: rt.Slice<u8>, v: u32) needs { rt.Go } {
+    let _ = b.at(3)
+    // early bounds check to guarantee safety of writes below
+    b.set(0, (v >> 24).to_u8())
+    b.set(1, (v >> 16).to_u8())
+    b.set(2, (v >> 8).to_u8())
+    b.set(3, v.to_u8())
+}
+
+// Go: binary.go:75
+// PutUint16 stores v into b[0:2].
+@overflow(wrap)
+pub fn LittleEndian_.PutUint16(recv_: go.encoding.binary.LittleEndian_, b: rt.Slice<u8>, v: u16) needs { rt.Go } {
+    let _ = b.at(1)
+    // early bounds check to guarantee safety of writes below
+    b.set(0, v.to_u8())
+    b.set(1, (v >> 8).to_u8())
+}
+
+// Go: binary.go:161
+// PutUint16 stores v into b[0:2].
+@overflow(wrap)
+pub fn BigEndian_.PutUint16(recv_: go.encoding.binary.BigEndian_, b: rt.Slice<u8>, v: u16) needs { rt.Go } {
+    let _ = b.at(1)
+    // early bounds check to guarantee safety of writes below
+    b.set(0, (v >> 8).to_u8())
+    b.set(1, v.to_u8())
 }

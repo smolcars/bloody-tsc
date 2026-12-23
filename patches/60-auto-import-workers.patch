@@ -1,0 +1,44 @@
+The index for auto-imports takes the exports of all files of a project with one type checker for each processor. It started
+a goroutine for each file, and all but a few waited for a checker. Here a goroutine that waits takes a whole thread: VS Code
+needed 4000. Now there are as many goroutines as checkers.
+
+diff --git a/internal/ls/autoimport/registry.go b/internal/ls/autoimport/registry.go
+index ec92e50..856202d 100644
+--- a/internal/ls/autoimport/registry.go
++++ b/internal/ls/autoimport/registry.go
+@@ -5,6 +5,7 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"maps"
++	"runtime"
+ 	"slices"
+ 	"sync"
+ 	"time"
+@@ -1263,7 +1264,8 @@ func (b *registryBuilder) buildProjectBucket(
+ 	getChecker, closePool, checkerCount := createCheckerPool(program)
+ 	defer closePool()
+ 	exports := make(map[tspath.PathKey][]*Export)
+-	var wg sync.WaitGroup
++	// One for each checker of the pool: more goroutines would only wait for a checker.
++	wg := core.NewWorkGroup(runtime.GOMAXPROCS(0))
+ 	var skippedFileCount int
+ 	var combinedStats extractorStats
+ 
+@@ -1281,7 +1283,7 @@ func (b *registryBuilder) buildProjectBucket(
+ 			(file.FileName().ContainsLowercaseDirectorySequence("/node_modules/") || hasSymlinkToNodeModules(file.PathKey(), projectRootPath, symlinkCache)) {
+ 			continue
+ 		}
+-		wg.Go(func() {
++		wg.Queue(func() {
+ 			if ctx.Err() == nil {
+ 				checker, done := getChecker()
+ 				defer done()
+@@ -1297,7 +1299,7 @@ func (b *registryBuilder) buildProjectBucket(
+ 		})
+ 	}
+ 
+-	wg.Wait()
++	wg.RunAndWait()
+ 
+ 	indexStart := time.Now()
+ 	idx := &Index[*Export]{}

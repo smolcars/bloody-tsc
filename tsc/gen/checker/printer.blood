@@ -122,7 +122,7 @@ pub fn CheckerPtr.typeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, encl
     let typeNode = nodeBuilder.TypeToTypeNode(t, enclosingDeclaration, combinedFlags, nodebuilder.InternalFlagsNone, rt.Iface {})
     c.set_serializationLevel(c.serializationLevel() - 1)
     if typeNode.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_should_always_get_typenode.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_should_always_get_typenode.v })
     }
     // The unresolved type gets a synthesized comment on `any` to hint to users that it's not a plain `any`.
     // Otherwise, we always strip comments out.
@@ -373,4 +373,265 @@ pub fn CheckerPtr_typePredicateToStringEx_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn CheckerPtr.TypeToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
     return c.typeToStringEx(t, enclosingDeclaration, flags, vc)
+}
+
+// Go: printer.go:183
+@overflow(wrap)
+pub fn CheckerPtr.SignatureToStringEx(c: checker.CheckerPtr, signature: checker.SignaturePtr, enclosingDeclaration: ast.NodePtr, flags: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
+    return c.signatureToStringEx(signature, enclosingDeclaration, flags, vc)
+}
+
+// Go: printer.go:128
+@overflow(wrap)
+pub fn CheckerPtr.SymbolToStringEx(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, meaning: u32, flags: u32) -> rt.Str needs { rt.Go } {
+    return c.symbolToStringEx(symbol, enclosingDeclaration, meaning, flags)
+}
+
+// Go: printer.go:346
+// ExpandSymbolForHover produces declaration strings for a symbol with verbosity support for expandable hover.
+@overflow(wrap)
+pub fn CheckerPtr.ExpandSymbolForHover(c: checker.CheckerPtr, symbol: ast.SymbolPtr, meaning: u32, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(558, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let oldVerbosity = nodeBuilder.verbosity()
+    nodeBuilder.set_verbosity(vc)
+    rt.defer_call(rt.Func.of(559, { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }))
+    let nodes = nodeBuilder.ExpandSymbolForHover(symbol, meaning)
+    if nodes.len() == 0 {
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
+    }
+    let p = checker.createPrinterWithRemoveComments(nodeBuilder.EmitContext())
+    let sourceFile: ast.SourceFilePtr = ast.SourceFilePtr {}
+    if !symbol.ValueDeclaration().is_nil() {
+        sourceFile = ast.GetSourceFileOfNode(symbol.ValueDeclaration())
+    }
+    let b = { let t2_ = go.strings.BuilderPtr { h: frame_.at + 1 }; t2_.set_(go.strings.Builder {}); t2_ }
+    {
+        let t3_ = nodes
+        let i: i64 = 0
+        while i < t3_.len() {
+            let node = t3_.at(i)
+            if i > 0 {
+                let _ = b.WriteString(lit.s_x0a)
+            }
+            let _ = b.WriteString(p.Emit(node, sourceFile))
+            i += 1
+        }
+    }
+    let ret_: rt.Str = b.String()
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_ExpandSymbolForHover_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: line 351
+@overflow(wrap)
+pub fn CheckerPtr_ExpandSymbolForHover_f2(env: u32) needs { rt.Go } {
+    let nodeBuilder = rt.load<checker.NodeBuilderPtr>(rt.addr(env))
+    let oldVerbosity = rt.load<checker.VerbosityContextPtr>(rt.addr(env) + 4)
+    nodeBuilder.set_verbosity(oldVerbosity)
+}
+
+// Go: printer.go:374
+// TypeParameterToStringEx renders a type parameter declaration (e.g. "T extends Foo") with optional verbosity support.
+@overflow(wrap)
+pub fn CheckerPtr.TypeParameterToStringEx(c: checker.CheckerPtr, t: checker.TypePtr, enclosingDeclaration: ast.NodePtr, vc: checker.VerbosityContextPtr) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(1)
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(560, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let oldVerbosity = nodeBuilder.verbosity()
+    nodeBuilder.set_verbosity(vc)
+    rt.defer_call(rt.Func.of(561, { let new_env_ = frame_.at; rt.store<checker.NodeBuilderPtr>(rt.addr(new_env_), nodeBuilder); rt.store<checker.VerbosityContextPtr>(rt.addr(new_env_) + 4, oldVerbosity); new_env_ }))
+    let typeParamNode = nodeBuilder.TypeParameterToDeclaration(t, enclosingDeclaration, nodebuilder.FlagsIgnoreErrors, nodebuilder.InternalFlagsNone, rt.Iface {})
+    if typeParamNode.is_nil() {
+        let ret_: rt.Str = c.TypeToString(t)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
+    }
+    let p = checker.createPrinterWithRemoveComments(nodeBuilder.EmitContext())
+    let sourceFile: ast.SourceFilePtr = ast.SourceFilePtr {}
+    if !enclosingDeclaration.is_nil() {
+        sourceFile = ast.GetSourceFileOfNode(enclosingDeclaration)
+    }
+    let ret_: rt.Str = p.Emit(typeParamNode, sourceFile)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_TypeParameterToStringEx_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: line 379
+@overflow(wrap)
+pub fn CheckerPtr_TypeParameterToStringEx_f2(env: u32) needs { rt.Go } {
+    let nodeBuilder = rt.load<checker.NodeBuilderPtr>(rt.addr(env))
+    let oldVerbosity = rt.load<checker.VerbosityContextPtr>(rt.addr(env) + 4)
+    nodeBuilder.set_verbosity(oldVerbosity)
+}
+
+// Go: printer.go:296
+@overflow(wrap)
+pub fn CheckerPtr.TypeToTypeNode(c: checker.CheckerPtr, t: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32, idToSymbol: rt.Map<ast.NodePtr, ast.SymbolPtr>) -> ast.NodePtr needs { rt.Go } {
+    let flags = flags
+    flags = flags & ~checker.hoverOnlyNodeBuilderFlags
+    let nodeBuilder = c.getNodeBuilderEx(idToSymbol)
+    return nodeBuilder.TypeToTypeNode(t, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+}
+
+// Go: printer.go:399
+@overflow(wrap)
+pub fn CheckerPtr.TypePredicateToTypePredicateNode(c: checker.CheckerPtr, t: checker.TypePredicatePtr, enclosingDeclaration: ast.NodePtr, flags: u32, idToSymbol: rt.Map<ast.NodePtr, ast.SymbolPtr>) -> ast.NodePtr needs { rt.Go } {
+    let nodeBuilder = c.getNodeBuilderEx(idToSymbol)
+    return nodeBuilder.TypePredicateToTypePredicateNode(t, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+}
+
+// Go: printer.go:394
+@overflow(wrap)
+pub fn CheckerPtr.TypeToTypeNodeEx(c: checker.CheckerPtr, t: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32, internalFlags: i32, idToSymbol: rt.Map<ast.NodePtr, ast.SymbolPtr>) -> ast.NodePtr needs { rt.Go } {
+    let nodeBuilder = c.getNodeBuilderEx(idToSymbol)
+    return nodeBuilder.TypeToTypeNode(t, enclosingDeclaration, flags, internalFlags, rt.Iface {})
+}
+
+// Go: printer.go:233
+@overflow(wrap)
+pub fn CheckerPtr.TypePredicateToStringEx(c: checker.CheckerPtr, typePredicate: checker.TypePredicatePtr, enclosingDeclaration: ast.NodePtr, flags: u32) -> rt.Str needs { rt.Go } {
+    return c.typePredicateToStringEx(typePredicate, enclosingDeclaration, flags)
+}
+
+// Go: printer.go:339
+@overflow(wrap)
+pub fn CheckerPtr.IndexInfoToIndexSignatureDeclaration(c: checker.CheckerPtr, info: checker.IndexInfoPtr, enclosingDeclaration: ast.NodePtr, flags: u32) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(997, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: ast.NodePtr = nodeBuilder.IndexInfoToIndexSignatureDeclaration(info, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_IndexInfoToIndexSignatureDeclaration_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: printer.go:333
+@overflow(wrap)
+pub fn CheckerPtr.TypeParameterToDeclaration(c: checker.CheckerPtr, parameter: checker.TypePtr, enclosingDeclaration: ast.NodePtr, flags: u32) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(998, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: ast.NodePtr = nodeBuilder.TypeParameterToDeclaration(parameter, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_TypeParameterToDeclaration_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: printer.go:327
+@overflow(wrap)
+pub fn CheckerPtr.SymbolToTypeParameterDeclarations(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, flags: u32) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(999, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: rt.Slice<ast.NodePtr> = nodeBuilder.SymbolToTypeParameterDeclarations(symbol, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_SymbolToTypeParameterDeclarations_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: printer.go:321
+@overflow(wrap)
+pub fn CheckerPtr.SymbolToParameterDeclaration(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, flags: u32) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(1000, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: ast.NodePtr = nodeBuilder.get_().SymbolToParameterDeclaration(symbol, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_SymbolToParameterDeclaration_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: printer.go:315
+@overflow(wrap)
+pub fn CheckerPtr.SymbolToExpression(c: checker.CheckerPtr, symbol: ast.SymbolPtr, meaning: u32, enclosingDeclaration: ast.NodePtr, flags: u32) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(1001, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: ast.NodePtr = nodeBuilder.SymbolToExpression(symbol, meaning, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_SymbolToExpression_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: printer.go:309
+@overflow(wrap)
+pub fn CheckerPtr.SymbolToEntityName(c: checker.CheckerPtr, symbol: ast.SymbolPtr, meaning: u32, enclosingDeclaration: ast.NodePtr, flags: u32) -> ast.NodePtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(1002, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: ast.NodePtr = nodeBuilder.SymbolToEntityName(symbol, meaning, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_SymbolToEntityName_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
+}
+
+// Go: printer.go:302
+@overflow(wrap)
+pub fn CheckerPtr.SignatureToSignatureDeclaration(c: checker.CheckerPtr, signature: checker.SignaturePtr, kind: i16, enclosingDeclaration: ast.NodePtr, flags: u32) -> ast.NodePtr needs { rt.Go } {
+    let flags = flags
+    let mark_ = rt.defer_mark()
+    flags = flags & ~checker.hoverOnlyNodeBuilderFlags
+    let (nodeBuilder, release) = c.getNodeBuilder()
+    rt.defer_call(rt.Func.of(1003, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), release); new_env_ }))
+    let ret_: ast.NodePtr = nodeBuilder.SignatureToSignatureDeclaration(signature, kind, enclosingDeclaration, flags, nodebuilder.InternalFlagsNone, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn CheckerPtr_SignatureToSignatureDeclaration_go1(env: u32) needs { rt.Go } {
+    let t1_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t1_)
 }

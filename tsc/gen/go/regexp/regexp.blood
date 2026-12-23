@@ -31,7 +31,7 @@ pub fn RegexpPtr_ReplaceAllStringFunc_f1(env: u32, dst: rt.Slice<u8>, r#match: r
 pub fn MustCompile(str: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
     let (regexp, err) = go.regexp.Compile(str)
     if !err.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_regexp__Compile_.concat(go.regexp.r#quote(str)).concat(lit.s_x293a20).concat(gen.m_Error(err)).v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_regexp__Compile_.concat(go.regexp.r#quote(str)).concat(lit.s_x293a20).concat(gen.m_Error(err)).v })
     }
     return regexp
 }
@@ -251,7 +251,7 @@ pub fn RegexpPtr.replaceAll(re: go.regexp.RegexpPtr, bsrc: rt.Slice<u8>, src: rt
 // unnecessary allocation.
 @overflow(wrap)
 pub fn RegexpPtr.get(re: go.regexp.RegexpPtr) -> go.regexp.MachinePtr needs { rt.Go } {
-    let (m, ok) = { let t1_ = (go.sync.PoolPtr { h: rt.handle(rt.addr(go.regexp.matchPool.h) + rt.index(re.mpool(), 5) * 32) }).Get(); if t1_.t == 184 { (go.regexp.MachinePtr { h: t1_.d.to_u32() }, true) } else { (go.regexp.MachinePtr {}, false) } }
+    let (m, ok) = { let t1_ = (go.sync.PoolPtr { h: rt.handle(rt.addr(go.regexp.matchPool.h) + rt.index(re.mpool(), 5) * 32) }).Get(); if t1_.t == 185 { (go.regexp.MachinePtr { h: t1_.d.to_u32() }, true) } else { (go.regexp.MachinePtr {}, false) } }
     if !ok {
         m = go.regexp.MachinePtr.new_(go.regexp.Machine {})
     }
@@ -290,7 +290,7 @@ pub fn RegexpPtr.put(re: go.regexp.RegexpPtr, m: go.regexp.MachinePtr) needs { r
     m.set_re(go.regexp.RegexpPtr {})
     m.set_p(go.regexp.syntax.ProgPtr {})
     (go.regexp.InputsPtr { h: m.h + 14 }).clear()
-    (go.sync.PoolPtr { h: rt.handle(rt.addr(go.regexp.matchPool.h) + rt.index(re.mpool(), 5) * 32) }).Put(rt.Iface { t: 184, d: m.h.to_u64() })
+    (go.sync.PoolPtr { h: rt.handle(rt.addr(go.regexp.matchPool.h) + rt.index(re.mpool(), 5) * 32) }).Put(rt.Iface { t: 185, d: m.h.to_u64() })
 }
 
 // Go: regexp.go:885
@@ -543,6 +543,153 @@ pub fn RegexpPtr.pad(re: go.regexp.RegexpPtr, a: rt.Slice<i64>) -> rt.Slice<i64>
         a = a.push(-1)
     }
     return a
+}
+
+// Go: regexp.go:551
+// ReplaceAllString returns a copy of src, replacing matches of the [Regexp]
+// with the replacement string repl.
+// Inside repl, $ signs are interpreted as in [Regexp.Expand].
+@overflow(wrap)
+pub fn RegexpPtr.ReplaceAllString(re: go.regexp.RegexpPtr, src: rt.Str, repl: rt.Str) -> rt.Str needs { rt.Go } {
+    let frame_ = rt.frame(3)
+    let n = 2i64
+    if go.strings.Contains(repl, lit.s_x24) {
+        n = 2i64 * (re.numSubexp() + 1)
+    }
+    let b = re.replaceAll(rt.Slice<u8> {}, src, n, rt.Func.of(2, { let new_env_ = frame_.at; rt.store<go.regexp.RegexpPtr>(rt.addr(new_env_), re); rt.store<rt.Str>(rt.addr(new_env_) + 8, repl); rt.store<rt.Str>(rt.addr(new_env_) + 16, src); new_env_ }))
+    let ret_: rt.Str = rt.Str.from_bytes(b)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 556
+@overflow(wrap)
+pub fn RegexpPtr_ReplaceAllString_f1(env: u32, dst: rt.Slice<u8>, r#match: rt.Slice<i64>) -> rt.Slice<u8> needs { rt.Go } {
+    let re = rt.load<go.regexp.RegexpPtr>(rt.addr(env))
+    let repl = rt.load<rt.Str>(rt.addr(env) + 8)
+    let src = rt.load<rt.Str>(rt.addr(env) + 16)
+    return re.expand(dst, repl, rt.Slice<u8> {}, src, r#match)
+}
+
+// Go: regexp.go:1177
+@overflow(wrap)
+pub fn RegexpPtr.expand(re: go.regexp.RegexpPtr, dst: rt.Slice<u8>, template: rt.Str, bsrc: rt.Slice<u8>, src: rt.Str, r#match: rt.Slice<i64>) -> rt.Slice<u8> needs { rt.Go } {
+    let dst = dst
+    let template = template
+    while template.len() > 0 {
+        let (before, after, ok) = go.strings.Cut(template, lit.s_x24)
+        if !ok {
+            break
+        }
+        dst = rt.push_str(dst, before)
+        template = after
+        if !rt.Str.eq(template, rt.Str { v: 0 }) && template.at(0) == 36 {
+            // Treat $$ as $.
+            dst = dst.push(36)
+            template = template.from(1)
+            continue
+        }
+        let (t1_, t2_, t3_, t4_) = go.regexp.extract(template)
+        let name = t1_
+        let num = t2_
+        let rest = t3_
+        ok = t4_
+        if !ok {
+            // Malformed; treat $ as raw text.
+            dst = dst.push(36)
+            continue
+        }
+        template = rest
+        if num >= 0 {
+            if ((2i64 * num) + 1) < r#match.len() && r#match.at(2i64 * num) >= 0 {
+                if !bsrc.is_nil() {
+                    dst = dst.push_all(bsrc.sub(r#match.at(2i64 * num), r#match.at((2i64 * num) + 1)))
+                } else {
+                    dst = rt.push_str(dst, src.sub(r#match.at(2i64 * num), r#match.at((2i64 * num) + 1)))
+                }
+            }
+        } else {
+            {
+                let t5_ = re.subexpNames()
+                let i: i64 = 0
+                while i < t5_.len() {
+                    let namei = t5_.at(i)
+                    if rt.Str.eq(name, namei) && ((2i64 * i) + 1) < r#match.len() && r#match.at(2i64 * i) >= 0 {
+                        if !bsrc.is_nil() {
+                            dst = dst.push_all(bsrc.sub(r#match.at(2i64 * i), r#match.at((2i64 * i) + 1)))
+                        } else {
+                            dst = rt.push_str(dst, src.sub(r#match.at(2i64 * i), r#match.at((2i64 * i) + 1)))
+                        }
+                        break
+                    }
+                    i += 1
+                }
+            }
+        }
+    }
+    dst = rt.push_str(dst, template)
+    return dst
+}
+
+// Go: regexp.go:1226
+// extract returns the name from a leading "name" or "{name}" in str.
+// (The $ has already been removed by the caller.)
+// If it is a number, extract returns num set to that number; otherwise num = -1.
+@overflow(wrap)
+pub fn extract(str: rt.Str) -> (rt.Str, i64, rt.Str, bool) needs { rt.Go } {
+    let str = str
+    let name: rt.Str = rt.Str {}
+    let num: i64 = 0i64
+    let rest: rt.Str = rt.Str {}
+    let ok: bool = false
+    if rt.Str.eq(str, rt.Str { v: 0 }) {
+        return (name, num, rest, ok)
+    }
+    let brace = false
+    if str.at(0) == 123 {
+        brace = true
+        str = str.from(1)
+    }
+    let i = 0i64
+    while i < str.len() {
+        let (rune, size) = go.unicode.utf8.DecodeRuneInString(str.from(i))
+        if (!go.unicode.IsLetter(rune)) && (!go.unicode.IsDigit(rune)) && rune != 95 {
+            break
+        }
+        i += size
+    }
+    if i == 0 {
+        // empty name is not okay
+        return (name, num, rest, ok)
+    }
+    name = str.sub(0, i)
+    if brace {
+        if i >= str.len() || str.at(i) != 125 {
+            // missing closing brace
+            return (name, num, rest, ok)
+        }
+        i += 1
+    }
+    // Parse number.
+    num = 0
+    {
+        let i = 0i64
+        while i < name.len() {
+            if name.at(i) < 48 || 57u8 < name.at(i) || num >= 100000000 {
+                num = -1
+                break
+            }
+            num = ((num * 10) + name.at(i).to_i64()) - 48
+            i += 1
+        }
+    }
+    // Disallow leading zeros.
+    if name.at(0) == 48 && name.len() > 1 {
+        num = -1
+    }
+    rest = str.from(i)
+    ok = true
+    return (name, num, rest, ok)
 }
 
 // Go: regexp.go:102

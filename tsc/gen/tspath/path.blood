@@ -1122,7 +1122,7 @@ pub fn GetRelativePathFromFile(r#from: rt.Str, to: rt.Str, caseSensitivity: u8) 
 @overflow(wrap)
 pub fn GetRelativePathFromDirectory(fromDirectory: rt.Str, to: rt.Str, caseSensitivity: u8) -> rt.Str needs { rt.Go } {
     if (tspath.GetRootLength(fromDirectory) > 0) != (tspath.GetRootLength(to) > 0) {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_paths_must_either_both_be_absolute_or_bo.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_paths_must_either_both_be_absolute_or_bo.v })
     }
     let pathComponents = tspath.GetPathComponentsRelativeTo(fromDirectory, to, caseSensitivity)
     return tspath.GetPathFromPathComponents(pathComponents)
@@ -1168,6 +1168,140 @@ pub fn ConvertToRelativePath(absoluteOrRelativePath: rt.Str, currentDirectory: r
     }
     return tspath.ResolveRelativePathToDirectoryOrUrl(tspath.RootedDirectoryPath_AsString(currentDirectory), absoluteOrRelativePath, false, currentDirectory, caseSensitivity)
     // isAbsolutePathAnUrl
+}
+
+// Go: path.go:1184
+@overflow(wrap)
+pub fn SplitVolumePath(path: rt.Str) -> (rt.Str, rt.Str, bool) needs { rt.Go } {
+    let volume: rt.Str = rt.Str {}
+    let rest: rt.Str = rt.Str {}
+    let ok: bool = false
+    if path.len() >= 2 && tspath.IsVolumeCharacter(path.at(0)) && path.at(1) == 58 {
+        return (go.strings.ToLower(path.sub(0, 2)), path.from(2), true)
+    }
+    return (rt.Str { v: 0 }, path, false)
+}
+
+// Go: path.go:42
+// IsDynamicFileName returns true if the file name represents a dynamic/virtual file
+// that doesn't exist on disk (e.g., untitled files with paths like "^/untitled/...").
+@overflow(wrap)
+pub fn IsDynamicFileName(fileName: rt.Str) -> bool needs { rt.Go } {
+    return go.strings.HasPrefix(fileName, lit.s_x5e2f)
+}
+
+// Go: path.go:1238
+@overflow(wrap)
+pub fn getCommonParentsWorker(componentGroups: rt.Slice<rt.Slice<rt.Str>>, minComponents: i64, caseSensitivity: u8) -> rt.Slice<rt.Slice<rt.Str>> needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    if componentGroups.len() == 0 {
+        let ret_: rt.Slice<rt.Slice<rt.Str>> = rt.Slice<rt.Slice<rt.Str>> {}
+        rt.unframe(frame_)
+        return ret_
+    }
+    // Determine the maximum depth we can consider
+    let maxDepth = componentGroups.at(0).len()
+    {
+        let t1_ = componentGroups.from(1)
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let comps = t1_.at(t2_)
+            {
+                let l = comps.len()
+                if l < maxDepth {
+                    maxDepth = l
+                }
+            }
+            t2_ += 1
+        }
+    }
+    let equality = tspath.CaseSensitivity_getEqualityComparer(caseSensitivity)
+    {
+        let t3_ = maxDepth
+        let lastCommonIndex: i64 = 0
+        while lastCommonIndex < t3_ {
+            let candidate = componentGroups.at(0).at(lastCommonIndex)
+            {
+                let t4_ = componentGroups.from(1)
+                let j: i64 = 0
+                while j < t4_.len() {
+                    let comps = t4_.at(j)
+                    if !gen.call_Str_Str__bool(equality, candidate, comps.at(lastCommonIndex)) {
+                        // divergence
+                        if lastCommonIndex < minComponents {
+                            // Not enough components, we need to fan out
+                            let orderedGroups = rt.Slice.make<rt.Str>(0, componentGroups.len() - j)
+                            let newGroups = rt.Map.make<rt.Str, anon.S1751>(0)
+                            {
+                                let t5_ = componentGroups
+                                let t6_: i64 = 0
+                                while t6_ < t5_.len() {
+                                    let g = t5_.at(t6_)
+                                    let key = tspath.CaseSensitivity_Canonicalize(caseSensitivity, g.at(lastCommonIndex))
+                                    {
+                                        let (_, ok) = newGroups.get2(key)
+                                        if !ok {
+                                            orderedGroups = orderedGroups.push(key)
+                                        }
+                                    }
+                                    newGroups.set(key, anon.S1751 { head: g.sub(0, lastCommonIndex + 1), tails: newGroups.get(key).tails.push(g.from(lastCommonIndex + 1)) })
+                                    t6_ += 1
+                                }
+                            }
+                            go.slices.Sort_Slice_Str_Str(orderedGroups)
+                            let result = rt.Slice.make<rt.Slice<rt.Str>>(0, newGroups.len())
+                            {
+                                let t7_ = orderedGroups
+                                let t8_: i64 = 0
+                                while t8_ < t7_.len() {
+                                    let key = t7_.at(t8_)
+                                    let group = newGroups.get(key)
+                                    let subResults = tspath.getCommonParentsWorker(group.tails, minComponents - (lastCommonIndex + 1), caseSensitivity)
+                                    {
+                                        let t9_ = subResults
+                                        let t10_: i64 = 0
+                                        while t10_ < t9_.len() {
+                                            let sr = t9_.at(t10_)
+                                            if sr.len() == 0 {
+                                                result = result.push(go.slices.Clip_Slice_Str_Str(group.head))
+                                            } else {
+                                                result = result.push(go.slices.Concat_Slice_Str_Str(rt.slice_at<rt.Slice<rt.Str>>(frame_.at, [group.head, sr])))
+                                            }
+                                            t10_ += 1
+                                        }
+                                    }
+                                    t8_ += 1
+                                }
+                            }
+                            rt.unframe(frame_)
+                            return result
+                        }
+                        let ret_: rt.Slice<rt.Slice<rt.Str>> = rt.slice_of<rt.Slice<rt.Str>>([componentGroups.at(0).sub(0, lastCommonIndex)])
+                        rt.unframe(frame_)
+                        return ret_
+                    }
+                    j += 1
+                }
+            }
+            lastCommonIndex += 1
+        }
+    }
+    let ret_: rt.Slice<rt.Slice<rt.Str>> = rt.slice_of<rt.Slice<rt.Str>>([componentGroups.at(0).sub(0, maxDepth)])
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: path.go:1312
+@overflow(wrap)
+pub fn CompareNumberOfDirectorySeparators(path1: rt.Str, path2: rt.Str) -> i64 needs { rt.Go } {
+    return go.cmp.Compare_int(go.strings.Count(path1, lit.s_x2f), go.strings.Count(path2, lit.s_x2f))
+}
+
+// Go: path.go:30
+// Determines whether a path starts with a URL scheme (e.g. starts with `http://`, `ftp://`, `file://`, etc.).
+@overflow(wrap)
+pub fn IsUrl(path: rt.Str) -> bool needs { rt.Go } {
+    return tspath.GetEncodedRootLength(path) < 0
 }
 
 // Go: path.go:1042

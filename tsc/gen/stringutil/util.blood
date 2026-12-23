@@ -288,6 +288,37 @@ pub fn CodePointToSurrogatePair(ch: i32) -> (i32, i32) needs { rt.Go } {
     return go.unicode.utf16.EncodeRune(ch)
 }
 
+// Go: util.go:71
+@overflow(wrap)
+pub fn ContainsLineBreak(s: rt.Str) -> bool needs { rt.Go } {
+    return go.strings.IndexFunc_with1_3(s, rt.Func.of(3, 0)) >= 0
+}
+
+// Go: util.go:260
+@overflow(wrap)
+pub fn TruncateByRunes(str: rt.Str, maxLength: i64) -> rt.Str needs { rt.Go } {
+    if str.len() < maxLength {
+        return str
+    }
+    if maxLength <= 0 {
+        return rt.Str { v: 0 }
+    }
+    let runeCount: i64 = 0i64
+    {
+        let t1_ = str
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (_, t2_) = t1_.rune_at(i)
+            runeCount += 1
+            if runeCount > maxLength {
+                return str.sub(0, i)
+            }
+            i += t2_
+        }
+    }
+    return str
+}
+
 // Go: util.go:219
 @overflow(wrap)
 pub fn AddUTF8ByteOrderMark(text: rt.Str) -> rt.Str needs { rt.Go } {

@@ -687,3 +687,60 @@ pub fn SymbolPtr.SetExportSymbol(s: ast.SymbolPtr, value: ast.SymbolPtr, arena: 
 pub fn EscapeAllInternalSymbolNames(name: rt.Str) -> rt.Str needs { rt.Go } {
     return go.strings.ReplaceAll(name, lit.s_xfe, lit.s_x5f5f)
 }
+
+// Go: symbol.go:284
+// See comment on `declareModuleMember` in `binder.go`.
+@overflow(wrap)
+pub fn SymbolPtr.CombinedLocalAndExportSymbolFlags(s: ast.SymbolPtr) -> u32 needs { rt.Go } {
+    if !s.ExportSymbol().is_nil() {
+        return s.Flags() | s.ExportSymbol().Flags()
+    }
+    return s.Flags()
+}
+
+// Go: symbol.go:667
+// EscapeSymbolName converts a binder symbol name into its escaped "__String"
+// form. Internal names (prefixed with the "\xFE" sentinel) become "__"-prefixed,
+// and user names that already begin with "__" gain an extra leading underscore
+// so they can be distinguished from internal names.
+@overflow(wrap)
+pub fn EscapeSymbolName(name: rt.Str) -> rt.Str needs { rt.Go } {
+    {
+        let (rest, ok) = go.strings.CutPrefix(name, lit.s_xfe)
+        if ok {
+            return lit.s_x5f5f.concat(rest)
+        }
+    }
+    if name.len() >= 2 && name.at(0) == 95 && name.at(1) == 95 {
+        return lit.s_x5f.concat(name)
+    }
+    return name
+}
+
+// Go: symbol.go:253
+// GetSourceFileOfSymbol returns the owning file of a published binder symbol, or
+// nil for a non-file-owned symbol, even if it borrows declarations from a file.
+// Ownership recovery walks only the first declaration's AST parents.
+@overflow(wrap)
+pub fn GetSourceFileOfSymbol(symbol: ast.SymbolPtr) -> ast.SourceFilePtr needs { rt.Go } {
+    let frame_ = rt.frame(12)
+    let symbol = symbol
+    debug.Assert(!symbol.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: lit.s_Expected_a_symbol.v }]))
+    if (symbol.Flags() & ast.SymbolFlagsTransient) != 0 {
+        let ret_: ast.SourceFilePtr = ast.SourceFilePtr {}
+        rt.unframe(frame_)
+        return ret_
+    }
+    if symbol.Declarations().len() == 0 {
+        // A class's implicit prototype has no declaration of its own.
+        debug.Assert((symbol.Flags() & ast.SymbolFlagsPrototype) != 0, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: lit.s_File_bound_symbol_has_no_declarations.v }]))
+        debug.Assert(!symbol.Parent().is_nil() && (symbol.Parent().Flags() & ast.SymbolFlagsClass) != 0, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 9, k: 1, d: lit.s_Prototype_has_no_declaring_class.v }]))
+        symbol = symbol.Parent()
+        debug.Assert((symbol.Flags() & ast.SymbolFlagsTransient) == 0, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 9, k: 1, d: lit.s_Prototype_parent_is_not_file_bound.v }]))
+        debug.Assert(symbol.Declarations().len() != 0, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 9, k: 1, d: lit.s_Prototype_parent_has_no_declarations.v }]))
+    }
+    let file = ast.GetSourceFileOfNode(symbol.Declarations().at(0))
+    debug.Assert(!file.is_nil(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 9, k: 1, d: lit.s_File_bound_declaration_has_no_source_fil.v }]))
+    rt.unframe(frame_)
+    return file
+}

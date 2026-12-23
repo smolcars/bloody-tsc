@@ -301,6 +301,31 @@ pub fn FieldPtr.embedded(p: FieldPtr) -> bool needs { rt.Go } { rt.load<bool>(rt
 @overflow(wrap)
 pub fn FieldPtr.name(p: FieldPtr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
 
+// Go: deepequal.go:3
+@repr(C)
+@derive(Copy)
+pub struct Visit {
+    a: u64 = 0,
+    b: u64 = 0,
+    typ: go.reflect.RtypePtr = go.reflect.RtypePtr {},
+}
+/// `*Visit`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct VisitPtr { h: u32 = 0 }
+@inline(always)
+pub fn VisitPtr.is_nil(p: VisitPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn VisitPtr.get_(p: VisitPtr) -> go.reflect.Visit needs { rt.Go } { rt.load<go.reflect.Visit>(rt.addr(p.h)) }
+@inline(always)
+pub fn VisitPtr.set_(p: VisitPtr, v: go.reflect.Visit) needs { rt.Go } { rt.store<go.reflect.Visit>(rt.addr(p.h), v) }
+@inline(always)
+pub fn VisitPtr.new_(v: go.reflect.Visit) -> VisitPtr needs { rt.Go } {
+    let p = VisitPtr { h: rt.alloc(24) }
+    p.set_(v)
+    p
+}
+
 // Go: type.go:46
 @repr(C)
 @derive(Copy)
@@ -327,4 +352,18 @@ pub fn Method_Ptr.new_(v: go.reflect.Method_) -> Method_Ptr needs { rt.Go } {
     let p = Method_Ptr { h: rt.alloc(32) }
     p.set_(v)
     p
+}
+impl rt.Key for RtypePtr {
+    @inline(always) fn parts(_k: Self) -> u64 { 1 }
+    @inline(always) fn part(k: Self, _i: u64) -> rt.Part { rt.Part.of_bits(k.h.to_u64()) }
+}
+impl rt.Key for Visit {
+    @inline(always) fn parts(_k: Self) -> u64 { 3 }
+    @inline(always) fn part(k: Self, i: u64) -> rt.Part {
+        match i {
+            0 => rt.Key.part(k.a, 0)
+            1 => rt.Key.part(k.b, 0)
+            _ => rt.Key.part(k.typ, 0)
+        }
+    }
 }

@@ -1,0 +1,152 @@
+/// Named pipes: what Windows has instead of sockets with a path as their address (see unix.blood).
+/// One goroutine reads from such a pipe while another one writes. Windows only allows that if both start their work and
+/// then wait for its end ("overlapped"). The descriptors of these pipes are odd, so that reads and writes know them: Windows
+/// doesn't look at the lowest two bits of a handle.
+namespace rt
+
+// Error codes
+priv const NO_DATA: i64 = 232
+priv const PIPE_CONNECTED: i64 = 535
+
+priv fn is_named_pipe(fd: i64) -> bool { fd > 2 && fd & 1 != 0 }
+
+/// An OVERLAPPED in the thread's buffer, with an event of its own. 0 if there is none.
+@overflow(wrap)
+priv fn overlapped() -> u64 needs { Go } {
+    if std.os.target() is .Windows {
+        let at = os_buffer() + OS_OUT
+        zero_mem(at, 32)
+        let event = C.create_event(0, 1, 0, 0)
+        store<u64>(at + 24, event)
+        return if event == 0 { 0 } else { at }
+    }
+    0
+}
+
+/// Waits for the end of what has started with this OVERLAPPED, or calls it off after 100 ms if `soon`: the result is then
+/// EAGAIN. Otherwise it is the number of bytes, or an error. `ok` is what the call that started it returned.
+@overflow(wrap)
+priv fn finish(handle: u64, at: u64, ok: i32, soon: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let e = if ok != 0 { 0 } else { C.last_error() }
+        let event = load<u64>(at + 24)
+        // ERROR_IO_PENDING
+        let r = if e != 0 && e != 997 { win_code(e) } else {
+            // WAIT_TIMEOUT
+            if e != 0 && soon && C.wait_for_object(event, 100) == 258 { let _ = C.cancel_io(handle, base() + at) }
+            let n: [u32; 1] = [0]
+            // It can have come to its end just before that. ERROR_OPERATION_ABORTED
+            if C.overlapped_result(handle, base() + at, mut n, 1) != 0 {
+                n[0].to_i64()
+            } else {
+                let e2 = C.last_error()
+                if e2 == 995 { 0 - EAGAIN } else { win_code(e2) }
+            }
+        }
+        let _ = C.close_handle(event)
+        return r
+    }
+    0
+}
+
+/// One read or write of a named pipe. A write isn't called off, because nobody could say how much of it was read.
+@overflow(wrap)
+priv fn pipe_transfer(fd: i64, at: u64, n: u64, writes: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let o = overlapped()
+        if o == 0 { return win_error() }
+        let h = win_handle(fd)
+        let none: [u32; 1] = [0]
+        let ok = if writes { C.write_file(h, bytes(at, n), n.to_u32(), mut none, base() + o) } else { C.read_file(h, base() + at, n.to_u32(), mut none, base() + o) }
+        return finish(h, o, ok, !writes)
+    }
+    0
+}
+
+/// Makes a named pipe that waits for somebody to connect. `first`: nobody else may have one of this name.
+@overflow(wrap)
+priv fn win_pipe_listen(path: Str, first: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        let at = os_buffer() + OS_OUT
+        zero_mem(at, 256)
+        // SECURITY_ATTRIBUTES: size, descriptor, and that other processes don't inherit the handle
+        store<u32>(at, 24)
+        store<u64>(at + 8, base() + at + 32)
+        let e = only_this_user(at + 32)
+        if e < 0 { return e }
+        // PIPE_ACCESS_DUPLEX, FILE_FLAG_OVERLAPPED, FILE_FLAG_FIRST_PIPE_INSTANCE; PIPE_REJECT_REMOTE_CLIENTS;
+        // PIPE_UNLIMITED_INSTANCES
+        let h = C.create_named_pipe(p, if first { 0x40080003 } else { 0x40000003 }, 8, 255, 0x10000, 0x10000, 0, base() + at)
+        return if h == NO_HANDLE { win_error() } else { h.to_i64() | 1 }
+    }
+    0
+}
+
+/// Writes a security descriptor that lets only the user of this process in: "D:P(A;;GA;;;" and the user's SID.
+@overflow(wrap)
+priv fn only_this_user(at: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        // The access-control list with its one entry is at 20. TOKEN_USER is behind it: a pointer to the SID, and the SID.
+        let user = at + 120
+        // GetCurrentProcess, TOKEN_QUERY
+        if C.open_token(0xffff_ffff_ffff_ffff, 8, base() + user) == 0 { return win_error() }
+        let token = load<u64>(user)
+        let n: [u32; 1] = [0]
+        // TokenUser
+        let e = if C.token_info(token, 1, base() + user, 100, mut n) != 0 { 0 } else { win_error() }
+        let _ = C.close_handle(token)
+        if e < 0 { return e }
+        let sid = load<u64>(user) - base()
+        let len = 8 + load<u8>(sid + 1).to_u64() * 4
+        // SE_DACL_PRESENT, SE_DACL_PROTECTED, SE_SELF_RELATIVE
+        store<u32>(at, 0x90040001)
+        store<u32>(at + 16, 20)
+        store<u16>(at + 20, 2)
+        store<u16>(at + 22, (16 + len).to_u16())
+        store<u16>(at + 24, 1)
+        // ACCESS_ALLOWED_ACE_TYPE, GENERIC_ALL
+        store<u16>(at + 28, 0)
+        store<u16>(at + 30, (8 + len).to_u16())
+        store<u32>(at + 32, 0x10000000)
+        copy_mem(at + 36, sid, len)
+    }
+    0
+}
+
+/// Connects to a named pipe. If all are taken, the owner makes another one soon.
+priv fn win_pipe_dial(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        for i in 0..500 {
+            // GENERIC_READ, GENERIC_WRITE; OPEN_EXISTING; FILE_FLAG_OVERLAPPED, SECURITY_SQOS_PRESENT
+            let h = C.create_file(p, 0xc0000000, 0, 0, 3, 0x40100000, 0)
+            if h != NO_HANDLE { return h.to_i64() | 1 }
+            // ERROR_PIPE_BUSY
+            if C.last_error() != 231 { return win_error() }
+            leave()
+            C.sleep_ms(10)
+            enter()
+        }
+        return win_code(231)
+    }
+    0
+}
+
+/// Waits up to 100 ms for somebody to connect. The pipe is then the connection, and whoever comes next needs another one.
+@overflow(wrap)
+priv fn win_pipe_accept(fd: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let o = overlapped()
+        if o == 0 { return win_error() }
+        let h = win_handle(fd)
+        leave()
+        let r = finish(h, o, C.connect_named_pipe(h, base() + o), true)
+        enter()
+        // Somebody was faster than this call, and is perhaps gone again.
+        return if r >= 0 || r == win_code(PIPE_CONNECTED.to_u32()) || r == win_code(NO_DATA.to_u32()) { fd } else { r }
+    }
+    0
+}

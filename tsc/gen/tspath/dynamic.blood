@@ -276,3 +276,132 @@ pub fn encodeDynamicModuleSpecifierSegment(segment: rt.Str, preserveExtension: b
     }
     return segment
 }
+
+// Go: dynamic.go:91
+@overflow(wrap)
+pub fn ForceEncodeDynamicURIPathSegment(segment: rt.Str, preserveExtension: bool) -> rt.Str needs { rt.Go } {
+    return tspath.forceEncodeDynamicURIPathSegment(segment, preserveExtension)
+}
+
+// Go: dynamic.go:29
+@overflow(wrap)
+pub fn EncodeDynamicURIPath(path: rt.Str) -> rt.Str needs { rt.Go } {
+    return tspath.encodeDynamicURIPathRootAware(path, true)
+}
+
+// Go: dynamic.go:33
+@overflow(wrap)
+pub fn EncodeDynamicURIPathWithSuffix(path: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
+    if rt.Str.eq(suffix, rt.Str { v: 0 }) {
+        return tspath.EncodeDynamicURIPath(path)
+    }
+    let slash = go.strings.LastIndexByte(path, 47)
+    let before: rt.Str = rt.Str {}
+    if slash != (-1) {
+        before = tspath.EncodeDynamicURIDirectoryPath(path.sub(0, slash)).concat(lit.s_x2f)
+    }
+    return before.concat(tspath.forceEncodeDynamicURIPathSegmentWithSuffix(path.from(slash + 1), suffix))
+}
+
+// Go: dynamic.go:196
+@overflow(wrap)
+pub fn EncodeDynamicURINoPath(suffix: rt.Str) -> rt.Str needs { rt.Go } {
+    return lit.s__ts_uri_no_path_.concat(go.encoding.hex.EncodeToString(suffix.bytes())).concat(lit.s_x7e)
+}
+
+// Go: dynamic.go:45
+@overflow(wrap)
+pub fn EncodeDynamicURIDirectoryPath(path: rt.Str) -> rt.Str needs { rt.Go } {
+    return tspath.encodeDynamicURIPathRootAware(path, false)
+}
+
+// Go: dynamic.go:224
+@overflow(wrap)
+pub fn forceEncodeDynamicURIPathSegmentWithSuffix(segment: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
+    let segment = segment
+    let (t1_, t2_) = tspath.splitDynamicURIFileExtension(segment)
+    segment = t1_
+    let extension = t2_
+    let payload = segment.concat(lit.s_x00).concat(suffix)
+    return lit.s__ts_uri_escape_.concat(go.encoding.hex.EncodeToString(payload.bytes())).concat(lit.s_x7e).concat(extension)
+}
+
+// Go: dynamic.go:200
+@overflow(wrap)
+pub fn DecodeDynamicURINoPath(path: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
+    let (encoded, ok) = go.strings.CutPrefix(path, lit.s__ts_uri_no_path_)
+    if !ok {
+        return (rt.Str { v: 0 }, false)
+    }
+    let (t1_, t2_, t3_) = go.strings.Cut(encoded, lit.s_x7e)
+    encoded = t1_
+    let rest = t2_
+    ok = t3_
+    if (!ok) || !rt.Str.eq(rest, rt.Str { v: 0 }) {
+        return (rt.Str { v: 0 }, false)
+    }
+    let (decoded, err) = go.encoding.hex.DecodeString(encoded)
+    if !err.is_nil() || (!go.unicode.utf8.Valid(decoded)) {
+        return (rt.Str { v: 0 }, false)
+    }
+    return (rt.Str.from_bytes(decoded), true)
+}
+
+// Go: dynamic.go:253
+@overflow(wrap)
+pub fn TryDecodeDynamicURIPath(path: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
+    let segments = go.strings.Split(path, lit.s_x2f)
+    {
+        let t1_ = segments
+        let i: i64 = 0
+        while i < t1_.len() {
+            let segment = t1_.at(i)
+            let (decoded, ok) = tspath.TryDecodeDynamicURIPathSegment(segment)
+            if !ok {
+                return (rt.Str { v: 0 }, false)
+            }
+            segments.set(i, decoded)
+            i += 1
+        }
+    }
+    return (go.strings.Join(segments, lit.s_x2f), true)
+}
+
+// Go: dynamic.go:136
+@overflow(wrap)
+pub fn DynamicURIPathToModuleSpecifier(path: rt.Str) -> rt.Str needs { rt.Go } {
+    if !go.strings.Contains(path, lit.s__ts_uri_escape_) {
+        return path
+    }
+    let segments = go.strings.Split(path, lit.s_x2f)
+    {
+        let t1_ = segments
+        let i: i64 = 0
+        while i < t1_.len() {
+            let segment = t1_.at(i)
+            if go.strings.HasPrefix(segment, lit.s__ts_uri_escape_) && !rt.Str.eq(tspath.DecodeDynamicURIPathSegment(segment), segment) {
+                segments.set(i, lit.s__ts_uri_spec_.concat(go.strings.TrimPrefix(segment, lit.s__ts_uri_escape_)))
+            }
+            i += 1
+        }
+    }
+    return go.strings.Join(segments, lit.s_x2f)
+}
+
+// Go: dynamic.go:151
+@overflow(wrap)
+pub fn EncodeDynamicLogicalModuleSpecifier(specifier: rt.Str) -> rt.Str needs { rt.Go } {
+    let specifier = specifier
+    if rt.Str.eq(specifier, rt.Str { v: 0 }) {
+        return rt.Str { v: 0 }
+    }
+    let trailingSeparator = tspath.HasTrailingDirectorySeparator(specifier)
+    if trailingSeparator {
+        specifier = tspath.RemoveTrailingDirectorySeparator(specifier)
+    }
+    let encoded = tspath.DynamicURIPathToModuleSpecifier(tspath.EncodeDynamicRelativeURIPath(specifier))
+    if trailingSeparator {
+        encoded = encoded.concat(lit.s_x2f)
+    }
+    return encoded
+}

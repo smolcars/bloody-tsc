@@ -55,7 +55,7 @@ pub fn CheckerPool_Ptr_createCheckers_f2(env: u32) needs { rt.Go } {
     if !p.tracing().is_nil() {
         tracer = checker.NewTracer(p.tracing(), i)
     }
-    let (t2_, t3_) = checker.NewChecker(rt.Iface { t: 67, d: p.program().h.to_u64() }, tracer)
+    let (t2_, t3_) = checker.NewChecker(rt.Iface { t: 68, d: p.program().h.to_u64() }, tracer)
     let t4_ = p.checkers()
     let t5_ = p.locks()
     t4_.set(i, t2_)
@@ -301,7 +301,7 @@ pub fn getCheckerAssociationOrder(fileWeights: rt.Slice<i64>, isDeclarationFile:
             i += 1
         }
     }
-    go.sort.Slice(rt.Iface { t: 72, k: 3, d: rt.Ptr.new<rt.Slice<i64>>(fileOrder).h.to_u64() }, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Slice<i64>>(rt.addr(new_env_), fileOrder); rt.store<rt.Slice<bool>>(rt.addr(new_env_) + 16, isDeclarationFile); rt.store<rt.Slice<i64>>(rt.addr(new_env_) + 32, fileWeights); new_env_ }))
+    go.sort.Slice(rt.Iface { t: 73, k: 3, d: rt.Ptr.new<rt.Slice<i64>>(fileOrder).h.to_u64() }, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Slice<i64>>(rt.addr(new_env_), fileOrder); rt.store<rt.Slice<bool>>(rt.addr(new_env_) + 16, isDeclarationFile); rt.store<rt.Slice<i64>>(rt.addr(new_env_) + 32, fileWeights); new_env_ }))
     rt.unframe(frame_)
     return fileOrder
 }
@@ -519,25 +519,27 @@ pub fn CheckerPool_Ptr_getCheckerForFileExclusive_f1(env: u32) needs { rt.Go } {
     p.locks().at(idx).Unlock()
 }
 
-// Go: checkerpool.go:347
-// GetChecker implements CheckerPool. When file is non-nil, returns the checker
-// associated with that file; otherwise returns the first checker.
+// Go: checkerpool.go:378
+// getCheckerNonExclusive returns the first checker without locking.
 @overflow(wrap)
-pub fn CheckerPool_Ptr.GetChecker(p: compiler.CheckerPool_Ptr, ctx: rt.Iface, file: ast.SourceFilePtr) -> (checker.CheckerPtr, rt.Func) needs { rt.Go } {
-    if !file.is_nil() {
-        return p.getCheckerForFileExclusive(ctx, file)
-    }
+pub fn CheckerPool_Ptr.getCheckerNonExclusive(p: compiler.CheckerPool_Ptr) -> (checker.CheckerPtr, rt.Func) needs { rt.Go } {
     p.createCheckers()
-    let c = p.checkers().at(0)
-    p.locks().at(0).Lock()
-    return (c, go.sync.OnceFunc(rt.Func.of(328, p.h)))
+    return (p.checkers().at(0), rt.Func.of(369, 0))
 }
 
-// Go: line 354
+// Go: checkerpool.go:541
 @overflow(wrap)
-pub fn CheckerPool_Ptr_GetChecker_f1(env: u32) needs { rt.Go } {
-    let p = compiler.CheckerPool_Ptr { h: env }
-    p.locks().at(0).Unlock()
+pub fn noop() needs { rt.Go } {
+}
+
+// Go: checkerpool.go:362
+// getCheckerForFileNonExclusive returns the checker for the given file without locking.
+// This is only safe when the caller guarantees no concurrent access to the same checker,
+// e.g. for read-only operations like obtaining an emit resolver.
+@overflow(wrap)
+pub fn CheckerPool_Ptr.getCheckerForFileNonExclusive(p: compiler.CheckerPool_Ptr, file: ast.SourceFilePtr) -> (checker.CheckerPtr, rt.Func) needs { rt.Go } {
+    p.createCheckers()
+    return (p.fileAssociations().get(file), rt.Func.of(369, 0))
 }
 
 // Go: checkerpool.go:531
@@ -560,21 +562,6 @@ pub fn CheckerPool_Ptr.groupFilesByChecker(p: compiler.CheckerPool_Ptr, files: r
     return groups
 }
 
-// Go: checkerpool.go:362
-// getCheckerForFileNonExclusive returns the checker for the given file without locking.
-// This is only safe when the caller guarantees no concurrent access to the same checker,
-// e.g. for read-only operations like obtaining an emit resolver.
-@overflow(wrap)
-pub fn CheckerPool_Ptr.getCheckerForFileNonExclusive(p: compiler.CheckerPool_Ptr, file: ast.SourceFilePtr) -> (checker.CheckerPtr, rt.Func) needs { rt.Go } {
-    p.createCheckers()
-    return (p.fileAssociations().get(file), rt.Func.of(382, 0))
-}
-
-// Go: checkerpool.go:541
-@overflow(wrap)
-pub fn noop() needs { rt.Go } {
-}
-
 // Go: checkerpool.go:500
 // forEachCheckerGroupDo runs one task per checker in parallel. Each task iterates
 // the provided files, processing only those assigned to its checker. Within each
@@ -595,7 +582,7 @@ pub fn CheckerPool_Ptr.forEachCheckerGroupDo(p: compiler.CheckerPool_Ptr, ctx: r
         let t1_ = checkerCount
         let checkerIdx: i64 = 0
         while checkerIdx < t1_ {
-            gen.m_Queue(wg, rt.Func.of(427, { let new_env_ = rt.alloc(56); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, checkerIdx); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); rt.store<rt.Iface>(rt.addr(new_env_) + 32, ctx); rt.store<rt.Func>(rt.addr(new_env_) + 48, cb); new_env_ }))
+            gen.m_Queue(wg, rt.Func.of(624, { let new_env_ = rt.alloc(56); rt.store<compiler.CheckerPool_Ptr>(rt.addr(new_env_), p); rt.store<i64>(rt.addr(new_env_) + 8, checkerIdx); rt.store<rt.Slice<ast.SourceFilePtr>>(rt.addr(new_env_) + 16, files); rt.store<rt.Iface>(rt.addr(new_env_) + 32, ctx); rt.store<rt.Func>(rt.addr(new_env_) + 48, cb); new_env_ }))
             checkerIdx += 1
         }
     }
@@ -618,7 +605,7 @@ pub fn CheckerPool_Ptr_forEachCheckerGroupDo_f1(env: u32) needs { rt.Go } {
     let cb = rt.load<rt.Func>(rt.addr(env) + 48)
     let mark_ = rt.defer_mark()
     p.locks().at(checkerIdx).Lock()
-    rt.defer_call(rt.Func.of(426, p.locks().at(checkerIdx).h))
+    rt.defer_call(rt.Func.of(623, p.locks().at(checkerIdx).h))
     {
         let t3_ = files
         let i: i64 = 0
@@ -638,4 +625,25 @@ pub fn CheckerPool_Ptr_forEachCheckerGroupDo_f1(env: u32) needs { rt.Go } {
         }
     }
     rt.defer_end(mark_)
+}
+
+// Go: checkerpool.go:347
+// GetChecker implements CheckerPool. When file is non-nil, returns the checker
+// associated with that file; otherwise returns the first checker.
+@overflow(wrap)
+pub fn CheckerPool_Ptr.GetChecker(p: compiler.CheckerPool_Ptr, ctx: rt.Iface, file: ast.SourceFilePtr) -> (checker.CheckerPtr, rt.Func) needs { rt.Go } {
+    if !file.is_nil() {
+        return p.getCheckerForFileExclusive(ctx, file)
+    }
+    p.createCheckers()
+    let c = p.checkers().at(0)
+    p.locks().at(0).Lock()
+    return (c, go.sync.OnceFunc(rt.Func.of(779, p.h)))
+}
+
+// Go: line 354
+@overflow(wrap)
+pub fn CheckerPool_Ptr_GetChecker_f1(env: u32) needs { rt.Go } {
+    let p = compiler.CheckerPool_Ptr { h: env }
+    p.locks().at(0).Unlock()
 }

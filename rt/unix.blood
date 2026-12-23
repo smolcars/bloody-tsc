@@ -1,4 +1,4 @@
-/// What only Linux and macOS have: sockets with a path as their address, umask and execve.
+/// Sockets with a path as their address, umask and execve. Windows has only the first, as named pipes: pipe_windows.blood.
 namespace rt
 
 priv const ENOSYS: i64 = 38
@@ -18,8 +18,11 @@ priv fn socket_address(path: Str) -> u64 needs { Go } {
 }
 
 /// A new socket that listens at the path or is connected to it.
-pub fn socket_listen(path: Str) -> i64 needs { Go } { socket_at(path, true) }
-pub fn socket_dial(path: Str) -> i64 needs { Go } { socket_at(path, false) }
+pub fn socket_listen(path: Str) -> i64 needs { Go } { if std.os.target() is .Windows { win_pipe_listen(path, true) } else { socket_at(path, true) } }
+pub fn socket_dial(path: Str) -> i64 needs { Go } { if std.os.target() is .Windows { win_pipe_dial(path) } else { socket_at(path, false) } }
+
+/// Windows only: another pipe of this name, after somebody has connected to the last one.
+pub fn socket_again(path: Str) -> i64 needs { Go } { win_pipe_listen(path, false) }
 
 @overflow(wrap)
 priv fn socket_at(path: Str, own: bool) -> i64 needs { Go } {
@@ -50,10 +53,10 @@ priv fn socket_at(path: Str, own: bool) -> i64 needs { Go } {
     fd.to_i64()
 }
 
-/// The next one that connects. Returns EAGAIN from time to time, like `file_read`.
+/// The next one that connects. Returns EAGAIN from time to time, like `file_read`. On Windows it is `fd` itself.
 @overflow(wrap)
 pub fn socket_accept(fd: i64) -> i64 needs { Go } {
-    if std.os.target() is .Windows { return 0 - ENOSYS }
+    if std.os.target() is .Windows { return win_pipe_accept(fd) }
     leave()
     let r = if can_go_on(fd, POLL_IN) { try { C.accept(fd.to_i32(), 0, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) } } else { 0 - EAGAIN }
     enter()

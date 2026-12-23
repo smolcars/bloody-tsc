@@ -22,7 +22,7 @@ pub fn GetModuleSpecifiersWithInfo(moduleSymbol: ast.SymbolPtr, checker_: rt.Ifa
         return modulespecifiers.ModuleSpecifiersResult {}
     }
     // Use original source file name when file is from project reference output
-    let moduleFileName = gen.m_GetSourceOfProjectReferenceIfOutputIncluded(host, rt.Iface { t: 78, d: moduleSourceFile.h.to_u64() })
+    let moduleFileName = gen.m_GetSourceOfProjectReferenceIfOutputIncluded(host, rt.Iface { t: 79, d: moduleSourceFile.h.to_u64() })
     let (specifiers, kind) = modulespecifiers.GetModuleSpecifiersForFileWithInfo(importingSourceFile, moduleFileName, compilerOptions, host, userPreferences, options, forAutoImports)
     return modulespecifiers.ModuleSpecifiersResult { Specifiers: specifiers, Kind: kind }
 }
@@ -647,7 +647,7 @@ pub fn processEnding(specifier: rt.Str, sourceFileName: rt.Str, allowedEndings: 
             return specifier
         }
         _ => {
-            debug.AssertNever(rt.Iface { t: 192, d: allowedEndings.at(0).to_u64() }, rt.Slice<rt.Iface> {})
+            debug.AssertNever(rt.Iface { t: 193, d: allowedEndings.at(0).to_u64() }, rt.Slice<rt.Iface> {})
             let ret_: rt.Str = rt.Str { v: 0 }
             rt.unframe(frame_)
             return ret_
@@ -922,7 +922,7 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
             return ret_
         }
         packagejson.JSONValueTypeString => {
-            let strValue = rt.Str { v: gen.expect(exports.JSONValue.Value, 8).d }
+            let strValue = rt.Str { v: gen.expect(exports.JSONValue.Value, 9).d }
             // possible strada bug? Always uses compilerOptions of the host project, not those applicable to the targeted package.json!
             let outputFile: rt.Str = rt.Str {}
             let declarationFile: rt.Str = rt.Str {}
@@ -1120,7 +1120,7 @@ pub fn tryDirectoryWithPackageJson(packageRootDirectory: rt.Str, packageBaseDire
         // No package.json exists; an index.js will still resolve as the package name
         let (relative, ok) = tspath.RootedFilePath_RelativeTo(moduleFileToTry, packageBaseDirectory)
         if !ok {
-            gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_module_file_was_not_contained_by_package.v })
+            gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_module_file_was_not_contained_by_package.v })
         }
         let fileName = tspath.RelativePath_AsString(relative)
         if rt.Str.eq(fileName, lit.s_index_d_ts) || rt.Str.eq(fileName, lit.s_index_js) || rt.Str.eq(fileName, lit.s_index_ts) || rt.Str.eq(fileName, lit.s_index_tsx) {
@@ -1177,7 +1177,7 @@ pub fn tryDirectoryWithPackageJson(packageRootDirectory: rt.Str, packageBaseDire
     if !versionPaths.GetPaths().is_nil() {
         let (subModuleName, ok) = tspath.RootedFilePath_RelativeTo(moduleFileToTry, packageRootDirectory)
         if !ok {
-            gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_module_file_was_not_contained_by_package.v })
+            gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_module_file_was_not_contained_by_package.v })
         }
         let fromPaths = modulespecifiers.tryGetModuleNameFromPaths(tspath.RelativePath_AsString(subModuleName), moduleFileToTry, versionPaths.GetPaths(), allowedEndings, packageRootDirectory, host, options)
         if fromPaths.len() == 0 {
@@ -1422,4 +1422,58 @@ pub fn GetEachFileNameOfModule_f1(env: u32, realPathDirectory: rt.Str) -> (bool,
 @overflow(wrap)
 pub fn containsIgnoredPath(fileName: rt.Str) -> bool needs { rt.Go } {
     return go.strings.Contains(tspath.RootedFilePath_AsString(fileName), lit.s__node_modules__) || go.strings.Contains(tspath.RootedFilePath_AsString(fileName), lit.s___git) || go.strings.Contains(tspath.RootedFilePath_AsString(fileName), lit.s_x2e23)
+}
+
+// Go: specifiers.go:1390
+@overflow(wrap)
+pub fn UpdateModuleSpecifier(compilerOptions: core.CompilerOptionsPtr, host: rt.Iface, importingSourceFile: ast.SourceFilePtr, importingSourceFileName: rt.Str, oldImportSpecifier: rt.Str, toFileName: rt.Str, userPreferences: modulespecifiers.UserPreferences, options: modulespecifiers.ModuleSpecifierOptions) -> rt.Str needs { rt.Go } {
+    return modulespecifiers.getModuleSpecifierWithPreferences(compilerOptions, host, importingSourceFile, importingSourceFileName, oldImportSpecifier, toFileName, userPreferences, options)
+}
+
+// Go: specifiers.go:1412
+@overflow(wrap)
+pub fn getModuleSpecifierWithPreferences(compilerOptions: core.CompilerOptionsPtr, host: rt.Iface, importingSourceFile: ast.SourceFilePtr, importingSourceFileName: rt.Str, oldImportSpecifier: rt.Str, toFileName: rt.Str, userPreferences: modulespecifiers.UserPreferences, options: modulespecifiers.ModuleSpecifierOptions) -> rt.Str needs { rt.Go } {
+    // !!! | FutureSourceFile
+    // used only in updatingModuleSpecifier
+    let info = modulespecifiers.getInfo(importingSourceFileName, host)
+    let modulePaths = modulespecifiers.getAllModulePaths(info, toFileName, host, compilerOptions, userPreferences, options)
+    let preferences = modulespecifiers.getModuleSpecifierPreferences(userPreferences, host, compilerOptions, rt.Iface { t: 79, d: importingSourceFile.h.to_u64() }, tspath.ModuleSpecifier_AsString(oldImportSpecifier))
+    let resolutionMode = options.OverrideImportMode
+    if resolutionMode == core.ResolutionModeNone {
+        resolutionMode = gen.m_GetDefaultResolutionModeForFile_2(host, rt.Iface { t: 79, d: importingSourceFile.h.to_u64() })
+    }
+    {
+        let t1_ = modulePaths
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let modulePath = t1_.at(t2_)
+            {
+                let firstDefined = modulespecifiers.tryGetModuleNameAsNodeModule(modulePath, info, rt.Iface { t: 79, d: importingSourceFile.h.to_u64() }, host, compilerOptions, userPreferences, false, options.OverrideImportMode)
+                if firstDefined.len() > 0 {
+                    // packageNameOnly
+                    return firstDefined
+                }
+            }
+            t2_ += 1
+        }
+    }
+    return modulespecifiers.getLocalModuleSpecifier(toFileName, info, compilerOptions, host, resolutionMode, preferences, false)
+}
+
+// Go: specifiers.go:179
+@overflow(wrap)
+pub fn getAllModulePaths(info: modulespecifiers.Info, importedFileName: rt.Str, host: rt.Iface, compilerOptions: core.CompilerOptionsPtr, preferences: modulespecifiers.UserPreferences, options: modulespecifiers.ModuleSpecifierOptions) -> rt.Slice<modulespecifiers.ModulePath> needs { rt.Go } {
+    // !!! use new cache model
+    // importingFilePath := info.CaseSensitivity.PathKey(info.ImportingSourceFileName.AsPath())
+    // importedFilePath := info.CaseSensitivity.PathKey(importedFileName.AsPath())
+    // cache := host.getModuleSpecifierCache();
+    // if (cache != nil) {
+    //     cached := cache.get(importingFilePath, importedFilePath, preferences, options);
+    //     if (cached.modulePaths) {return cached.modulePaths;}
+    // }
+    let modulePaths = modulespecifiers.getAllModulePathsWorker(info, importedFileName, host, compilerOptions, options)
+    // if (cache != nil) {
+    //     cache.setModulePaths(importingFilePath, importedFilePath, preferences, options, modulePaths);
+    // }
+    return modulePaths
 }

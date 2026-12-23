@@ -61,6 +61,10 @@ jobs:
         timeout-minutes: 2
         run: python3 tools/ci/watch.py out/tsc.exe --restarts
 
+      - name: Edit in its language server
+        timeout-minutes: 2
+        run: python3 tools/ci/server.py out/tsc.exe
+
   # The tests of TypeScript, by the translator as it is in the repo. Once for all systems: the result is the same.
   translate:
     name: Translate
@@ -96,6 +100,12 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      - name: Test our own part of the language server with Go
+        timeout-minutes: 1
+        run: |
+          cd tools/go2blood/overlay/github.com/microsoft/TypeScript/tsc/internal/lsp/front
+          go vet ./*.go && go test -count=1 ./*.go
+
       - name: Compare tsc/gen with the translation
         timeout-minutes: 1
         run: |
@@ -125,6 +135,12 @@ jobs:
             flags: --opt 1 --lto off
             run: >-
               python3 tools/gotest.py tests/packages $(grep -v '^#' tools/gotest.txt | tr -d '\r')
+              --src ~/.cache/bloody-tsc/upstream-7.1.2/tsc --verdicts tools/gotest-verdicts.txt
+          - name: Editor tests
+            dir: editor
+            flags: --opt 1 --lto off
+            run: >-
+              python3 tools/gotest.py tests/editor internal/fourslash/tests
               --src ~/.cache/bloody-tsc/upstream-7.1.2/tsc --verdicts tools/gotest-verdicts.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

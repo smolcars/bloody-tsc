@@ -497,3 +497,33 @@ pub fn AlarmPtr.send(p: AlarmPtr) -> rt.Chan<go.time.Time> needs { rt.Go } { rt.
 @inline(always)
 @overflow(wrap)
 pub fn AlarmPtr.call(p: AlarmPtr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 24) }
+
+// Go: tick.go:3
+@repr(C)
+@derive(Copy)
+pub struct Ticker {
+    C: rt.Chan<go.time.Time> = rt.Chan<go.time.Time> {},
+    alarm: go.time.AlarmPtr = go.time.AlarmPtr {},
+}
+/// `*Ticker`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct TickerPtr { h: u32 = 0 }
+@inline(always)
+pub fn TickerPtr.is_nil(p: TickerPtr) -> bool { p.h == 0 }
+@inline(always)
+pub fn TickerPtr.get_(p: TickerPtr) -> go.time.Ticker needs { rt.Go } { rt.load<go.time.Ticker>(rt.addr(p.h)) }
+@inline(always)
+pub fn TickerPtr.set_(p: TickerPtr, v: go.time.Ticker) needs { rt.Go } { rt.store<go.time.Ticker>(rt.addr(p.h), v) }
+@inline(always)
+pub fn TickerPtr.new_(v: go.time.Ticker) -> TickerPtr needs { rt.Go } {
+    let p = TickerPtr { h: rt.alloc(8) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn TickerPtr.C(p: TickerPtr) -> rt.Chan<go.time.Time> needs { rt.Go } { rt.load<rt.Chan<go.time.Time>>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn TickerPtr.alarm(p: TickerPtr) -> go.time.AlarmPtr needs { rt.Go } { rt.load<go.time.AlarmPtr>(rt.addr(p.h) + 4) }

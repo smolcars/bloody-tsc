@@ -7,10 +7,10 @@ namespace core
 pub fn NewWorkGroup(concurrency: i64) -> rt.Iface needs { rt.Go } {
     match concurrency {
         0 => {
-            return rt.Iface { t: 70, d: core.ParallelWorkGroupPtr.new_(core.ParallelWorkGroup {}).h.to_u64() }
+            return rt.Iface { t: 71, d: core.ParallelWorkGroupPtr.new_(core.ParallelWorkGroup {}).h.to_u64() }
         }
         1 => {
-            return rt.Iface { t: 71, d: core.SingleThreadedWorkGroupPtr.new_(core.SingleThreadedWorkGroup {}).h.to_u64() }
+            return rt.Iface { t: 72, d: core.SingleThreadedWorkGroupPtr.new_(core.SingleThreadedWorkGroup {}).h.to_u64() }
         }
         _ => {}
     }
@@ -18,7 +18,7 @@ pub fn NewWorkGroup(concurrency: i64) -> rt.Iface needs { rt.Go } {
         let _ = core.NewLimitedSemaphore(concurrency)
         // panics, as it does in the original
     }
-    return rt.Iface { t: 70, d: core.ParallelWorkGroupPtr.new_(core.ParallelWorkGroup { limit: concurrency }).h.to_u64() }
+    return rt.Iface { t: 71, d: core.ParallelWorkGroupPtr.new_(core.ParallelWorkGroup { limit: concurrency }).h.to_u64() }
 }
 
 // Go: workgroup.go:34
@@ -30,13 +30,58 @@ pub fn WorkGroupConcurrency(singleThreaded: bool) -> i64 needs { rt.Go } {
     return 0i64
 }
 
+// Go: workgroup.go:143
+// NewThrottleGroup creates a new ThrottleGroup with the given context and semaphore for concurrency limiting.
+@overflow(wrap)
+pub fn NewThrottleGroup(ctx: rt.Iface, semaphore: rt.Chan<anon.S62>) -> core.ThrottleGroupPtr needs { rt.Go } {
+    let (g, _) = go.golang_org.x.sync.errgroup.WithContext(ctx)
+    return core.ThrottleGroupPtr.new_(core.ThrottleGroup { semaphore: semaphore, group: g })
+}
+
+// Go: workgroup.go:153
+// Go runs the given function in a new goroutine, but first acquires a slot from the semaphore.
+// The semaphore slot is released when the function completes.
+@overflow(wrap)
+pub fn ThrottleGroupPtr.Go(tg: core.ThrottleGroupPtr, r#fn: rt.Func) needs { rt.Go } {
+    tg.group().Go(rt.Func.of(4, { let new_env_ = rt.alloc(16); rt.store<core.ThrottleGroupPtr>(rt.addr(new_env_), tg); rt.store<rt.Func>(rt.addr(new_env_) + 8, r#fn); new_env_ }))
+}
+
+// Go: line 157
+@overflow(wrap)
+pub fn ThrottleGroupPtr_Go_f2(env: u32) needs { rt.Go } {
+    let tg = core.ThrottleGroupPtr { h: env }
+    // Release semaphore slot when done
+    let _ = tg.semaphore().receive()
+}
+
+// Go: line 154
+@overflow(wrap)
+pub fn ThrottleGroupPtr_Go_f1(env: u32) -> rt.Iface needs { rt.Go } {
+    let tg = rt.load<core.ThrottleGroupPtr>(rt.addr(env))
+    let r#fn = rt.load<rt.Func>(rt.addr(env) + 8)
+    let mark_ = rt.defer_mark()
+    // Acquire semaphore slot - this will block until a slot is available
+    tg.semaphore().send(anon.S62 {})
+    rt.defer_call(rt.Func.of(329, tg.h))
+    let ret_: rt.Iface = gen.call__error(r#fn)
+    rt.defer_end(mark_)
+    return ret_
+}
+
+// Go: workgroup.go:166
+// Wait waits for all goroutines to complete and returns the first error encountered, if any.
+@overflow(wrap)
+pub fn ThrottleGroupPtr.Wait(tg: core.ThrottleGroupPtr) -> rt.Iface needs { rt.Go } {
+    return tg.group().Wait()
+}
+
 // Go: workgroup.go:54
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.Queue(w: core.ParallelWorkGroupPtr, r#fn: rt.Func) needs { rt.Go } {
     let r#fn = rt.Ptr.new<rt.Func>(r#fn)
     let mark_ = rt.defer_mark()
     if (go.sync.atomic.BoolPtr { h: w.h + 0 }).Load() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Queue_called_after_RunAndWait_returned.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Queue_called_after_RunAndWait_returned.v })
     }
     if w.limit() == 0 {
         (go.sync.WaitGroupPtr { h: w.h + 1 }).Go(r#fn.get())
@@ -44,14 +89,14 @@ pub fn ParallelWorkGroupPtr.Queue(w: core.ParallelWorkGroupPtr, r#fn: rt.Func) n
         return
     }
     (go.sync.MutexPtr { h: w.h + 3 }).Lock()
-    rt.defer_call(rt.Func.of(294, (go.sync.MutexPtr { h: w.h + 3 }).h))
+    rt.defer_call(rt.Func.of(742, (go.sync.MutexPtr { h: w.h + 3 }).h))
     if w.running() == w.limit() {
         w.set_waiting(w.waiting().push(r#fn.get()))
         rt.defer_end(mark_)
         return
     }
     w.set_running(w.running() + 1)
-    (go.sync.WaitGroupPtr { h: w.h + 1 }).Go(rt.Func.of(295, { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), r#fn); rt.store<core.ParallelWorkGroupPtr>(rt.addr(new_env_) + 4, w); new_env_ }))
+    (go.sync.WaitGroupPtr { h: w.h + 1 }).Go(rt.Func.of(743, { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), r#fn); rt.store<core.ParallelWorkGroupPtr>(rt.addr(new_env_) + 4, w); new_env_ }))
     rt.defer_end(mark_)
 }
 
@@ -77,10 +122,10 @@ pub fn ParallelWorkGroupPtr_Queue_f2(env: u32) needs { rt.Go } {
 pub fn SingleThreadedWorkGroupPtr.Queue(w: core.SingleThreadedWorkGroupPtr, r#fn: rt.Func) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     if (go.sync.atomic.BoolPtr { h: w.h + 0 }).Load() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Queue_called_after_RunAndWait_returned.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Queue_called_after_RunAndWait_returned.v })
     }
     (go.sync.MutexPtr { h: w.h + 1 }).Lock()
-    rt.defer_call(rt.Func.of(296, (go.sync.MutexPtr { h: w.h + 1 }).h))
+    rt.defer_call(rt.Func.of(744, (go.sync.MutexPtr { h: w.h + 1 }).h))
     w.set_fns(w.fns().push(r#fn))
     rt.defer_end(mark_)
 }
@@ -95,7 +140,7 @@ pub fn SingleThreadedWorkGroupPtr_Queue_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.RunAndWait(w: core.ParallelWorkGroupPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(297, (go.sync.atomic.BoolPtr { h: w.h + 0 }).h))
+    rt.defer_call(rt.Func.of(745, (go.sync.atomic.BoolPtr { h: w.h + 0 }).h))
     (go.sync.WaitGroupPtr { h: w.h + 1 }).Wait()
     rt.defer_end(mark_)
 }
@@ -110,7 +155,7 @@ pub fn ParallelWorkGroupPtr_RunAndWait_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.RunAndWait(w: core.SingleThreadedWorkGroupPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(298, (go.sync.atomic.BoolPtr { h: w.h + 0 }).h))
+    rt.defer_call(rt.Func.of(746, (go.sync.atomic.BoolPtr { h: w.h + 0 }).h))
     while true {
         let r#fn = core.SingleThreadedWorkGroupPtr.pop(w)
         if r#fn.is_nil() {
@@ -133,7 +178,7 @@ pub fn SingleThreadedWorkGroupPtr_RunAndWait_go1(env: u32) needs { rt.Go } {
 pub fn SingleThreadedWorkGroupPtr.pop(w: core.SingleThreadedWorkGroupPtr) -> rt.Func needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: w.h + 1 }).Lock()
-    rt.defer_call(rt.Func.of(434, (go.sync.MutexPtr { h: w.h + 1 }).h))
+    rt.defer_call(rt.Func.of(1043, (go.sync.MutexPtr { h: w.h + 1 }).h))
     if w.fns().len() == 0 {
         let ret_: rt.Func = rt.Func {}
         rt.defer_end(mark_)
@@ -160,7 +205,7 @@ pub fn SingleThreadedWorkGroupPtr_pop_go1(env: u32) needs { rt.Go } {
 pub fn ParallelWorkGroupPtr.next(w: core.ParallelWorkGroupPtr) -> rt.Func needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: w.h + 3 }).Lock()
-    rt.defer_call(rt.Func.of(435, (go.sync.MutexPtr { h: w.h + 3 }).h))
+    rt.defer_call(rt.Func.of(1044, (go.sync.MutexPtr { h: w.h + 3 }).h))
     if w.waiting().len() == 0 {
         w.set_running(w.running() - 1)
         let ret_: rt.Func = rt.Func {}

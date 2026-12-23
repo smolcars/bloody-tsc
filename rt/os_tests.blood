@@ -219,10 +219,50 @@ priv fn check_process() needs { Go, std.test.Asserts } {
     assert process_start(Str.of("/no/such/program"), args, env, Str.empty(), files, out) < 0
 }
 
+/// Two ends of a socket, or of a named pipe on Windows.
+@overflow(wrap)
+priv fn check_sockets() needs { Go, std.test.Asserts } {
+    let windows = std.os.target() is .Windows
+    let name = "blood-rt-${process_id()}"
+    let path = if windows { Str.of("\\\\.\\pipe\\").concat(Str.of(name)) } else { temp_dir().concat(Str.of("/")).concat(Str.of(name)) }
+    let listener = socket_listen(path)
+    assert listener > 0
+    assert socket_listen(path) < 0
+    assert socket_accept(listener) == 0 - EAGAIN
+    let client = socket_dial(path)
+    assert client > 0
+    let server = socket_accept(listener)
+    assert server > 0
+    if windows {
+        assert server == listener
+        listener = socket_again(path)
+        assert listener > 0
+    }
+    let text = Str.of("abc")
+    let at = addr(alloc(16))
+    assert file_write(client, text.addr(), 3) == 3
+    assert file_read(server, at, 16, true) == 3 && Str.lit(at, 3).eq(text)
+    assert file_read(server, at, 16, true) == 0 - EAGAIN
+    assert file_write(server, text.addr(), 2) == 2
+    assert file_read(client, at, 16, true) == 2
+    assert file_close(client) == 0
+    assert file_read(server, at, 16, true) == 0
+    assert file_close(server) == 0 && file_close(listener) == 0
+    if !windows { assert remove(path) == 0 }
+    assert socket_dial(path) < 0
+}
+
 test "files" {
     provide { std.Unsafe, C } {
         let t = boot("", 4096)
         provide { Thread.Live(t) } { check_files() }
+    }
+}
+
+test "sockets" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } { check_sockets() }
     }
 }
 

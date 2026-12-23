@@ -212,7 +212,7 @@ pub fn EmitContextPtr.SetOriginal(c: printer.EmitContextPtr, node: ast.NodePtr, 
 @overflow(wrap)
 pub fn EmitContextPtr.SetOriginalEx(c: printer.EmitContextPtr, node: ast.NodePtr, original: ast.NodePtr, allowOverwrite: bool) needs { rt.Go } {
     if original.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Original_cannot_be_nil_.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Original_cannot_be_nil_.v })
     }
     if c.original().is_nil() {
         c.set_original(rt.Map.make<ast.NodePtr, ast.NodePtr>(0))
@@ -233,7 +233,7 @@ pub fn EmitContextPtr.SetOriginalEx(c: printer.EmitContextPtr, node: ast.NodePtr
             }
         }
     } else if (!allowOverwrite) && existing != original {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Original_node_already_set_.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Original_node_already_set_.v })
     } else if allowOverwrite {
         c.original().set(node, original)
     }
@@ -420,29 +420,34 @@ pub fn EmitContextPtr.ClearDisplayTypeArguments(c: printer.EmitContextPtr) needs
     c.display().clear()
 }
 
-// Go: emitcontext.go:144
-// Adds a `var` declaration to the current VariableEnvironment
-//
-// NOTE: This is the equivalent of `transformContext.hoistVariableDeclaration` in Strada.
+// Go: emitcontext.go:603
 @overflow(wrap)
-pub fn EmitContextPtr.AddVariableDeclaration(c: printer.EmitContextPtr, name: ast.NodePtr) needs { rt.Go } {
-    let varDecl = (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).NewVariableDeclaration(name, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
-    // exclamationToken
-    // typeNode
-    // initializer
-    c.SetEmitFlags(varDecl, printer.EFNoNestedSourceMaps)
-    let r#scope = (core.Stack_VarScopePtrPtr { h: c.h + 5 }).Peek()
-    r#scope.set_variables(r#scope.variables().push(varDecl))
-    if (r#scope.flags() & printer.environmentFlagsInParameters) != 0 {
-        r#scope.set_flags(r#scope.flags() | printer.environmentFlagsVariablesHoistedInParameters)
-    }
+pub fn EmitContextPtr.SetSnippetElement(c: printer.EmitContextPtr, node: ast.NodePtr, snippetElement: printer.SnippetElement) needs { rt.Go } {
+    let snippetElement = printer.SnippetElementPtr.new_(snippetElement)
+    (core.LinkStore_NodePtr_EmitNodePtr { h: c.h + 2 }).Get(node).set_snippetElement(snippetElement)
 }
 
 // Go: emitcontext.go:70
 // Creates a new NodeVisitor attached to this EmitContext
 @overflow(wrap)
 pub fn EmitContextPtr.NewNodeVisitor(c: printer.EmitContextPtr, visit: rt.Func) -> ast.NodeVisitorPtr needs { rt.Go } {
-    return ast.NewNodeVisitor(visit, (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).AsNodeFactory(), ast.NodeVisitorHooks { VisitParameters: rt.Func.of(3, c.h), VisitFunctionBody: rt.Func.of(2, c.h), VisitIterationBody: rt.Func.of(3, c.h), VisitTopLevelStatements: rt.Func.of(4, c.h), VisitEmbeddedStatement: rt.Func.of(4, c.h) })
+    return ast.NewNodeVisitor(visit, (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).AsNodeFactory(), ast.NodeVisitorHooks { VisitParameters: rt.Func.of(12, c.h), VisitFunctionBody: rt.Func.of(10, c.h), VisitIterationBody: rt.Func.of(11, c.h), VisitTopLevelStatements: rt.Func.of(13, c.h), VisitEmbeddedStatement: rt.Func.of(12, c.h) })
+}
+
+// Go: emitcontext.go:643
+// Sets the range to use for a node when emitting source maps.
+@overflow(wrap)
+pub fn EmitContextPtr.AssignSourceMapRange(c: printer.EmitContextPtr, to: ast.NodePtr, r#from: ast.NodePtr) needs { rt.Go } {
+    c.SetSourceMapRange(to, c.SourceMapRange(r#from))
+}
+
+// Go: emitcontext.go:636
+// Sets the range to use for a node when emitting source maps.
+@overflow(wrap)
+pub fn EmitContextPtr.SetSourceMapRange(c: printer.EmitContextPtr, node: ast.NodePtr, loc: core.TextRange) needs { rt.Go } {
+    let emitNode = (core.LinkStore_NodePtr_EmitNodePtr { h: c.h + 2 }).Get(node)
+    emitNode.set_sourceMapRange(loc)
+    emitNode.set_flags(emitNode.flags() | printer.hasSourceMapRange)
 }
 
 // Go: emitcontext.go:804
@@ -508,7 +513,7 @@ pub fn EmitContextPtr.VisitIterationBody(c: printer.EmitContextPtr, body: ast.No
     c.StartLexicalEnvironment()
     let updated = c.VisitEmbeddedStatement(body, visitor)
     if updated.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Expected_visitor_to_return_a_statement_.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Expected_visitor_to_return_a_statement_.v })
     }
     let statements = c.EndLexicalEnvironment()
     if statements.len() > 0 {
@@ -628,16 +633,16 @@ pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt
     // as the prior transformation may depend on the evaluation of the lexical init statements to be in the correct state.
     let changed = false
     // find standard prologues on left in the following order: standard directives, hoisted functions, hoisted variables, other custom
-    let leftStandardPrologueEnd = printer.findSpanEnd_NodePtr_with1_196(statements, rt.Func.of(196, 0), 0)
+    let leftStandardPrologueEnd = printer.findSpanEnd_NodePtr_with1_304(statements, rt.Func.of(304, 0), 0)
     let leftHoistedFunctionsEnd = printer.findSpanEndWithEmitContext_NodePtr_with2_1(c, statements, rt.Func.of(1, 0), leftStandardPrologueEnd)
     let leftHoistedVariablesEnd = printer.findSpanEndWithEmitContext_NodePtr_with2_2(c, statements, rt.Func.of(2, 0), leftHoistedFunctionsEnd)
     // find standard prologues on right in the following order: standard directives, hoisted functions, hoisted variables, other custom
-    let rightStandardPrologueEnd = printer.findSpanEnd_NodePtr_with1_196(declarations, rt.Func.of(196, 0), 0)
+    let rightStandardPrologueEnd = printer.findSpanEnd_NodePtr_with1_304(declarations, rt.Func.of(304, 0), 0)
     let rightHoistedFunctionsEnd = printer.findSpanEndWithEmitContext_NodePtr_with2_1(c, declarations, rt.Func.of(1, 0), rightStandardPrologueEnd)
     let rightHoistedVariablesEnd = printer.findSpanEndWithEmitContext_NodePtr_with2_2(c, declarations, rt.Func.of(2, 0), rightHoistedFunctionsEnd)
     let rightCustomPrologueEnd = printer.findSpanEndWithEmitContext_NodePtr_with2_3(c, declarations, rt.Func.of(3, 0), rightHoistedVariablesEnd)
     if rightCustomPrologueEnd != declarations.len() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Expected_declarations_to_be_valid_standa.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Expected_declarations_to_be_valid_standa.v })
     }
     let left = statements
     // splice other custom prologues from right into left
@@ -743,7 +748,7 @@ pub fn EmitContextPtr.isHoistedFunction(c: printer.EmitContextPtr, node: ast.Nod
 // Go: emitcontext.go:346
 @overflow(wrap)
 pub fn EmitContextPtr.isHoistedVariableStatement(c: printer.EmitContextPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
-    return c.isCustomPrologue(node) && ast.IsVariableStatement(node) && core.Every_NodePtr_with1_197(node.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes(), rt.Func.of(197, 0))
+    return c.isCustomPrologue(node) && ast.IsVariableStatement(node) && core.Every_NodePtr_with1_305(node.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes(), rt.Func.of(305, 0))
 }
 
 // Go: emitcontext.go:334
@@ -879,7 +884,7 @@ pub fn EmitContextPtr.addDefaultValueAssignmentForBindingPattern(c: printer.Emit
 @overflow(wrap)
 pub fn EmitContextPtr.addDefaultValueAssignmentForInitializer(c: printer.EmitContextPtr, parameter: ast.ParameterDeclarationPtr, name: ast.NodePtr, initializer: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     c.AddEmitFlags(initializer, 396)
-    let nameClone = name.Clone(rt.Iface { t: 83, d: c.Factory().h.to_u64() })
+    let nameClone = name.Clone(rt.Iface { t: 84, d: c.Factory().h.to_u64() })
     c.AddEmitFlags(nameClone, printer.EFNoSourceMap)
     let initAssignment = c.Factory().NewAssignmentExpression(nameClone, initializer)
     initAssignment.set_Loc(parameter.Loc())
@@ -889,7 +894,7 @@ pub fn EmitContextPtr.addDefaultValueAssignmentForInitializer(c: printer.EmitCon
     let initBlock = (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).NewBlock(t2_, false)
     initBlock.set_Loc(parameter.Loc())
     c.AddEmitFlags(initBlock, 489)
-    let t3_ = name.Clone(rt.Iface { t: 83, d: c.Factory().h.to_u64() })
+    let t3_ = name.Clone(rt.Iface { t: 84, d: c.Factory().h.to_u64() })
     let t4_ = c.Factory().NewTypeCheck(t3_, lit.s_undefined)
     c.AddInitializationStatement((ast.NodeFactoryPtr { h: c.Factory().h + 0 }).NewIfStatement(t4_, initBlock, ast.NodePtr {}))
     let t5_ = (ast.NodePtr { h: parameter.h + 0 }).Modifiers()
@@ -902,19 +907,64 @@ pub fn EmitContextPtr.addDefaultValueAssignmentForInitializer(c: printer.EmitCon
 pub fn EmitContextPtr.AddInitializationStatement(c: printer.EmitContextPtr, node: ast.NodePtr) needs { rt.Go } {
     let r#scope = (core.Stack_VarScopePtrPtr { h: c.h + 5 }).Peek()
     if r#scope.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Tried_to_add_an_initialization_statement.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Tried_to_add_an_initialization_statement.v })
     }
     c.AddEmitFlags(node, printer.EFCustomPrologue)
     r#scope.set_initializationStatements(r#scope.initializationStatements().push(node))
 }
 
-// Go: emitcontext.go:636
-// Sets the range to use for a node when emitting source maps.
+// Go: emitcontext.go:366
+// Gets the associated AutoGenerateInfo entry for a given name.
 @overflow(wrap)
-pub fn EmitContextPtr.SetSourceMapRange(c: printer.EmitContextPtr, node: ast.NodePtr, loc: core.TextRange) needs { rt.Go } {
-    let emitNode = (core.LinkStore_NodePtr_EmitNodePtr { h: c.h + 2 }).Get(node)
-    emitNode.set_sourceMapRange(loc)
-    emitNode.set_flags(emitNode.flags() | printer.hasSourceMapRange)
+pub fn EmitContextPtr.GetAutoGenerateInfo(c: printer.EmitContextPtr, name: ast.NodePtr) -> printer.AutoGenerateInfoPtr needs { rt.Go } {
+    if name.is_nil() {
+        return printer.AutoGenerateInfoPtr {}
+    }
+    return c.autoGenerate().get(name)
+}
+
+// Go: emitcontext.go:144
+// Adds a `var` declaration to the current VariableEnvironment
+//
+// NOTE: This is the equivalent of `transformContext.hoistVariableDeclaration` in Strada.
+@overflow(wrap)
+pub fn EmitContextPtr.AddVariableDeclaration(c: printer.EmitContextPtr, name: ast.NodePtr) needs { rt.Go } {
+    let varDecl = (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).NewVariableDeclaration(name, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
+    // exclamationToken
+    // typeNode
+    // initializer
+    c.SetEmitFlags(varDecl, printer.EFNoNestedSourceMaps)
+    let r#scope = (core.Stack_VarScopePtrPtr { h: c.h + 5 }).Peek()
+    r#scope.set_variables(r#scope.variables().push(varDecl))
+    if (r#scope.flags() & printer.environmentFlagsInParameters) != 0 {
+        r#scope.set_flags(r#scope.flags() | printer.environmentFlagsVariablesHoistedInParameters)
+    }
+}
+
+// Go: emitcontext.go:702
+@overflow(wrap)
+pub fn EmitContextPtr.RequestEmitHelper(c: printer.EmitContextPtr, helper: printer.EmitHelperPtr) needs { rt.Go } {
+    if helper.Scoped() {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Cannot_request_a_scoped_emit_helper.v })
+    }
+    {
+        let t1_ = helper.Dependencies()
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let h = t1_.at(t2_)
+            c.RequestEmitHelper(h)
+            t2_ += 1
+        }
+    }
+    (collections.OrderedSet_EmitHelperPtrPtr { h: c.h + 9 }).Add(helper)
+}
+
+// Go: emitcontext.go:132
+// Invokes c.EndVariableEnvironment() and merges the results into `statements`
+@overflow(wrap)
+pub fn EmitContextPtr.EndAndMergeVariableEnvironment(c: printer.EmitContextPtr, statements: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
+    let (result, _) = c.endAndMergeVariableEnvironment(statements)
+    return result
 }
 
 // Go: emitcontext.go:718
@@ -932,24 +982,6 @@ pub fn EmitContextPtr.AddEmitHelper(c: printer.EmitContextPtr, node: ast.NodePtr
     }
 }
 
-// Go: emitcontext.go:702
-@overflow(wrap)
-pub fn EmitContextPtr.RequestEmitHelper(c: printer.EmitContextPtr, helper: printer.EmitHelperPtr) needs { rt.Go } {
-    if helper.Scoped() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Cannot_request_a_scoped_emit_helper.v })
-    }
-    {
-        let t1_ = helper.Dependencies()
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let h = t1_.at(t2_)
-            c.RequestEmitHelper(h)
-            t2_ += 1
-        }
-    }
-    (collections.OrderedSet_EmitHelperPtrPtr { h: c.h + 9 }).Add(helper)
-}
-
 // Go: emitcontext.go:712
 @overflow(wrap)
 pub fn EmitContextPtr.ReadEmitHelpers(c: printer.EmitContextPtr) -> rt.Slice<printer.EmitHelperPtr> needs { rt.Go } {
@@ -958,12 +990,15 @@ pub fn EmitContextPtr.ReadEmitHelpers(c: printer.EmitContextPtr) -> rt.Slice<pri
     return helpers
 }
 
-// Go: emitcontext.go:132
-// Invokes c.EndVariableEnvironment() and merges the results into `statements`
+// Go: emitcontext.go:770
 @overflow(wrap)
-pub fn EmitContextPtr.EndAndMergeVariableEnvironment(c: printer.EmitContextPtr, statements: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    let (result, _) = c.endAndMergeVariableEnvironment(statements)
-    return result
+pub fn EmitContextPtr.SetExternalHelpersModuleName(c: printer.EmitContextPtr, node: ast.SourceFilePtr, name: ast.NodePtr) needs { rt.Go } {
+    let parseNode = c.ParseNode((ast.NodePtr { h: node.h + 0 }).AsNode())
+    if parseNode.is_nil() {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Node_must_be_a_parse_tree_node_or_have_a.v })
+    }
+    let emitNode = (core.LinkStore_NodePtr_EmitNodePtr { h: c.h + 2 }).Get(parseNode)
+    emitNode.set_externalHelpersModuleName(name)
 }
 
 // Go: emitcontext.go:684
@@ -1016,13 +1051,6 @@ pub fn EmitContextPtr.SetSyntheticTrailingComments(c: printer.EmitContextPtr, no
     return node
 }
 
-// Go: emitcontext.go:643
-// Sets the range to use for a node when emitting source maps.
-@overflow(wrap)
-pub fn EmitContextPtr.AssignSourceMapRange(c: printer.EmitContextPtr, to: ast.NodePtr, r#from: ast.NodePtr) needs { rt.Go } {
-    c.SetSourceMapRange(to, c.SourceMapRange(r#from))
-}
-
 // Go: emitcontext.go:217
 // Adds a `let` declaration to the current LexicalEnvironment.
 @overflow(wrap)
@@ -1048,27 +1076,6 @@ pub fn EmitContextPtr.TextSource(c: printer.EmitContextPtr, node: ast.NodePtr) -
 pub fn EmitContextPtr.MergeEnvironment(c: printer.EmitContextPtr, statements: rt.Slice<ast.NodePtr>, declarations: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     let (result, _) = c.mergeEnvironment(statements, declarations)
     return result
-}
-
-// Go: emitcontext.go:366
-// Gets the associated AutoGenerateInfo entry for a given name.
-@overflow(wrap)
-pub fn EmitContextPtr.GetAutoGenerateInfo(c: printer.EmitContextPtr, name: ast.NodePtr) -> printer.AutoGenerateInfoPtr needs { rt.Go } {
-    if name.is_nil() {
-        return printer.AutoGenerateInfoPtr {}
-    }
-    return c.autoGenerate().get(name)
-}
-
-// Go: emitcontext.go:770
-@overflow(wrap)
-pub fn EmitContextPtr.SetExternalHelpersModuleName(c: printer.EmitContextPtr, node: ast.SourceFilePtr, name: ast.NodePtr) needs { rt.Go } {
-    let parseNode = c.ParseNode((ast.NodePtr { h: node.h + 0 }).AsNode())
-    if parseNode.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Node_must_be_a_parse_tree_node_or_have_a.v })
-    }
-    let emitNode = (core.LinkStore_NodePtr_EmitNodePtr { h: c.h + 2 }).Get(parseNode)
-    emitNode.set_externalHelpersModuleName(name)
 }
 
 // Go: emitcontext.go:1066

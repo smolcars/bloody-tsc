@@ -33,7 +33,7 @@ pub fn OrchestratorPtr.Start(o: execute.build.OrchestratorPtr, ctx: rt.Iface) ->
 
 // Go: orchestrator.go:356
 @overflow(wrap)
-pub fn OrchestratorPtr.start(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project: rt.Str, onlyReferences: bool) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+pub fn OrchestratorPtr.start(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str, onlyReferences: bool) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
     if !gen.m_Err(ctx).is_nil() {
         let ret_: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled } })
@@ -58,14 +58,14 @@ pub fn OrchestratorPtr.start(o: execute.build.OrchestratorPtr, ctx: rt.Iface, pr
         rt.defer_end(mark_)
         return ret_
     }
-    let (order, ok) = o.getBuildOrderFor(project)
+    let (order, ok) = o.getBuildOrderFor(project_)
     if !ok {
         let ret_: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusInvalidProject_OutputsSkipped } })
         rt.defer_end(mark_)
         return ret_
     }
     if onlyReferences && o.errors().len() == 0 {
-        if rt.Str.eq(project, rt.Str { v: 0 }) {
+        if rt.Str.eq(project_, rt.Str { v: 0 }) {
             let ret_: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusInvalidProject_OutputsSkipped } })
             rt.defer_end(mark_)
             return ret_
@@ -75,7 +75,7 @@ pub fn OrchestratorPtr.start(o: execute.build.OrchestratorPtr, ctx: rt.Iface, pr
     let result = o.buildOrCleanOrder(ctx, order)
     if core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Watch()) && gen.m_Err(ctx).is_nil() {
         o.Watch(ctx)
-        result.set_Result_Watcher(rt.Iface { t: 294, d: o.h.to_u64() })
+        result.set_Result_Watcher(rt.Iface { t: 295, d: o.h.to_u64() })
     }
     if !gen.m_Err(ctx).is_nil() {
         result.set_Result_Status(execute.tsc.ExitStatusCancelled)
@@ -130,13 +130,13 @@ pub fn OrchestratorPtr.GenerateGraph(o: execute.build.OrchestratorPtr, ctx: rt.I
         let t3_ = projects
         let t4_: i64 = 0
         while t4_ < t3_.len() {
-            let project = t3_.at(t4_)
+            let project_ = t3_.at(t4_)
             if !gen.m_Err(ctx).is_nil() {
                 rt.defer_end(mark_)
                 rt.unframe(frame_)
                 return
             }
-            let _ = o.setupBuildTask(ctx, project, execute.build.BuildTaskPtr {}, false, completed, analyzing, circularityStack)
+            let _ = o.setupBuildTask(ctx, project_, execute.build.BuildTaskPtr {}, false, completed, analyzing, circularityStack)
             t4_ += 1
         }
     }
@@ -193,14 +193,14 @@ pub fn OrchestratorPtr_GenerateGraph_f1(env: u32) needs { rt.Go } {
 
 // Go: orchestrator.go:495
 @overflow(wrap)
-pub fn OrchestratorPtr.getBuildOrderFor(o: execute.build.OrchestratorPtr, project: rt.Str) -> (rt.Slice<execute.build.BuildTaskPtr>, bool) needs { rt.Go } {
+pub fn OrchestratorPtr.getBuildOrderFor(o: execute.build.OrchestratorPtr, project_: rt.Str) -> (rt.Slice<execute.build.BuildTaskPtr>, bool) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    if rt.Str.eq(project, rt.Str { v: 0 }) {
+    if rt.Str.eq(project_, rt.Str { v: 0 }) {
         let ret_: (rt.Slice<execute.build.BuildTaskPtr>, bool) = (o.order(), true)
         rt.unframe(frame_)
         return ret_
     }
-    let config = core.ResolveConfigFileNameOfProjectReference(tspath.ToRootedPath(project, o.currentDirectory()))
+    let config = core.ResolveConfigFileNameOfProjectReference(tspath.ToRootedPath(project_, o.currentDirectory()))
     let t1_ = tspath.RootedFilePath_AsPath(config)
     let t2_ = tspath.CaseSensitivity_PathKey(o.caseSensitivity(), t1_)
     let (target, ok) = o.tasks().Load(t2_)
@@ -263,7 +263,7 @@ pub fn OrchestratorPtr.buildOrCleanOrder(o: execute.build.OrchestratorPtr, ctx: 
         let t1_ = o.createBuilderStatusReporter(execute.build.BuildTaskPtr {})
         let t2_ = core.Map_BuildTaskPtr_Str_with1_1(order, rt.Func.of(1, o.h))
         let t3_ = go.strings.Join(t2_, rt.Str { v: 0 })
-        gen.call_DiagnosticPtr(t1_, ast.NewCompilerDiagnostic(diagnostics.Projects_in_this_build_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 8, k: 1, d: t3_.v }])))
+        gen.call_DiagnosticPtr(t1_, ast.NewCompilerDiagnostic(diagnostics.Projects_in_this_build_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t3_.v }])))
     }
     let buildResult: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult {})
     if o.errors().len() == 0 {
@@ -284,8 +284,8 @@ pub fn OrchestratorPtr.buildOrCleanOrder(o: execute.build.OrchestratorPtr, ctx: 
             return buildResult
         }
         // Builders pick up selected projects in dependency-depth order; reporting preserves the selected build order.
-        let reported = rt.Chan.make<anon.S142>(0)
-        rt.go(rt.Func.of(254, { let new_env_ = rt.alloc(48); rt.store<rt.Chan<anon.S142>>(rt.addr(new_env_), reported); rt.store<rt.Slice<execute.build.BuildTaskPtr>>(rt.addr(new_env_) + 8, order); rt.store<rt.Iface>(rt.addr(new_env_) + 24, ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 40, o); rt.store<execute.build.OrchestratorResultPtr>(rt.addr(new_env_) + 44, buildResult); new_env_ }))
+        let reported = rt.Chan.make<anon.S62>(0)
+        rt.go(rt.Func.of(254, { let new_env_ = rt.alloc(48); rt.store<rt.Chan<anon.S62>>(rt.addr(new_env_), reported); rt.store<rt.Slice<execute.build.BuildTaskPtr>>(rt.addr(new_env_) + 8, order); rt.store<rt.Iface>(rt.addr(new_env_) + 24, ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 40, o); rt.store<execute.build.OrchestratorResultPtr>(rt.addr(new_env_) + 44, buildResult); new_env_ }))
         o.rangeTasks(scheduleOrder, rt.Func.of(1, { let new_env_ = rt.alloc(24); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_), o); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); new_env_ }))
         let _ = reported.receive()
     } else {
@@ -321,20 +321,20 @@ pub fn OrchestratorPtr_buildOrCleanOrder_f1(env: u32, task: execute.build.BuildT
 
 // Go: line 992
 @overflow(wrap)
-pub fn OrchestratorPtr_buildOrCleanOrder_f3(env: u32, a0: rt.Chan<anon.S142>) needs { rt.Go } {
+pub fn OrchestratorPtr_buildOrCleanOrder_f3(env: u32, a0: rt.Chan<anon.S62>) needs { rt.Go } {
     a0.close()
 }
 
 @overflow(wrap)
 pub fn OrchestratorPtr_buildOrCleanOrder_go4(env: u32) needs { rt.Go } {
-    let t4_ = rt.Chan<anon.S142> { h: env }
+    let t4_ = rt.Chan<anon.S62> { h: env }
     OrchestratorPtr_buildOrCleanOrder_f3(0, t4_)
 }
 
 // Go: line 991
 @overflow(wrap)
 pub fn OrchestratorPtr_buildOrCleanOrder_f2(env: u32) needs { rt.Go } {
-    let reported = rt.load<rt.Chan<anon.S142>>(rt.addr(env))
+    let reported = rt.load<rt.Chan<anon.S62>>(rt.addr(env))
     let order = rt.load<rt.Slice<execute.build.BuildTaskPtr>>(rt.addr(env) + 8)
     let ctx = rt.load<rt.Iface>(rt.addr(env) + 24)
     let o = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 40)
@@ -583,7 +583,7 @@ pub fn OrchestratorPtr_computeDesiredWatches_f3(env: u32, p0_: rt.Str) -> bool n
 @overflow(wrap)
 pub fn OrchestratorPtr.resetCaches(o: execute.build.OrchestratorPtr) needs { rt.Go } {
     // Clean out all the caches
-    let cachesVfs = vfs.cachedvfs.FSPtr { h: gen.expect(gen.m_FS_3(o.host().host()), 68).d.to_u32() }
+    let cachesVfs = vfs.cachedvfs.FSPtr { h: gen.expect(gen.m_FS_3(o.host().host()), 69).d.to_u32() }
     cachesVfs.ClearCache()
     o.host().set_extendedConfigCache(execute.tsc.ExtendedConfigCache {})
     (execute.build.ParseCache_SourceFileParseOptions_SourceFilePtrPtr { h: o.host().h + 5 }).reset()
@@ -672,8 +672,8 @@ pub fn OrchestratorPtr_DoCycle_go1(env: u32) needs { rt.Go } {
 pub fn OrchestratorPtr_DoCycle_f2(env: u32, path: rt.Str, task: execute.build.BuildTaskPtr) needs { rt.Go } {
     let o = execute.build.OrchestratorPtr { h: env }
     task.resetConfig(o, path)
-    task.set_built(rt.Chan.make<anon.S142>(0))
-    task.set_done(rt.Chan.make<anon.S142>(0))
+    task.set_built(rt.Chan.make<anon.S62>(0))
+    task.set_done(rt.Chan.make<anon.S62>(0))
 }
 
 // Go: orchestrator.go:1023
@@ -873,8 +873,8 @@ pub fn OrchestratorPtr.checkTasksForEventChanges(o: execute.build.OrchestratorPt
                     }
                 }
             }
-            task.set_built(rt.Chan.make<anon.S142>(0))
-            task.set_done(rt.Chan.make<anon.S142>(0))
+            task.set_built(rt.Chan.make<anon.S62>(0))
+            task.set_done(rt.Chan.make<anon.S62>(0))
             let t23_ = o.host().FS()
             let newConfig = task.resolved().ReloadFileNamesOfParsedCommandLine(t23_)
             if !go.slices.Equal_Slice_RootedFilePath_RootedFilePath(task.resolved().FileNames(), newConfig.FileNames()) {
@@ -942,8 +942,8 @@ pub fn OrchestratorPtr_checkTasksForEventChanges_f2(env: u32, p0_: rt.Str) -> bo
 @overflow(wrap)
 pub fn OrchestratorPtr_checkTasksForEventChanges_f3(env: u32, path: rt.Str, task: execute.build.BuildTaskPtr) needs { rt.Go } {
     task.resetStatus()
-    task.set_built(rt.Chan.make<anon.S142>(0))
-    task.set_done(rt.Chan.make<anon.S142>(0))
+    task.set_built(rt.Chan.make<anon.S62>(0))
+    task.set_done(rt.Chan.make<anon.S62>(0))
 }
 
 // Go: orchestrator.go:956
@@ -1223,7 +1223,7 @@ pub fn OrchestratorResultPtr.reportWithFilesToDelete(b: execute.build.Orchestrat
         let t1_ = b.Errors().len()
         let t2_ = core.IfElse_MessagePtr(t1_ == 1, diagnostics.Found_1_error_Watching_for_file_changes.get(), diagnostics.Found_0_errors_Watching_for_file_changes.get())
         let t3_ = b.Errors().len()
-        let t4_ = ast.NewCompilerDiagnostic(t2_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 21, d: t3_.to_u64() }]))
+        let t4_ = ast.NewCompilerDiagnostic(t2_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 22, d: t3_.to_u64() }]))
         gen.call_DiagnosticPtr(o.watchStatusReporter(), t4_)
     } else {
         gen.call_Slice_DiagnosticPtr(o.errorSummaryReporter(), b.Errors())
@@ -1232,7 +1232,7 @@ pub fn OrchestratorResultPtr.reportWithFilesToDelete(b: execute.build.Orchestrat
         let t5_ = o.createBuilderStatusReporter(execute.build.BuildTaskPtr {})
         let t6_ = core.Map_RootedFilePath_Str_with1_5(b.FilesToDelete(), rt.Func.of(5, 0))
         let t7_ = go.strings.Join(t6_, rt.Str { v: 0 })
-        gen.call_DiagnosticPtr(t5_, ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_delete_the_following_files_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 8, k: 1, d: t7_.v }])))
+        gen.call_DiagnosticPtr(t5_, ast.NewCompilerDiagnostic(diagnostics.A_non_dry_build_would_delete_the_following_files_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 9, k: 1, d: t7_.v }])))
     }
     if (!core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Diagnostics())) && (!core.Tristate_IsTrue(o.opts_Command().CompilerOptions().ExtendedDiagnostics())) {
         rt.unframe(frame_)
@@ -1255,7 +1255,7 @@ pub fn OrchestratorPtr.getWriter(o: execute.build.OrchestratorPtr, task: execute
     if task.is_nil() {
         return gen.m_Writer(o.opts_Sys())
     }
-    return rt.Iface { t: 190, d: (go.strings.BuilderPtr { h: task.result().h + 0 }).h.to_u64() }
+    return rt.Iface { t: 191, d: (go.strings.BuilderPtr { h: task.result().h + 0 }).h.to_u64() }
 }
 
 // Go: orchestrator.go:98
@@ -1351,7 +1351,7 @@ pub fn OrchestratorPtr.setupBuildTask(o: execute.build.OrchestratorPtr, ctx: rt.
         if analyzing.Has(path) {
             if !inCircularContext {
                 let t1_ = go.strings.Join(circularityStack, lit.s_x0a)
-                let t2_ = ast.NewCompilerDiagnostic(diagnostics.Project_references_may_not_form_a_circular_graph_Cycle_detected_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 8, k: 1, d: t1_.v }]))
+                let t2_ = ast.NewCompilerDiagnostic(diagnostics.Project_references_may_not_form_a_circular_graph_Cycle_detected_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 9, k: 1, d: t1_.v }]))
                 o.set_errors(o.errors().push(t2_))
             }
             let ret_: execute.build.BuildTaskPtr = execute.build.BuildTaskPtr {}
@@ -1381,8 +1381,8 @@ pub fn OrchestratorPtr.setupBuildTask(o: execute.build.OrchestratorPtr, ctx: rt.
         }
         circularityStack = circularityStack.sub(0, circularityStack.len() - 1)
         completed.Add(path)
-        task.set_built(rt.Chan.make<anon.S142>(0))
-        task.set_done(rt.Chan.make<anon.S142>(0))
+        task.set_built(rt.Chan.make<anon.S62>(0))
+        task.set_done(rt.Chan.make<anon.S62>(0))
         o.set_order(o.order().push(task))
     }
     if core.Tristate_IsTrue(o.opts_Command().CompilerOptions().Watch()) && !downStream.is_nil() {
@@ -1397,7 +1397,199 @@ pub fn OrchestratorPtr.setupBuildTask(o: execute.build.OrchestratorPtr, ctx: rt.
 pub fn OrchestratorPtr.getTask(o: execute.build.OrchestratorPtr, path: rt.Str) -> execute.build.BuildTaskPtr needs { rt.Go } {
     let (task, ok) = o.tasks().Load(path)
     if !ok {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_No_build_task_found_for_.concat(tspath.PathKey_AsString(path)).v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_No_build_task_found_for_.concat(tspath.PathKey_AsString(path)).v })
     }
     return task
+}
+
+// Go: orchestrator.go:421
+// orchestrator.CleanReferences() entrypoint for api
+@overflow(wrap)
+pub fn OrchestratorPtr.CleanReferences(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+    return o.clean(ctx, project_, true)
+}
+
+// Go: orchestrator.go:425
+@overflow(wrap)
+pub fn OrchestratorPtr.clean(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str, onlyReferences: bool) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+    let frame_ = rt.frame(10)
+    if !gen.m_Err(ctx).is_nil() {
+        let ret_: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled } })
+        rt.unframe(frame_)
+        return ret_
+    }
+    if !o.graphGenerated() {
+        o.GenerateGraph(ctx, collections.SyncMap_PathKey_BuildTaskPtrPtr {})
+    }
+    if !gen.m_Err(ctx).is_nil() {
+        let ret_: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled } })
+        rt.unframe(frame_)
+        return ret_
+    }
+    if o.errors().len() != 0 {
+        let result = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusProjectReferenceCycle_OutputsSkipped }, Errors: o.errors() })
+        result.reportWithFilesToDelete(o, true)
+        rt.unframe(frame_)
+        return result
+    }
+    let (order, ok) = o.getBuildOrderFor(project_)
+    if !ok {
+        let ret_: execute.build.OrchestratorResultPtr = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult { Result: execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusInvalidProject_OutputsSkipped } })
+        rt.unframe(frame_)
+        return ret_
+    }
+    if onlyReferences {
+        order = order.sub(0, order.len() - 1)
+    }
+    let result = execute.build.OrchestratorResultPtr.new_(execute.build.OrchestratorResult {})
+    result.set_Statistics_Projects(order.len())
+    let dry = core.Tristate_IsTrue(o.opts_Command().BuildOptions().Dry())
+    let reportDiagnostic = o.createDiagnosticReporter(execute.build.BuildTaskPtr {})
+    {
+        let t1_ = order
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let task = t1_.at(t2_)
+            if !gen.m_Err(ctx).is_nil() {
+                break
+            }
+            if task.resolved().is_nil() {
+                let diagnostic = ast.NewCompilerDiagnostic(diagnostics.File_0_not_found.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 40, k: 1, d: task.config().v }]))
+                gen.call_DiagnosticPtr(reportDiagnostic, diagnostic)
+                result.set_Errors(result.Errors().push(diagnostic))
+                t2_ += 1
+                continue
+            }
+            let inputs = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey_with1_7(task.resolved().FileNames(), rt.Func.of(7, o.h)))
+            let projectOutputs = task.resolved().GetOutputFileNames()
+            let deleted = rt.Ptr.at<bool>(frame_.at + 2, false)
+            {
+                let t4_ = projectOutputs
+                let t5_ = rt.Ptr.at<i64>(frame_.at + 3, 0)
+                gen.call_Func_23(t4_, rt.Func.of(23, { let new_env_ = frame_.at + 4; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 16, o); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 20, inputs); rt.store<bool>(rt.addr(new_env_) + 24, dry); rt.store<execute.build.OrchestratorResultPtr>(rt.addr(new_env_) + 28, result); rt.store<rt.Func>(rt.addr(new_env_) + 32, reportDiagnostic); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 40, deleted); new_env_ }))
+            }
+            deleted.set(o.cleanProjectOutput(ctx, task.resolved().GetBuildInfoFileName(), inputs, dry, rt.Ptr<rt.Slice<rt.Str>> { h: result.h + 18 }, reportDiagnostic) || deleted.get())
+            if deleted.get() {
+                task.resetStatus()
+                (go.sync.MutexPtr { h: task.h + 10 }).Lock()
+                task.set_buildInfoEntry(execute.build.BuildInfoEntryPtr {})
+                (go.sync.MutexPtr { h: task.h + 10 }).Unlock()
+            }
+            t2_ += 1
+        }
+    }
+    if !gen.m_Err(ctx).is_nil() {
+        result.set_Result_Status(execute.tsc.ExitStatusCancelled)
+    } else {
+        result.reportWithFilesToDelete(o, dry)
+    }
+    rt.unframe(frame_)
+    return result
+}
+
+// Go: line 467
+@overflow(wrap)
+pub fn OrchestratorPtr_clean_f1(env: u32, fileName: rt.Str) -> rt.Str needs { rt.Go } {
+    let o = execute.build.OrchestratorPtr { h: env }
+    let t3_ = tspath.RootedFilePath_AsPath(fileName)
+    return tspath.CaseSensitivity_PathKey(o.caseSensitivity(), t3_)
+}
+
+// Go: line 472
+@overflow(wrap)
+pub fn OrchestratorPtr_clean_f2(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
+    let ctx = rt.load<rt.Iface>(rt.addr(env))
+    let o = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 16)
+    let inputs = rt.load<collections.Set_PathKeyPtr>(rt.addr(env) + 20)
+    let dry = rt.load<bool>(rt.addr(env) + 24)
+    let result = rt.load<execute.build.OrchestratorResultPtr>(rt.addr(env) + 28)
+    let reportDiagnostic = rt.load<rt.Func>(rt.addr(env) + 32)
+    let deleted = rt.load<rt.Ptr<bool>>(rt.addr(env) + 40)
+    let outputFile = p0_
+    if !gen.m_Err(ctx).is_nil() {
+        return false
+    }
+    deleted.set(o.cleanProjectOutput(ctx, outputFile, inputs, dry, rt.Ptr<rt.Slice<rt.Str>> { h: result.h + 18 }, reportDiagnostic) || deleted.get())
+    return true
+}
+
+// Go: orchestrator.go:530
+@overflow(wrap)
+pub fn OrchestratorPtr.cleanProjectOutput(o: execute.build.OrchestratorPtr, ctx: rt.Iface, outputFile: rt.Str, inputs: collections.Set_PathKeyPtr, dry: bool, filesToDelete: rt.Ptr<rt.Slice<rt.Str>>, reportDiagnostic: rt.Func) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    if (!gen.m_Err(ctx).is_nil() || rt.Str.eq(outputFile, rt.Str { v: 0 }) || { let t1_ = tspath.RootedFilePath_AsPath(outputFile); inputs.Has(tspath.CaseSensitivity_PathKey(o.caseSensitivity(), t1_)) } || (!gen.m_FileExists(o.host().FS(), outputFile))) {
+        rt.unframe(frame_)
+        return false
+    }
+    if !gen.m_Err(ctx).is_nil() {
+        rt.unframe(frame_)
+        return false
+    }
+    filesToDelete.set(filesToDelete.get().push(outputFile))
+    if dry {
+        rt.unframe(frame_)
+        return false
+    }
+    {
+        let err = gen.m_Remove(o.host().FS(), tspath.RootedFilePath_AsPath(outputFile))
+        if !err.is_nil() {
+            gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Failed_to_delete_file_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 40, k: 1, d: outputFile.v }])))
+            rt.unframe(frame_)
+            return false
+        }
+    }
+    rt.unframe(frame_)
+    return true
+}
+
+// Go: orchestrator.go:416
+// orchestrator.Clean() entrypoint for api
+@overflow(wrap)
+pub fn OrchestratorPtr.Clean(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+    return o.clean(ctx, project_, false)
+}
+
+// Go: orchestrator.go:351
+// orchestrator.BuildReferences() entrypoint for api
+@overflow(wrap)
+pub fn OrchestratorPtr.BuildReferences(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+    o.recheckAllProjects(ctx, project_)
+    return o.start(ctx, project_, true)
+    // onlyReferences
+}
+
+// Go: orchestrator.go:396
+@overflow(wrap)
+pub fn OrchestratorPtr.recheckAllProjects(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str) needs { rt.Go } {
+    if (!o.graphGenerated()) || !gen.m_Err(ctx).is_nil() {
+        return
+    }
+    let (order, ok) = o.getBuildOrderFor(project_)
+    if !ok {
+        return
+    }
+    o.rangeTasks(order, rt.Func.of(5, { let new_env_ = rt.alloc(20); rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<execute.build.OrchestratorPtr>(rt.addr(new_env_) + 16, o); new_env_ }))
+    o.host().set_mTimes(collections.SyncMap_PathKey_TimePtr.new_(collections.SyncMap_PathKey_Time {}))
+    o.resetCaches()
+}
+
+// Go: line 404
+@overflow(wrap)
+pub fn OrchestratorPtr_recheckAllProjects_f1(env: u32, path: rt.Str, task: execute.build.BuildTaskPtr) needs { rt.Go } {
+    let ctx = rt.load<rt.Iface>(rt.addr(env))
+    let o = rt.load<execute.build.OrchestratorPtr>(rt.addr(env) + 16)
+    if !gen.m_Err(ctx).is_nil() {
+        return
+    }
+    task.resetStatus()
+    task.resetConfig(o, path)
+}
+
+// Go: orchestrator.go:345
+// orchestrator.Build() entrypoint for api
+@overflow(wrap)
+pub fn OrchestratorPtr.Build(o: execute.build.OrchestratorPtr, ctx: rt.Iface, project_: rt.Str) -> execute.build.OrchestratorResultPtr needs { rt.Go } {
+    o.recheckAllProjects(ctx, project_)
+    return o.start(ctx, project_, false)
+    // onlyReferences
 }

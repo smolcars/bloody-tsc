@@ -35,7 +35,7 @@ pub fn StringifyArgs(args: rt.Slice<rt.Iface>) -> rt.Slice<rt.Str> needs { rt.Go
         while i < t2_.len() {
             let arg = t2_.at(i)
             {
-                let (s, ok) = { if arg.t == 8 { (rt.Str { v: arg.d }, true) } else { (rt.Str {}, false) } }
+                let (s, ok) = { if arg.t == 9 { (rt.Str { v: arg.d }, true) } else { (rt.Str {}, false) } }
                 if ok {
                     result.set(i, s)
                 } else {
@@ -82,7 +82,7 @@ pub fn Localize(locale_: locale.Locale, message: diagnostics.MessagePtr, key: rt
         message = diagnostics.keyToMessage(key)
     }
     if message.is_nil() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Unknown_diagnostic_message__.concat(key).v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Unknown_diagnostic_message__.concat(key).v })
     }
     let text = message.text()
     {
@@ -108,12 +108,12 @@ pub fn getLocalizedMessages(loc: go.golang_org.x.text.language.Tag) -> rt.Map<rt
     }
     // Check cache first
     {
-        let (cached, ok) = diagnostics.localizedMessagesCache.Load(rt.Iface { t: 204, k: 3, d: rt.Ptr.new<go.golang_org.x.text.language.Tag>(loc).h.to_u64() })
+        let (cached, ok) = diagnostics.localizedMessagesCache.Load(rt.Iface { t: 205, k: 3, d: rt.Ptr.new<go.golang_org.x.text.language.Tag>(loc).h.to_u64() })
         if ok {
             if cached.is_nil() {
                 return rt.Map<rt.Str, rt.Str> {}
             }
-            return rt.Map<rt.Str, rt.Str> { h: gen.expect(cached, 205).d.to_u32() }
+            return rt.Map<rt.Str, rt.Str> { h: gen.expect(cached, 206).d.to_u32() }
         }
     }
     let messages: rt.Map<rt.Str, rt.Str> = rt.Map<rt.Str, rt.Str> {}
@@ -126,7 +126,7 @@ pub fn getLocalizedMessages(loc: go.golang_org.x.text.language.Tag) -> rt.Map<rt
             }
         }
     }
-    diagnostics.localizedMessagesCache.Store(rt.Iface { t: 204, k: 3, d: rt.Ptr.new<go.golang_org.x.text.language.Tag>(loc).h.to_u64() }, rt.Iface { t: 205, k: 4, d: messages.h.to_u64() })
+    diagnostics.localizedMessagesCache.Store(rt.Iface { t: 205, k: 3, d: rt.Ptr.new<go.golang_org.x.text.language.Tag>(loc).h.to_u64() }, rt.Iface { t: 206, k: 4, d: messages.h.to_u64() })
     return messages
 }
 
@@ -158,7 +158,7 @@ pub fn Format_f2(env: u32, r#match: rt.Str) -> rt.Str needs { rt.Go } {
     let args = rt.Ptr<rt.Slice<rt.Str>> { h: env }
     let (index, err) = go.strconv.ParseInt(r#match.sub(1, r#match.len() - 1), 10, 0)
     if !err.is_nil() || index >= args.get().len() {
-        gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Invalid_formatting_placeholder.v })
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Invalid_formatting_placeholder.v })
     }
     return args.get().at(index)
 }
@@ -187,6 +187,12 @@ pub fn Category_Name(category: i32) -> rt.Str needs { rt.Go } {
         }
         _ => {}
     }
-    gen.panic_value(rt.Iface { t: 8, k: 1, d: lit.s_Unhandled_diagnostic_category.v })
+    gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_Unhandled_diagnostic_category.v })
     (rt.Str {})
+}
+
+// Go: diagnostics.go:164
+@overflow(wrap)
+pub fn NewAdHocMessage(message: rt.Str) -> diagnostics.MessagePtr needs { rt.Go } {
+    return diagnostics.MessagePtr.new_(diagnostics.Message { code: -1, category: diagnostics.CategoryError, key: lit.s__1_3, text: message })
 }

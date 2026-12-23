@@ -5,11 +5,13 @@ once, on Blacksmith's machines with Linux x64, macOS arm64 and Windows x64:
 
 - **The compiler**, on each system: `blood check`, `blood test`, and a release build of `tsc` from `tsc/gen`. Then
   `tools/ci/smoke.sh` compiles a small project with it and compares messages and files with what Go's `tsc` gives, and
-  `tools/ci/watch.py` changes files while `--watch` and `--build --watch` run.
+  `tools/ci/watch.py` changes files while `--watch` and `--build --watch` run. `tools/ci/server.py` edits a file in the
+  language server until the server has been replaced several times.
 - **Translate**, on Linux: translates TypeScript's tests to Blood (`tools/ci/translate.sh`), once for all systems. It
   fails if `tsc/gen` isn't what the translator writes now.
 - **Compiler tests**, on each system: TypeScript's own 140,000 compiler tests, in 100 processes (`tools/suite.py`).
 - **Unit tests**, on each system: Go's tests of the packages in `tools/gotest.txt`, all in one program (`tools/gotest.py`).
+- **Editor tests**, on each system: TypeScript's 4,746 tests of the language server, run in the same way.
 
 A test passes if it has the verdict that real Go gives. CI doesn't run Go: `tools/suite.txt` and
 `tools/gotest-verdicts.txt` have hashes of its verdicts. The second one comes from runs of Go on all three systems. Only a
@@ -25,7 +27,7 @@ A run that has started finishes. Of the pushes that wait for it, only the newest
   that `actions/cache` uses. It is unpacked while the program is built (`tools/ci/typescript.sh`).
 - On Windows, Blood gets the newer heap of the system (`tools/ci/install-blood.sh`): see [the Blood notes](blood-notes.md).
 - Each program is built in the way that is fastest together with its tests: with ThinLTO for the compiler tests, and
-  without for the unit tests.
+  without for the others.
 - Every process of the compiler tests first reads all 13,000 test files, so there are only as many as needed.
 - Blood's own store (`.blood`) isn't cached: after a change of `rt/`, a check with an old store takes longer than one
   without.
