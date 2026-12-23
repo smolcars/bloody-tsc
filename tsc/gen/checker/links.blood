@@ -50,6 +50,48 @@ pub fn SymbolLinkStore_ValueSymbolLinksPtr.TryGet(s: checker.SymbolLinkStore_Val
     return (core.LinkStore_uint64_ValueSymbolLinksPtr { h: s.h + 1 }).TryGet(id)
 }
 
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_ModuleSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.ModuleSymbolLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_ModuleSymbolLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.ModuleSymbolLinksPtr>(rt.addr(checker.pageForWriting_ModuleSymbolLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.ModuleSymbolLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.ModuleSymbolLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_AliasSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_AliasSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.AliasSymbolLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_AliasSymbolLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.AliasSymbolLinksPtr>(rt.addr(checker.pageForWriting_AliasSymbolLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.AliasSymbolLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.AliasSymbolLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
 // Go: links.go:52
 @overflow(wrap)
 pub fn NodeSymbolStorePtr.Get(s: checker.NodeSymbolStorePtr, node: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
@@ -82,6 +124,63 @@ pub fn NodeLinkStore_TypeNodeLinksPtr.Get(s: checker.NodeLinkStore_TypeNodeLinks
     return (core.LinkStore_uint64_TypeNodeLinksPtr { h: s.h + 1 }).Get(id)
 }
 
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_TypeAliasLinksPtr.Get(s: checker.SparseSymbolLinkStore_TypeAliasLinksPtr, symbol: ast.SymbolPtr) -> checker.TypeAliasLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_TypeAliasLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.TypeAliasLinksPtr>(rt.addr(checker.pageForWriting_TypeAliasLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.TypeAliasLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.TypeAliasLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_TypeAliasLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_TypeAliasLinksPtr, symbol: ast.SymbolPtr) -> checker.TypeAliasLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.TypeAliasLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_TypeAliasLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.TypeAliasLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.TypeAliasLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_TypeAliasLinksPtr_Ptr_Arr64_TypeAliasLinksPtr(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.TypeAliasLinksPtr; 64]>([checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}, checker.TypeAliasLinksPtr {}]))
+    }
+    return pages.get().at(p)
+}
+
 // Go: links.go:66
 @overflow(wrap)
 pub fn NodeSymbolStorePtr.Set(s: checker.NodeSymbolStorePtr, node: ast.NodePtr, symbol: ast.SymbolPtr) needs { rt.Go } {
@@ -104,6 +203,63 @@ pub fn NodeSymbolStorePtr.Set(s: checker.NodeSymbolStorePtr, node: ast.NodePtr, 
     s.links().set(id, symbol)
 }
 
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_DeclaredTypeLinksPtr.Get(s: checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr, symbol: ast.SymbolPtr) -> checker.DeclaredTypeLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_DeclaredTypeLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.DeclaredTypeLinksPtr>(rt.addr(checker.pageForWriting_DeclaredTypeLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.DeclaredTypeLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_DeclaredTypeLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr, symbol: ast.SymbolPtr) -> checker.DeclaredTypeLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.DeclaredTypeLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_DeclaredTypeLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_DeclaredTypeLinksPtr_Ptr_Arr64_DeclaredTypeLinksPtr(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.DeclaredTypeLinksPtr; 64]>([checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}, checker.DeclaredTypeLinksPtr {}]))
+    }
+    return pages.get().at(p)
+}
+
 // Go: links.go:24
 @overflow(wrap)
 pub fn NodeLinkStore_SignatureLinksPtr.Get(s: checker.NodeLinkStore_SignatureLinksPtr, node: ast.NodePtr) -> checker.SignatureLinksPtr needs { rt.Go } {
@@ -112,6 +268,126 @@ pub fn NodeLinkStore_SignatureLinksPtr.Get(s: checker.NodeLinkStore_SignatureLin
         return (core.PagedLinkStore_SignatureLinksPtr { h: s.h + 2 }).Get(id - 281474976710656)
     }
     return (core.LinkStore_uint64_SignatureLinksPtr { h: s.h + 1 }).Get(id)
+}
+
+// Go: links.go:171
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.Has(s: checker.SparseSymbolLinkStore_MappedSymbolLinksPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
+    return !s.TryGet(symbol).is_nil()
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_MappedSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MappedSymbolLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.MappedSymbolLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MarkedAssignmentSymbolLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_MarkedAssignmentSymbolLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.MarkedAssignmentSymbolLinksPtr>(rt.addr(checker.pageForWriting_MarkedAssignmentSymbolLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.MarkedAssignmentSymbolLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.MarkedAssignmentSymbolLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MarkedAssignmentSymbolLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.MarkedAssignmentSymbolLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_MarkedAssignmentSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.MarkedAssignmentSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.MarkedAssignmentSymbolLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_MarkedAssignmentSymbolLinksPtr_Ptr_Arr64_M_354f2b6b(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.MarkedAssignmentSymbolLinksPtr; 64]>([checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}, checker.MarkedAssignmentSymbolLinksPtr {}]))
+    }
+    return pages.get().at(p)
+}
+
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_MappedSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MappedSymbolLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_MappedSymbolLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.MappedSymbolLinksPtr>(rt.addr(checker.pageForWriting_MappedSymbolLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.MappedSymbolLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.MappedSymbolLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_MappedSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.MappedSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.MappedSymbolLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_MappedSymbolLinksPtr_Ptr_Arr64_MappedSymbolLinksPtr(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.MappedSymbolLinksPtr; 64]>([checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}, checker.MappedSymbolLinksPtr {}]))
+    }
+    return pages.get().at(p)
 }
 
 // Go: links.go:32
@@ -128,6 +404,248 @@ pub fn NodeLinkStore_TypeNodeLinksPtr.TryGet(s: checker.NodeLinkStore_TypeNodeLi
         return (core.PagedLinkStore_TypeNodeLinksPtr { h: s.h + 2 }).TryGet(id - 281474976710656)
     }
     return (core.LinkStore_uint64_TypeNodeLinksPtr { h: s.h + 1 }).TryGet(id)
+}
+
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_VarianceLinksPtr.Get(s: checker.SparseSymbolLinkStore_VarianceLinksPtr, symbol: ast.SymbolPtr) -> checker.VarianceLinksPtr needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_VarianceLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<checker.VarianceLinksPtr>(rt.addr(checker.pageForWriting_VarianceLinksPtr(rt.Ptr<rt.Slice<rt.Ptr<[checker.VarianceLinksPtr; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, checker.VarianceLinksPtr>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_VarianceLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_VarianceLinksPtr, symbol: ast.SymbolPtr) -> checker.VarianceLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.VarianceLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_VarianceLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.VarianceLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.VarianceLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_VarianceLinksPtr_Ptr_Arr64_VarianceLinksPtr(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.VarianceLinksPtr; 64]>([checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}, checker.VarianceLinksPtr {}]))
+    }
+    return pages.get().at(p)
+}
+
+// Go: links.go:216
+@overflow(wrap)
+pub fn SymbolReferenceStorePtr.Add(s: checker.SymbolReferenceStorePtr, symbol: ast.SymbolPtr, kinds: u32) needs { rt.Go } {
+    let known = s.Get(symbol)
+    if (known & kinds) == kinds {
+        return
+    }
+    {
+        let index = ast.GetSymbolPageIndex(symbol)
+        if index < 16777216 {
+            rt.store<u32>(rt.addr(checker.pageForWriting_SymbolFlags(rt.Ptr<rt.Slice<rt.Ptr<[u32; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, known | kinds)
+            return
+        }
+    }
+    if s.noIds().is_nil() {
+        s.set_noIds(rt.Map.make<ast.SymbolPtr, u32>(0))
+    }
+    s.noIds().set(symbol, known | kinds)
+}
+
+// Go: links.go:204
+@overflow(wrap)
+pub fn SymbolReferenceStorePtr.Get(s: checker.SymbolReferenceStorePtr, symbol: ast.SymbolPtr) -> u32 needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let kinds = rt.load<u32>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if kinds != 0 {
+                            return kinds
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_SymbolFlags(pages: rt.Ptr<rt.Slice<rt.Ptr<[u32; 64]>>>, index: u64) -> rt.Ptr<[u32; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_SymbolFlags_Ptr_Arr64_SymbolFlags(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[u32; 64]>([0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]))
+    }
+    return pages.get().at(p)
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_AliasSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_AliasSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.AliasSymbolLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.AliasSymbolLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_AliasSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.AliasSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.AliasSymbolLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_AliasSymbolLinksPtr_Ptr_Arr64_AliasSymbolLinksPtr(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.AliasSymbolLinksPtr; 64]>([checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}, checker.AliasSymbolLinksPtr {}]))
+    }
+    return pages.get().at(p)
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_ModuleSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.ModuleSymbolLinksPtr needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<checker.ModuleSymbolLinksPtr>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_ModuleSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.ModuleSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.ModuleSymbolLinksPtr; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_ModuleSymbolLinksPtr_Ptr_Arr64_ModuleSymbolLinksPtr(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[checker.ModuleSymbolLinksPtr; 64]>([checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}, checker.ModuleSymbolLinksPtr {}]))
+    }
+    return pages.get().at(p)
+}
+
+// Go: links.go:155
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MembersAndExportsLinksPtr.Get(s: checker.SparseSymbolLinkStore_MembersAndExportsLinksPtr, symbol: ast.SymbolPtr) -> rt.Ptr<[ast.SymbolMapPtr; 2]> needs { rt.Go } {
+    let links = s.TryGet(symbol)
+    if links.is_nil() {
+        links = (core.Arena_MembersAndExportsLinksPtr { h: s.h + 2 }).New()
+        {
+            let index = ast.GetSymbolPageIndex(symbol)
+            if index < 16777216 {
+                rt.store<rt.Ptr<[ast.SymbolMapPtr; 2]>>(rt.addr(checker.pageForWriting_Ptr_MembersAndExportsLinks(rt.Ptr<rt.Slice<rt.Ptr<[rt.Ptr<[ast.SymbolMapPtr; 2]>; 64]>>> { h: s.h + 0 }, index).h) + rt.index((index & 63).to_i64(), 64) * 4, links)
+            } else {
+                if s.noIds().is_nil() {
+                    s.set_noIds(rt.Map.make<ast.SymbolPtr, rt.Ptr<[ast.SymbolMapPtr; 2]>>(0))
+                }
+                s.noIds().set(symbol, links)
+            }
+        }
+    }
+    return links
+}
+
+// Go: links.go:175
+@overflow(wrap)
+pub fn SparseSymbolLinkStore_MembersAndExportsLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_MembersAndExportsLinksPtr, symbol: ast.SymbolPtr) -> rt.Ptr<[ast.SymbolMapPtr; 2]> needs { rt.Go } {
+    let index = ast.GetSymbolPageIndex(symbol)
+    {
+        let p = index >> 6
+        if p < s.pages().len().to_u64() {
+            {
+                let page = s.pages().at(p.to_i64())
+                if !page.is_nil() {
+                    {
+                        let links = rt.load<rt.Ptr<[ast.SymbolMapPtr; 2]>>(rt.addr(page.h) + rt.index((index & 63).to_i64(), 64) * 4)
+                        if !links.is_nil() {
+                            return links
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return s.noIds().get(symbol)
+}
+
+// Go: links.go:187
+@overflow(wrap)
+pub fn pageForWriting_Ptr_MembersAndExportsLinks(pages: rt.Ptr<rt.Slice<rt.Ptr<[rt.Ptr<[ast.SymbolMapPtr; 2]>; 64]>>>, index: u64) -> rt.Ptr<[rt.Ptr<[ast.SymbolMapPtr; 2]>; 64]> needs { rt.Go } {
+    let p = (index >> 6).to_i64()
+    if p >= pages.get().len() {
+        pages.set(go.slices.Grow_Slice_Ptr_Arr64_Ptr_MembersAndExportsLinks_Ptr_Arr64_Ptr_M_f1726edd(pages.get(), (p - pages.get().len()) + 1).sub(0, p + 1))
+    }
+    if pages.get().at(p).is_nil() {
+        pages.get().set(p, rt.Ptr.new<[rt.Ptr<[ast.SymbolMapPtr; 2]>; 64]>([rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}, rt.Ptr<[ast.SymbolMapPtr; 2]> {}]))
+    }
+    return pages.get().at(p)
 }
 
 // Go: links.go:92

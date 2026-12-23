@@ -332,7 +332,7 @@ pub fn NewChecker(program: rt.Iface, tracer: checker.TracerPtr) -> (checker.Chec
     c.initializeChecker()
     c.set_modulesOfNames(rt.Map.make<ast.NodePtr, checker.ModuleOfName>(0))
     // Not earlier: all augmentations must be merged.
-    let ret_: (checker.CheckerPtr, go.sync.MutexPtr) = (c, go.sync.MutexPtr { h: c.h + 355 })
+    let ret_: (checker.CheckerPtr, go.sync.MutexPtr) = (c, go.sync.MutexPtr { h: c.h + 373 })
     rt.unframe(frame_)
     return ret_
 }
@@ -975,12 +975,12 @@ pub fn CheckerPtr.initializeChecker(c: checker.CheckerPtr) needs { rt.Go } {
         }
     }
     c.addUndefinedToGlobalsOrErrorOnRedeclaration()
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(c.undefinedSymbol()).set_resolvedType(c.undefinedWideningType())
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(c.argumentsSymbol()).set_resolvedType(c.getGlobalType(lit.s_IArguments, 0, true))
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(c.undefinedSymbol()).set_resolvedType(c.undefinedWideningType())
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(c.argumentsSymbol()).set_resolvedType(c.getGlobalType(lit.s_IArguments, 0, true))
     // arity
     // reportErrors
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(c.unknownSymbol()).set_resolvedType(c.errorType())
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(c.globalThisSymbol()).set_resolvedType(c.newObjectType(checker.ObjectFlagsAnonymous, c.globalThisSymbol()))
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(c.unknownSymbol()).set_resolvedType(c.errorType())
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(c.globalThisSymbol()).set_resolvedType(c.newObjectType(checker.ObjectFlagsAnonymous, c.globalThisSymbol()))
     // Initialize special types
     c.set_globalArrayType(c.getGlobalType(lit.s_Array, 1, true))
     // arity
@@ -1165,8 +1165,8 @@ pub fn CheckerPtr.mergeModuleAugmentation(c: checker.CheckerPtr, moduleName: ast
                 let merged = c.mergeSymbol(moduleAugmentation.Symbol(), mainModule.get(), true)
                 // unidirectional
                 // moduleName will be a StringLiteral since this is not `declare global`.
-                ast.GetSymbolTable(rt.Ptr<ast.SymbolMapPtr> { h: c.h + 218 }).Set(moduleName.Text(), merged)
-                ast.GetSymbolTable(rt.Ptr<ast.SymbolMapPtr> { h: c.h + 219 }).Set(moduleName.Text(), mainModule.get())
+                ast.GetSymbolTable(rt.Ptr<ast.SymbolMapPtr> { h: c.h + 236 }).Set(moduleName.Text(), merged)
+                ast.GetSymbolTable(rt.Ptr<ast.SymbolMapPtr> { h: c.h + 237 }).Set(moduleName.Text(), mainModule.get())
             } else {
                 if !mainModule.get().Exports().Get(lit.s__export).is_nil() && moduleAugmentation.Symbol().Exports().Len() != 0 {
                     // We may need to merge the module augmentation's exports into the target symbols of the resolved exports
@@ -1705,7 +1705,7 @@ pub fn CheckerPtr.getExportsOfSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPt
 // Go: checker.go:16586
 @overflow(wrap)
 pub fn CheckerPtr.getResolvedMembersOrExportsOfSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr, resolutionKind: i64) -> ast.SymbolMapPtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_MembersAndExportsLinksPtr { h: c.h + 171 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_MembersAndExportsLinksPtr { h: c.h + 179 }).Get(symbol)
     if rt.load<ast.SymbolMapPtr>(rt.addr(links.h) + rt.index(resolutionKind, 2) * 4).is_nil() {
         let isStatic = resolutionKind == checker.MembersOrExportsResolutionKindResolvedExports
         let earlySymbols = symbol.Exports()
@@ -1777,7 +1777,7 @@ pub fn CheckerPtr.getResolvedMembersOrExportsOfSymbol(c: checker.CheckerPtr, sym
 // Go: checker.go:16786
 @overflow(wrap)
 pub fn CheckerPtr.getExportsOfModule(c: checker.CheckerPtr, moduleSymbol: ast.SymbolPtr) -> ast.SymbolMapPtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_ModuleSymbolLinksPtr { h: c.h + 168 }).Get(moduleSymbol)
+    let links = (checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr { h: c.h + 174 }).Get(moduleSymbol)
     if links.resolvedExports().is_nil() {
         let (exports, typeOnlyExportStarMap) = c.getExportsOfModuleWorker(moduleSymbol)
         links.set_resolvedExports(exports)
@@ -2123,7 +2123,7 @@ pub fn CheckerPtr.getSymbolFlagsEx(c: checker.CheckerPtr, symbol: ast.SymbolPtr,
 pub fn CheckerPtr.getTypeOnlyAliasDeclaration(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
     if (symbol.Flags() & ast.SymbolFlagsAlias) != 0 {
         let _ = c.resolveAlias(symbol)
-        return (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(symbol).typeOnlyDeclaration()
+        return (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(symbol).typeOnlyDeclaration()
     }
     return ast.NodePtr {}
 }
@@ -2148,7 +2148,7 @@ pub fn CheckerPtr.resolveAlias(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> 
     if (symbol.Flags() & ast.SymbolFlagsAlias) == 0 {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Should_only_get_alias_here.v })
     }
-    let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(symbol)
     if links.aliasTarget().is_nil() {
         if !c.pushTypeResolution(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameAliasTarget) {
             let ret_: ast.SymbolPtr = c.unknownSymbol()
@@ -2272,10 +2272,10 @@ pub fn CheckerPtr.getTargetOfAliasDeclaration(c: checker.CheckerPtr, node: ast.N
 pub fn CheckerPtr.resolveIndirectionAlias(c: checker.CheckerPtr, source: ast.SymbolPtr, target: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
     let result = c.getMergedSymbol(c.resolveAlias(target))
     {
-        let targetLinks = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(target)
+        let targetLinks = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(target)
         if !targetLinks.typeOnlyDeclaration().is_nil() {
             {
-                let sourceLinks = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(source)
+                let sourceLinks = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(source)
                 if sourceLinks.typeOnlyDeclaration().is_nil() {
                     sourceLinks.set_typeOnlyDeclaration(targetLinks.typeOnlyDeclaration())
                 }
@@ -2334,11 +2334,11 @@ pub fn CheckerPtr.getTargetOfImportEqualsDeclaration(c: checker.CheckerPtr, node
 pub fn CheckerPtr.getTargetOfImportClause(c: checker.CheckerPtr, node: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
     if node.AsImportClause().PhaseModifier() == ast.KindSourceKeyword {
         let alias = c.getSymbolOfDeclaration(node)
-        let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(alias)
+        let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(alias)
         if links.immediateTarget().is_nil() {
             let symbol = c.newSymbol(ast.SymbolFlagsFunctionScopedVariable, node.Name().Text())
             symbol.SetDeclarationsOf(alias)
-            (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).set_resolvedType(gen.call__TypePtr(c.getGlobalAbstractModuleSourceType()))
+            (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).set_resolvedType(gen.call__TypePtr(c.getGlobalAbstractModuleSourceType()))
             links.set_immediateTarget(symbol)
         }
         return links.immediateTarget()
@@ -4821,7 +4821,7 @@ pub fn CheckerPtr.getGlobalTypeAliasSymbol(c: checker.CheckerPtr, name: rt.Str, 
     }
     // Resolve the declared type of the symbol. This resolves type parameters for the type alias so that we can check arity.
     let _ = c.getDeclaredTypeOfSymbol(symbol)
-    if (core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(symbol).typeParameters().len() != arity {
+    if (checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(symbol).typeParameters().len() != arity {
         if reportErrors {
             let decl = core.Find_NodePtr_with10(symbol.Declarations(), rt.Func.of(10, 0))
             let t1_ = ast.SymbolName(symbol)
@@ -5791,7 +5791,7 @@ pub fn CheckerPtr.getSymbolOfDeclaration(c: checker.CheckerPtr, node: ast.NodePt
 pub fn CheckerPtr.getImmediateAliasedSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
     debug.Assert((symbol.Flags() & ast.SymbolFlagsAlias) != 0, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Should_only_get_Alias_here_.v }]))
-    let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(symbol)
     if links.immediateTarget().is_nil() {
         let node = c.getDeclarationOfAliasSymbol(symbol)
         if node.is_nil() {
@@ -6091,7 +6091,7 @@ pub fn CheckerPtr.getGlobalImportMetaExpressionType(c: checker.CheckerPtr) -> ch
         let importMetaType = gen.call__TypePtr(c.getGlobalImportMetaType())
         let metaPropertySymbol = c.newSymbolEx(ast.SymbolFlagsProperty, lit.s_meta, ast.CheckFlagsReadonly)
         metaPropertySymbol.SetParent(symbol)
-        (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(metaPropertySymbol).set_resolvedType(importMetaType)
+        (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(metaPropertySymbol).set_resolvedType(importMetaType)
         let members = checker.createSymbolTable(rt.slice_at<ast.SymbolPtr>(frame_.at, [metaPropertySymbol]))
         symbol.SetMembers(members, ast.SymbolExtraArenaPtr { h: c.h + 126 })
         c.set_deferredGlobalImportMetaExpressionType(c.newAnonymousType(symbol, members, rt.Slice<checker.SignaturePtr> {}, rt.Slice<checker.SignaturePtr> {}, rt.Slice<checker.IndexInfoPtr> {}))
@@ -6349,7 +6349,7 @@ pub fn CheckerPtr.getApplicableIndexSymbol(c: checker.CheckerPtr, t: checker.Typ
                     symbol.SetDeclarations(declarations)
                     symbol.SetValueDeclaration(declarations.at(0))
                     symbol.SetParent(t.symbol())
-                    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+                    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
                     links.set_resolvedType(info.valueType())
                     info.set_indexSymbol(symbol)
                 }
@@ -7621,7 +7621,7 @@ pub fn CheckerPtr.getTypeParameterFromMappedType(c: checker.CheckerPtr, t: check
 // Go: checker.go:25000
 @overflow(wrap)
 pub fn CheckerPtr.getDeclaredTypeOfTypeParameter(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
     if links.declaredType().is_nil() {
         links.set_declaredType(c.newTypeParameter(symbol))
     }
@@ -8168,10 +8168,9 @@ pub fn CheckerPtr.markPropertyAsReferenced(c: checker.CheckerPtr, r#prop: ast.Sy
     }
     let target = r#prop
     if (r#prop.CheckFlags() & ast.CheckFlagsInstantiated) != 0 {
-        target = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).target()
+        target = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).target()
     }
-    let t1_ = (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(target)
-    t1_.set_referenceKinds(t1_.referenceKinds() | ast.SymbolFlagsAll)
+    (checker.SymbolReferenceStorePtr { h: c.h + 160 }).Add(target, ast.SymbolFlagsAll)
 }
 
 // Go: checker.go:28638
@@ -8259,7 +8258,7 @@ pub fn CheckerPtr.getWriteTypeOfSymbol(c: checker.CheckerPtr, symbol: ast.Symbol
         if (symbol.CheckFlags() & ast.CheckFlagsDeferredType) != 0 {
             return c.getWriteTypeOfSymbolWithDeferredType(symbol)
         }
-        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
         return core.OrElse_TypePtr(links.getWriteType(), links.resolvedType())
     }
     if (symbol.Flags() & ast.SymbolFlagsProperty) != 0 {
@@ -8533,7 +8532,7 @@ pub fn CheckerPtr_getSpellingSuggestionForName_f1(env: u32, candidate: ast.Symbo
 // Go: checker.go:16959
 @overflow(wrap)
 pub fn CheckerPtr.tryResolveAlias(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> ast.SymbolPtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(symbol)
     if !links.aliasTarget().is_nil() || c.findResolutionCycleStartIndex(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameAliasTarget) < 0 {
         return c.resolveAlias(symbol)
     }
@@ -8564,10 +8563,10 @@ pub fn CheckerPtr.findResolutionCycleStartIndex(c: checker.CheckerPtr, target: r
 pub fn CheckerPtr.typeResolutionHasProperty(c: checker.CheckerPtr, r: checker.TypeResolutionPtr) -> bool needs { rt.Go } {
     match r.propertyName() {
         checker.TypeSystemPropertyNameType => {
-            return !(checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).resolvedType().is_nil()
+            return !(checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).resolvedType().is_nil()
         }
         checker.TypeSystemPropertyNameDeclaredType => {
-            return !(core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).declaredType().is_nil()
+            return !(checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).declaredType().is_nil()
         }
         checker.TypeSystemPropertyNameResolvedTypeArguments => {
             return !(checker.TypePtr { h: gen.expect(r.target(), 159).d.to_u32() }).AsTypeReference().resolvedTypeArguments().is_nil()
@@ -8588,10 +8587,10 @@ pub fn CheckerPtr.typeResolutionHasProperty(c: checker.CheckerPtr, r: checker.Ty
             return ((core.LinkStore_NodePtr_NodeLinksPtr { h: c.h + 140 }).Get(ast.NodePtr { h: gen.expect(r.target(), 80).d.to_u32() }).flags() & checker.NodeCheckFlagsInitializerIsUndefinedComputed) != 0
         }
         checker.TypeSystemPropertyNameWriteType => {
-            return !(checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).getWriteType().is_nil()
+            return !(checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).getWriteType().is_nil()
         }
         checker.TypeSystemPropertyNameAliasTarget => {
-            return !(core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).aliasTarget().is_nil()
+            return !(checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(ast.SymbolPtr { h: gen.expect(r.target(), 156).d.to_u32() }).aliasTarget().is_nil()
         }
         _ => {}
     }
@@ -8607,7 +8606,7 @@ pub fn CheckerPtr.instantiateSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr
     if symbol.is_nil() || m.is_nil() {
         return symbol
     }
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if m.MapsThisOnly() && checker.isThisless(symbol) {
         return symbol
     }
@@ -8632,7 +8631,7 @@ pub fn CheckerPtr.instantiateSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr
     // Create a new transient symbol that shares the underlying data with the original symbol.
     let result = c.newSharedDataSymbol(symbol)
     result.SetCheckFlags(ast.CheckFlagsInstantiated | (symbol.CheckFlags() & 425992))
-    let resultLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(result)
+    let resultLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(result)
     resultLinks.set_target(symbol)
     resultLinks.set_mapper(m)
     resultLinks.setNameType(c, links.getNameType())
@@ -10184,7 +10183,7 @@ pub fn CheckerPtr.getContextualTypeForObjectLiteralElement(c: checker.CheckerPtr
             // in the type. It will just be "__computed", which does not appear in any
             // SymbolTable.
             let symbol = c.getSymbolOfDeclaration(element)
-            let ret_: checker.TypePtr = c.getTypeOfPropertyOfContextualTypeEx(t, symbol.Name(), (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).getNameType())
+            let ret_: checker.TypePtr = c.getTypeOfPropertyOfContextualTypeEx(t, symbol.Name(), (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).getNameType())
             rt.unframe(frame_)
             return ret_
         }
@@ -10542,7 +10541,7 @@ pub fn CheckerPtr.getTypeAliasInstantiation(c: checker.CheckerPtr, symbol: ast.S
             }
         }
     }
-    let links = (core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(symbol)
     let typeParameters = links.typeParameters()
     let key = checker.getTypeAliasInstantiationKey(typeArguments, alias)
     let instantiation = links.instantiations().get(key)
@@ -11660,7 +11659,7 @@ pub fn CheckerPtr.createTupleTargetType(c: checker.CheckerPtr, elementInfos: rt.
                 combinedFlags |= flags
                 if (combinedFlags & checker.ElementFlagsVariable) == 0 {
                     let property = c.newSymbolEx(ast.SymbolFlagsProperty | core.IfElse_SymbolFlags((flags & checker.ElementFlagsOptional) != 0, ast.SymbolFlagsOptional, 0), go.strconv.Itoa(i), core.IfElse_CheckFlags(readonly, ast.CheckFlagsReadonly, 0))
-                    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(property).set_resolvedType(typeParameter)
+                    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(property).set_resolvedType(typeParameter)
                     // c.valueSymbolLinks.get(property).tupleLabelDeclaration = elementInfos[i].labeledDeclaration
                     members.Set(property.Name(), property)
                 }
@@ -11671,7 +11670,7 @@ pub fn CheckerPtr.createTupleTargetType(c: checker.CheckerPtr, elementInfos: rt.
     let fixedLength = members.Len()
     let lengthSymbol = c.newSymbolEx(ast.SymbolFlagsProperty, lit.s_length, core.IfElse_CheckFlags(readonly, ast.CheckFlagsReadonly, 0))
     if (combinedFlags & checker.ElementFlagsVariable) != 0 {
-        (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(lengthSymbol).set_resolvedType(c.numberType())
+        (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(lengthSymbol).set_resolvedType(c.numberType())
     } else {
         let literalTypes: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
         {
@@ -11681,7 +11680,7 @@ pub fn CheckerPtr.createTupleTargetType(c: checker.CheckerPtr, elementInfos: rt.
                 i += 1
             }
         }
-        (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(lengthSymbol).set_resolvedType(c.getUnionType(literalTypes))
+        (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(lengthSymbol).set_resolvedType(c.getUnionType(literalTypes))
     }
     members.Set(lengthSymbol.Name(), lengthSymbol)
     let t = c.newObjectType(12, ast.SymbolPtr {})
@@ -12236,7 +12235,7 @@ pub fn CheckerPtr.getUnresolvedSymbolForEntityName(c: checker.CheckerPtr, name: 
             result = c.newSymbolEx(ast.SymbolFlagsTypeAlias, text, ast.CheckFlagsUnresolved)
             c.unresolvedSymbols().set(path, result)
             result.SetParent(parentSymbol)
-            (core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(result).set_declaredType(c.unresolvedType())
+            (checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(result).set_declaredType(c.unresolvedType())
         }
         return result
     }
@@ -12378,7 +12377,7 @@ pub fn CheckerPtr_getInferTypeParameters_f1(env: u32, p0_: rt.Str, p1_: ast.Symb
 // Go: checker.go:17988
 @overflow(wrap)
 pub fn CheckerPtr.getDeclaredTypeOfClassOrInterface(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
     if links.declaredType().is_nil() {
         let kind = core.IfElse_ObjectFlags((symbol.Flags() & ast.SymbolFlagsClass) != 0, checker.ObjectFlagsClass, checker.ObjectFlagsInterface)
         let t = c.newObjectType(kind, symbol)
@@ -12741,10 +12740,10 @@ pub fn CheckerPtr.createSymbolWithType(c: checker.CheckerPtr, source: ast.Symbol
     symbol.SetDeclarationsOf(source)
     symbol.SetParent(source.Parent())
     symbol.SetValueDeclaration(source.ValueDeclaration())
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     links.set_resolvedType(t)
     links.set_target(source)
-    links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(source).getNameType())
+    links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(source).getNameType())
     return symbol
 }
 
@@ -15464,7 +15463,7 @@ pub fn CheckerPtr.createUnionOrIntersectionProperty(c: checker.CheckerPtr, conta
         let singlePropType: checker.TypePtr = checker.TypePtr {}
         let singlePropMapper: checker.TypeMapperPtr = checker.TypeMapperPtr {}
         if (singleProp.Flags() & ast.SymbolFlagsTransient) != 0 {
-            let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(singleProp)
+            let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(singleProp)
             singlePropType = links.resolvedType()
             singlePropMapper = links.mapper()
         }
@@ -15472,7 +15471,7 @@ pub fn CheckerPtr.createUnionOrIntersectionProperty(c: checker.CheckerPtr, conta
         if !singleProp.ValueDeclaration().is_nil() {
             clone.SetParent(singleProp.ValueDeclaration().Symbol().Parent())
         }
-        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(clone)
+        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(clone)
         links.setContainingType(c, containingType)
         links.set_mapper(singlePropMapper)
         links.setWriteType(c, c.getWriteTypeOfSymbol(singleProp))
@@ -15501,13 +15500,13 @@ pub fn CheckerPtr.createUnionOrIntersectionProperty(c: checker.CheckerPtr, conta
         // Inherit information about parent type.
         result.SetParent(firstValueDeclaration.get().Symbol().Parent())
     }
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(result)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(result)
     links.setContainingType(c, containingType)
     links.setNameType(c, nameType.get())
     if propTypes.get().len() > 2 {
         // When `propTypes` has the potential to explode in size when normalized, defer normalization until absolutely needed
         result.SetCheckFlags(result.CheckFlags() | ast.CheckFlagsDeferredType)
-        let deferred = (core.LinkStore_SymbolPtr_DeferredSymbolLinksPtr { h: c.h + 166 }).Get(result)
+        let deferred = (core.LinkStore_SymbolPtr_DeferredSymbolLinksPtr { h: c.h + 170 }).Get(result)
         deferred.set_parent(containingType)
         deferred.set_constituents(propTypes.get())
         deferred.set_writeConstituents(writeTypes.get())
@@ -15558,7 +15557,7 @@ pub fn CheckerPtr_createUnionOrIntersectionProperty_f1(env: u32, p0_: ast.Symbol
     let t = c.getTypeOfSymbol(r#prop)
     if firstType.get().is_nil() {
         firstType.set(t)
-        nameType.set((checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getNameType())
+        nameType.set((checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getNameType())
     }
     let writeType = c.getWriteTypeOfSymbol(r#prop)
     if !writeTypes.get().is_nil() || writeType != t {
@@ -15622,7 +15621,7 @@ pub fn CheckerPtr.getPropertyOfTypeEx(c: checker.CheckerPtr, t: checker.TypePtr,
         let resolved = c.resolveStructuredTypeMembers(t)
         let symbol = resolved.getMember(name)
         if !symbol.is_nil() {
-            if (!includeTypeOnlyMembers) && !t.symbol().is_nil() && (t.symbol().Flags() & ast.SymbolFlagsValueModule) != 0 && !(core.LinkStore_SymbolPtr_ModuleSymbolLinksPtr { h: c.h + 168 }).Get(t.symbol()).typeOnlyExportStarMap().get(name).is_nil() {
+            if (!includeTypeOnlyMembers) && !t.symbol().is_nil() && (t.symbol().Flags() & ast.SymbolFlagsValueModule) != 0 && !(checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr { h: c.h + 174 }).Get(t.symbol()).typeOnlyExportStarMap().get(name).is_nil() {
                 // If this is the type of a module, `resolved.members.get(name)` might have effectively skipped over
                 // an `export type * from './foo'`, leaving `symbolIsValue` unable to see that the symbol is being
                 // viewed through a type-only export.
@@ -15672,7 +15671,7 @@ pub fn CheckerPtr.getTargetSymbol(c: checker.CheckerPtr, s: ast.SymbolPtr) -> as
     // if symbol is instantiated its flags are not copied from the 'target'
     // so we'll need to get back original 'target' symbol to work with correct set of flags
     if !s.is_nil() && (s.CheckFlags() & ast.CheckFlagsInstantiated) != 0 {
-        return (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(s).target()
+        return (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(s).target()
     }
     return s
 }
@@ -16773,7 +16772,7 @@ pub fn CheckerPtr_couldAccessOptionalProperty_f1(env: u32, p: ast.SymbolPtr) -> 
 @overflow(wrap)
 pub fn CheckerPtr.getLiteralTypeFromProperty(c: checker.CheckerPtr, r#prop: ast.SymbolPtr, include: u32, includeNonPublic: bool) -> checker.TypePtr needs { rt.Go } {
     if includeNonPublic || (checker.getDeclarationModifierFlagsFromSymbol(r#prop) & ast.ModifierFlagsNonPublicAccessibilityModifier) == 0 {
-        let t = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(c.getLateBoundSymbol(r#prop)).getNameType()
+        let t = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(c.getLateBoundSymbol(r#prop)).getNameType()
         if t.is_nil() {
             if rt.Str.eq(r#prop.Name(), lit.s_default) {
                 t = c.getStringLiteralType(lit.s_default)
@@ -16800,7 +16799,7 @@ pub fn CheckerPtr.getLateBoundSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPt
     if (symbol.Flags() & ast.SymbolFlagsClassMember) == 0 || !rt.Str.eq(symbol.Name(), lit.s__computed) {
         return symbol
     }
-    let links = (core.LinkStore_SymbolPtr_LateBoundLinksPtr { h: c.h + 169 }).Get(symbol)
+    let links = (core.LinkStore_SymbolPtr_LateBoundLinksPtr { h: c.h + 177 }).Get(symbol)
     if links.lateSymbol().is_nil() && core.Some_NodePtr_with51(symbol.Declarations(), rt.Func.of(51, c.h)) {
         // force late binding of members/exports. This will set the late-bound symbol
         let parent = c.getMergedSymbol(symbol.Parent())
@@ -17030,7 +17029,7 @@ pub fn CheckerPtr.forEachProperty(c: checker.CheckerPtr, r#prop: ast.SymbolPtr, 
         return gen.call_SymbolPtr__bool(callback, r#prop)
     }
     {
-        let t1_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getContainingType().Types()
+        let t1_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getContainingType().Types()
         let t2_: i64 = 0
         while t2_ < t1_.len() {
             let t = t1_.at(t2_)
@@ -18129,7 +18128,7 @@ pub fn CheckerPtr.getTypeFromObjectBindingPattern(c: checker.CheckerPtr, pattern
             let text = checker.getPropertyNameFromType(exprType)
             let flags = ast.SymbolFlagsProperty | core.IfElse_SymbolFlags(!e.Initializer().is_nil(), ast.SymbolFlagsOptional, 0)
             let symbol = c.newSymbol(flags, text)
-            (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).set_resolvedType(c.getTypeFromBindingElement(e, includePatternInType, reportErrors))
+            (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).set_resolvedType(c.getTypeFromBindingElement(e, includePatternInType, reportErrors))
             members.Set(symbol.Name(), symbol)
             t2_ += 1
         }
@@ -21151,7 +21150,7 @@ pub fn CheckerPtr.padObjectLiteralType(c: checker.CheckerPtr, t: checker.TypePtr
         while t6_ < t5_.len() {
             let e = t5_.at(t6_)
             let symbol = c.newSymbol(16777220, c.getPropertyNameFromBindingElement(e))
-            (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).set_resolvedType(c.getTypeFromBindingElement(e, false, false))
+            (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).set_resolvedType(c.getTypeFromBindingElement(e, false, false))
             // includePatternInType
             // reportErrors
             members.Set(symbol.Name(), symbol)
@@ -21659,7 +21658,7 @@ pub fn CheckerPtr.combineUnionOrIntersectionParameters(c: checker.CheckerPtr, le
                 paramName = lit.s_arg.concat(go.strconv.Itoa(i))
             }
             let paramSymbol = c.newSymbolEx(ast.SymbolFlagsFunctionScopedVariable | core.IfElse_SymbolFlags(isOptional && (!isRestParam), ast.SymbolFlagsOptional, 0), paramName, core.IfElse_CheckFlags(isRestParam, ast.CheckFlagsRestParameter, core.IfElse_CheckFlags(isOptional, ast.CheckFlagsOptionalParameter, 0)))
-            let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(paramSymbol)
+            let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(paramSymbol)
             if isRestParam {
                 links.set_resolvedType(c.createArrayType(combinedParamType))
             } else {
@@ -21671,7 +21670,7 @@ pub fn CheckerPtr.combineUnionOrIntersectionParameters(c: checker.CheckerPtr, le
     }
     if needsExtraRestElement {
         let restParamSymbol = c.newSymbolEx(ast.SymbolFlagsFunctionScopedVariable, lit.s_args, ast.CheckFlagsRestParameter)
-        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(restParamSymbol)
+        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(restParamSymbol)
         links.set_resolvedType(c.createArrayType(c.getTypeAtPosition(shorter, longestCount)))
         if shorter == right {
             links.set_resolvedType(c.instantiateType(links.resolvedType(), mapper))
@@ -21809,7 +21808,7 @@ pub fn CheckerPtr.getTypeForBindingElementParent(c: checker.CheckerPtr, node: as
             let symbol = c.getSymbolOfDeclaration(node)
             if !symbol.is_nil() {
                 {
-                    let resolvedType = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).resolvedType()
+                    let resolvedType = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).resolvedType()
                     if !resolvedType.is_nil() && (!(c.strictNullChecks() && checker.isOptionalDeclaration(node))) {
                         return resolvedType
                     }
@@ -22141,15 +22140,15 @@ pub fn CheckerPtr.getSpreadSymbol(c: checker.CheckerPtr, r#prop: ast.SymbolPtr, 
     }
     let flags = ast.SymbolFlagsProperty | (r#prop.Flags() & ast.SymbolFlagsOptional)
     let result = c.newSymbolEx(flags, r#prop.Name(), (r#prop.CheckFlags() & ast.CheckFlagsLate) | core.IfElse_CheckFlags(readonly, ast.CheckFlagsReadonly, 0))
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(result)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(result)
     if isSetonlyAccessor {
         links.set_resolvedType(c.undefinedType())
     } else {
         links.set_resolvedType(c.getTypeOfSymbol(r#prop))
     }
     result.SetDeclarationsOf(r#prop)
-    links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getNameType())
-    (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 165 }).Get(result).set_syntheticOrigin(r#prop)
+    links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getNameType())
+    (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 167 }).Get(result).set_syntheticOrigin(r#prop)
     return result
 }
 
@@ -23257,7 +23256,7 @@ pub fn CheckerPtr.getSpreadType(c: checker.CheckerPtr, left: checker.TypePtr, ri
                     let declarations = core.Concatenate_NodePtr(leftProp.Declarations(), rightProp.Declarations())
                     let flags = ast.SymbolFlagsProperty | (leftProp.Flags() & ast.SymbolFlagsOptional)
                     let result = c.newSymbol(flags, leftProp.Name())
-                    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(result)
+                    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(result)
                     // Optimization: avoid calculating the union type if spreading into the exact same type.
                     // This is common, e.g. spreading one options bag into another where the bags have the
                     // same type, or have properties which overlap. If the unions are large, it may turn out
@@ -23270,10 +23269,10 @@ pub fn CheckerPtr.getSpreadType(c: checker.CheckerPtr, left: checker.TypePtr, ri
                     } else {
                         links.set_resolvedType(c.getUnionTypeEx(rt.slice_at<checker.TypePtr>(frame_.at + 13, [leftType, rightTypeWithoutUndefined]), checker.UnionReductionSubtype, checker.TypeAliasPtr {}, checker.TypePtr {}))
                     }
-                    (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 174 }).Get(result).set_leftSpread(leftProp)
-                    (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 174 }).Get(result).set_rightSpread(rightProp)
+                    (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 188 }).Get(result).set_leftSpread(leftProp)
+                    (core.LinkStore_SymbolPtr_SpreadLinksPtr { h: c.h + 188 }).Get(result).set_rightSpread(rightProp)
                     result.SetDeclarations(declarations)
-                    links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(leftProp).getNameType())
+                    links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(leftProp).getNameType())
                     members.Set(leftProp.Name(), result)
                 }
             } else {
@@ -23386,7 +23385,7 @@ pub fn CheckerPtr.tryMergeUnionOfObjectTypeAndEmptyObject(c: checker.CheckerPtr,
                 let isSetonlyAccessor = (r#prop.Flags() & ast.SymbolFlagsSetAccessor) != 0 && (r#prop.Flags() & ast.SymbolFlagsGetAccessor) == 0
                 let flags = 16777220u32
                 let result = c.newSymbolEx(flags, r#prop.Name(), (r#prop.CheckFlags() & ast.CheckFlagsLate) | core.IfElse_CheckFlags(readonly, ast.CheckFlagsReadonly, 0))
-                let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(result)
+                let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(result)
                 if isSetonlyAccessor {
                     links.set_resolvedType(c.undefinedType())
                 } else {
@@ -23395,8 +23394,8 @@ pub fn CheckerPtr.tryMergeUnionOfObjectTypeAndEmptyObject(c: checker.CheckerPtr,
                     // isOptional
                 }
                 result.SetDeclarationsOf(r#prop)
-                links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getNameType())
-                (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 165 }).Get(result).set_syntheticOrigin(r#prop)
+                links.setNameType(c, (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getNameType())
+                (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 167 }).Get(result).set_syntheticOrigin(r#prop)
                 members.Set(r#prop.Name(), result)
             }
             t2_ += 1
@@ -23502,7 +23501,7 @@ pub fn CheckerPtr.isEmptyObjectTypeOrSpreadsIntoEmptyObject(c: checker.CheckerPt
 @overflow(wrap)
 pub fn CheckerPtr.checkNodeDeferred(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
     let enclosingFile = ast.GetSourceFileOfNode(node)
-    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 180 }).Get(enclosingFile)
+    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 198 }).Get(enclosingFile)
     if !links.typeChecked() {
         (collections.OrderedSet_NodePtrPtr { h: links.h + 2 }).Add(node)
     }
@@ -24363,7 +24362,7 @@ pub fn CheckerPtr.newClassFieldDecoratorInitializerMutatorType(c: checker.Checke
 @overflow(wrap)
 pub fn CheckerPtr.newParameter(c: checker.CheckerPtr, name: rt.Str, t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
     let symbol = c.newSymbol(ast.SymbolFlagsFunctionScopedVariable, name)
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).set_resolvedType(t)
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).set_resolvedType(t)
     return symbol
 }
 
@@ -24448,7 +24447,7 @@ pub fn CheckerPtr.getClassMemberDecoratorContextOverrideType(c: checker.CheckerP
 @overflow(wrap)
 pub fn CheckerPtr.newProperty(c: checker.CheckerPtr, name: rt.Str, t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
     let symbol = c.newSymbol(ast.SymbolFlagsProperty, name)
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol).set_resolvedType(t)
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol).set_resolvedType(t)
     return symbol
 }
 
@@ -24755,13 +24754,13 @@ pub fn CheckerPtr.checkSourceElementUnreachable(c: checker.CheckerPtr, node: ast
     if !ast.IsPotentiallyExecutableNode(node) {
         return false
     }
-    if (collections.Set_NodePtrPtr { h: c.h + 350 }).Has(node) {
+    if (collections.Set_NodePtrPtr { h: c.h + 368 }).Has(node) {
         return true
     }
     if !c.isSourceElementUnreachable(node) {
         return false
     }
-    (collections.Set_NodePtrPtr { h: c.h + 350 }).Add(node)
+    (collections.Set_NodePtrPtr { h: c.h + 368 }).Add(node)
     let sourceFile = ast.GetSourceFileOfNode(node)
     let startNode = node
     let endNode = node
@@ -24793,7 +24792,7 @@ pub fn CheckerPtr.checkSourceElementUnreachable(c: checker.CheckerPtr, node: ast
                             break
                         }
                         last = i
-                        (collections.Set_NodePtrPtr { h: c.h + 350 }).Add(nextNode)
+                        (collections.Set_NodePtrPtr { h: c.h + 368 }).Add(nextNode)
                         i += 1
                     }
                 }
@@ -25336,7 +25335,7 @@ pub fn CheckerPtr.checkInferType(c: checker.CheckerPtr, node: ast.NodePtr) needs
     let _ = c.checkSourceElement(typeParameterDeclarationNode)
     let symbol = c.getSymbolOfDeclaration(typeParameterDeclarationNode)
     if symbol.Declarations().len() > 1 {
-        let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+        let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
         if !links.typeParametersChecked() {
             links.set_typeParametersChecked(true)
             let typeParameter = c.getDeclaredTypeOfTypeParameter(symbol)
@@ -25907,7 +25906,7 @@ pub fn CheckerPtr.checkInterfaceDeclaration(c: checker.CheckerPtr, node: ast.Nod
     // Check once per checker, but report on the first interface declaration,
     // independently of which declaration is checked first.
     {
-        let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+        let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
         if !links.interfaceChecked() {
             links.set_interfaceChecked(true)
             let firstInterfaceDeclaration = ast.GetDeclarationOfKind(symbol, ast.KindInterfaceDeclaration)
@@ -26003,7 +26002,7 @@ pub fn CheckerPtr.checkEnumDeclaration(c: checker.CheckerPtr, node: ast.NodePtr)
     // Only perform this check once per symbol
     let enumSymbol = c.getSymbolOfDeclaration(node)
     {
-        let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(enumSymbol)
+        let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(enumSymbol)
         if !links.enumChecked() {
             links.set_enumChecked(true)
             if enumSymbol.Declarations().len() > 1 {
@@ -26581,7 +26580,7 @@ pub fn CheckerPtr.checkExternalEmitHelpers(c: checker.CheckerPtr, location: ast.
         rt.unframe(frame_)
         return
     }
-    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 180 }).Get(sourceFile)
+    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 198 }).Get(sourceFile)
     if (links.requestedExternalEmitHelpers() & helpers) != helpers {
         let uncheckedHelpers = helpers & ~links.requestedExternalEmitHelpers()
         {
@@ -27435,7 +27434,7 @@ pub fn CheckerPtr.markEntityNameOrEntityExpressionAsReference(c: checker.Checker
 // the alias as an expression (which recursively takes us back here if the target references another alias).
 @overflow(wrap)
 pub fn CheckerPtr.markAliasSymbolAsReferenced(c: checker.CheckerPtr, symbol: ast.SymbolPtr) needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(symbol)
     if !links.referenced() {
         links.set_referenced(true)
         let node = c.getDeclarationOfAliasSymbol(symbol)
@@ -27517,8 +27516,7 @@ pub fn CheckerPtr.markExportAsReferenced(c: checker.CheckerPtr, node: ast.NodePt
 // Go: checker.go:1605
 @overflow(wrap)
 pub fn CheckerPtr.symbolReferenced(c: checker.CheckerPtr, symbol: ast.SymbolPtr, meaning: u32) needs { rt.Go } {
-    let t1_ = (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(symbol)
-    t1_.set_referenceKinds(t1_.referenceKinds() | meaning)
+    (checker.SymbolReferenceStorePtr { h: c.h + 160 }).Add(symbol, meaning)
 }
 
 // Go: checker.go:30207
@@ -27602,7 +27600,7 @@ pub fn CheckerPtr.getPrivateIdentifierPropertyOfType(c: checker.CheckerPtr, left
 // Go: checker.go:30078
 @overflow(wrap)
 pub fn CheckerPtr.resolveHelpersModule(c: checker.CheckerPtr, file: ast.SourceFilePtr, errorNode: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
-    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 180 }).Get(file)
+    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 198 }).Get(file)
     if links.externalHelpersModule().is_nil() {
         let t1_ = file.PathKey()
         let location = gen.m_GetImportHelpersImportSpecifier(c.program(), t1_)
@@ -27732,7 +27730,7 @@ pub fn CheckerPtr.getTypeOnlyAliasDeclarationEx(c: checker.CheckerPtr, symbol: a
     let symbol = symbol
     while (symbol.Flags() & ast.SymbolFlagsAlias) != 0 && (symbol.Flags() & meaning) == 0 {
         let resolved = c.resolveAlias(symbol)
-        let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(symbol)
+        let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(symbol)
         if !links.typeOnlyDeclaration().is_nil() {
             return links.typeOnlyDeclaration()
         }
@@ -27777,7 +27775,7 @@ pub fn getVerbatimModuleSyntaxErrorMessage(node: ast.NodePtr) -> diagnostics.Mes
 @overflow(wrap)
 pub fn CheckerPtr.checkExternalModuleExports(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
     let moduleSymbol = c.getSymbolOfDeclaration(node)
-    let links = (core.LinkStore_SymbolPtr_ModuleSymbolLinksPtr { h: c.h + 168 }).Get(moduleSymbol)
+    let links = (checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr { h: c.h + 174 }).Get(moduleSymbol)
     if !links.exportsChecked() {
         let exportEqualsSymbol = moduleSymbol.Exports().Get(lit.s_export_)
         // An export assignment is in error if (a) the module exports value members or (b) if the module exports type or
@@ -28545,7 +28543,7 @@ pub fn getModuleSpecifierFromNode(node: ast.NodePtr) -> ast.NodePtr needs { rt.G
 @overflow(wrap)
 pub fn CheckerPtr.registerForUnusedIdentifiersCheck(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
     let sourceFile = ast.GetSourceFileOfNode(node)
-    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 180 }).Get(sourceFile)
+    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 198 }).Get(sourceFile)
     links.set_identifierCheckNodes(links.identifierCheckNodes().push(node))
 }
 
@@ -28869,7 +28867,7 @@ pub fn CheckerPtr.checkTypeParameterListsIdentical(c: checker.CheckerPtr, symbol
         rt.unframe(frame_)
         return
     }
-    let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
     if !links.typeParametersChecked() {
         links.set_typeParametersChecked(true)
         let declarations = c.getClassOrInterfaceDeclarationsOfSymbol(symbol)
@@ -29118,7 +29116,7 @@ pub fn CheckerPtr_checkObjectTypeForDuplicateDeclarations_f1(env: u32, symbol: a
 pub fn CheckerPtr.checkClassOrInterfaceForDuplicateIndexSignatures(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
     // Only check the type once
     {
-        let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(c.getSymbolOfDeclaration(node))
+        let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(c.getSymbolOfDeclaration(node))
         if !links.indexSignaturesChecked() {
             links.set_indexSignaturesChecked(true)
             c.checkTypeForDuplicateIndexSignatures(node)
@@ -32816,11 +32814,11 @@ pub fn CheckerPtr.getDefinitelyFalsyPartOfType(c: checker.CheckerPtr, t: checker
 pub fn CheckerPtr.reportNonexistentProperty(c: checker.CheckerPtr, propNode: ast.NodePtr, containingType: checker.TypePtr, isUncheckedJS: bool) needs { rt.Go } {
     let frame_ = rt.frame(32)
     let key = checker.NonExistentPropertyKey { propNode: propNode, containingType: containingType, isUncheckedJS: isUncheckedJS }
-    if (collections.Set_NonExistentPropertyKeyPtr { h: c.h + 351 }).Has(key) {
+    if (collections.Set_NonExistentPropertyKeyPtr { h: c.h + 369 }).Has(key) {
         rt.unframe(frame_)
         return
     }
-    (collections.Set_NonExistentPropertyKeyPtr { h: c.h + 351 }).Add(key)
+    (collections.Set_NonExistentPropertyKeyPtr { h: c.h + 369 }).Add(key)
     let links = (core.LinkStore_NodePtr_NodeLinksPtr { h: c.h + 140 }).Get(propNode)
     if (links.flags() & checker.NodeCheckFlagsTypeChecked) != 0 {
         rt.unframe(frame_)
@@ -33994,7 +33992,7 @@ pub fn CheckerPtr.getTypeParametersForTypeAndSymbol(c: checker.CheckerPtr, t: ch
     if !c.isErrorType(t) {
         if (symbol.Flags() & ast.SymbolFlagsTypeAlias) != 0 {
             {
-                let typeParameters = (core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(symbol).typeParameters()
+                let typeParameters = (checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(symbol).typeParameters()
                 if typeParameters.len() != 0 {
                     return typeParameters
                 }
@@ -34109,7 +34107,7 @@ pub fn CheckerPtr.checkIfTypePredicateVariableIsDeclaredInBindingPattern(c: chec
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfAccessors(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
     let frame_ = rt.frame(16)
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         if !c.pushTypeResolution(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameType) {
             let ret_: checker.TypePtr = c.errorType()
@@ -35150,11 +35148,11 @@ pub fn CheckerPtr.invocationErrorRecovery(c: checker.CheckerPtr, apparentType: c
     if apparentType.symbol().is_nil() {
         return
     }
-    let importNode = (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 170 }).Get(apparentType.symbol()).originatingImport()
+    let importNode = (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 178 }).Get(apparentType.symbol()).originatingImport()
     // Create a diagnostic on the originating import if possible onto which we can attach a quickfix
     //  An import call expression cannot be rewritten into another form to correct the error - the only solution is to use `.default` at the use-site
     if !importNode.is_nil() && (!ast.IsImportCall(importNode)) {
-        let sigs = c.getSignaturesOfType(c.getTypeOfSymbol((core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 170 }).Get(apparentType.symbol()).target()), kind)
+        let sigs = c.getSignaturesOfType(c.getTypeOfSymbol((core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 178 }).Get(apparentType.symbol()).target()), kind)
         if sigs.len() == 0 {
             return
         }
@@ -35386,7 +35384,7 @@ pub fn CheckerPtr.getTypeFromIndexInfosOfContextualType(c: checker.CheckerPtr, t
 @overflow(wrap)
 pub fn CheckerPtr.isCircularMappedProperty(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     if (symbol.CheckFlags() & ast.CheckFlagsMapped) != 0 {
-        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+        let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
         return links.resolvedType().is_nil() && c.findResolutionCycleStartIndex(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameType) >= 0
     }
     return false
@@ -35776,9 +35774,9 @@ pub fn getTotalFixedElementCount(t: checker.TupleTypePtr) -> i64 needs { rt.Go }
 // Go: checker.go:17070
 @overflow(wrap)
 pub fn CheckerPtr.getWriteTypeOfSymbolWithDeferredType(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.getWriteType().is_nil() {
-        let deferred = (core.LinkStore_SymbolPtr_DeferredSymbolLinksPtr { h: c.h + 166 }).Get(symbol)
+        let deferred = (core.LinkStore_SymbolPtr_DeferredSymbolLinksPtr { h: c.h + 170 }).Get(symbol)
         if deferred.writeConstituents().len() != 0 {
             if (deferred.parent().flags() & checker.TypeFlagsUnion) != 0 {
                 links.setWriteType(c, c.getUnionType(deferred.writeConstituents()))
@@ -35795,7 +35793,7 @@ pub fn CheckerPtr.getWriteTypeOfSymbolWithDeferredType(c: checker.CheckerPtr, sy
 // Go: checker.go:17192
 @overflow(wrap)
 pub fn CheckerPtr.getWriteTypeOfInstantiatedSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.getWriteType().is_nil() {
         links.setWriteType(c, c.instantiateType(c.getWriteTypeOfSymbol(links.target()), links.mapper()))
     }
@@ -35806,7 +35804,7 @@ pub fn CheckerPtr.getWriteTypeOfInstantiatedSymbol(c: checker.CheckerPtr, symbol
 @overflow(wrap)
 pub fn CheckerPtr.getWriteTypeOfAccessors(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.getWriteType().is_nil() {
         if !c.pushTypeResolution(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameWriteType) {
             let ret_: checker.TypePtr = c.errorType()
@@ -35845,9 +35843,9 @@ pub fn CheckerPtr.getWriteTypeOfAccessors(c: checker.CheckerPtr, symbol: ast.Sym
 // Go: checker.go:17057
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfSymbolWithDeferredType(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
-        let deferred = (core.LinkStore_SymbolPtr_DeferredSymbolLinksPtr { h: c.h + 166 }).Get(symbol)
+        let deferred = (core.LinkStore_SymbolPtr_DeferredSymbolLinksPtr { h: c.h + 170 }).Get(symbol)
         if (deferred.parent().flags() & checker.TypeFlagsUnion) != 0 {
             links.set_resolvedType(c.getUnionType(deferred.constituents()))
         } else {
@@ -35932,7 +35930,7 @@ pub fn CheckerPtr.checkImportAttributesExpression(c: checker.CheckerPtr, node: a
             while t2_ < t1_.len() {
                 let attribute = t1_.at(t2_)
                 let member = c.newSymbol(ast.SymbolFlagsProperty, attribute.Name().Text())
-                (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(member).set_resolvedType(c.getRegularTypeOfLiteralType(c.checkExpressionCached(attribute.AsImportAttribute().Value())))
+                (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(member).set_resolvedType(c.getRegularTypeOfLiteralType(c.checkExpressionCached(attribute.AsImportAttribute().Value())))
                 members.Set(member.Name(), member)
                 t2_ += 1
             }
@@ -36398,7 +36396,7 @@ pub fn CheckerPtr.getTypeFromTypeAliasReference(c: checker.CheckerPtr, node: ast
         return errorType
     }
     let t = c.getDeclaredTypeOfSymbol(symbol)
-    let typeParameters = (core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(symbol).typeParameters()
+    let typeParameters = (checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(symbol).typeParameters()
     if typeParameters.len() != 0 {
         let numTypeArguments = typeArguments.len()
         let minTypeArgumentCount = c.getMinTypeArgumentCount(typeParameters)
@@ -36474,7 +36472,7 @@ pub fn CheckerPtr.tryGetDeclaredTypeOfSymbol(c: checker.CheckerPtr, symbol: ast.
 @overflow(wrap)
 pub fn CheckerPtr.getDeclaredTypeOfTypeAlias(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    let links = (core.LinkStore_SymbolPtr_TypeAliasLinksPtr { h: c.h + 172 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_TypeAliasLinksPtr { h: c.h + 182 }).Get(symbol)
     if links.declaredType().is_nil() {
         // Note that we use the links object as the target here because the symbol object is used as the unique
         // identity for resolution of the 'type' property in SymbolLinks.
@@ -36520,7 +36518,7 @@ pub fn CheckerPtr.getDeclaredTypeOfTypeAlias(c: checker.CheckerPtr, symbol: ast.
 // Go: checker.go:25046
 @overflow(wrap)
 pub fn CheckerPtr.getDeclaredTypeOfEnum(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
     if !(!links.declaredType().is_nil()) {
         let memberTypeList: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
         {
@@ -36543,7 +36541,7 @@ pub fn CheckerPtr.getDeclaredTypeOfEnum(c: checker.CheckerPtr, symbol: ast.Symbo
                                 } else {
                                     memberType = c.createComputedEnumType(memberSymbol)
                                 }
-                                (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(memberSymbol).set_declaredType(c.getFreshTypeOfLiteralType(memberType))
+                                (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(memberSymbol).set_declaredType(c.getFreshTypeOfLiteralType(memberType))
                                 memberTypeList = memberTypeList.push(memberType)
                             }
                             t4_ += 1
@@ -36572,7 +36570,7 @@ pub fn CheckerPtr.getDeclaredTypeOfEnum(c: checker.CheckerPtr, symbol: ast.Symbo
 // Go: checker.go:25098
 @overflow(wrap)
 pub fn CheckerPtr.getDeclaredTypeOfEnumMember(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
     if !(!links.declaredType().is_nil()) {
         let enumType = c.getDeclaredTypeOfEnum(c.getParentOfSymbol(symbol))
         if links.declaredType().is_nil() {
@@ -36585,7 +36583,7 @@ pub fn CheckerPtr.getDeclaredTypeOfEnumMember(c: checker.CheckerPtr, symbol: ast
 // Go: checker.go:25265
 @overflow(wrap)
 pub fn CheckerPtr.getDeclaredTypeOfAlias(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (core.LinkStore_SymbolPtr_DeclaredTypeLinksPtr { h: c.h + 173 }).Get(symbol)
+    let links = (checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr { h: c.h + 185 }).Get(symbol)
     if links.declaredType().is_nil() {
         links.set_declaredType(c.getDeclaredTypeOfSymbol(c.resolveAlias(symbol)))
     }
@@ -37124,7 +37122,7 @@ pub fn CheckerPtr.areAllOuterTypeParametersApplied(c: checker.CheckerPtr, t: che
 // Go: checker.go:17184
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfInstantiatedSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         links.set_resolvedType(c.instantiateType(c.getTypeOfSymbol(links.target()), links.mapper()))
     }
@@ -37135,7 +37133,7 @@ pub fn CheckerPtr.getTypeOfInstantiatedSymbol(c: checker.CheckerPtr, symbol: ast
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfMappedSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         let mappedType = links.getContainingType()
         if !c.pushTypeResolution(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameType) {
@@ -37147,7 +37145,7 @@ pub fn CheckerPtr.getTypeOfMappedSymbol(c: checker.CheckerPtr, symbol: ast.Symbo
         let templateType = c.getTemplateTypeFromMappedType(core.OrElse_TypePtr(mappedType.AsMappedType().target(), mappedType))
         let t1_ = mappedType.AsMappedType()
         let t2_ = c.getTypeParameterFromMappedType(mappedType)
-        let t3_ = (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 165 }).Get(symbol)
+        let t3_ = (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 167 }).Get(symbol)
         let mapper = checker.appendTypeMapping(t1_.mapper(), t2_, t3_.keyType())
         let propType = c.instantiateType(templateType, mapper)
         // When creating an optional property in strictNullChecks mode, if 'undefined' isn't assignable to the
@@ -37180,7 +37178,7 @@ pub fn CheckerPtr.getTypeOfMappedSymbol(c: checker.CheckerPtr, symbol: ast.Symbo
 // Go: checker.go:17200
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfVariableOrParameterOrProperty(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         let t = c.getTypeOfVariableOrParameterOrPropertyWorker(symbol)
         if t.is_nil() {
@@ -37202,7 +37200,7 @@ pub fn CheckerPtr.getTypeOfVariableOrParameterOrProperty(c: checker.CheckerPtr, 
 // Go: checker.go:17560
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfFuncClassEnumModule(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         links.set_resolvedType(c.getTypeOfFuncClassEnumModuleWorker(symbol))
     }
@@ -37212,7 +37210,7 @@ pub fn CheckerPtr.getTypeOfFuncClassEnumModule(c: checker.CheckerPtr, symbol: as
 // Go: checker.go:19204
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfEnumMember(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         links.set_resolvedType(c.getDeclaredTypeOfEnumMember(symbol))
     }
@@ -37222,7 +37220,7 @@ pub fn CheckerPtr.getTypeOfEnumMember(c: checker.CheckerPtr, symbol: ast.SymbolP
 // Go: checker.go:19299
 @overflow(wrap)
 pub fn CheckerPtr.getTypeOfAlias(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> checker.TypePtr needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(symbol)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(symbol)
     if links.resolvedType().is_nil() {
         if !c.pushTypeResolution(rt.Iface { t: 156, d: symbol.h.to_u64() }, checker.TypeSystemPropertyNameType) {
             return c.errorType()
@@ -37893,7 +37891,7 @@ pub fn CheckerPtr.assignNonContextualParameterTypes(c: checker.CheckerPtr, signa
 // Go: checker.go:10715
 @overflow(wrap)
 pub fn CheckerPtr.assignParameterType(c: checker.CheckerPtr, parameter: ast.SymbolPtr, contextualType: checker.TypePtr) needs { rt.Go } {
-    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(parameter)
+    let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(parameter)
     if !links.resolvedType().is_nil() {
         return
     }
@@ -37932,7 +37930,7 @@ pub fn CheckerPtr.assignBindingElementTypes(c: checker.CheckerPtr, pattern: ast.
                 let t = c.getBindingElementTypeFromParentType(element, parentType, false)
                 // noTupleBoundsCheck
                 if ast.IsIdentifier(name) {
-                    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(c.getSymbolOfDeclaration(element)).set_resolvedType(t)
+                    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(c.getSymbolOfDeclaration(element)).set_resolvedType(t)
                 } else {
                     c.assignBindingElementTypes(name, t)
                 }
@@ -38211,9 +38209,9 @@ pub fn CheckerPtr_resolveMappedTypeMembers_f1(env: u32, keyType: checker.TypePtr
         {
             let existingProp = members.Get(propName)
             if !existingProp.is_nil() {
-                let valueLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(existingProp)
+                let valueLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(existingProp)
                 valueLinks.setNameType(c, c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at, [valueLinks.getNameType(), propNameType])))
-                let mappedLinks = (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 165 }).Get(existingProp)
+                let mappedLinks = (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 167 }).Get(existingProp)
                 mappedLinks.set_keyType(c.getUnionType(rt.slice_at<checker.TypePtr>(frame_.at + 1, [mappedLinks.keyType(), keyType])))
             } else {
                 let modifiersProp: ast.SymbolPtr = ast.SymbolPtr {}
@@ -38229,10 +38227,10 @@ pub fn CheckerPtr_resolveMappedTypeMembers_f1(env: u32, keyType: checker.TypePtr
                 }
                 let r#prop = c.newSymbol(ast.SymbolFlagsProperty | core.IfElse_SymbolFlags(isOptional, ast.SymbolFlagsOptional, 0), propName)
                 r#prop.SetCheckFlags(((lateFlag | ast.CheckFlagsMapped) | core.IfElse_CheckFlags(isReadonly, ast.CheckFlagsReadonly, 0)) | core.IfElse_CheckFlags(stripOptional, ast.CheckFlagsStripOptional, 0))
-                let valueLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop)
+                let valueLinks = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop)
                 valueLinks.setContainingType(c, t)
                 valueLinks.setNameType(c, propNameType)
-                let mappedLinks = (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 165 }).Get(r#prop)
+                let mappedLinks = (checker.SparseSymbolLinkStore_MappedSymbolLinksPtr { h: c.h + 167 }).Get(r#prop)
                 mappedLinks.set_keyType(keyType)
                 if !modifiersProp.is_nil() {
                     mappedLinks.set_syntheticOrigin(modifiersProp)
@@ -39427,7 +39425,7 @@ pub fn CheckerPtr.checkObjectLiteral(c: checker.CheckerPtr, node: ast.NodePtr, c
                 } else {
                     r#prop = c.newSymbolEx(ast.SymbolFlagsProperty | member.Flags(), member.Name(), checkFlags)
                 }
-                let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop)
+                let links = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop)
                 if !nameType.is_nil() {
                     links.setNameType(c, nameType)
                 }
@@ -40347,7 +40345,7 @@ pub fn CheckerPtr.getTypeWithSyntheticDefaultImportType(c: checker.CheckerPtr, t
             let anonymousSymbol = c.newSymbol(ast.SymbolFlagsTypeLiteral, lit.s__type)
             anonymousSymbol.SetDeclarationsOf(originalSymbol)
             let defaultContainingObject = c.createDefaultPropertyWrapperForModule(symbol, originalSymbol, anonymousSymbol)
-            (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(anonymousSymbol).set_resolvedType(defaultContainingObject)
+            (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(anonymousSymbol).set_resolvedType(defaultContainingObject)
             if c.isValidSpreadType(t) {
                 syntheticType = c.getSpreadType(t, defaultContainingObject, anonymousSymbol, 0, false)
                 // objectFlags
@@ -40439,8 +40437,8 @@ pub fn CheckerPtr.createDefaultPropertyWrapperForModule(c: checker.CheckerPtr, s
     let memberTable = ast.NewSymbolTable()
     let newSymbol = c.newSymbol(ast.SymbolFlagsAlias, lit.s_default)
     newSymbol.SetParent(originalSymbol)
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(newSymbol).setNameType(c, c.getStringLiteralType(lit.s_default))
-    (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(newSymbol).set_aliasTarget(c.resolveSymbol(symbol))
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(newSymbol).setNameType(c, c.getStringLiteralType(lit.s_default))
+    (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(newSymbol).set_aliasTarget(c.resolveSymbol(symbol))
     memberTable.Set(lit.s_default, newSymbol)
     if anonymousSymbol.is_nil() && !originalSymbol.is_nil() {
         anonymousSymbol = c.newSymbol(ast.SymbolFlagsObjectLiteral, lit.s__object)
@@ -40474,7 +40472,7 @@ pub fn CheckerPtr.markSymbolOfAliasDeclarationIfTypeOnly(c: checker.CheckerPtr, 
     }
     // If the declaration itself is type-only, mark it and return. No need to check what it resolves to.
     let sourceSymbol = c.getSymbolOfDeclaration(aliasDeclaration)
-    let links = (core.LinkStore_SymbolPtr_AliasSymbolLinksPtr { h: c.h + 167 }).Get(sourceSymbol)
+    let links = (checker.SparseSymbolLinkStore_AliasSymbolLinksPtr { h: c.h + 171 }).Get(sourceSymbol)
     if links.typeOnlyDeclaration().is_nil() && ast.IsTypeOnlyImportOrExportDeclaration(aliasDeclaration) {
         links.set_typeOnlyDeclaration(aliasDeclaration)
         return true
@@ -41149,7 +41147,7 @@ pub fn CheckerPtr.getExportOfModule(c: checker.CheckerPtr, symbol: ast.SymbolPtr
     if (symbol.Flags() & ast.SymbolFlagsModule) != 0 {
         let exportSymbol = c.getExportsOfSymbol(symbol).Get(nameText)
         let resolved = c.resolveSymbolEx(exportSymbol, dontResolveAlias)
-        let exportStarDeclaration = (core.LinkStore_SymbolPtr_ModuleSymbolLinksPtr { h: c.h + 168 }).Get(symbol).typeOnlyExportStarMap().get(nameText)
+        let exportStarDeclaration = (checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr { h: c.h + 174 }).Get(symbol).typeOnlyExportStarMap().get(nameText)
         let _ = c.markSymbolOfAliasDeclarationIfTypeOnly(specifier, exportStarDeclaration)
         return resolved
     }
@@ -41324,11 +41322,11 @@ pub fn CheckerPtr.cloneTypeAsModuleType(c: checker.CheckerPtr, symbol: ast.Symbo
     result.SetMembers(symbol.Members().Clone(), ast.SymbolExtraArenaPtr { h: c.h + 126 })
     result.SetExports(symbol.Exports().Clone(), ast.SymbolExtraArenaPtr { h: c.h + 126 })
     result.SetParent(symbol.Parent())
-    let links = (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 170 }).Get(result)
+    let links = (core.LinkStore_SymbolPtr_ExportTypeLinksPtr { h: c.h + 178 }).Get(result)
     links.set_target(symbol)
     links.set_originatingImport(referenceParent)
     let resolvedModuleType = c.resolveStructuredTypeMembers(moduleType)
-    (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(result).set_resolvedType(c.newAnonymousType(result, resolvedModuleType.getMembers(), rt.Slice<checker.SignaturePtr> {}, rt.Slice<checker.SignaturePtr> {}, resolvedModuleType.getIndexInfos()))
+    (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(result).set_resolvedType(c.newAnonymousType(result, resolvedModuleType.getMembers(), rt.Slice<checker.SignaturePtr> {}, rt.Slice<checker.SignaturePtr> {}, resolvedModuleType.getIndexInfos()))
     return result
 }
 
@@ -41541,7 +41539,7 @@ pub fn CheckerPtr.lateBindMember(c: checker.CheckerPtr, parent: ast.SymbolPtr, e
                 }
                 lateSymbol = c.newSymbolEx(ast.SymbolFlagsNone, memberName, ast.CheckFlagsLate)
             }
-            (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(lateSymbol).setNameType(c, t)
+            (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(lateSymbol).setNameType(c, t)
             c.addDeclarationToLateBoundSymbol(lateSymbol, decl, symbolFlags)
             if lateSymbol.Parent().is_nil() {
                 lateSymbol.SetParent(parent)
@@ -41600,7 +41598,7 @@ pub fn CheckerPtr.combineSymbolTables(c: checker.CheckerPtr, first: ast.SymbolMa
 pub fn CheckerPtr.addDeclarationToLateBoundSymbol(c: checker.CheckerPtr, symbol: ast.SymbolPtr, member: ast.NodePtr, symbolFlags: u32) needs { rt.Go } {
     let frame_ = rt.frame(2)
     debug.Assert((symbol.CheckFlags() & ast.CheckFlagsLate) != 0, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Expected_a_late_bound_symbol_.v }]))
-    (core.LinkStore_SymbolPtr_LateBoundLinksPtr { h: c.h + 169 }).Get(member.Symbol()).set_lateSymbol(symbol)
+    (core.LinkStore_SymbolPtr_LateBoundLinksPtr { h: c.h + 177 }).Get(member.Symbol()).set_lateSymbol(symbol)
     if symbol.Declarations().len() == 0 || (member.Symbol().Flags() & ast.SymbolFlagsReplaceableByMethod) == 0 {
         symbol.SetFlags(symbol.Flags() | symbolFlags)
         symbol.SetDeclarations(symbol.Declarations().push(member))
@@ -42429,7 +42427,7 @@ pub fn CheckerPtr.produceDeferredDiagnostics(c: checker.CheckerPtr) needs { rt.G
 // Go: checker.go:16179
 @overflow(wrap)
 pub fn CheckerPtr.GetAmbientModules(c: checker.CheckerPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
-    (go.sync.OncePtr { h: c.h + 345 }).Do(rt.Func.of(223, c.h))
+    (go.sync.OncePtr { h: c.h + 363 }).Do(rt.Func.of(223, c.h))
     return c.ambientModules()
 }
 
@@ -42571,7 +42569,7 @@ pub fn CheckerPtr.getDiagnostics(c: checker.CheckerPtr, ctx: rt.Iface, sourceFil
 pub fn CheckerPtr.checkSourceFile(c: checker.CheckerPtr, ctx: rt.Iface, sourceFile: ast.SourceFilePtr, checkUnused: bool) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     c.set_ctx(ctx)
-    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 180 }).Get(sourceFile)
+    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 198 }).Get(sourceFile)
     if !links.typeChecked() {
         {
             let tr = c.tracer()
@@ -42594,7 +42592,7 @@ t1_ }, true)); new_env_ }))
             c.checkUnusedRenamedBindingElements()
         }
         c.produceDeferredDiagnostics()
-        (collections.Set_NodePtrPtr { h: c.h + 350 }).Clear()
+        (collections.Set_NodePtrPtr { h: c.h + 368 }).Clear()
         links.set_typeChecked(true)
     }
     if checkUnused && (!links.unusedChecked()) {
@@ -42620,7 +42618,7 @@ pub fn CheckerPtr_checkSourceFile_go1(env: u32) needs { rt.Go } {
 // Go: checker.go:2614
 @overflow(wrap)
 pub fn CheckerPtr.checkDeferredNodes(c: checker.CheckerPtr, context: ast.SourceFilePtr) needs { rt.Go } {
-    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 180 }).Get(context)
+    let links = (core.LinkStore_SourceFilePtr_SourceFileLinksPtr { h: c.h + 198 }).Get(context)
     {
         let t1_ = (collections.OrderedSet_NodePtrPtr { h: links.h + 2 }).Values()
         let t2_ = rt.Ptr.new<i64>(0)
@@ -42650,7 +42648,7 @@ pub fn CheckerPtr.checkUnusedRenamedBindingElements(c: checker.CheckerPtr) needs
         let t2_: i64 = 0
         while t2_ < t1_.len() {
             let node = t1_.at(t2_)
-            if (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(c.getSymbolOfDeclaration(node)).referenceKinds() == 0 {
+            if (checker.SymbolReferenceStorePtr { h: c.h + 160 }).Get(c.getSymbolOfDeclaration(node)) == 0 {
                 let wrappingDeclaration = ast.WalkUpBindingElementsAndPatterns(node)
                 debug.Assert(ast.IsPartOfParameterDeclaration(wrappingDeclaration), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Only_parameter_declaration_should_be_che.v }]))
                 let t3_ = node.Name()
@@ -42846,7 +42844,7 @@ pub fn CheckerPtr_checkUnusedLocalsAndParameters_f1(env: u32, p0_: rt.Str, p1_: 
     let variableParents = rt.load<collections.Set_NodePtrPtr>(rt.addr(env) + 4)
     let importClauses = rt.load<rt.Ptr<rt.Map<ast.NodePtr, rt.Slice<ast.NodePtr>>>>(rt.addr(env) + 8)
     let local = p1_
-    let referenceKinds = (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(local).referenceKinds()
+    let referenceKinds = (checker.SymbolReferenceStorePtr { h: c.h + 160 }).Get(local)
     if ((local.Flags() & ast.SymbolFlagsTypeParameter) != 0 && ((local.Flags() & ast.SymbolFlagsVariable) == 0 || (referenceKinds & ast.SymbolFlagsVariable) != 0)) || ((local.Flags() & ast.SymbolFlagsTypeParameter) == 0 && (referenceKinds != 0 || !local.ExportSymbol().is_nil() || (local.Flags() & ast.SymbolFlagsModuleExports) != 0)) {
         return true
     }
@@ -42894,7 +42892,7 @@ pub fn CheckerPtr.checkUnusedInferTypeParameter(c: checker.CheckerPtr, node: ast
 // Go: checker.go:7576
 @overflow(wrap)
 pub fn CheckerPtr.isUnreferencedTypeParameter(c: checker.CheckerPtr, typeParameter: ast.NodePtr) -> bool needs { rt.Go } {
-    return ((core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(c.getMergedSymbol(typeParameter.Symbol())).referenceKinds() & ast.SymbolFlagsTypeParameter) == 0 && (!checker.isIdentifierThatStartsWithUnderscore(typeParameter.Name()))
+    return ((checker.SymbolReferenceStorePtr { h: c.h + 160 }).Get(c.getMergedSymbol(typeParameter.Symbol())) & ast.SymbolFlagsTypeParameter) == 0 && (!checker.isIdentifierThatStartsWithUnderscore(typeParameter.Name()))
 }
 
 // Go: checker.go:7357
@@ -43050,7 +43048,7 @@ pub fn CheckerPtr.isUnreferencedVariableDeclaration(c: checker.CheckerPtr, node:
     if ast.IsBindingPattern(name) {
         return core.Every_NodePtr_with252(node.Name().Elements(), rt.Func.of(252, c.h))
     }
-    if ((core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(c.getSymbolOfDeclaration(node)).referenceKinds() & ast.SymbolFlagsVariable) != 0 {
+    if ((checker.SymbolReferenceStorePtr { h: c.h + 160 }).Get(c.getSymbolOfDeclaration(node)) & ast.SymbolFlagsVariable) != 0 {
         return false
     }
     if ast.IsBindingElement(node) && ast.IsObjectBindingPattern(node.Parent()) {
@@ -43079,7 +43077,7 @@ pub fn CheckerPtr.reportUnusedVariable(c: checker.CheckerPtr, location: ast.Node
 // Go: checker.go:7339
 @overflow(wrap)
 pub fn CheckerPtr.isReferenced(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
-    return (core.LinkStore_SymbolPtr_SymbolReferenceLinksPtr { h: c.h + 160 }).Get(symbol).referenceKinds() != 0
+    return (checker.SymbolReferenceStorePtr { h: c.h + 160 }).Get(symbol) != 0
 }
 
 // Go: checker.go:2625
@@ -43601,7 +43599,7 @@ pub fn CheckerPtr.forEachProperty_with14(c: checker.CheckerPtr, r#prop: ast.Symb
         return { let t1_: ast.SymbolPtr = r#prop; checker.CheckerPtr_isValidOverrideOf_f1(callback.env(), t1_) }
     }
     {
-        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getContainingType().Types()
+        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getContainingType().Types()
         let t3_: i64 = 0
         while t3_ < t2_.len() {
             let t = t2_.at(t3_)
@@ -43624,7 +43622,7 @@ pub fn CheckerPtr.forEachProperty_with15(c: checker.CheckerPtr, r#prop: ast.Symb
         return { let t1_: ast.SymbolPtr = r#prop; checker.CheckerPtr_isPropertyInClassDerivedFrom_f1(callback.env(), t1_) }
     }
     {
-        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getContainingType().Types()
+        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getContainingType().Types()
         let t3_: i64 = 0
         while t3_ < t2_.len() {
             let t = t2_.at(t3_)
@@ -44012,7 +44010,7 @@ pub fn CheckerPtr.forEachProperty_with19(c: checker.CheckerPtr, r#prop: ast.Symb
         return { let t1_: ast.SymbolPtr = r#prop; checker.CheckerPtr_symbolHasNonMethodDeclaration_f1(callback.env(), t1_) }
     }
     {
-        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getContainingType().Types()
+        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getContainingType().Types()
         let t3_: i64 = 0
         while t3_ < t2_.len() {
             let t = t2_.at(t3_)
@@ -44035,7 +44033,7 @@ pub fn CheckerPtr.forEachProperty_with20(c: checker.CheckerPtr, r#prop: ast.Symb
         return { let t1_: ast.SymbolPtr = r#prop; checker.CheckerPtr_isClassDerivedFromDeclaringClasses_f1(callback.env(), t1_) }
     }
     {
-        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 161 }).Get(r#prop).getContainingType().Types()
+        let t2_ = (checker.ValueSymbolLinkStorePtr { h: c.h + 163 }).Get(r#prop).getContainingType().Types()
         let t3_: i64 = 0
         while t3_ < t2_.len() {
             let t = t2_.at(t3_)

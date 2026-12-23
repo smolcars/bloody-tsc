@@ -1,0 +1,232 @@
+The links that few symbols have were found with a hash: the target of an alias (9.4 million questions in VS Code), the exports of a
+module, the declared type, and others. Now the id of the symbol leads to them, through pages of pointers. A symbol doesn't get its id
+for that, because the order of ids must stay as it is: the few symbols without one are in a map. The meanings in which a symbol
+was referenced (3.9 million questions) lie in the page itself.
+
+diff --git a/internal/ast/utilities.go b/internal/ast/utilities.go
+index d188a49..412c350 100644
+--- a/internal/ast/utilities.go
++++ b/internal/ast/utilities.go
+@@ -62,6 +62,12 @@ func idOfStored(id uint32) uint64 {
+ 	return uint64(id)
+ }
+ 
++// GetSymbolPageIndex returns the id of the symbol minus BlockIdOffset. It is very large if the symbol has no id, or one from
++// GetSymbolId.
++func GetSymbolPageIndex(symbol *Symbol) uint {
++	return uint(atomic.LoadUint32(&symbol.id) - storedBlockIdOffset)
++}
++
+ type NodeIdGenerator struct {
+ 	nextId uint32
+ 	lastId uint32
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 7368321..02d6557 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -740,21 +740,21 @@ type Checker struct {
+ 	switchStatementLinks                        core.LinkStore[*ast.Node, SwitchStatementLinks]
+ 	jsxElementLinks                             core.LinkStore[*ast.Node, JsxElementLinks]
+ 	computedNameLinks                           core.LinkStore[*ast.Node, ComputedNameNodeLinks]
+-	symbolReferenceLinks                        core.LinkStore[*ast.Symbol, SymbolReferenceLinks]
++	symbolReferenceLinks                        symbolReferenceStore
+ 	valueSymbolLinks                            valueSymbolLinkStore
+-	mappedSymbolLinks                           core.LinkStore[*ast.Symbol, MappedSymbolLinks]
++	mappedSymbolLinks                           sparseSymbolLinkStore[MappedSymbolLinks]
+ 	deferredSymbolLinks                         core.LinkStore[*ast.Symbol, DeferredSymbolLinks]
+-	aliasSymbolLinks                            core.LinkStore[*ast.Symbol, AliasSymbolLinks]
+-	moduleSymbolLinks                           core.LinkStore[*ast.Symbol, ModuleSymbolLinks]
++	aliasSymbolLinks                            sparseSymbolLinkStore[AliasSymbolLinks]
++	moduleSymbolLinks                           sparseSymbolLinkStore[ModuleSymbolLinks]
+ 	lateBoundLinks                              core.LinkStore[*ast.Symbol, LateBoundLinks]
+ 	exportTypeLinks                             core.LinkStore[*ast.Symbol, ExportTypeLinks]
+-	membersAndExportsLinks                      core.LinkStore[*ast.Symbol, MembersAndExportsLinks]
+-	typeAliasLinks                              core.LinkStore[*ast.Symbol, TypeAliasLinks]
+-	declaredTypeLinks                           core.LinkStore[*ast.Symbol, DeclaredTypeLinks]
++	membersAndExportsLinks                      sparseSymbolLinkStore[MembersAndExportsLinks]
++	typeAliasLinks                              sparseSymbolLinkStore[TypeAliasLinks]
++	declaredTypeLinks                           sparseSymbolLinkStore[DeclaredTypeLinks]
+ 	spreadLinks                                 core.LinkStore[*ast.Symbol, SpreadLinks]
+-	varianceLinks                               core.LinkStore[*ast.Symbol, VarianceLinks]
++	varianceLinks                               sparseSymbolLinkStore[VarianceLinks]
+ 	ReverseMappedSymbolLinks                    core.LinkStore[*ast.Symbol, ReverseMappedSymbolLinks]
+-	markedAssignmentSymbolLinks                 core.LinkStore[*ast.Symbol, MarkedAssignmentSymbolLinks]
++	markedAssignmentSymbolLinks                 sparseSymbolLinkStore[MarkedAssignmentSymbolLinks]
+ 	symbolContainerLinks                        core.LinkStore[*ast.Symbol, ContainingSymbolLinks]
+ 	externalModuleContainers                    *externalModuleContainerIndex
+ 	sourceFileLinks                             core.LinkStore[*ast.SourceFile, SourceFileLinks]
+@@ -1599,7 +1599,7 @@ func (c *Checker) createNameResolverForSuggestion() *binder.NameResolver {
+ }
+ 
+ func (c *Checker) symbolReferenced(symbol *ast.Symbol, meaning ast.SymbolFlags) {
+-	c.symbolReferenceLinks.Get(symbol).referenceKinds |= meaning
++	c.symbolReferenceLinks.Add(symbol, meaning)
+ }
+ 
+ func (c *Checker) getRequiresScopeChangeCache(node *ast.Node) core.Tristate {
+@@ -7317,7 +7317,7 @@ func (c *Checker) checkUnusedIdentifiers(potentiallyUnusedIdentifiers []*ast.Nod
+ }
+ 
+ func (c *Checker) isReferenced(symbol *ast.Symbol) bool {
+-	return c.symbolReferenceLinks.Get(symbol).referenceKinds != 0
++	return c.symbolReferenceLinks.Get(symbol) != 0
+ }
+ 
+ type UnusedKind int32
+@@ -7387,7 +7387,7 @@ func (c *Checker) checkUnusedLocalsAndParameters(node *ast.Node) {
+ 	var variableParents collections.Set[*ast.Node]
+ 	var importClauses map[*ast.Node][]*ast.Node
+ 	for _, local := range node.Locals().All() {
+-		referenceKinds := c.symbolReferenceLinks.Get(local).referenceKinds
++		referenceKinds := c.symbolReferenceLinks.Get(local)
+ 		if local.Flags()&ast.SymbolFlagsTypeParameter != 0 && (local.Flags()&ast.SymbolFlagsVariable == 0 || referenceKinds&ast.SymbolFlagsVariable != 0) ||
+ 			local.Flags()&ast.SymbolFlagsTypeParameter == 0 && (referenceKinds != 0 || local.ExportSymbol() != nil ||
+ 				local.Flags()&ast.SymbolFlagsModuleExports != 0) {
+@@ -7472,7 +7472,7 @@ func (c *Checker) isUnreferencedVariableDeclaration(node *ast.Node) bool {
+ 	if ast.IsBindingPattern(name) {
+ 		return core.Every(node.Name().Elements(), c.isUnreferencedVariableDeclaration)
+ 	}
+-	if c.symbolReferenceLinks.Get(c.getSymbolOfDeclaration(node)).referenceKinds&ast.SymbolFlagsVariable != 0 {
++	if c.symbolReferenceLinks.Get(c.getSymbolOfDeclaration(node))&ast.SymbolFlagsVariable != 0 {
+ 		return false
+ 	}
+ 	if ast.IsBindingElement(node) && ast.IsObjectBindingPattern(node.Parent) {
+@@ -7554,12 +7554,12 @@ func (c *Checker) checkUnusedTypeParameters(node *ast.Node) {
+ }
+ 
+ func (c *Checker) isUnreferencedTypeParameter(typeParameter *ast.Node) bool {
+-	return c.symbolReferenceLinks.Get(c.getMergedSymbol(typeParameter.Symbol())).referenceKinds&ast.SymbolFlagsTypeParameter == 0 && !isIdentifierThatStartsWithUnderscore(typeParameter.Name())
++	return c.symbolReferenceLinks.Get(c.getMergedSymbol(typeParameter.Symbol()))&ast.SymbolFlagsTypeParameter == 0 && !isIdentifierThatStartsWithUnderscore(typeParameter.Name())
+ }
+ 
+ func (c *Checker) checkUnusedRenamedBindingElements() {
+ 	for _, node := range c.renamedBindingElementsInTypes {
+-		if c.symbolReferenceLinks.Get(c.getSymbolOfDeclaration(node)).referenceKinds == 0 {
++		if c.symbolReferenceLinks.Get(c.getSymbolOfDeclaration(node)) == 0 {
+ 			wrappingDeclaration := ast.WalkUpBindingElementsAndPatterns(node)
+ 			debug.Assert(ast.IsPartOfParameterDeclaration(wrappingDeclaration), "Only parameter declaration should be checked here")
+ 			diagnostic := NewDiagnosticForNode(node.Name(), diagnostics.X_0_is_an_unused_renaming_of_1_Did_you_intend_to_use_it_as_a_type_annotation, scanner.DeclarationNameToString(node.Name()), scanner.DeclarationNameToString(node.PropertyName()))
+@@ -29060,7 +29060,7 @@ func (c *Checker) markPropertyAsReferenced(prop *ast.Symbol, nodeForCheckWriteOn
+ 	if prop.CheckFlags()&ast.CheckFlagsInstantiated != 0 {
+ 		target = c.valueSymbolLinks.Get(prop).target
+ 	}
+-	c.symbolReferenceLinks.Get(target).referenceKinds |= ast.SymbolFlagsAll
++	c.symbolReferenceLinks.Add(target, ast.SymbolFlagsAll)
+ }
+ 
+ func (c *Checker) expandSignatureParametersWithTupleMembers(signature *Signature, restType *TypeReference, restIndex int, restSymbol *ast.Symbol) []*ast.Symbol {
+diff --git a/internal/checker/links.go b/internal/checker/links.go
+index 3a44464..9d3c59c 100644
+--- a/internal/checker/links.go
++++ b/internal/checker/links.go
+@@ -137,3 +137,93 @@ func (s *valueSymbolLinkStore) TryGet(symbol *ast.Symbol) *ValueSymbolLinks {
+ 	}
+ 	return s.others.TryGet(symbol)
+ }
++
++const (
++	sparsePageShift = 6
++	sparsePageSize  = 1 << sparsePageShift
++	sparsePageMask  = sparsePageSize - 1
++)
++
++// sparseSymbolLinkStore is for links that few symbols have: its pages have pointers. It doesn't give a symbol its id,
++// because the order of the ids must stay as it is.
++type sparseSymbolLinkStore[V any] struct {
++	pages []*[sparsePageSize]*V
++	arena core.Arena[V]
++	noIds map[*ast.Symbol]*V // The links that a symbol got before it had an id.
++}
++
++func (s *sparseSymbolLinkStore[V]) Get(symbol *ast.Symbol) *V {
++	links := s.TryGet(symbol)
++	if links == nil {
++		links = s.arena.New()
++		if index := ast.GetSymbolPageIndex(symbol); index < maxPageLinkCount {
++			pageForWriting(&s.pages, index)[index&sparsePageMask] = links
++		} else {
++			if s.noIds == nil {
++				s.noIds = make(map[*ast.Symbol]*V)
++			}
++			s.noIds[symbol] = links
++		}
++	}
++	return links
++}
++
++func (s *sparseSymbolLinkStore[V]) Has(symbol *ast.Symbol) bool {
++	return s.TryGet(symbol) != nil
++}
++
++func (s *sparseSymbolLinkStore[V]) TryGet(symbol *ast.Symbol) *V {
++	index := ast.GetSymbolPageIndex(symbol)
++	if p := index >> sparsePageShift; p < uint(len(s.pages)) {
++		if page := s.pages[p]; page != nil {
++			if links := page[index&sparsePageMask]; links != nil {
++				return links
++			}
++		}
++	}
++	return s.noIds[symbol]
++}
++
++func pageForWriting[T any](pages *[]*[sparsePageSize]T, index uint) *[sparsePageSize]T {
++	p := int(index >> sparsePageShift)
++	if p >= len(*pages) {
++		*pages = slices.Grow(*pages, p-len(*pages)+1)[:p+1]
++	}
++	if (*pages)[p] == nil {
++		(*pages)[p] = new([sparsePageSize]T)
++	}
++	return (*pages)[p]
++}
++
++// symbolReferenceStore has the meanings in which each symbol was referenced. It works as sparseSymbolLinkStore does.
++type symbolReferenceStore struct {
++	pages []*[sparsePageSize]ast.SymbolFlags
++	noIds map[*ast.Symbol]ast.SymbolFlags
++}
++
++func (s *symbolReferenceStore) Get(symbol *ast.Symbol) ast.SymbolFlags {
++	index := ast.GetSymbolPageIndex(symbol)
++	if p := index >> sparsePageShift; p < uint(len(s.pages)) {
++		if page := s.pages[p]; page != nil {
++			if kinds := page[index&sparsePageMask]; kinds != 0 {
++				return kinds
++			}
++		}
++	}
++	return s.noIds[symbol]
++}
++
++func (s *symbolReferenceStore) Add(symbol *ast.Symbol, kinds ast.SymbolFlags) {
++	known := s.Get(symbol)
++	if known&kinds == kinds {
++		return
++	}
++	if index := ast.GetSymbolPageIndex(symbol); index < maxPageLinkCount {
++		pageForWriting(&s.pages, index)[index&sparsePageMask] = known | kinds
++		return
++	}
++	if s.noIds == nil {
++		s.noIds = make(map[*ast.Symbol]ast.SymbolFlags)
++	}
++	s.noIds[symbol] = known | kinds
++}
+diff --git a/internal/checker/types.go b/internal/checker/types.go
+index 7d8dcd9..95bc144 100644
+--- a/internal/checker/types.go
++++ b/internal/checker/types.go
+@@ -179,12 +179,6 @@ type (
+ 	SignatureId uint32
+ )
+ 
+-// Links for referenced symbols
+-
+-type SymbolReferenceLinks struct {
+-	referenceKinds ast.SymbolFlags // Flags for the meanings of the symbol that were referenced
+-}
+-
+ // Links for value symbols
+ 
+ type ValueSymbolLinks struct {
