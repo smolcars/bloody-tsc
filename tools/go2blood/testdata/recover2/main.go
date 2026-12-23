@@ -214,6 +214,7 @@ func kinds() {
 		func() { println(1/zero, func() int { println("before the division"); return 1 }()) },
 		func() { _ = unsafe.String(&noBytes[0], len(noBytes)) },
 		func() { _ = none.(error) },
+		func() { _ = none.(any) },
 		func() { panic(errors.New("e")) },
 		func() { panic(code(3)) },
 		func() { zero = 1 / zero },
