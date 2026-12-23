@@ -72,7 +72,7 @@ func main() {
 	call(&Box[[]int]{}, "Set"+strings.Title("value"), []int{1, 2})
 	call(5, "Area")
 
-	// Methods of an embedded field are found by a constant name only: see byname.go.
+	// Methods of an embedded field.
 	tile := reflect.ValueOf(Tile{"t", s})
 	tile.MethodByName("Grow").Call([]reflect.Value{reflect.ValueOf(0.5)})
 	fmt.Println(tile.MethodByName("Area").Call(nil)[0], tile.MethodByName("Area").Type())

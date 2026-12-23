@@ -22,23 +22,26 @@ type byName struct {
 }
 
 // matches says if this can mean a method. With only the start of a name, methods that come from an
-// embedded field do not count: each node of the syntax tree has all of ast.Node's, too many to list.
+// embedded field do not count: each node of the syntax tree has all of ast.Node's, too many to list. Package
+// reflect finds them in the field.
 func (b *byName) matches(m *types.Selection) bool {
-	name := m.Obj().Name()
-	return name == b.name || b.start && len(m.Index()) == 1 && strings.HasPrefix(name, b.name)
+	return m.Obj().Name() == b.name || b.start && len(m.Index()) == 1 && strings.HasPrefix(m.Obj().Name(), b.name)
 }
 
-// lookup notes a call of MethodByName.
-func (r *Reach) lookup(p *Package, call *ast.CallExpr) {
-	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "MethodByName" || p.Path == "reflect" {
+// lookup notes a use of MethodByName. call is nil for one without a call: that can look for any name.
+func (r *Reach) lookup(p *Package, sel *ast.SelectorExpr, call *ast.CallExpr) {
+	if sel.Sel.Name != "MethodByName" || p.Path == "reflect" || r.lookups[sel] {
 		return
 	}
 	if obj := p.Info.Uses[sel.Sel]; obj == nil || obj.Pkg() == nil || obj.Pkg().Path() != "reflect" {
 		return
 	}
-	arg := ast.Unparen(call.Args[0])
+	r.lookups[sel] = true
 	b := byName{start: true}
+	var arg ast.Expr
+	if call != nil {
+		arg = ast.Unparen(call.Args[0])
+	}
 	if v := p.Info.Types[arg].Value; v != nil {
 		b = byName{name: constant.StringVal(v)}
 	} else if sum, ok := arg.(*ast.BinaryExpr); ok && sum.Op == token.ADD {

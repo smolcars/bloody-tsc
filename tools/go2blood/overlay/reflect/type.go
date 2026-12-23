@@ -633,6 +633,17 @@ func (t *rtype) MethodByName(name string) (Method, bool) {
 			return t.Method(i), true
 		}
 	}
+	in := t
+	if t.Kind() == Pointer {
+		in = t.elem
+	}
+	for _, f := range in.fields {
+		if f.embedded {
+			if _, ok := f.typ.MethodByName(name); ok {
+				panic("reflect: " + t.str + " has " + name + " from an embedded field. Only a constant name finds it")
+			}
+		}
+	}
 	return Method{}, false
 }
 

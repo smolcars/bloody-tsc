@@ -43,6 +43,7 @@ type Reach struct {
 	seenOrder  []types.Type
 	typeTable  *types.Var // reflect.types, if it is reached: see rtti.go
 	byName     []*byName  // what is looked up by name: see byname.go
+	lookups    map[*ast.SelectorExpr]bool
 	ifaceCalls map[string]*ifaceMethod
 	callOrder  []*ifaceMethod
 	work       []func()
@@ -67,7 +68,8 @@ func newReach(prog *Program, skip map[string]string) *Reach {
 		Funcs: map[string]*Func{}, Vars: map[*types.Var]*VarInit{}, Natives: map[string]int{},
 		Skipped: map[string]bool{},
 		decls:   map[*types.Func]*ast.FuncDecl{}, varInits: map[*types.Var]*VarInit{}, inits: map[*Package]bool{},
-		types: map[string]types.Type{}, seen: map[types.Type]bool{}, ifaceCalls: map[string]*ifaceMethod{},
+		lookups: map[*ast.SelectorExpr]bool{},
+		types:   map[string]types.Type{}, seen: map[types.Type]bool{}, ifaceCalls: map[string]*ifaceMethod{},
 	}
 	r.effects = effects{r, map[*types.Func]*effect{}}
 	for _, p := range prog.Order {
@@ -404,6 +406,7 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 		}
 		switch n := n.(type) {
 		case *ast.SelectorExpr:
+			r.lookup(p, n, nil)
 			sel := info.Selections[n]
 			if sel == nil {
 				return true // a qualified name: the identifier says what it is
@@ -414,7 +417,9 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 			r.walk(p, s, n.X)
 			return false
 		case *ast.CallExpr:
-			r.lookup(p, n)
+			if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
+				r.lookup(p, sel, n)
+			}
 			switch builtinName(info, n.Fun) {
 			case "recover":
 				r.typ(r.prog.panicError())

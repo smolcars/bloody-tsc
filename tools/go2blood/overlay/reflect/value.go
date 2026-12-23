@@ -963,6 +963,50 @@ func (v Value) MethodByName(name string) Value {
 			return v.Method(i)
 		}
 	}
+	return v.promoted(name)
+}
+
+// promoted finds a method of an embedded field. The table has it for v itself only if the program looks for this
+// name with a constant.
+func (v Value) promoted(name string) Value {
+	for level := []Value{v}; len(level) > 0; {
+		var next, found []Value
+		for _, x := range level {
+			variable := x.Kind() == Pointer
+			if variable {
+				x = x.Elem()
+			}
+			if x.Kind() != Struct {
+				continue
+			}
+			for i, f := range x.typ.fields {
+				if f.name == name {
+					return Value{}
+				}
+				if f.embedded {
+					in := x.Field(i)
+					if variable && in.Kind() != Pointer && in.Kind() != Interface {
+						in = in.Addr()
+					}
+					in.flag &^= flagReadOnly
+					next = append(next, in)
+				}
+			}
+		}
+		for _, x := range next {
+			for i := range x.typ.methods {
+				if x.typ.methods[i].name == name {
+					found = append(found, x.Method(i))
+				}
+			}
+		}
+		if len(found) == 1 {
+			return found[0]
+		} else if len(found) > 1 {
+			return Value{}
+		}
+		level = next
+	}
 	return Value{}
 }
 
