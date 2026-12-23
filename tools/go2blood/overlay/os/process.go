@@ -16,6 +16,11 @@ func processStart(path string, args, env []string, dir string, files []int, ids 
 //blood:rt.native.process_wait
 func processWait(id int) int
 
+// processOpen gets what processWait wants for a process that this one did not start.
+//
+//blood:rt.native.process_open
+func processOpen(pid int) int
+
 var (
 	ErrProcessDone     = errors.New("os: process already finished")
 	errProcessReleased = errors.New("os: process already released")
@@ -107,11 +112,12 @@ func fullPath(path string) (string, error) {
 }
 
 func FindProcess(pid int) (*Process, error) {
-	p := &Process{Pid: pid, id: pid}
-	if err := syscall.Kill(pid, 0); err == syscall.ESRCH {
+	p := &Process{Pid: pid, id: processOpen(pid)}
+	if p.id < 0 {
+		return nil, NewSyscallError("OpenProcess", failed(p.id))
+	}
+	if syscall.Kill(pid, 0) == syscall.ESRCH && !windows {
 		p.state.Store(processDone)
-	} else if err != nil && windows {
-		return nil, NewSyscallError("OpenProcess", err)
 	}
 	return p, nil
 }

@@ -199,6 +199,8 @@ priv fn check_process() needs { Go, std.test.Asserts } {
     if windows { env = env.push(Str.of("SystemRoot=C:\\Windows")) }
     let files = Slice.nil<i64>().push(load<i64>(to)).push(load<i64>(from + 8)).push(2)
     assert process_start(path, args, env, Str.of(if windows { "C:\\" } else { "/" }), files, out) == 0
+    let same = process_open(load<i64>(out))
+    assert same > 0
     assert file_close(load<i64>(to)) == 0 && file_close(load<i64>(from + 8)) == 0
     let text = Str.of("abc\n")
     assert file_write(load<i64>(to + 8), text.addr(), 4) == 4 && file_close(load<i64>(to + 8)) == 0
@@ -211,6 +213,8 @@ priv fn check_process() needs { Go, std.test.Asserts } {
     }
     if windows { assert Str.lit(at, n).sub(0, 4).eq(Str.of("abc-")) } else { assert Str.lit(at, n).eq(Str.of("abc-\u{e9}t\n")) }
     assert process_wait(load<i64>(out + 8)) == 3 << 8
+    // On Windows a handle is good even after the end of the process.
+    if windows { assert process_wait(same) == 3 << 8 }
     assert file_close(load<i64>(from)) == 0
     assert process_start(Str.of("/no/such/program"), args, env, Str.empty(), files, out) < 0
 }
@@ -237,6 +241,12 @@ test "processes" {
             let start = monotonic()
             sleep(2000000)
             assert monotonic() - start >= 2000000 && wall_clock() > 1700000000000000000
+            // 40 MB more, if they are written to
+            let before = memory_used()
+            let more = Slice.make<u64>(5000000, 5000000)
+            for i in 0i64..10000 { more.set(i * 500, 1) }
+            let grown = memory_used() - before
+            assert before > 100000 && before < 1000000000 && grown > 30000000 && grown < 200000000
         }
     }
 }

@@ -3,6 +3,7 @@ package fswatch
 import (
 	"os"
 	"runtime"
+	"slices"
 	"syscall"
 
 	"golang.org/x/text/unicode/norm"
@@ -21,6 +22,18 @@ func init() {
 	if runtime.GOOS == "windows" {
 		windowsWatcher.factory = func() watcherImpl { return newWindowsBackend() }
 	}
+}
+
+// findSubscriptionsLocked leaves out watches that are not recursive when something changes inside of a
+// directory below theirs. Go tells them that the directory changed, only with kqueue, and tsc then builds
+// everything again: the root of a project is watched like this, next to its src.
+//
+//overlay:was allSubscriptionsLocked
+func (b *kqueueBackend) findSubscriptionsLocked(path string) []*kqueueSubscription {
+	return slices.DeleteFunc(b.allSubscriptionsLocked(path), func(s *kqueueSubscription) bool {
+		entry := s.entries[path]
+		return !s.dirWatch.recursive && path != s.dirWatch.dir && entry != nil && entry.isDir
+	})
 }
 
 func walkDir(dir string, recursive bool, fn func(path string, isDir bool) error) error {

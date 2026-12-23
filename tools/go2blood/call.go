@@ -154,16 +154,17 @@ func (t *Translator) native(obj *types.Func) string {
 	}
 	name := t.reach.skip[t.reach.funcKey(obj)]
 	if d := t.reach.decls[obj]; name == "" && d != nil {
-		name = bloodName(d)
+		name = directive(d, "//blood:")
 	}
 	t.natives[obj] = name
 	return name
 }
 
-func bloodName(d *ast.FuncDecl) string {
+// directive gives what follows the prefix in a line of the comment of a function.
+func directive(d *ast.FuncDecl, prefix string) string {
 	if d.Doc != nil {
 		for _, line := range d.Doc.List {
-			if rest, ok := strings.CutPrefix(line.Text, "//blood:"); ok {
+			if rest, ok := strings.CutPrefix(line.Text, prefix); ok {
 				return strings.TrimSpace(rest)
 			}
 		}

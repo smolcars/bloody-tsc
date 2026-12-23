@@ -201,6 +201,16 @@ pub fn process_wait(id: i64) -> i64 needs { Go } {
     r
 }
 
+/// What `process_wait` wants for a process that this one did not start: its id, or a handle on Windows.
+pub fn process_open(pid: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        // SYNCHRONIZE, PROCESS_QUERY_LIMITED_INFORMATION
+        let h = C.open_process(0x101000, 0, pid.to_u32())
+        return if h == 0 { win_error() } else { h.to_i64() }
+    }
+    pid
+}
+
 /// Sends a signal. 0 only asks whether the process is there. Windows knows that and SIGKILL.
 @overflow(wrap)
 pub fn process_signal(pid: i64, sig: i64) -> i64 needs { Go } {
@@ -237,6 +247,11 @@ priv const AT_CAUGHT: u64 = 16
 priv const AT_IGNORED: u64 = 24
 /// 1 while the program works on signals that `signal_wait` returned.
 priv const AT_BUSY: u64 = 32
+/// 1 asks the first thread to take no more signals, 2 is its answer.
+priv const AT_HOLD: u64 = 36
+/// One bit for each signal that the parent said to ignore, and that the program wanted to get.
+priv const AT_WAS_IGNORED: u64 = 40
+priv const SIGALRM: i64 = 14
 /// SIGHUP, SIGINT, SIGQUIT, SIGUSR1, SIGUSR2, SIGALRM and SIGTERM, which the program can catch.
 priv const CATCHABLE: u64 = 0xd40e
 priv const SIGPIPE: i64 = 13
@@ -274,6 +289,12 @@ priv fn watch_signals() needs { Go } {
     while true {
         if C.signal_wait(signal_set(CATCHABLE), base() + raw) != 0 { continue }
         let sig = go_signal(load<i32>(raw))
+        if sig == SIGALRM.to_u64() && atomic_load_u32(ST_SIGNAL + AT_HOLD) == 1 {
+            atomic_store_u32(ST_SIGNAL + AT_HOLD, 2)
+            wake(ST_SIGNAL + AT_HOLD, true)
+            while atomic_load_u32(ST_SIGNAL + AT_HOLD) == 2 { wait(ST_SIGNAL + AT_HOLD, 2) }
+            continue
+        }
         if atomic_load_u64(ST_SIGNAL + AT_IGNORED) >> sig & 1 != 0 { continue }
         if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) >> sig & 1 != 0 {
             note_signal(sig)
@@ -283,6 +304,27 @@ priv fn watch_signals() needs { Go } {
         }
     }
 }
+
+/// From here on signals wait until `release_signals`, or for the program that this process turns into.
+@overflow(wrap)
+priv fn hold_signals() needs { Go } {
+    if std.os.target() is .Windows { return }
+    atomic_store_u32(ST_SIGNAL + AT_HOLD, 1)
+    // Only the first thread can take it, which may be waiting for one.
+    let _ = try { C.kill(C.getpid(), system_signal(SIGALRM))? } catch { std.os.Errno { .. } => 0 }
+    // Not forever: SIGALRM can be ignored.
+    let end = monotonic() + 200000000
+    while atomic_load_u32(ST_SIGNAL + AT_HOLD) == 1 && monotonic() < end { wait_for(ST_SIGNAL + AT_HOLD, 1, 50000000) }
+}
+
+@overflow(wrap)
+priv fn release_signals() needs { Go } {
+    atomic_store_u32(ST_SIGNAL + AT_HOLD, 0)
+    wake(ST_SIGNAL + AT_HOLD, true)
+}
+
+/// Whether a signal has come so far that the program wanted to get.
+pub fn signal_came() -> bool needs { Go } { atomic_load_u32(ST_SIGNAL + AT_ARRIVED) != 0 }
 
 /// Does what the system does by default for a signal: the end, unless the parent said to ignore it.
 @overflow(wrap)
@@ -332,13 +374,13 @@ pub fn signal_action(sig: i64, how: i64) needs { Go } {
         if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) | atomic_load_u64(ST_SIGNAL + AT_IGNORED) == 0 && how != 0 { let _ = C.console_handler(C.on_console(), 1) }
     }
     if std.os.target() is .Linux || std.os.target() is .MacOs {
-        // Programs that this one starts ignore the signal too. SIG_IGN is 1, SIG_DFL 0
-        if (how == 1) != (atomic_load_u64(ST_SIGNAL + AT_IGNORED) & bit != 0) {
-            let act = os_buffer() + OS_OUT
-            zero_mem(act, 256)
-            store<u64>(act, if how == 1 { 1 } else { 0 })
-            let _ = C.signal_state(system_signal(sig), base() + act, 0)
-        }
+        // What the system does by itself. It also holds for programs that this one starts.
+        if how == 2 && signal_ignored(sig) && atomic_load_u64(ST_SIGNAL + AT_IGNORED) & bit == 0 { let _ = atomic_or_u64(ST_SIGNAL + AT_WAS_IGNORED, bit) }
+        let act = os_buffer() + OS_OUT
+        zero_mem(act, 256)
+        // SIG_IGN is 1, SIG_DFL 0
+        store<u64>(act, if how == 1 || how == 0 && atomic_load_u64(ST_SIGNAL + AT_WAS_IGNORED) & bit != 0 { 1 } else { 0 })
+        let _ = C.signal_state(system_signal(sig), base() + act, 0)
     }
     if how == 1 { let _ = atomic_or_u64(ST_SIGNAL + AT_IGNORED, bit) } else { let _ = atomic_and_u64(ST_SIGNAL + AT_IGNORED, ~bit) }
     if how == 2 { let _ = atomic_or_u64(ST_SIGNAL + AT_CAUGHT, bit) } else { let _ = atomic_and_u64(ST_SIGNAL + AT_CAUGHT, ~bit) }
@@ -380,4 +422,37 @@ pub fn signal_wait() -> u64 needs { Go } {
     }
     enter()
     got
+}
+
+/// How many bytes of memory this process costs the computer. Less than `heap_used`, because a thread
+/// takes more from the heap at once than it needs.
+@overflow(wrap)
+pub fn memory_used() -> u64 needs { Go } {
+    let raw = os_buffer() + OS_OUT
+    zero_mem(raw, 256)
+    if std.os.target() is .Windows {
+        // PROCESS_MEMORY_COUNTERS: its size, PagefileUsage
+        store<u32>(raw, 72)
+        let _ = C.memory_info(NO_HANDLE, base() + raw, 72)
+        return load<u64>(raw + 56)
+    }
+    if std.os.target() is .MacOs {
+        // rusage_info_v0: ri_phys_footprint
+        let _ = C.process_usage(C.getpid(), 0, base() + raw)
+        return load<u64>(raw + 72)
+    }
+    // Pages: the size of the address space, those in memory, those of them that belong to files.
+    let fd = file_open(Str.of("/proc/self/statm"), 0, 0)
+    if fd < 0 { return heap_used() }
+    let n = file_read(fd, raw, 255, false)
+    let _ = file_close(fd)
+    if n <= 0 { return heap_used() }
+    let numbers: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    let at: u64 = 0
+    for i in 0..n.to_u64() {
+        let c = load<u8>(raw + i)
+        if c >= '0' && c <= '9' { numbers[at] = numbers[at] * 10 + (c - '0').to_u64() } else if at < 7 { at += 1 }
+    }
+    // _SC_PAGESIZE
+    (numbers[1] - numbers[2]) * C.sysconf(30).to_u64()
 }

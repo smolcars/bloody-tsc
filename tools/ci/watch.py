@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Changes files under tsc --watch and tsc --build --watch, and checks what each says after every change.
-  tools/ci/watch.py TSC
+  tools/ci/watch.py TSC [--restarts]
+With --restarts both run a second time with a memory limit of 0. Then our tsc starts itself again in place of
+every rebuild, and must say the same. Go's tsc has no such limit.
 Only the last build after a change counts: how many there are depends on the system."""
 import os, re, shutil, subprocess, sys, tempfile, threading, time
 
@@ -12,11 +14,12 @@ WRONG_TYPE = "src/b.ts(2,14): error TS2322: Type 'string' is not assignable to t
 
 
 class Watch:
-    def __init__(self, tsc, build):
+    def __init__(self, tsc, build, restarts):
         self.dir = os.path.realpath(tempfile.mkdtemp(prefix="tsc-watch-"))
         self.failed = False
         self.passed = False
-        self.name = "--build --watch" if build else "--watch"
+        self.name = ("--build --watch" if build else "--watch") + (", restarts" if restarts else "")
+        self.restarts = restarts
         if build:
             options = '{"compilerOptions": {"composite": true, "rootDir": ".", "outDir": "../out/%s"}%s}'
             self.put("lib/tsconfig.json", options % ("lib", ""))
@@ -26,11 +29,16 @@ class Watch:
         self.config = "src/tsconfig.json" if build else "tsconfig.json"
         self.put(LIB, GOOD_LIB)
         self.put(APP, GOOD_APP)
+        if hasattr(os, "mkfifo"):
+            # Whoever opens it waits, unless they take care.
+            os.mkfifo(self.path("pipe"))
         self.text = b""
+        self.errors = tempfile.TemporaryFile()
         args = ["--build", "src"] if build else ["--project", "."]
+        env = {**os.environ, "BLOODY_TSC_WATCH_LIMIT": "0"} if restarts else None
         self.process = subprocess.Popen(
             [tsc, *args, "--watch", "--pretty", "false"],
-            cwd=self.dir, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            cwd=self.dir, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=self.errors, env=env,
         )
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -51,6 +59,12 @@ class Watch:
                 time.sleep(0.02)
         raise SystemExit(f"cannot write {path}")
 
+    # What tsc wrote to standard error: a line for each time that it started again.
+    def error_text(self):
+        size = os.fstat(self.errors.fileno()).st_size
+        self.errors.seek(0)
+        return self.errors.read(size).decode()
+
     def path(self, path):
         return os.path.join(self.dir, path)
 
@@ -68,6 +82,7 @@ class Watch:
             return
         start = time.time()
         before = 0
+        restarts = self.error_text().count("tsc starts again")
         if change:
             before = len(self.text)
             change()
@@ -87,6 +102,16 @@ class Watch:
         if not self.failed and self.messages() != errors:
             self.failed = True
             print(f"{self.name}: {name}: WRONG later\n{self.text[before:].decode()}", flush=True)
+        text = self.text[before:].decode()
+        starts = text.count("Starting compilation in watch mode"), "Starting incremental compilation" in text
+        # Other changes in the directory for temporary files can lead to more builds.
+        if starts != (0, True) and (change or starts[0] != 1):
+            self.failed = True
+            print(f"{self.name}: {name}: WRONG start of the build\n{text}", flush=True)
+        restarted = self.error_text().count("tsc starts again") > restarts
+        if change and restarted != self.restarts:
+            self.failed = True
+            print(f"{self.name}: {name}: WRONG, {'a' if restarted else 'no'} restart\n{self.error_text()}", flush=True)
 
     def run(self):
         self.step("start", None, file="out/src/b.js")
@@ -117,7 +142,8 @@ class Watch:
 
 
 def main():
-    watches = [Watch(os.path.abspath(sys.argv[1]), build) for build in (False, True)]
+    kinds = [False, True] if "--restarts" in sys.argv else [False]
+    watches = [Watch(os.path.abspath(sys.argv[1]), build, restarts) for restarts in kinds for build in (False, True)]
     threads = [threading.Thread(target=w.run) for w in watches]
     for t in threads:
         t.start()

@@ -80,7 +80,7 @@ func newReach(prog *Program, skip map[string]string) *Reach {
 				case *ast.FuncDecl:
 					if obj, ok := p.Info.Defs[d.Name].(*types.Func); ok {
 						r.decls[obj] = d
-						if bloodName(d) != "" {
+						if directive(d, "//blood:") != "" {
 							d.Body = nil // the body is for Go, when it runs the same test
 						}
 					}

@@ -259,6 +259,9 @@ func load(o options, skip map[string]string, paths ...string) (*Program, error) 
 			}
 			parsed[i] = []*ast.File{f}
 		}
+		if err := renameWrapped(parsed[i]); err != nil {
+			return nil, fmt.Errorf("%s: %w", p.path, err)
+		}
 		for _, file := range parsed[i] {
 			for _, d := range file.Decls {
 				if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil {
@@ -301,6 +304,35 @@ func load(o options, skip map[string]string, paths ...string) (*Program, error) 
 	}
 	prog.sortInits()
 	return prog, nil
+}
+
+// renameWrapped lets a function or method of the overlay take the place of an original one, and still call it. Its
+// comment gives the original another name: //overlay:was name
+func renameWrapped(files []*ast.File) error {
+	names := map[string]string{}
+	originals := map[string]*ast.FuncDecl{}
+	for _, file := range files {
+		for _, d := range file.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok {
+				key := fn.Name.Name
+				if fn.Recv != nil {
+					key = types.ExprString(fn.Recv.List[0].Type) + "." + key
+				}
+				if name := directive(fn, "//overlay:was "); name != "" {
+					names[key] = name
+				} else {
+					originals[key] = fn
+				}
+			}
+		}
+	}
+	for from, to := range names {
+		if originals[from] == nil {
+			return fmt.Errorf("the overlay wraps %s, which is not there", from)
+		}
+		originals[from].Name.Name = to
+	}
+	return nil
 }
 
 func isModule(path string) bool {

@@ -92,11 +92,11 @@ type MemStats struct {
 	EnableGC, DebugGC                                                  bool
 }
 
-//blood:rt.heap_used
-func heapUsed() uint64
+//blood:rt.native.memory_used
+func memoryUsed() uint64
 
 func ReadMemStats(m *MemStats) {
-	n := heapUsed()
+	n := memoryUsed()
 	*m = MemStats{Alloc: n, TotalAlloc: n, Sys: n, HeapAlloc: n, HeapSys: n, HeapInuse: n}
 }
 

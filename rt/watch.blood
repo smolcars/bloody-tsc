@@ -50,7 +50,10 @@ pub fn kqueue_new() -> i64 needs { Go } {
                 more = more / 2
             }
         }
-        return try { C.kqueue()?.to_i64() } catch { std.os.Errno { code } => error(code) }
+        let kq = try { C.kqueue()?.to_i64() } catch { std.os.Errno { code } => error(code) }
+        // F_SETFD, FD_CLOEXEC
+        if kq >= 0 { let _ = C.fcntl(kq.to_i32(), 2, 1) }
+        return kq
     }
     0 - ENOSYS
 }
@@ -66,13 +69,13 @@ pub fn kevent(kq: i64, changes: u64, n_changes: i64, events: u64, n_events: i64)
     0 - ENOSYS
 }
 
-/// Opens a file only to watch it.
+/// Opens a file only to watch it. O_NONBLOCK, because a named pipe would wait for a program that writes.
 pub fn open_to_watch(path: Str) -> i64 needs { Go } {
     if std.os.target() is .MacOs {
         let p = c_path(path, OS_PATH)
         if p == 0 { return bad_path(path) }
-        // O_EVTONLY, O_CLOEXEC
-        return try { C.open(p, 0x1008000, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+        // O_EVTONLY, O_CLOEXEC, O_NONBLOCK
+        return try { C.open(p, 0x1008004, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) }
     }
     0 - ENOSYS
 }

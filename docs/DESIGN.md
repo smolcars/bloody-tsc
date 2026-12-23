@@ -188,7 +188,8 @@ One translated program is for all systems: `runtime.GOOS` is a variable, set at 
 - **Signals** are blocked in all threads. The first thread has nothing else to do and waits for them (`sigwait`), so no
   code runs in the middle of other code.
 - **Watching files** is Go's own code for inotify (Linux) and kqueue (macOS), and ours for `ReadDirectoryChangesW`
-  (Windows). Go itself prefers fanotify and FSEvents. kqueue needs an open file for every watched one.
+  (Windows). Go itself prefers fanotify and FSEvents. kqueue needs an open file for every watched one. The restart of a tsc that has
+  grown too large is [below](#--watch-starts-again).
 
 What differs from Go:
 
@@ -196,6 +197,29 @@ What differs from Go:
 - A FIFO or a terminal opened by its path keeps its place among the running goroutines while it waits.
 - Errors of writes to standard output are lost, except for a closed pipe.
 - A new program gets at most three files on Windows.
+
+### `--watch` starts again
+
+What a build puts into the heap stays there, about 170 MB for each rebuild of typeorm (500 files). So a tsc that watches
+starts itself again when a file has changed and it uses more than 2 GB and more than twice what the first build left. That
+takes the place of the rebuild and costs as much as the first build. The code is `restart.go` in the overlays of
+`execute/tsc` and `execute/watchmanager`.
+
+- **Linux and macOS:** `exec`, so the process id, the terminal and Ctrl+C stay the same.
+- **Windows** has no `exec`. There the first process only waits, from the start of `--watch` on. The one that watches starts
+  the next one and passes its process id on in its exit status (`0x40000000` plus the id). When the first process is ended, the
+  other one ends too.
+- The new process gets the list of watched directories in the variable `BLOODY_TSC_WATCH` and watches them before it reads
+  any file. So no change is lost. It removes the variable at once.
+
+What a user can notice, compared with Go:
+
+- That rebuild writes all output files again, not only the changed ones, unless the project is `incremental` or built with `-b`.
+- It takes as long as the first build. The messages are the same.
+- With `--runExternalCode` tsc never starts again: the processes of content mappers would stay behind.
+- If the config file breaks in the few milliseconds between the change and the new start, tsc ends with the error instead of
+  waiting for the next change.
+- `BLOODY_TSC_WATCH_LIMIT` (bytes) sets another limit. It is for tests, and tsc then says on standard error when it starts again.
 
 ## Type information
 

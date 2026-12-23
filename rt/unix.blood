@@ -65,18 +65,25 @@ pub fn umask(mode: i64) -> i64 needs { Go } {
     C.umask(mode.to_u32()).to_i64()
 }
 
-/// Turns this process into another program. Only returns if that fails.
+/// Turns this process into another program. Only returns if that fails. With `unless_signal` it fails
+/// with EINTR after a signal that the program wanted to get. One that comes later is for the new program.
 @overflow(wrap)
-pub fn exec(path: Str, args: Slice<Str>, env: Slice<Str>) -> i64 needs { Go } {
+pub fn exec(path: Str, args: Slice<Str>, env: Slice<Str>, unless_signal: bool) -> i64 needs { Go } {
     if std.os.target() is .Windows { return 0 - ENOSYS }
     flush()
     let p = c_path(path, OS_PATH)
     if p == 0 { return bad_path(path) }
     let a = base() + c_strings(args)
     let e = base() + c_strings(env)
+    hold_signals()
+    if unless_signal && signal_came() {
+        release_signals()
+        return 0 - EINTR
+    }
     // The program starts without blocked signals. SIG_SETMASK
     let _ = C.signal_mask(if std.os.target() is .MacOs { 3 } else { 2 }, signal_set(0), 0)
     let r = try { C.execve(p, a, e)?.to_i64() } catch { std.os.Errno { code } => error(code) }
     block_signals()
+    release_signals()
     r
 }
