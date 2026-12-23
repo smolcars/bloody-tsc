@@ -40,6 +40,9 @@ func (c *fn) varPlace(v *types.Var) place {
 		if c.t.static.constant[v] {
 			return place{kind: isValue, text: c.t.global(v), typ: v.Type()}
 		}
+		if c.t.embedded[v] != nil {
+			return place{kind: isValue, text: c.t.global(v) + "()", typ: v.Type()}
+		}
 		return c.deref(c.t.global(v), v.Type())
 	}
 	l := c.lookup(v)

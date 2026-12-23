@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // Translator turns the reached Go functions into Blood files.
@@ -47,9 +48,10 @@ type Translator struct {
 	static       *static
 	boxes        int64 // where the table of boxTable is in the data
 
-	globals  map[*types.Var]string // the Blood constant that holds the handle
-	embedded map[*types.Var]bool   // variables with the text of a file
-	mutated  map[*types.Var]bool   // package variables that are assigned or pointed to
+	globals  map[*types.Var]string    // the Blood constant that holds the handle
+	embedded map[*types.Var]*embedded // variables with the text of a file
+	packing  sync.WaitGroup
+	mutated  map[*types.Var]bool // package variables that are assigned or pointed to
 
 	natives   map[*types.Func]string
 	tests     map[string]string // tests for interfaces, by the key of the type
@@ -87,7 +89,7 @@ type File struct {
 func newTranslator(prog *Program, reach *Reach) *Translator {
 	t := &Translator{
 		prog: prog, reach: reach, names: newNames(), files: map[string]*File{},
-		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, mutated: map[*types.Var]bool{}, embedded: map[*types.Var]bool{}, rounded: map[string]bool{},
+		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, mutated: map[*types.Var]bool{}, embedded: map[*types.Var]*embedded{}, rounded: map[string]bool{},
 		typeIDs: map[string]int{}, sigs: map[string]*Sig{}, copied: map[*ast.FuncDecl]bool{}, knownKeys: map[string]bool{}, methods: map[string]*Dispatch{},
 		consts: map[*types.Const]string{}, literals: map[string]string{},
 		globals: map[*types.Var]string{}, problems: map[string]int{},

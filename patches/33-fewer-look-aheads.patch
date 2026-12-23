@@ -189,7 +189,7 @@ index cea0c61..fb985c0 100644
  }
  
 diff --git a/internal/scanner/scanner.go b/internal/scanner/scanner.go
-index 3980021..f136a0c 100644
+index 3980021..4848de5 100644
 --- a/internal/scanner/scanner.go
 +++ b/internal/scanner/scanner.go
 @@ -342,6 +342,23 @@ func (s *Scanner) Rewind(state ScannerState) {
@@ -279,29 +279,38 @@ index 3980021..f136a0c 100644
  				s.token = GetIdentifierToken(s.tokenValue)
  				break
  			}
-@@ -1019,6 +1010,61 @@ func (s *Scanner) Scan() ast.Kind {
+@@ -1019,6 +1010,70 @@ func (s *Scanner) Scan() ast.Kind {
  	}
  }
  
 +// lineLength returns the length of the first line of the text, without its line break.
 +func lineLength(text string) int {
-+	if i := strings.IndexByte(text, '\n'); i >= 0 {
-+		text = text[:i]
-+	}
-+	if i := strings.IndexByte(text, '\r'); i >= 0 {
-+		text = text[:i]
-+	}
-+	// The line separators U+2028 and U+2029 are E2 80 A8 and E2 80 A9.
-+	for from := 0; ; {
-+		i := strings.IndexByte(text[from:], 0xE2)
-+		if i < 0 {
-+			return len(text)
++	// One of the characters may be nowhere in a long text, so each search ends soon after the line does.
++	for from, size := 0, 256; from < len(text); from, size = from+size, size*2 {
++		part := text[from:min(from+size, len(text))]
++		searched := len(part)
++		if i := strings.IndexByte(part, '\n'); i >= 0 {
++			part = part[:i]
 +		}
-+		from += i + 1
-+		if isLineSeparator(text, from-1) {
-+			return from - 1
++		if i := strings.IndexByte(part, '\r'); i >= 0 {
++			part = part[:i]
++		}
++		// The line separators U+2028 and U+2029 are E2 80 A8 and E2 80 A9.
++		for at := 0; ; at++ {
++			i := strings.IndexByte(part[at:], 0xE2)
++			if i < 0 {
++				break
++			}
++			at += i
++			if isLineSeparator(text, from+at) {
++				return from + at
++			}
++		}
++		if len(part) < searched {
++			return from + len(part)
 +		}
 +	}
++	return len(text)
 +}
 +
 +// commentLength returns the length of a comment whose text begins after its opening characters, with the closing ones, and
@@ -341,7 +350,7 @@ index 3980021..f136a0c 100644
  func (s *Scanner) processCommentDirective(start int, end int, multiline bool) {
  	// Skip starting slashes and whitespace
  	pos := start
-@@ -1416,7 +1462,14 @@ func (s *Scanner) ScanJSDocCommentTextToken(inBackticks bool) ast.Kind {
+@@ -1416,7 +1471,14 @@ func (s *Scanner) ScanJSDocCommentTextToken(inBackticks bool) ast.Kind {
  		return s.token
  	}
  	s.tokenStart = s.pos
@@ -357,7 +366,7 @@ index 3980021..f136a0c 100644
  		if !inBackticks {
  			if ch == '{' {
  				break
-@@ -1465,6 +1518,9 @@ func (s *Scanner) ScanJSDocToken() ast.Kind {
+@@ -1465,6 +1527,9 @@ func (s *Scanner) ScanJSDocToken() ast.Kind {
  	s.pos += size
  	switch ch {
  	case '\t', '\v', '\f', ' ':
@@ -367,7 +376,7 @@ index 3980021..f136a0c 100644
  		for ch2, size2 := s.charAndSize(); size2 > 0 && stringutil.IsWhiteSpaceSingleLine(ch2); ch2, size2 = s.charAndSize() {
  			s.pos += size2
  		}
-@@ -1536,19 +1592,32 @@ func (s *Scanner) ScanJSDocToken() ast.Kind {
+@@ -1536,19 +1601,32 @@ func (s *Scanner) ScanJSDocToken() ast.Kind {
  	return s.token
  }
  
@@ -409,3 +418,26 @@ index 3980021..f136a0c 100644
  			s.tokenValue = s.text[start:s.pos]
  			return true
  		}
+diff --git a/internal/scanner/scanner_test.go b/internal/scanner/scanner_test.go
+index 2a23da3..2e18f08 100644
+--- a/internal/scanner/scanner_test.go
++++ b/internal/scanner/scanner_test.go
+@@ -212,3 +212,18 @@ func TestRegExpLiteralReplacementCharacterInClassRange(t *testing.T) {
+ 		})
+ 	}
+ }
++
++func TestLineCommentEndsAtLineBreak(t *testing.T) {
++	t.Parallel()
++	const rest = "x\n// y\r// z\u2028// \u2029"
++	for _, lineBreak := range []string{"\n", "\r", "\r\n", "\u2028", "\u2029"} {
++		for length := range 1000 {
++			// The other characters that begin with the byte of a line separator don't end a line.
++			comment := "//" + strings.Repeat("a", length%7) + strings.Repeat("\u2026", length/3)
++			s := NewScanner()
++			s.SetText(comment + lineBreak + rest)
++			assert.Equal(t, s.Scan(), ast.KindIdentifier)
++			assert.Equal(t, s.TokenStart(), len(comment)+len(lineBreak))
++		}
++	}
++}

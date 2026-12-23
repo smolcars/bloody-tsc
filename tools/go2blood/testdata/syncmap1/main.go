@@ -80,4 +80,28 @@ func main() {
 	m.Store("count", 5)
 	v, _ := m.Load("count")
 	println(ok, v.(int))
+
+	// Clear takes all keys away at once, also for those who read without the lock.
+	var all sync.Map
+	const many = 200000
+	for i := range many {
+		all.Store(i, i)
+	}
+	for i := range many + 1 {
+		all.Load(i)
+	}
+	wg.Go(all.Clear)
+	for {
+		if _, ok := all.Load(0); !ok {
+			break
+		}
+	}
+	left := 0
+	for i := many - 1; i > 0; i-- {
+		if _, ok := all.Load(i); ok {
+			left++
+		}
+	}
+	wg.Wait()
+	println(left)
 }

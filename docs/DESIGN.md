@@ -67,6 +67,9 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 - **Embedded structs and fields whose address is taken** start at a multiple of 8, so that a handle can point to them.
 - **Captured or address-taken local variables** live in the heap when they can change after the capture. Others are copied.
 - **String literals and other constant data** are copied to the start of the heap at startup, so their addresses are constants.
+- **Files of `//go:embed`**, such as TypeScript's library and its translated messages, stay packed in the program until they are
+  read ([`pack.go`](../tools/go2blood/pack.go), [`rt/file.blood`](../rt/file.blood)). That saves 3 MB of the program and 2 ms of
+  each start.
 
 ## Runtime interface
 
@@ -222,7 +225,8 @@ What differs from Go:
 Linux takes the memory of a process back page by page when it ends: 35 ms after a small project, 330 ms after VS Code, and
 whoever started tsc waits for that. So before the exit `rt/exit.blood` starts a child that shares the memory and ends after
 tsc, in the background. It is there for as long as the memory takes to give back. tsc doesn't do that with less than 16 MB, on
-Linux before 5.9, or where process 1 might not take note of the child's end (most containers).
+Linux before 5.9, or where process 1 might not take note of the child's end (most containers). A supervisor that has asked
+Linux for orphaned processes (`PR_SET_CHILD_SUBREAPER`) gets the child too, and has to wait for it like for any other.
 
 ### `--watch` starts again
 

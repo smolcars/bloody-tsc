@@ -7,14 +7,14 @@ With `--extendedDiagnostics` most of the bind time is now a part of the parse ti
 The idea is from ts-rust (`bind_after_parse`).
 
 diff --git a/internal/ast/ast.go b/internal/ast/ast.go
-index 6e7f88c..58ba851 100644
+index 6e7f88c..25a9359 100644
 --- a/internal/ast/ast.go
 +++ b/internal/ast/ast.go
 @@ -2400,6 +2400,7 @@ type SourceFile struct {
  	CheckJsDirective            *CheckJsDirective
  	NodeCount                   int
  	TextCount                   int
-+	HasPrivateNames             bool
++	HasNamesWithIds             bool
  	CommonJSModuleIndicator     *Node
  	// If this is the SourceFile itself, then this module was "forced"
  	// to be an external module (previously "true").
@@ -37,7 +37,7 @@ index 6e7f88c..58ba851 100644
  
  // Gets a token from the file's token cache, or creates it if it does not already exist.
 diff --git a/internal/binder/binder.go b/internal/binder/binder.go
-index 55d908d..6d108e2 100644
+index 55d908d..344ed2a 100644
 --- a/internal/binder/binder.go
 +++ b/internal/binder/binder.go
 @@ -119,15 +119,26 @@ func putBinder(b *Binder) {
@@ -58,9 +58,9 @@ index 55d908d..6d108e2 100644
 +
 +// BindAhead binds a file that was just parsed, while its nodes are in the processor's cache. Nothing shows that it is bound
 +// until BindSourceFile is called. A file with private names has to wait for that: their symbols contain the id of the class,
-+// and classes get their ids in the order of the files in the program.
++// and classes get their ids in the order of the files in the program. The same goes for modules with attributes.
 +func BindAhead(file *ast.SourceFile) {
-+	if !file.HasPrivateNames {
++	if !file.HasNamesWithIds {
 +		file.BindAhead(func() { bindFile(file) })
 +	}
 +}
@@ -155,14 +155,14 @@ index 350b461..cbb75fc 100644
  	var val atomic.Uint32
  	val.Store(uint32(count))
 diff --git a/internal/parser/parser.go b/internal/parser/parser.go
-index fb985c0..9d545b2 100644
+index fb985c0..9ccba19 100644
 --- a/internal/parser/parser.go
 +++ b/internal/parser/parser.go
 @@ -101,6 +101,7 @@ type Parser struct {
  
  	commonJSModuleIndicator   *ast.Node
  	jsdocHasCommonJSConstruct bool
-+	hasPrivateNames           bool
++	hasNamesWithIds           bool // Names of symbols that contain the id of a node or symbol: see BindAhead.
  }
  
  func newParser() *Parser {
@@ -170,15 +170,23 @@ index fb985c0..9d545b2 100644
  	result.Flags |= p.sourceFlags
  	result.NodeCount = p.factory.NodeCount()
  	result.TextCount = p.factory.TextCount()
-+	result.HasPrivateNames = p.hasPrivateNames
++	result.HasNamesWithIds = p.hasNamesWithIds
  	result.IdentifierCount = p.identifierCount
  	result.SetJSDocCache(p.createJSDocCache())
  	// For non-JS files, enable lazy JSDoc parsing on demand
-@@ -3137,6 +3139,7 @@ func (p *Parser) createMissingIdentifierAt(pos int) *ast.Node {
+@@ -2294,6 +2296,7 @@ func (p *Parser) parseAmbientExternalModuleDeclaration(pos int, jsdoc jsdocScann
+ 	}
+ 	var attributes *ast.TypeLiteralNodeNode
+ 	if keyword == ast.KindModuleKeyword && p.parseOptional(ast.KindWithKeyword) {
++		p.hasNamesWithIds = true
+ 		attributes = p.parseTypeLiteral()
+ 	}
+ 	var body *ast.Node
+@@ -3137,6 +3140,7 @@ func (p *Parser) createMissingIdentifierAt(pos int) *ast.Node {
  func (p *Parser) parsePrivateIdentifier() *ast.Node {
  	pos := p.nodePos()
  	text := p.scanner.TokenValue()
-+	p.hasPrivateNames = true
++	p.hasNamesWithIds = true
  	p.nextToken()
  	return p.finishNode(p.factory.NewPrivateIdentifier(text), pos)
  }

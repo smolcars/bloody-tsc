@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"math/bits"
@@ -29,7 +28,7 @@ func (t *Translator) staticVars() {
 	}
 }
 
-// embeds stores the files that //go:embed names in their variables.
+// embeds stores the files that //go:embed names.
 func (t *Translator) embeds(p *Package) {
 	for _, f := range p.Files {
 		for _, d := range f.Decls {
@@ -57,10 +56,11 @@ func (t *Translator) embeds(p *Package) {
 						t.problem(v.Pos(), "embedding %s in a %s: %v", name, v.Type(), err)
 						continue
 					}
-					at := t.static.alloc(8)
-					t.static.constantValue(at, v.Type(), constant.MakeString(string(data)), false)
-					t.static.vars[v] = at
-					t.embedded[v] = true
+					if t.mutated[v] {
+						t.problem(v.Pos(), "assigning or pointing to a variable with a file")
+						continue
+					}
+					t.addFile(v, string(data))
 				}
 			}
 		}
@@ -147,7 +147,7 @@ func (t *Translator) packageVars() {
 		}
 		finish()
 		for _, v := range t.reach.VarOrder {
-			if v.Pkg() == p.Types && !done[v] && !t.embedded[v] {
+			if v.Pkg() == p.Types && !done[v] && t.embedded[v] == nil {
 				t.static.zero(v)
 			}
 		}
@@ -506,7 +506,12 @@ func (t *Translator) emitConsts() {
 		vars = append(vars, v)
 	}
 	sort.Slice(vars, func(i, j int) bool { return t.globals[vars[i]] < t.globals[vars[j]] })
+	t.packing.Wait()
 	for _, v := range vars {
+		if t.embedded[v] != nil {
+			t.writeFile(v)
+			continue
+		}
 		f := t.file(namespace(v.Pkg().Path()), "const")
 		name := t.globals[v]
 		typ := t.typ(types.NewPointer(v.Type()))

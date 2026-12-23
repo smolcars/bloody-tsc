@@ -3,10 +3,10 @@ each type of a union. Each table now has 64 bits with one set for the hash of ea
 the first test. A table stays at 32 bytes, because its index, which only tables of more than 16 names have, takes one address now.
 
 diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
-index 199dd6b..b520ab9 100644
+index 97b65a7..ef67b47 100644
 --- a/internal/ast/symbol.go
 +++ b/internal/ast/symbol.go
-@@ -307,7 +307,13 @@ const symbolTableLinearMax = 16
+@@ -309,7 +309,13 @@ const symbolTableLinearMax = 16
  
  type SymbolMap struct {
  	entries []symbolEntry
@@ -21,7 +21,7 @@ index 199dd6b..b520ab9 100644
  }
  
  // symbolEntry has a part of the hash of the name beside the symbol. A search compares only these numbers, which lie
-@@ -332,7 +338,7 @@ func NewSymbolTableWithCapacity(capacity int) SymbolTable {
+@@ -334,7 +340,7 @@ func NewSymbolTableWithCapacity(capacity int) SymbolTable {
  	if capacity > 0 {
  		m.entries = make([]symbolEntry, 0, capacity)
  		if capacity > symbolTableLinearMax {
@@ -30,7 +30,7 @@ index 199dd6b..b520ab9 100644
  		}
  	}
  	return m
-@@ -365,20 +371,29 @@ func (m *SymbolMap) Find(key string) int {
+@@ -367,20 +373,29 @@ func (m *SymbolMap) Find(key string) int {
  }
  
  func (m *SymbolMap) find(key string, hash uint32) int {
@@ -67,7 +67,7 @@ index 199dd6b..b520ab9 100644
  			return i
  		}
  	}
-@@ -430,7 +445,8 @@ func (m *SymbolMap) setOrAdd(key string, symbol *Symbol, replace bool) bool {
+@@ -432,7 +447,8 @@ func (m *SymbolMap) setOrAdd(key string, symbol *Symbol, replace bool) bool {
  		m.entries = make([]symbolEntry, 0, 2)
  	}
  	m.entries = append(m.entries, symbolEntry{makeEntry(key, symbol), hash})
@@ -77,7 +77,7 @@ index 199dd6b..b520ab9 100644
  		m.insertIndex(hash, i)
  	} else if len(m.entries) > symbolTableLinearMax {
  		m.buildIndex()
-@@ -458,18 +474,19 @@ func indexSizeFor(n int) int {
+@@ -460,18 +476,19 @@ func indexSizeFor(n int) int {
  }
  
  func (m *SymbolMap) insertIndex(hash uint32, i int) {
@@ -102,7 +102,7 @@ index 199dd6b..b520ab9 100644
  	}
  	for i := range m.entries {
  		m.insertIndex(m.entries[i].hash, i)
-@@ -482,8 +499,8 @@ func (m *SymbolMap) Delete(key string) {
+@@ -484,8 +501,8 @@ func (m *SymbolMap) Delete(key string) {
  		return
  	}
  	m.entries = slices.Delete(m.entries, d, d+1)
@@ -113,7 +113,7 @@ index 199dd6b..b520ab9 100644
  		m.buildIndex()
  	}
  }
-@@ -537,6 +554,7 @@ func (m *SymbolMap) Clone() SymbolTable {
+@@ -539,6 +556,7 @@ func (m *SymbolMap) Clone() SymbolTable {
  	}
  	clone := &SymbolMap{}
  	clone.entries = slices.Clone(m.entries)
@@ -121,7 +121,7 @@ index 199dd6b..b520ab9 100644
  	if len(m.entries) > symbolTableLinearMax {
  		clone.buildIndex()
  	}
-@@ -546,8 +564,11 @@ func (m *SymbolMap) Clone() SymbolTable {
+@@ -548,8 +566,11 @@ func (m *SymbolMap) Clone() SymbolTable {
  func (m *SymbolMap) Clear() {
  	if m != nil && len(m.entries) != 0 {
  		clear(m.entries)

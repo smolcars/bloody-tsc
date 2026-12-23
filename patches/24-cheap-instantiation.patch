@@ -3,7 +3,7 @@ caches of the active mappers stay in their list, the test for type variables is 
 is a function of its own.
 
 diff --git a/internal/checker/checker.go b/internal/checker/checker.go
-index f35c961..d8a34d8 100644
+index f35c961..39f493a 100644
 --- a/internal/checker/checker.go
 +++ b/internal/checker/checker.go
 @@ -608,7 +608,8 @@ type Checker struct {
@@ -51,7 +51,7 @@ index f35c961..d8a34d8 100644
  	var key CacheHashKey
  	if index == -1 {
  		// A newly pushed mapper has an empty cache, and the result is not cached below.
-@@ -22990,18 +22979,55 @@ func (c *Checker) instantiateTypeWithAlias(t *Type, m *TypeMapper, alias *TypeAl
+@@ -22990,18 +22979,56 @@ func (c *Checker) instantiateTypeWithAlias(t *Type, m *TypeMapper, alias *TypeAl
  	}
  	c.TotalInstantiationCount++
  	c.instantiationCount++
@@ -95,6 +95,7 @@ index f35c961..d8a34d8 100644
 +	if tr := c.tracer; tr != nil {
 +		tr.Instant(tracing.PhaseCheckTypes, "instantiateType_DepthLimit", map[string]any{"typeId": t.id, "instantiationDepth": c.instantiationDepth, "instantiationCount": c.instantiationCount})
 +	}
++	c.typeCircularityCount++ // The answer depends on the depth: see effectCount.
 +	circularTypeNames := c.getCircularTypeNames()
 +	switch {
 +	case len(circularTypeNames) == 1:
@@ -110,7 +111,7 @@ index f35c961..d8a34d8 100644
  // Without an alias the key is just the type ID, which avoids hashing. Hashed keys have
  // a nonzero high half with overwhelming probability, so the two kinds do not collide.
  func getActiveMapperCacheKey(t *Type, alias *TypeAlias) CacheHashKey {
-@@ -23014,7 +23040,7 @@ func getActiveMapperCacheKey(t *Type, alias *TypeAlias) CacheHashKey {
+@@ -23014,7 +23041,7 @@ func getActiveMapperCacheKey(t *Type, alias *TypeAlias) CacheHashKey {
  func (c *Checker) getCircularTypeNames() []string {
  	typeCounts := make(map[*Type]int)
  	var circularTypeNames []string
@@ -119,7 +120,7 @@ index f35c961..d8a34d8 100644
  		typeCounts[t] = typeCounts[t] + 1
  		if typeCounts[t] == 3 {
  			symbol := t.symbol
-@@ -23033,24 +23059,18 @@ func (c *Checker) getCircularTypeNames() []string {
+@@ -23033,24 +23060,18 @@ func (c *Checker) getCircularTypeNames() []string {
  
  func (c *Checker) pushActiveMapper(mapper *TypeMapper) {
  	c.activeMappers = append(c.activeMappers, mapper)
@@ -149,7 +150,7 @@ index f35c961..d8a34d8 100644
  }
  
  func (c *Checker) findActiveMapper(mapper *TypeMapper) int {
-@@ -23070,10 +23090,14 @@ func (c *Checker) couldContainTypeVariablesWorker(t *Type) bool {
+@@ -23070,10 +23091,14 @@ func (c *Checker) couldContainTypeVariablesWorker(t *Type) bool {
  	if t.flags&TypeFlagsStructuredOrInstantiable == 0 {
  		return false
  	}

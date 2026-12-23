@@ -29,7 +29,7 @@ one() {
   mkdir -p "$over"
   rm -f "$dir/check.txt"
   ln -sfn "$here/go2blood/testdata/$name" "$over/$name"
-  (cd "$here/go2blood/testdata/$name" && find . -name '*.go' -printf '%P\n') |
+  (cd "$here/go2blood/testdata/$name" && find . -type f -printf '%P\n') |
     sed "s|.*|\"$src/cmd/$name/&\": \"$here/go2blood/testdata/$name/&\"|" | paste -sd, | sed 's/.*/{"Replace": {&}}/' >"$dir/overlay.json"
   (cd "$src" && go build -overlay "$dir/overlay.json" -o "$dir/go.out" "./cmd/$name")
   # What stays in the frames of the program's functions: see escapes.sh.

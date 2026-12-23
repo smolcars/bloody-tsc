@@ -352,11 +352,10 @@ func (m *Map) Range(f func(key, value any) bool) {
 	}
 }
 
+// Clear leaves the entries alone: who reads the old copy without the lock would see that some are gone and others not yet.
 func (m *Map) Clear() {
 	m.m.Lock()
-	defer m.m.Unlock()
-	for _, e := range m.dict {
-		e.value.Store(nil)
-	}
-	clear(m.dict)
+	m.dict = nil
+	m.copy.Store(nil)
+	m.m.Unlock()
 }

@@ -3,7 +3,7 @@ address less to read. The place that is left has the modifier flags of the decla
 asked: they were worked out again for each use of a property, with a walk through its declaration.
 
 diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
-index 13ac96d..f7cea62 100644
+index 13ac96d..c0d2c26 100644
 --- a/internal/ast/symbol.go
 +++ b/internal/ast/symbol.go
 @@ -5,6 +5,7 @@ import (
@@ -20,7 +20,7 @@ index 13ac96d..f7cea62 100644
  	name             string
 -	declarations     []*Node
 +	declaration      [1]*Node // The only declaration. Nearly all symbols have one.
-+	declarations     *[]*Node // Any other list of declarations
++	declarations     *[]*Node // Any other list of declarations, which counts even if there is an only one
  	valueDeclaration *Node
  	parent           *Symbol
  	extra            *symbolExtra
@@ -50,11 +50,11 @@ index 13ac96d..f7cea62 100644
  
 +func (s *Symbol) Declarations() []*Node {
 +	d := s.data
-+	if d.declaration[0] != nil {
-+		return d.declaration[:]
-+	}
 +	if d.declarations != nil {
 +		return *d.declarations
++	}
++	if d.declaration[0] != nil {
++		return d.declaration[:]
 +	}
 +	return nil
 +}
@@ -62,7 +62,7 @@ index 13ac96d..f7cea62 100644
  func (s *Symbol) Members() SymbolTable {
  	if s.data.extra == nil {
  		return nil
-@@ -70,12 +93,71 @@ func (s *Symbol) ExportSymbol() *Symbol {
+@@ -70,12 +93,73 @@ func (s *Symbol) ExportSymbol() *Symbol {
  	return s.data.extra.exportSymbol
  }
  
@@ -83,9 +83,11 @@ index 13ac96d..f7cea62 100644
 +}
 +
 +func (s *Symbol) SetDeclarations(value []*Node) {
-+	s.data.declaration[0] = nil
-+	s.data.declarations = nil
-+	if value != nil {
++	if value == nil {
++		s.data.declaration[0] = nil
++		s.data.declarations = nil
++	} else {
++		// The only declaration stays, as the list that lies in it may be the new one, or the list of a clone.
 +		s.data.declarations = &value
 +	}
 +	s.data.facts = 0
@@ -119,7 +121,7 @@ index 13ac96d..f7cea62 100644
 +	}
 +	flags := GetCombinedModifierFlags(declaration)
 +	if uint32(flags)&^symbolFactsModifierFlags == 0 {
-+		atomic.StoreUint32(&s.data.facts, atomic.LoadUint32(&s.data.facts)|uint32(flags)|symbolFactsHasModifiers)
++		atomic.OrUint32(&s.data.facts, uint32(flags)|symbolFactsHasModifiers)
 +	}
 +	return flags
 +}
@@ -135,11 +137,41 @@ index 13ac96d..f7cea62 100644
 +	if deprecated {
 +		fact |= symbolFactsIsDeprecated
 +	}
-+	atomic.StoreUint32(&s.data.facts, atomic.LoadUint32(&s.data.facts)|fact)
++	atomic.OrUint32(&s.data.facts, fact)
 +}
  
  func (s *Symbol) ensureExtra(arena *SymbolExtraArena) *symbolExtra {
  	if s.data.extra == nil {
+diff --git a/internal/ast/symbol_test.go b/internal/ast/symbol_test.go
+index d43d726..ea5c4b1 100644
+--- a/internal/ast/symbol_test.go
++++ b/internal/ast/symbol_test.go
+@@ -17,6 +17,25 @@ func TestSymbolFieldsArePrivate(t *testing.T) {
+ 	}
+ }
+ 
++// The list of a symbol with one declaration lies in the symbol. It must stay as it is when it gets into a symbol again.
++func TestSymbolListOfOneDeclaration(t *testing.T) {
++	t.Parallel()
++	declaration := &ast.Node{}
++	symbol := ast.NewSymbol()
++	symbol.SetDeclaration(declaration)
++	symbol.SetDeclarations(symbol.Declarations())
++	assert.Equal(t, len(symbol.Declarations()), 1)
++	assert.Assert(t, symbol.Declarations()[0] == declaration)
++
++	symbol.SetDeclaration(declaration)
++	clone := ast.NewSymbol()
++	clone.SetDeclarations(symbol.Declarations())
++	symbol.SetDeclarations(append(symbol.Declarations(), &ast.Node{}))
++	assert.Equal(t, len(symbol.Declarations()), 2)
++	assert.Equal(t, len(clone.Declarations()), 1)
++	assert.Assert(t, clone.Declarations()[0] == declaration)
++}
++
+ func TestSymbolAccessors(t *testing.T) {
+ 	t.Parallel()
+ 	var arena ast.SymbolExtraArena
 diff --git a/internal/binder/binder.go b/internal/binder/binder.go
 index e1058bc..55d908d 100644
 --- a/internal/binder/binder.go
@@ -187,7 +219,7 @@ index e1058bc..55d908d 100644
  		symbol.SetDeclarations(core.AppendIfUnique(symbol.Declarations(), node))
  	}
 diff --git a/internal/checker/checker.go b/internal/checker/checker.go
-index 0db31a1..4a197a4 100644
+index 8f26d3a..fccf0be 100644
 --- a/internal/checker/checker.go
 +++ b/internal/checker/checker.go
 @@ -10986,7 +10986,7 @@ func (c *Checker) getInstantiationExpressionType(exprType *Type, node *ast.Node)
@@ -274,7 +306,7 @@ index 0db31a1..4a197a4 100644
  	}
  	return c.newAnonymousType(anonymousSymbol, memberTable, nil, nil, nil)
  }
-@@ -21792,7 +21797,7 @@ func (c *Checker) resolveMappedTypeMembers(t *Type) {
+@@ -21793,7 +21798,7 @@ func (c *Checker) resolveMappedTypeMembers(t *Type) {
  				if modifiersProp != nil {
  					mappedLinks.syntheticOrigin = modifiersProp
  					if shouldLinkPropDeclarations {
@@ -283,7 +315,7 @@ index 0db31a1..4a197a4 100644
  					}
  				}
  				members.Set(propName, prop)
-@@ -22582,7 +22587,7 @@ func (c *Checker) hasCommonDeclaration(symbols *collections.OrderedSet[*ast.Symb
+@@ -22583,7 +22588,7 @@ func (c *Checker) hasCommonDeclaration(symbols *collections.OrderedSet[*ast.Symb
  
  func (c *Checker) createSymbolWithType(source *ast.Symbol, t *Type) *ast.Symbol {
  	symbol := c.newSymbolEx(source.Flags(), source.Name(), source.CheckFlags()&ast.CheckFlagsReadonly)
@@ -293,7 +325,7 @@ index 0db31a1..4a197a4 100644
  	symbol.SetValueDeclaration(source.ValueDeclaration())
  	links := c.valueSymbolLinks.Get(symbol)
 diff --git a/internal/checker/inference.go b/internal/checker/inference.go
-index 4d956fc..2979f22 100644
+index 1a784a7..a108c0b 100644
 --- a/internal/checker/inference.go
 +++ b/internal/checker/inference.go
 @@ -1139,7 +1139,7 @@ func (c *Checker) resolveReverseMappedTypeMembers(t *Type) {

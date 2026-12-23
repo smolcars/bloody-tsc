@@ -656,7 +656,7 @@ pub fn TrimSpace(s: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
             if c >= 128 {
                 // If we run into a non-ASCII byte, fall back to the
                 // slower unicode-aware method on the remaining bytes.
-                return go.bytes.TrimFunc_with2(s.from(lo), rt.Func.of(2, 0))
+                return go.bytes.TrimFunc_with1_2(s.from(lo), rt.Func.of(2, 0))
             }
             if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) != 0 {
                 lo += 1
@@ -669,7 +669,7 @@ pub fn TrimSpace(s: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
                 while hi >= 0 {
                     let c = s.at(hi)
                     if c >= 128 {
-                        return go.bytes.TrimFunc_with2(s.sub(0, hi + 1), rt.Func.of(2, 0))
+                        return go.bytes.TrimFunc_with1_2(s.sub(0, hi + 1), rt.Func.of(2, 0))
                     }
                     if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) == 0 {
                         // At this point, s[:hi+1] starts and ends with ASCII
@@ -865,16 +865,16 @@ pub fn HasPrefix(s: rt.Slice<u8>, prefix: rt.Slice<u8>) -> bool needs { rt.Go } 
 // TrimFunc returns a subslice of s by slicing off all leading and trailing
 // UTF-8-encoded code points c that satisfy f(c).
 @overflow(wrap)
-pub fn TrimFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
-    return go.bytes.TrimRightFunc_with2(go.bytes.TrimLeftFunc_with2(s, rt.Func.of(2, f.env())), rt.Func.of(2, f.env()))
+pub fn TrimFunc_with1_2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    return go.bytes.TrimRightFunc_with1_2(go.bytes.TrimLeftFunc_with1_2(s, rt.Func.of(2, f.env())), rt.Func.of(2, f.env()))
 }
 
 // Go: bytes.go:837
 // TrimLeftFunc treats s as UTF-8-encoded bytes and returns a subslice of s by slicing off
 // all leading UTF-8-encoded code points c that satisfy f(c).
 @overflow(wrap)
-pub fn TrimLeftFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
-    let i = go.bytes.indexFunc_with2(s, rt.Func.of(2, f.env()), false)
+pub fn TrimLeftFunc_with1_2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    let i = go.bytes.indexFunc_with1_2(s, rt.Func.of(2, f.env()), false)
     if i == (-1) {
         return rt.Slice<u8> {}
     }
@@ -885,8 +885,8 @@ pub fn TrimLeftFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { r
 // TrimRightFunc returns a subslice of s by slicing off all trailing
 // UTF-8-encoded code points c that satisfy f(c).
 @overflow(wrap)
-pub fn TrimRightFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
-    let i = go.bytes.lastIndexFunc_with2(s, rt.Func.of(2, f.env()), false)
+pub fn TrimRightFunc_with1_2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    let i = go.bytes.lastIndexFunc_with1_2(s, rt.Func.of(2, f.env()), false)
     if i >= 0 && s.at(i) >= 128 {
         let (_, wid) = go.unicode.utf8.DecodeRune(s.from(i))
         i += wid
@@ -901,7 +901,7 @@ pub fn TrimRightFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { 
 // truth==false, the sense of the predicate function is
 // inverted.
 @overflow(wrap)
-pub fn indexFunc_with2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+pub fn indexFunc_with1_2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
     let start = 0i64
     while start < s.len() {
         let (r, wid) = go.unicode.utf8.DecodeRune(s.from(start))
@@ -918,7 +918,7 @@ pub fn indexFunc_with2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { 
 // truth==false, the sense of the predicate function is
 // inverted.
 @overflow(wrap)
-pub fn lastIndexFunc_with2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+pub fn lastIndexFunc_with1_2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
     {
         let i = s.len()
         while i > 0 {

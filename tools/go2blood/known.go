@@ -48,9 +48,9 @@ func (c *fn) knownCopy(f *Func, args []string) string {
 			continue
 		}
 		k.ids[params.At(i)] = id
-		k.suffix += fmt.Sprintf("_with%d", id)
+		k.suffix += fmt.Sprintf("_with%d_%d", i, id)
 	}
-	if len(k.ids) == 0 || !c.t.copies(f.Decl, f.Pkg.Info) {
+	if len(k.ids) == 0 || !c.t.copies(f.Decl, f.Pkg) {
 		return ""
 	}
 	if key := f.Key + k.suffix; !c.t.knownKeys[key] {
@@ -70,11 +70,21 @@ func (c *fn) knownIDs() []int {
 
 // copies says if a function is small, and calls a parameter that never changes, or gives it to such a function. One
 // that defers something does too much else for a copy to matter.
-func (t *Translator) copies(f *ast.FuncDecl, info *types.Info) bool {
+func (t *Translator) copies(f *ast.FuncDecl, pkg *Package) bool {
 	if yes, ok := t.copied[f]; ok {
 		return yes
 	}
 	t.copied[f] = false // for a function that calls itself
+	info := pkg.Info
+	vars := (&fn{t: t, pkg: pkg}).analyze(f.Body)
+	for _, field := range f.Type.Params.List {
+		for _, name := range field.Names {
+			v, _ := info.Defs[name].(*types.Var)
+			if _, isFunc := info.TypeOf(field.Type).Underlying().(*types.Signature); isFunc && (vars.assigned[v] || vars.pointed[v]) {
+				return false
+			}
+		}
+	}
 	isParam := func(e ast.Expr) bool {
 		typ := info.TypeOf(e)
 		if typ == nil {
@@ -94,7 +104,7 @@ func (t *Translator) copies(f *ast.FuncDecl, info *types.Info) bool {
 		}
 		return false
 	}
-	nodes, calls, never := 0, false, false
+	nodes, calls, defers := 0, false, false
 	ast.Inspect(f.Body, func(n ast.Node) bool {
 		if n != nil {
 			nodes++
@@ -107,16 +117,12 @@ func (t *Translator) copies(f *ast.FuncDecl, info *types.Info) bool {
 			for _, a := range n.Args {
 				calls = calls || isParam(a) && t.copiesCallee(n.Fun, info)
 			}
-		case *ast.AssignStmt:
-			never = never || slices.ContainsFunc(n.Lhs, isParam)
-		case *ast.UnaryExpr:
-			never = never || isParam(n.X)
 		case *ast.DeferStmt:
-			never = true
+			defers = true
 		}
 		return true
 	})
-	t.copied[f] = calls && !never && nodes <= maxKnown
+	t.copied[f] = calls && !defers && nodes <= maxKnown
 	return t.copied[f]
 }
 
@@ -135,7 +141,7 @@ func (t *Translator) copiesCallee(fun ast.Expr, info *types.Info) bool {
 		return false
 	}
 	d := t.reach.decls[obj.Origin()]
-	return d != nil && d.Body != nil && t.copies(d, t.prog.Packages[obj.Pkg().Path()].Info)
+	return d != nil && d.Body != nil && t.copies(d, t.prog.Packages[obj.Pkg().Path()])
 }
 
 // knownFunc is the number of the function that a parameter of this copy always has.

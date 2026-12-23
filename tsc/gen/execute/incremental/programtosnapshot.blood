@@ -7,7 +7,7 @@ pub fn programToSnapshot(program: compiler.ProgramPtr, oldProgram: execute.incre
     if !oldProgram.is_nil() && oldProgram.program() == program {
         return oldProgram.snapshot()
     }
-    let snapshot = execute.incremental.SnapshotPtr.new_(execute.incremental.Snapshot { options: program.Options(), hashWithText: hashWithText, checkPending: core.Tristate_IsTrue(program.Options().NoCheck()), fileOrder: core.Map_SourceFilePtr_PathKey_with1(program.GetSourceFiles(), rt.Func.of(1, 0)) })
+    let snapshot = execute.incremental.SnapshotPtr.new_(execute.incremental.Snapshot { options: program.Options(), hashWithText: hashWithText, checkPending: core.Tristate_IsTrue(program.Options().NoCheck()), fileOrder: core.Map_SourceFilePtr_PathKey_with1_1(program.GetSourceFiles(), rt.Func.of(1, 0)) })
     let to = execute.incremental.ToProgramSnapshotPtr.new_(execute.incremental.ToProgramSnapshot { program: program, oldProgram: oldProgram, snapshot: snapshot })
     if to.snapshot().canUseIncrementalState() {
         to.reuseFromOldProgram()
@@ -38,7 +38,7 @@ pub fn ToProgramSnapshotPtr.reuseFromOldProgram(t: execute.incremental.ToProgram
         (go.sync.atomic.BoolPtr { h: t.snapshot().h + 26 }).Store(t1_)
         // Copy old snapshot's changed files set
         (collections.SyncSet_PathKeyPtr { h: t.oldProgram().snapshot().h + 12 }).Range(rt.Func.of(2, t.h))
-        (collections.SyncMap_PathKey_FileEmitKindPtr { h: t.oldProgram().snapshot().h + 14 }).Range_with1(rt.Func.of(1, t.h))
+        (collections.SyncMap_PathKey_FileEmitKindPtr { h: t.oldProgram().snapshot().h + 14 }).Range_with0_1(rt.Func.of(1, t.h))
         t.snapshot().set_hasErrorsFromOldState(t.oldProgram().snapshot().hasErrors())
         t.snapshot().set_hasSemanticErrorsFromOldState(t.oldProgram().snapshot().hasSemanticErrors())
         t.snapshot().set_packageJsonsFromOldState(t.oldProgram().snapshot().packageJsons())
@@ -241,7 +241,7 @@ pub fn ToProgramSnapshotPtr.handleGlobalFileOrderChange(t: execute.incremental.T
 @overflow(wrap)
 pub fn ToProgramSnapshotPtr.handleFileDelete(t: execute.incremental.ToProgramSnapshotPtr) needs { rt.Go } {
     if !t.oldProgram().is_nil() {
-        execute.incremental.forEachDeletedFile_with1_with1(rt.Func.of(1, (collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.oldProgram().snapshot().h + 0 }).h), collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.snapshot().h + 0 }, rt.Func.of(1, t.h))
+        execute.incremental.forEachDeletedFile_with0_1_with2_1(rt.Func.of(1, (collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.oldProgram().snapshot().h + 0 }).h), collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.snapshot().h + 0 }, rt.Func.of(1, t.h))
         if t.globalFileRemoved() {
             t.invalidateGlobalScope()
         }
@@ -257,7 +257,7 @@ pub fn ToProgramSnapshotPtr.handleGlobalScopeChange(t: execute.incremental.ToPro
         return
     }
     let globalScopeLost = rt.Ptr.at<bool>(frame_.at, false)
-    (collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.oldProgram().snapshot().h + 0 }).Range_with1(rt.Func.of(1, { let new_env_ = frame_.at + 1; rt.store<execute.incremental.ToProgramSnapshotPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, globalScopeLost); new_env_ }))
+    (collections.SyncMap_PathKey_FileInfoPtrPtr { h: t.oldProgram().snapshot().h + 0 }).Range_with0_1(rt.Func.of(1, { let new_env_ = frame_.at + 1; rt.store<execute.incremental.ToProgramSnapshotPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, globalScopeLost); new_env_ }))
     if globalScopeLost.get() {
         t.invalidateGlobalScope()
     }
@@ -420,7 +420,7 @@ pub fn fileAffectsGlobalScope(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
     binder.BindSourceFile(file)
     // if file contains anything that augments to global scope we need to build them as if
     // they are global files as well as module
-    if core.Some_NodePtr_with191(file.ModuleAugmentations(), rt.Func.of(191, 0)) {
+    if core.Some_NodePtr_with1_191(file.ModuleAugmentations(), rt.Func.of(191, 0)) {
         return true
     }
     if ast.IsExternalOrCommonJSModule(file) || ast.IsJsonSourceFile(file) {
@@ -430,7 +430,7 @@ pub fn fileAffectsGlobalScope(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
     // they can only be consumed via importing elements from them. Regular script files cannot consume them. Therefore,
     // there are no point to rebuild all script files if these special files have changed. However, if any statement
     // in the file is not ambient external module, we treat it as a regular script file.
-    return !file.Statements().is_nil() && !file.Statements().Nodes().is_nil() && core.Some_NodePtr_with192(file.Statements().Nodes(), rt.Func.of(192, 0))
+    return !file.Statements().is_nil() && !file.Statements().Nodes().is_nil() && core.Some_NodePtr_with1_192(file.Statements().Nodes(), rt.Func.of(192, 0))
 }
 
 // Go: line 302
@@ -699,13 +699,13 @@ pub fn addReferencedFilesFromSymbol(file: ast.SourceFilePtr, referencedFiles: co
 
 // Go: programtosnapshot.go:183
 @overflow(wrap)
-pub fn forEachDeletedFile_with1_with1(rangeOldFileInfos: rt.Func, newFileInfos: collections.SyncMap_PathKey_FileInfoPtrPtr, onDeletedFile: rt.Func) needs { rt.Go } {
+pub fn forEachDeletedFile_with0_1_with2_1(rangeOldFileInfos: rt.Func, newFileInfos: collections.SyncMap_PathKey_FileInfoPtrPtr, onDeletedFile: rt.Func) needs { rt.Go } {
     { let t3_: rt.Func = rt.Func.of(4, { let new_env_ = rt.alloc(16); rt.store<collections.SyncMap_PathKey_FileInfoPtrPtr>(rt.addr(new_env_), newFileInfos); rt.store<rt.Func>(rt.addr(new_env_) + 8, onDeletedFile); new_env_ }); (collections.SyncMap_PathKey_FileInfoPtrPtr { h: rangeOldFileInfos.env() }).Range(t3_) }
 }
 
 // Go: line 188
 @overflow(wrap)
-pub fn forEachDeletedFile_with1_with1_f1(env: u32, filePath: rt.Str, oldInfo: execute.incremental.FileInfoPtr) -> bool needs { rt.Go } {
+pub fn forEachDeletedFile_with0_1_with2_1_f1(env: u32, filePath: rt.Str, oldInfo: execute.incremental.FileInfoPtr) -> bool needs { rt.Go } {
     let newFileInfos = rt.load<collections.SyncMap_PathKey_FileInfoPtrPtr>(rt.addr(env))
     let onDeletedFile = rt.load<rt.Func>(rt.addr(env) + 8)
     {

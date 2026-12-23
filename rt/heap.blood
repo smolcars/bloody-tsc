@@ -294,10 +294,13 @@ pub fn recycle(h: u32, bytes: u64) needs { Go } {
     store<u32>(list, h)
 }
 
-/// The power of two that holds `bytes`, at least 8.
+/// The power of two that holds `bytes`, at least 8. Entries of a map and elements of a slice can have no size at all.
 @inline(always)
 @overflow(wrap)
-priv fn size_class(bytes: u64) -> u64 { 64 - ((bytes - 1) | 7).leading_zeros() }
+priv fn size_class(bytes: u64) -> u64 {
+    let last = if bytes == 0 { 0 } else { bytes - 1 }
+    64 - (last | 7).leading_zeros()
+}
 
 /// Reserves the heap, copies the program's constants to `DATA`, and leaves `zeroed` bytes of zeros
 /// after them (at the next multiple of 8) for its global variables. Returns the main thread's block:

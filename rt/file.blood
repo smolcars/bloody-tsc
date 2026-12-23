@@ -1,0 +1,92 @@
+/// Files that are part of the program (`//go:embed`). They stay packed until somebody asks for them, because the constants
+/// of a program are copied to the heap at each start.
+namespace rt
+
+/// The text of a file. `slot` is a word that is 0 until the first call, and then keeps the text. `size` is the length of the
+/// text, and `words` has the file as `pack` in tools/go2blood/pack.go writes it, or as it is if `packed` is false.
+@overflow(wrap)
+pub fn file(slot: u64, words: [u64], size: u64, packed: bool) -> Str needs { Go } {
+    let seen = atomic_load_u64(slot)
+    if seen != 0 { return Str { v: seen } }
+    // Two threads may both do this at the same time. Then the text is there twice.
+    let to = addr(alloc(size + 8))
+    if packed {
+        let space = words.len() * 8 + 8
+        let from = alloc_dirty(space)
+        copy_words(addr(from), words)
+        unpack(addr(from), to, size)
+        recycle(from, space)
+    } else {
+        copy_words(to, words)
+    }
+    let text = str_new(to, size)
+    atomic_store_u64(slot, text.v)
+    text
+}
+
+@overflow(wrap)
+priv fn copy_words(to: u64, words: [u64]) needs { Go } {
+    let n = words.len()
+    let i: u64 = 0
+    while i < n {
+        store<u64>(to + i * 8, words[i])
+        i += 1
+    }
+}
+
+/// Each step is a byte with two lengths of 4 bits, bytes to copy from the file, and then bytes to copy from what is already
+/// there: how far back in two bytes, and at least 4 of them. A length of 15 goes on in the next bytes. The last step ends with
+/// the first copy. Copies go 8 bytes at a time, so they read and write
+/// up to 7 bytes too many.
+@overflow(wrap)
+priv fn unpack(from: u64, to: u64, size: u64) needs { Go } {
+    let end = to + size
+    let p = from
+    let at = to
+    while at < end {
+        let lengths = load<u8>(p).to_u64()
+        p += 1
+        let n = lengths >> 4
+        if n == 15 {
+            let more: u64 = 255
+            while more == 255 {
+                more = load<u8>(p).to_u64()
+                n += more
+                p += 1
+            }
+        }
+        let i: u64 = 0
+        while i < n {
+            store_u64(at + i, load_u64(p + i))
+            i += 8
+        }
+        p += n
+        at += n
+        if at >= end { return }
+        let back = load<u8>(p).to_u64() | load<u8>(p + 1).to_u64() << 8
+        p += 2
+        n = lengths & 15
+        if n == 15 {
+            let more: u64 = 255
+            while more == 255 {
+                more = load<u8>(p).to_u64()
+                n += more
+                p += 1
+            }
+        }
+        n += 4
+        i = 0
+        if back >= 8 {
+            while i < n {
+                store_u64(at + i, load_u64(at + i - back))
+                i += 8
+            }
+        } else {
+            while i < n {
+                store<u8>(at + i, load<u8>(at + i - back))
+                i += 1
+            }
+        }
+        at += n
+    }
+}
