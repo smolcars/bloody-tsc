@@ -56,7 +56,7 @@ func (c *fn) forStmt(s *ast.ForStmt, label string) {
 		j.post = func() {
 			for _, v := range fresh {
 				l := c.locals[v]
-				c.line("%s = %s", l.name, c.boxed(c.load(c.deref(l.name, l.typ)), l.typ))
+				c.line("%s = %s", l.name, c.variable(l, c.load(c.deref(l.name, l.typ))))
 			}
 			if s.Post != nil {
 				c.stmt(s.Post, "")
@@ -144,25 +144,25 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 		c.leave(j)
 	}
 	// The loop's own variable can count if the body does not change it.
-	counter := func(typ types.Type) string {
+	counter := func(typ types.Type, first string) string {
 		if key != nil {
 			if v := c.isNew(key); v != nil && !c.vars.assigned[v] && !c.vars.pointed[v] {
 				l := c.declare(v)
 				key = nil
 				c.busy = append(c.busy, l.name)
-				c.emit("let %s: %s = 0", l.name, c.t.typ(typ))
+				c.emit("let %s: %s = %s", l.name, c.t.typ(typ), first)
 				return l.name
 			}
 		}
 		name := c.tempName()
-		c.emit("let %s: %s = 0", name, c.t.typ(typ))
+		c.emit("let %s: %s = %s", name, c.t.typ(typ), first)
 		return name
 	}
 	switch u := typ.Underlying().(type) {
 	case *types.Basic:
 		if u.Info()&types.IsString != 0 {
 			text := c.once(c.expr(s.X))
-			i := counter(types.Typ[types.Int])
+			i := counter(types.Typ[types.Int], "0")
 			width := c.tempName()
 			j.post = func() { c.line("%s += %s", i, width) }
 			r := c.tempName()
@@ -184,12 +184,20 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 		if c.constOf(s.X) == nil {
 			n = c.once(n)
 		}
-		i := counter(types.Default(typ))
+		i := counter(types.Default(typ), "0")
 		j.post = func() { c.line("%s += 1", i) }
 		body(fmt.Sprintf("while %s < %s {", i, n), func() { bind(i, types.Default(typ), "", nil) })
 	case *types.Slice:
 		list := c.once(c.expr(s.X))
-		i := counter(types.Typ[types.Int])
+		if c.t.prog.backward[s] {
+			i := counter(types.Typ[types.Int], list+".len()")
+			body(fmt.Sprintf("while %s > 0 {", i), func() {
+				c.line("%s -= 1", i)
+				bind(i, types.Typ[types.Int], list+".at("+i+")", u.Elem())
+			})
+			return
+		}
+		i := counter(types.Typ[types.Int], "0")
 		j.post = func() { c.line("%s += 1", i) }
 		body(fmt.Sprintf("while %s < %s.len() {", i, list), func() {
 			bind(i, types.Typ[types.Int], list+".at("+i+")", u.Elem())
@@ -205,7 +213,7 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 		} else {
 			p = place{kind: inLocal, text: c.once(c.expr(s.X)), typ: typ}
 		}
-		i := counter(types.Typ[types.Int])
+		i := counter(types.Typ[types.Int], "0")
 		j.post = func() { c.line("%s += 1", i) }
 		body(fmt.Sprintf("while %s < %d {", i, u.Len()), func() {
 			elem := ""

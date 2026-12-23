@@ -1,0 +1,86 @@
+/// Memory for what does not outlive the function that makes it. Go keeps it on the stack; here a pointer
+/// is a handle into the heap, so each thread has a stack of its own there, for values that something
+/// points to. tools/go2blood/escape.go says what goes there.
+namespace rt
+
+/// The stack is a chain of pieces of 256 KiB, each at a multiple of its size. The first unit of a piece
+/// has the handle of the next one.
+priv const STACK_UNITS: u32 = 0x8000
+/// Fills the memory with nonsense when its function ends, to find pointers that are used too long. For
+/// tests of the translator.
+priv const POISON: bool = false
+
+/// The memory of one call, and where the stack ended before.
+@derive(Copy)
+pub struct Frame { at: u32 = 0, before: u32 = 0 }
+
+/// Reserves memory for one call. It is not zeroed. `units` are 8 bytes each, less than a piece has.
+@inline(always)
+@overflow(wrap)
+pub fn frame(units: u32) -> Frame needs { Go } {
+    let at = load<u32>(tb(TB_STACK))
+    let end = at + units
+    if (at ^ end) >= STACK_UNITS { return frame_slow(at, units) }
+    store<u32>(tb(TB_STACK), end)
+    Frame { at: at, before: at }
+}
+
+/// Gives the memory back, at the end of the function.
+@inline(always)
+pub fn unframe(f: Frame) needs { Go } {
+    if POISON { poison(f) }
+    store<u32>(tb(TB_STACK), f.before)
+}
+
+/// Goes on in the next piece, because this one is full.
+@cold
+@overflow(wrap)
+priv fn frame_slow(at: u32, units: u32) -> Frame needs { Go } {
+    let piece = at & ~(STACK_UNITS - 1)
+    let link = if piece == 0 { tb(TB_STACKS) } else { addr(piece) }
+    let next = load<u32>(link)
+    if next == 0 {
+        let bytes: u64 = STACK_UNITS.to_u64() * 8
+        next = (take(bytes * 2) + STACK_UNITS - 1) & ~(STACK_UNITS - 1)
+        store<u32>(link, next)
+    }
+    store<u32>(tb(TB_STACK), next + 1 + units)
+    Frame { at: next + 1, before: at }
+}
+
+@overflow(wrap)
+priv fn poison(f: Frame) needs { Go } {
+    let i = f.at
+    while i < load<u32>(tb(TB_STACK)) {
+        store<u64>(addr(i), 0xeeee_eeee_eeee_eeee)
+        i += 1
+    }
+}
+
+/// `&v`, with `v` at a place in the frame.
+@inline(always)
+pub fn Ptr.at<T: std.Copy>(h: u32, move v: T) -> Ptr<T> needs { Go } {
+    store<T>(addr(h), move v)
+    Ptr<T> { h: h }
+}
+
+/// `make([]T, len, cap)` in the frame.
+@inline(always)
+@overflow(wrap)
+pub fn Slice.make_at<T>(h: u32, len: i64, cap: i64) -> Slice<T> needs { Go } {
+    if len.to_u64() > cap.to_u64() { panic_make(len, cap) }
+    zero_mem(addr(h), cap.to_u64() * std.mem.size_of<T>())
+    Slice<T> { off: addr(h), len: len.to_u32(), cap: cap.to_u32() }
+}
+
+/// `[]T{..}` in the frame.
+@inline(always)
+@overflow(wrap)
+pub fn slice_at<T: std.Copy>(h: u32, xs: [T]) -> Slice<T> needs { Go } {
+    let n = xs.len()
+    for i in 0..n {
+        let x: T = xs[i]
+        store<T>(addr(h) + i * std.mem.size_of<T>(), move x)
+    }
+    Slice<T> { off: addr(h), len: n.to_u32(), cap: n.to_u32() }
+}

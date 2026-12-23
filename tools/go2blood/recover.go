@@ -83,7 +83,7 @@ func (c *fn) catchCall(out *strings.Builder, inner string, params, args []string
 	fmt.Fprintf(out, "@overflow(wrap)\npub fn %s(env: u32) needs { rt.Go } {\n%s    rt.catch_begin(catch_)\n    %s(%s)\n    rt.catch_end()\n}\n\n",
 		run, strings.ReplaceAll(env.loads(), "    let unused_ = rt.load<u32>(rt.addr(env) + 4)\n", ""), inner, strings.Join(params, ", "))
 	id := c.t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target(c.ns + "." + run + "(f.env)")
-	return fmt.Sprintf("let catch_ = rt.catch_new()\n    rt.go(rt.Func { id: %d, env: %s })\n    rt.catch_wait(catch_)", id, env.create())
+	return fmt.Sprintf("let catch_ = rt.catch_new()\n    rt.go(rt.Func { id: %d, env: %s })\n    rt.catch_wait(catch_)", id, env.create(""))
 }
 
 // panicError is the type of the runtime's own errors, from the overlay of package runtime. It is nil

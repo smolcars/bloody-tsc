@@ -25,7 +25,7 @@ func (c *fn) call(e *ast.CallExpr) string {
 			return c.spread(e, sig, tuple)
 		}
 	}
-	return c.invoke(fun, func() []string { return c.args(sig, e.Args, e.Ellipsis.IsValid()) })
+	return c.invoke(fun, func() []string { return c.args(sig, e.Args, e.Ellipsis.IsValid(), e.Lparen) })
 }
 
 // caller writes runtime.Caller(0), which gives the place of this call. Tests find their files with it.
@@ -59,7 +59,7 @@ func (c *fn) spread(e *ast.CallExpr, sig *types.Signature, tuple *types.Tuple) s
 			args = append(args, c.converted(name, tuple.At(i).Type(), sig.Params().At(i).Type()))
 		}
 		if sig.Variadic() {
-			args = append(args, c.sliceOf(sig.Params().At(sig.Params().Len()-1).Type(), rest))
+			args = append(args, c.sliceOf(sig.Params().At(sig.Params().Len()-1).Type(), rest, token.NoPos))
 		}
 		return args
 	})
@@ -218,7 +218,7 @@ func (c *fn) callMethod(p place, pkg *types.Package, name string, own []types.Ty
 	return ns + "." + full + "(" + strings.Join(append([]string{self}, args()...), ", ") + ")"
 }
 
-func (c *fn) args(sig *types.Signature, list []ast.Expr, ellipsis bool) []string {
+func (c *fn) args(sig *types.Signature, list []ast.Expr, ellipsis bool, lparen token.Pos) []string {
 	var out []string
 	n := sig.Params().Len()
 	for i, e := range list {
@@ -233,15 +233,22 @@ func (c *fn) args(sig *types.Signature, list []ast.Expr, ellipsis bool) []string
 		for _, e := range list[min(n-1, len(list)):] {
 			rest = append(rest, c.slot(e, slice.Underlying().(*types.Slice).Elem()))
 		}
-		out = append(out, c.sliceOf(slice, rest))
+		out = append(out, c.sliceOf(slice, rest, lparen))
 	}
 	return out
 }
 
-func (c *fn) sliceOf(slice types.Type, elems []string) string {
+// sliceOf writes a new slice. pos is where Go makes it.
+func (c *fn) sliceOf(slice types.Type, elems []string, pos token.Pos) string {
 	elem := slice.Underlying().(*types.Slice).Elem()
 	if len(elems) == 0 {
 		return c.t.zero(slice)
+	}
+	if c.staysAt(pos) {
+		size, _ := c.t.sizeof(elem)
+		if room, ok := c.room(size * int64(len(elems))); ok {
+			return fmt.Sprintf("rt.slice_at<%s>(%s, [%s])", c.t.typ(elem), room, joinLong(elems))
+		}
 	}
 	return fmt.Sprintf("rt.slice_of<%s>([%s])", c.t.typ(elem), joinLong(elems))
 }
@@ -302,10 +309,10 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 	case "new":
 		if c.info().Types[ast.Unparen(e.Args[0])].IsType() {
 			typ := c.typeOf(e.Args[0])
-			return c.boxed(c.t.zero(typ), typ)
+			return c.boxedAt(c.t.zero(typ), typ, c.staysAt(e.Lparen))
 		}
 		typ := types.Default(c.typeOf(e.Args[0]))
-		return c.boxed(c.to(e.Args[0], typ, false), typ)
+		return c.boxedAt(c.to(e.Args[0], typ, false), typ, c.staysAt(e.Lparen))
 	case "min", "max":
 		typ := c.typeOf(e)
 		text := c.to(e.Args[0], typ, true)
@@ -424,6 +431,9 @@ func (c *fn) appendCall(e *ast.CallExpr) string {
 		if _, ok := c.typeOf(e.Args[1]).Underlying().(*types.Slice); !ok && !c.isNil(e.Args[1]) {
 			return "rt.push_str(" + c.to(e.Args[0], typ, true) + ", " + c.expr(e.Args[1]) + ")"
 		}
+		if n := c.zeros(e.Args[1]); n != nil {
+			return text + ".push_zeros(" + c.index(n) + ")"
+		}
 		return text + ".push_all(" + c.to(e.Args[1], typ, true) + ")"
 	}
 	if len(e.Args) > 4 { // see Slice.push3
@@ -431,7 +441,11 @@ func (c *fn) appendCall(e *ast.CallExpr) string {
 		for _, a := range e.Args[1:] {
 			rest = append(rest, c.slot(a, elem))
 		}
-		return text + ".push_all(" + c.sliceOf(typ, rest) + ")"
+		size, _ := c.t.sizeof(elem)
+		if room, ok := c.room(size * int64(len(rest))); ok { // push_all copies it
+			return fmt.Sprintf("%s.push_all(rt.slice_at<%s>(%s, [%s]))", text, c.t.typ(elem), room, joinLong(rest))
+		}
+		return text + ".push_all(" + c.sliceOf(typ, rest, token.NoPos) + ")"
 	}
 	rest := make([]string, len(e.Args)-1)
 	for i, a := range e.Args[1:] {
@@ -446,6 +460,15 @@ func (c *fn) appendCall(e *ast.CallExpr) string {
 	return fmt.Sprintf("%s.push%d(%s)", text, len(rest), strings.Join(rest, ", "))
 }
 
+// zeros gives n for make([]T, n). Go's compiler doesn't make that slice to append it, either.
+func (c *fn) zeros(e ast.Expr) ast.Expr {
+	call, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok || builtinName(c.info(), ast.Unparen(call.Fun)) != "make" || len(call.Args) != 2 {
+		return nil
+	}
+	return call.Args[1]
+}
+
 func (c *fn) makeCall(e *ast.CallExpr) string {
 	typ := c.typeOf(e)
 	size := "0"
@@ -454,6 +477,11 @@ func (c *fn) makeCall(e *ast.CallExpr) string {
 	}
 	switch u := typ.Underlying().(type) {
 	case *types.Slice:
+		if bytes := c.constSize(e, u.Elem()); bytes >= 0 && c.staysAt(e.Lparen) {
+			if room, ok := c.room(bytes); ok {
+				return fmt.Sprintf("rt.Slice.make_at<%s>(%s, %s, %s)", c.t.typ(u.Elem()), room, size, c.index(e.Args[len(e.Args)-1]))
+			}
+		}
 		most := size
 		if len(e.Args) > 2 {
 			most = c.index(e.Args[2])
@@ -584,7 +612,7 @@ func (c *fn) arraySlice(p place, arr *types.Array) string {
 func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 	switch u := typ.Underlying().(type) {
 	case *types.Pointer: // &T left out inside of a slice or map
-		return c.newComposite(e, u.Elem())
+		return c.newComposite(e, u.Elem(), e.Lbrace)
 	case *types.Struct:
 		lit := &structLit{t: c.t, s: c.t.layout(c.t.structOf(typ))}
 		for i, x := range e.Elts {
@@ -609,12 +637,12 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 	case *types.Slice:
 		before, elems := c.elements(e, u.Elem(), 0)
 		if before != "" {
-			return "{ " + before + c.sliceOf(typ, elems) + " }"
+			return "{ " + before + c.sliceOf(typ, elems, e.Lbrace) + " }"
 		}
 		if len(elems) == 0 {
 			return fmt.Sprintf("rt.Slice.make<%s>(0, 0)", c.t.typ(u.Elem()))
 		}
-		return c.sliceOf(typ, elems)
+		return c.sliceOf(typ, elems, e.Lbrace)
 	case *types.Map:
 		c.t.needKey(u.Key())
 		name := c.tempName()
@@ -721,6 +749,6 @@ func (c *fn) elements(e *ast.CompositeLit, elem types.Type, n int64) (before str
 	return before, list
 }
 
-func (c *fn) newComposite(e *ast.CompositeLit, typ types.Type) string {
-	return c.boxed(c.composite(e, typ), typ)
+func (c *fn) newComposite(e *ast.CompositeLit, typ types.Type, pos token.Pos) string {
+	return c.boxedAt(c.composite(e, typ), typ, c.staysAt(pos))
 }

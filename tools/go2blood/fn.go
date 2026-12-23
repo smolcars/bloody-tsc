@@ -40,6 +40,9 @@ type fn struct {
 	comments    []*ast.CommentGroup // not yet written
 	catching    bool                // see recover.go
 	deferList   *types.Var          // see defer.go
+	framed      bool                // it may have a frame: see escape.go
+	frame       int64               // the size of the frame, in units of 8 bytes
+	end         token.Pos           // of the Go function; only in top
 	maybeDefers []string            // declarations of the deferred calls in the outer statement that is written now
 	yields      *yield              // set in the body of a loop over a function
 	lifted      []string            // finished functions of the literals inside; only in top
@@ -50,14 +53,18 @@ type local struct {
 	name  string
 	typ   types.Type
 	boxed bool
+	stays bool   // boxed, but in the frame of its function: see escape.go
+	room  string // where in the frame
 }
 
 // varUse says how the variables of one declared function are used.
 type varUse struct {
-	owner    map[*types.Var]ast.Node // the function or literal that declares the variable
-	assigned map[*types.Var]bool     // assigned after its declaration
-	pointed  map[*types.Var]bool     // its address is taken
-	captured map[*types.Var]bool     // used by a literal inside of its function
+	owner    map[*types.Var]ast.Node   // the function or literal that declares the variable
+	assigned map[*types.Var]bool       // assigned after its declaration
+	pointed  map[*types.Var]bool       // its address is taken
+	captured map[*types.Var]bool       // used by a literal inside of its function
+	in       map[*types.Var][]ast.Node // the literals that use it, and those around them
+	implicit map[*types.Var]bool       // the variable of a type switch
 }
 
 func (c *fn) info() *types.Info { return c.pkg.Info }
@@ -99,7 +106,7 @@ func (c *fn) nested(write func() string) string {
 	return text
 }
 
-var reservedNames = wordSet("rt gen lit go std native anon env")
+var reservedNames = wordSet("rt gen lit go std native anon env frame_")
 
 // function translates one reached function.
 func (t *Translator) function(f *Func) {
@@ -110,7 +117,7 @@ func (t *Translator) function(f *Func) {
 	ns, name := t.funcName(f.Obj, f.Args, f.Recv)
 	c := &fn{
 		t: t, pkg: f.Pkg, ns: ns, name: strings.NewReplacer(".", "_", "r#", "").Replace(name), subst: f.Subst,
-		locals: map[*types.Var]*local{}, hoisted: map[ast.Expr]string{},
+		locals: map[*types.Var]*local{}, hoisted: map[ast.Expr]string{}, framed: true, end: f.Decl.End(),
 	}
 	c.top = c
 	c.vars = c.analyze(f.Decl)
@@ -141,6 +148,7 @@ func (t *Translator) function(f *Func) {
 	}
 	name, results := c.splitResults(&out.body, name, in, append(typs, varTypes(c.sig.Params())...), c.sig)
 	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", ")+results, c.resultText())
+	out.body.WriteString(c.openFrame())
 	out.body.WriteString(c.body.String())
 	out.body.WriteString("}\n")
 	for _, l := range c.lifted {
@@ -220,7 +228,7 @@ func (c *fn) param(v *types.Var, unnamed string) string {
 		l := c.declare(v)
 		name = l.name
 		if l.boxed {
-			c.pre = append(c.pre, fmt.Sprintf("let %s = %s", name, c.boxed(name, l.typ)))
+			c.pre = append(c.pre, fmt.Sprintf("let %s = %s", name, c.variable(l, name)))
 		} else if c.vars.assigned[v] {
 			c.pre = append(c.pre, fmt.Sprintf("let %s = %s", name, name))
 		}
@@ -249,6 +257,7 @@ func (c *fn) declare(v *types.Var) *local {
 	}
 	l := &local{name: name, typ: c.t.prog.apply(c.subst, v.Type())}
 	l.boxed = c.vars.pointed[v] || c.vars.captured[v] && c.vars.assigned[v]
+	l.stays = l.boxed && c.variableStays(v)
 	c.locals[v] = l
 	return l
 }
@@ -302,7 +311,7 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 					l.name = strings.TrimPrefix(l.name, "r#") + "_res"
 					l.boxed = true
 				} else if l.boxed {
-					c.line("let %s = %s", l.name, c.boxed(c.t.zero(l.typ), l.typ))
+					c.line("let %s = %s", l.name, c.variable(l, c.t.zero(l.typ)))
 				} else {
 					c.line("let %s: %s = %s", l.name, c.t.typ(l.typ), c.t.zero(l.typ))
 				}
@@ -387,7 +396,7 @@ func (c *fn) baseVar(e ast.Expr) *types.Var {
 
 // analyze finds out which variables change, are captured, or have their address taken.
 func (c *fn) analyze(root ast.Node) *varUse {
-	u := &varUse{map[*types.Var]ast.Node{}, map[*types.Var]bool{}, map[*types.Var]bool{}, map[*types.Var]bool{}}
+	u := &varUse{map[*types.Var]ast.Node{}, map[*types.Var]bool{}, map[*types.Var]bool{}, map[*types.Var]bool{}, map[*types.Var][]ast.Node{}, map[*types.Var]bool{}}
 	info := c.info()
 	var funcs []ast.Node
 	assign := func(e ast.Expr) {
@@ -468,11 +477,17 @@ func (c *fn) analyze(root ast.Node) *varUse {
 			} else if v, ok := info.Uses[n].(*types.Var); ok {
 				if owner := u.owner[v]; owner != nil && owner != funcs[len(funcs)-1] {
 					u.captured[v] = true
+					for i := len(funcs) - 1; funcs[i] != owner; i-- {
+						if !slices.Contains(u.in[v], funcs[i]) {
+							u.in[v] = append(u.in[v], funcs[i])
+						}
+					}
 				}
 			}
 		case *ast.CaseClause:
 			if v, ok := info.Implicits[n].(*types.Var); ok {
 				u.owner[v] = funcs[len(funcs)-1]
+				u.implicit[v] = true
 			}
 		}
 		return true

@@ -12,9 +12,9 @@ import (
 
 // options are the flags of the command.
 type options struct {
-	src, overlay, os, arch, roots, skip, out string
-	tests, leaveOut                          string
-	report, lenient                          bool
+	src, overlay, os, arch, roots, skip, stays, out string
+	tests, leaveOut                                 string
+	report, lenient                                 bool
 }
 
 // without is the set of the tests to leave out.
@@ -34,6 +34,7 @@ func main() {
 	flag.StringVar(&o.arch, "arch", "mips64le", "target processor. For the default, Go's library has almost no assembly")
 	flag.StringVar(&o.roots, "roots", "cmd/tsc.main", "functions to start from, separated by commas; pkg.* takes all exported ones")
 	flag.StringVar(&o.skip, "skip", "", "file with the functions that Blood code replaces, one per line: name = blood name")
+	flag.StringVar(&o.stays, "stays", "", "file that says what Go keeps on the stack, see escape.go")
 	flag.StringVar(&o.out, "out", "", "directory for the Blood files. Everything in it is deleted first")
 	flag.StringVar(&o.tests, "tests", "", "packages, separated by commas: write a program that runs their tests, instead of -roots")
 	flag.StringVar(&o.leaveOut, "without", "", "tests to leave out, separated by commas")
@@ -72,6 +73,11 @@ func run(o options) error {
 	prog, err := load(o, skip, patterns...)
 	if err != nil {
 		return err
+	}
+	if o.stays != "" {
+		if prog.stays, err = loadStays(o.stays, o.src, prog.goroot, prog.modcache); err != nil {
+			return err
+		}
 	}
 	loaded := time.Now()
 	reach := newReach(prog, skip)

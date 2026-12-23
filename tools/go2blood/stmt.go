@@ -210,7 +210,7 @@ func (c *fn) let(v *types.Var, value string, typed bool) {
 	l := c.declare(v)
 	switch {
 	case l.boxed:
-		c.emit("let %s = %s", l.name, c.boxed(value, l.typ))
+		c.emit("let %s = %s", l.name, c.variable(l, value))
 	case typed:
 		c.emit("let %s: %s = %s", l.name, c.t.typ(l.typ), value)
 	default:
@@ -913,7 +913,7 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 			}
 			if sig.Variadic() {
 				slice := sig.Params().At(n - 1).Type()
-				out = append(out, keepText(c.sliceOf(slice, rest), slice))
+				out = append(out, keepText(c.sliceOf(slice, rest, e.Lparen), slice))
 			}
 			return out
 		}
@@ -929,7 +929,7 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 			for _, a := range e.Args[n-1:] {
 				rest = append(rest, c.slot(a, slice.Underlying().(*types.Slice).Elem()))
 			}
-			out = append(out, keepText(c.sliceOf(slice, rest), slice))
+			out = append(out, keepText(c.sliceOf(slice, rest, e.Lparen), slice))
 		}
 		return out
 	}
@@ -1044,5 +1044,5 @@ func (c *fn) thunk(e *ast.CallExpr) string {
 	}
 	c.top.lifted = append(c.top.lifted, fmt.Sprintf("\n@overflow(wrap)\npub fn %s(env: u32) needs { rt.Go } {\n%s    %s\n}\n", name, env.loads(), call))
 	id := c.t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target(c.ns + "." + name + "(f.env)")
-	return fmt.Sprintf("rt.Func { id: %d, env: %s }", id, env.create())
+	return fmt.Sprintf("rt.Func { id: %d, env: %s }", id, env.create(""))
 }

@@ -48,8 +48,8 @@ func (v *env) loads() string {
 	return b.String()
 }
 
-// create writes the expression that makes the environment.
-func (v *env) create() string {
+// create writes the expression that makes the environment: at a handle, or in the heap if room is "".
+func (v *env) create(room string) string {
 	if len(v.names) == 0 {
 		return "0"
 	}
@@ -57,7 +57,10 @@ func (v *env) create() string {
 		return paren(v.values[0]) + ".h"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "{ let new_env_ = rt.alloc(%d)", v.size)
+	if room == "" {
+		room = fmt.Sprintf("rt.alloc(%d)", v.size)
+	}
+	fmt.Fprintf(&b, "{ let new_env_ = %s", room)
 	for i := range v.names {
 		fmt.Fprintf(&b, "; rt.store<%s>(%s, %s)", v.types[i], plus("rt.addr(new_env_)", v.offs[i]), v.values[i])
 	}
@@ -75,7 +78,7 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 	name := fmt.Sprintf("%s_f%d", c.top.name, c.top.lits)
 	in := &fn{
 		t: c.t, pkg: c.pkg, ns: c.ns, name: name, subst: c.subst, parent: c, top: c.top,
-		sig: sig, locals: map[*types.Var]*local{}, vars: c.vars, hoisted: map[ast.Expr]string{}, depth: 1, yields: y,
+		sig: sig, locals: map[*types.Var]*local{}, vars: c.vars, hoisted: map[ast.Expr]string{}, depth: 1, yields: y, framed: true,
 	}
 	params := []string{"env: u32"}
 	if y == nil {
@@ -112,11 +115,16 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 	typs := append([]types.Type{types.Typ[types.Uint32]}, varTypes(sig.Params())...)
 	bodyName, results := in.splitResults(&b, name, params, typs, sig)
 	fmt.Fprintf(&b, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", bodyName, strings.Join(params, ", ")+results, in.resultText())
+	b.WriteString(in.openFrame())
 	b.WriteString(environment.loads())
 	b.WriteString(in.body.String())
 	b.WriteString("}\n")
 	c.top.lifted = append(c.top.lifted, b.String())
-	return name, environment.create()
+	room := ""
+	if len(environment.names) > 0 && !environment.handle && c.staysAt(node.Pos()) {
+		room, _ = c.room(environment.size)
+	}
+	return name, environment.create(room)
 }
 
 func (c *fn) funcLit(e *ast.FuncLit) string {
@@ -220,11 +228,11 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 	newVar := func(typ types.Type) (*types.Var, string) {
 		name := c.tempName()
 		v := types.NewVar(token.NoPos, nil, name, typ)
-		c.locals[v] = &local{name: name, typ: typ, boxed: true}
+		c.locals[v] = &local{name: name, typ: typ, boxed: true, stays: c.staysAt(s.Pos())}
 		return v, name
 	}
 	y.stateVar, y.state = newVar(types.Typ[types.Int])
-	c.line("let %s = rt.Ptr.new<i64>(0)", y.state)
+	c.line("let %s = %s", y.state, c.variable(c.locals[y.stateVar], "0"))
 	results := c.resultTypes()
 	if results.Len() > 0 {
 		var typ types.Type = results
@@ -240,7 +248,7 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 			typ = types.NewStruct(fields, nil)
 		}
 		y.result, name = newVar(typ)
-		c.line("let %s = %s", name, c.boxed(c.t.zero(typ), typ))
+		c.line("let %s = %s", name, c.variable(c.locals[y.result], c.t.zero(typ)))
 	}
 	name, environment := c.liftBody(s, nil, s.Body, types.NewSignatureType(nil, nil, nil, yieldSig.Params(), types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.Bool])), false), y)
 	id := c.t.sigOf(yieldSig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env"}, paramNames(len(y.params))...), ", ") + ")")

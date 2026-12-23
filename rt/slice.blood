@@ -153,6 +153,20 @@ pub fn Slice.push_all<T: std.Copy>(s: Slice<T>, t: Slice<T>) -> Slice<T> needs {
     Slice<T> { off: r.off, len: s.len + t.len, cap: r.cap }
 }
 
+/// `append(s, make([]T, n)...)`: how Go code asks for more room.
+@overflow(wrap)
+pub fn Slice.push_zeros<T: std.Copy>(s: Slice<T>, n: i64) -> Slice<T> needs { Go } {
+    if n.to_u64() > 0xffff_ffff { panic_make(n, n) }
+    let more = n.to_u32()
+    if more == 0 { return s }
+    if more <= s.cap - s.len {
+        zero_mem(s.start() + s.len.to_u64() * std.mem.size_of<T>(), n.to_u64() * std.mem.size_of<T>())
+        return Slice<T> { off: s.off, len: s.len + more, cap: s.cap }
+    }
+    let r = grow(s, more)
+    Slice<T> { off: r.off, len: s.len + more, cap: r.cap }
+}
+
 /// `append(b, s...)` with a string.
 @overflow(wrap)
 pub fn push_str(b: Slice<u8>, s: Str) -> Slice<u8> needs { Go } { b.push_all(s.unsafe_bytes()) }

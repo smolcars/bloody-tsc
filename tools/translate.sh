@@ -13,4 +13,4 @@ tool=$cache/bin/go2blood-$(cksum <<<"$here" | cut -d' ' -f1)
 # Built beside it and then moved: another translation may be running the old one right now.
 (cd "$here/go2blood" && go build -o "$tool.$$" . && mv "$tool.$$" "$tool")
 exec "$tool" -src "$cache/upstream-7.1.2/tsc" -overlay "$here/go2blood/overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY}" \
-  -skip "$here/go2blood/skip.txt" -roots "$roots" -out "$out" ${FLAGS:-} "$@"
+  -skip "$here/go2blood/skip.txt" -stays "$here/go2blood/stays.txt" -roots "$roots" -out "$out" ${FLAGS:-} "$@"

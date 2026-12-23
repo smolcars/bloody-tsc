@@ -242,7 +242,7 @@ func (c *fn) unary(e *ast.UnaryExpr) string {
 	case token.AND:
 		x := ast.Unparen(e.X)
 		if lit, ok := x.(*ast.CompositeLit); ok {
-			return c.newComposite(lit, c.typeOf(lit))
+			return c.newComposite(lit, c.typeOf(lit), e.Pos())
 		}
 		return c.addressOf(c.place(x), e.Pos())
 	case token.NOT:

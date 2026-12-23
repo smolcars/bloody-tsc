@@ -42,6 +42,10 @@ type Program struct {
 	Order    []*Package // dependencies first
 	ctx      *types.Context
 	local    localTypes
+	stays    *stays                  // or nil: see escape.go
+	backward map[*ast.RangeStmt]bool // see iter.go
+	goroot   string
+	modcache string // where the source of the modules is
 }
 
 // finder finds the files of packages: in the overlay, in Go's library, in the TypeScript module and
@@ -51,6 +55,7 @@ type finder struct {
 	src     string
 	overlay string            // a list of directories: the first one that has a package wins
 	modules map[string]string // directory by module path
+	cache   string            // where they all are
 	tests   []string          // packages to load with their tests, see tests.go
 	found   map[string]*source
 	order   []*source // dependencies first
@@ -188,10 +193,10 @@ func newFinder(src, overlay, goos, goarch string) (*finder, error) {
 			f.modules[path] = dir
 		}
 	}
-	cmd = exec.Command("go", "env", "GOROOT")
+	cmd = exec.Command("go", "env", "GOROOT", "GOMODCACHE")
 	cmd.Dir = src
 	root, err := cmd.Output()
-	f.build.GOROOT = strings.TrimSpace(string(root))
+	f.build.GOROOT, f.cache, _ = strings.Cut(strings.TrimSpace(string(root)), "\n")
 	return f, err
 }
 
@@ -217,7 +222,7 @@ func load(o options, skip map[string]string, paths ...string) (*Program, error) 
 		}
 	}
 	listed := f.order
-	prog := &Program{Fset: token.NewFileSet(), Packages: map[string]*Package{}, ctx: types.NewContext(), local: newLocalTypes()}
+	prog := &Program{Fset: token.NewFileSet(), Packages: map[string]*Package{}, ctx: types.NewContext(), local: newLocalTypes(), backward: map[*ast.RangeStmt]bool{}, goroot: f.build.GOROOT, modcache: f.cache}
 	prog.Packages["unsafe"] = &Package{Path: "unsafe", Types: types.Unsafe}
 
 	// Parsing is most of the work, so do it on every core.
@@ -290,6 +295,7 @@ func load(o options, skip map[string]string, paths ...string) (*Program, error) 
 			return nil, fmt.Errorf("%s: %w", p.path, err)
 		}
 		pkg.Types = tp
+		prog.plainLoops(pkg)
 		prog.Packages[p.path] = pkg
 		prog.Order = append(prog.Order, pkg)
 	}
