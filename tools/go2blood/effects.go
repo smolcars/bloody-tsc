@@ -8,7 +8,8 @@ import (
 
 // A package variable that nobody reads is left out with the code that computes it, unless that code does
 // something that the rest of the program can see. This looks for such code in Go terms: storing to a package
-// variable, or through a pointer in code that can get at one, a panic, and calls that it can't look into.
+// variable, or through a pointer in code that can get at one, a panic, and calls that it can't look into. Of what
+// can panic by itself, only a division counts: a program that fails at its start with a nil or an index is of no use.
 type effects struct {
 	r     *Reach
 	known map[*types.Func]*effect
@@ -114,8 +115,23 @@ func (e *effects) of(info *types.Info, root ast.Node) *effect {
 			for _, x := range n.Lhs {
 				store(x)
 			}
+			if n.Tok == token.QUO_ASSIGN || n.Tok == token.REM_ASSIGN {
+				f.visible = f.visible || divides(info, n.Lhs[0], n.Rhs[0])
+			}
 		case *ast.IncDecStmt:
 			store(n.X)
+		case *ast.RangeStmt:
+			if n.Tok == token.ASSIGN {
+				store(n.Key)
+				if n.Value != nil {
+					store(n.Value)
+				}
+			}
+			if _, ok := info.TypeOf(n.X).Underlying().(*types.Signature); ok {
+				f.visible = true // a call of a function value
+			}
+		case *ast.BinaryExpr:
+			f.visible = f.visible || (n.Op == token.QUO || n.Op == token.REM) && divides(info, n.X, n.Y)
 		case *ast.GoStmt, *ast.SendStmt:
 			f.visible = true
 		case *ast.UnaryExpr:
@@ -159,4 +175,10 @@ func (e *effects) of(info *types.Info, root ast.Node) *effect {
 	}
 	ast.Inspect(root, visit)
 	return f
+}
+
+// divides says if x / y can panic.
+func divides(info *types.Info, x, y ast.Expr) bool {
+	b, ok := info.TypeOf(x).Underlying().(*types.Basic)
+	return (!ok || b.Info()&types.IsInteger != 0) && info.Types[y].Value == nil
 }

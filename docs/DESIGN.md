@@ -181,7 +181,7 @@ functions.
 
 - Packages start in the order of Go's linker: of those whose imports are done, the first one by path (`initorder.go`).
 - A package variable that nobody reads is left out, unless its value is computed with an effect: a store that the program
-  can see, a panic, or a call that the translator can't look into (`effects.go`).
+  can see, a panic (`panic(v)`, a division by 0), or a call that the translator can't look into (`effects.go`).
 
 ## What cannot be translated
 

@@ -30,6 +30,7 @@ var (
 	m       = map[string]int{}
 	s       = make([]int, 0, 1)
 	t       = []int{0}
+	last    int
 )
 
 var _ = r.add(10)
@@ -48,7 +49,23 @@ var _ = syscall.Mkdir(marker, 0o755)
 
 func bad() int { panic("bad") }
 
+func looped() int {
+	for last = range 3 {
+	}
+	return 0
+}
+func turns(yield func() bool) { println("turns", yield()) }
+func over() int {
+	for range turns {
+	}
+	return 1
+}
+
+var _ = looped()
+var unread = over()
+
 func main() {
+	println(last)
 	println(r.n, m["a"], k, q, s[:1][0], t[0], n)
 	_, err := os.Stat(marker)
 	println(err == nil)
