@@ -8,7 +8,12 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
 - **`Ptr.read` and `MutPtr.write` test for null**, and LLVM drops the test only if it can prove that the address is not 0.
   It can for `BASE + handle * 8` with a `u32` handle. It cannot for `BASE +` an unknown `u64`. So `Slice.start` masks the
   offset with 36 ones, which is one cheap instruction: a loop that only adds up a slice ran 37% faster, other code the same.
-  A refined type or a `requires` tells LLVM nothing.
+  A refined type or a `requires` tells LLVM nothing. The checks that are left cost 3.8% of the time
+  ([issue 1309](https://github.com/anomalyco/blood/issues/1309)).
+- **A small function stays out of line where it is called in an arm of a large `match`.** LLVM takes such a call for a rare
+  one. A higher limit would save 6% of the time, but Blood has no setting for it
+  ([issue 1308](https://github.com/anomalyco/blood/issues/1308)). `@inline` changes nothing there. `@inline(always)` works, but
+  on all small functions it made the compiler twice as large and no faster.
 - **Functions of a trait may not have `needs`.** So no trait function can read the heap: `Str` has `eq`, not `==`, and a map
   key lists its parts instead of hashing itself.
 - **`copy` is a reserved name.** Hence `Slice.copy_from`.
