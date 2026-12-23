@@ -45,7 +45,6 @@ pub fn FlagSetPtr.BoolVar(f: go.flag.FlagSetPtr, p: rt.Ptr<bool>, name: rt.Str, 
 @overflow(wrap)
 pub fn FlagSetPtr.Var(f: go.flag.FlagSetPtr, value: rt.Iface, name: rt.Str, usage: rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     // Flag must not begin "-" or contain "=".
     if go.strings.HasPrefix(name, lit.s_x2d) {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: f.sprintf(lit.s_flag__q_begins_with__, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: name.v }])).v })
@@ -75,6 +74,7 @@ pub fn FlagSetPtr.Var(f: go.flag.FlagSetPtr, value: rt.Iface, name: rt.Str, usag
         f.set_formal(rt.Map.make<rt.Str, go.flag.FlagPtr>(0))
     }
     f.formal().set(name, flag)
+    rt.unframe(frame_)
 }
 
 // Go: flag.go:128
@@ -89,9 +89,9 @@ pub fn newBoolValue(val: bool, p: rt.Ptr<bool>) -> rt.Ptr<bool> needs { rt.Go } 
 @overflow(wrap)
 pub fn FlagSetPtr.sprintf(f: go.flag.FlagSetPtr, format_: rt.Str, a: rt.Slice<rt.Iface>) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let msg = go.fmt.Sprintf(format_, a)
     let _ = go.fmt.Fprintln(f.Output(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: msg.v }]))
+    rt.unframe(frame_)
     return msg
 }
 
@@ -138,7 +138,7 @@ pub fn newStringValue(val: rt.Str, p: rt.Ptr<rt.Str>) -> rt.Ptr<rt.Str> needs { 
 @overflow(wrap)
 pub fn NewFlagSet(name: rt.Str, errorHandling: i64) -> go.flag.FlagSetPtr needs { rt.Go } {
     let f = go.flag.FlagSetPtr.new_(go.flag.FlagSet { name: name, errorHandling: errorHandling })
-    f.set_Usage(rt.Func { id: 261, env: f.h })
+    f.set_Usage(rt.Func.of(261, f.h))
     return f
 }
 
@@ -187,9 +187,8 @@ pub fn PrintDefaults() needs { rt.Go } {
 @overflow(wrap)
 pub fn FlagSetPtr.PrintDefaults(f: go.flag.FlagSetPtr) needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     let isZeroValueErrs = rt.Ptr.at<rt.Slice<rt.Iface>>(frame_.at, rt.Slice<rt.Iface> {})
-    f.VisitAll(rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Slice<rt.Iface>>>(rt.addr(new_env_), isZeroValueErrs); rt.store<go.flag.FlagSetPtr>(rt.addr(new_env_) + 4, f); new_env_ } })
+    f.VisitAll_with1(rt.Func.of(1, { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Slice<rt.Iface>>>(rt.addr(new_env_), isZeroValueErrs); rt.store<go.flag.FlagSetPtr>(rt.addr(new_env_) + 4, f); new_env_ }))
     // If calling String on any zero flag.Values triggered a panic, print
     // the messages after the full set of defaults so that the programmer
     // knows to fix the panic.
@@ -208,13 +207,13 @@ pub fn FlagSetPtr.PrintDefaults(f: go.flag.FlagSetPtr) needs { rt.Go } {
             }
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: line 609
 @overflow(wrap)
 pub fn FlagSetPtr_PrintDefaults_f1(env: u32, flag: go.flag.FlagPtr) needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     let isZeroValueErrs = rt.load<rt.Ptr<rt.Slice<rt.Iface>>>(rt.addr(env))
     let f = rt.load<go.flag.FlagSetPtr>(rt.addr(env) + 4)
     let b = go.strings.BuilderPtr.new_(go.strings.Builder {})
@@ -255,6 +254,7 @@ pub fn FlagSetPtr_PrintDefaults_f1(env: u32, flag: go.flag.FlagPtr) needs { rt.G
         }
     }
     let _ = go.fmt.Fprint(f.Output(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: b.String().v }, rt.Iface { t: 7, k: 1, d: lit.s_x0a.v }]))
+    rt.unframe(frame_)
 }
 
 // Go: flag.go:456
@@ -350,7 +350,7 @@ pub fn isZeroValue(flag: go.flag.FlagPtr, value: rt.Str) -> (bool, rt.Iface) nee
     let ok_res_out = rt.Ptr.new<bool>(false)
     let err_res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 263, env: { let new_env_ = rt.alloc(32); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<go.flag.FlagPtr>(rt.addr(new_env_) + 8, flag); rt.store<rt.Str>(rt.addr(new_env_) + 16, value); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 24, ok_res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 28, err_res_out); new_env_ } })
+    rt.go(rt.Func.of(263, { let new_env_ = rt.alloc(32); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<go.flag.FlagPtr>(rt.addr(new_env_) + 8, flag); rt.store<rt.Str>(rt.addr(new_env_) + 16, value); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 24, ok_res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 28, err_res_out); new_env_ }))
     rt.catch_wait(catch_)
     return (ok_res_out.get(), err_res_out.get())
 }
@@ -358,9 +358,7 @@ pub fn isZeroValue(flag: go.flag.FlagPtr, value: rt.Str) -> (bool, rt.Iface) nee
 @overflow(wrap)
 pub fn isZeroValue_body(flag: go.flag.FlagPtr, value: rt.Str, ok_res: rt.Ptr<bool>, err_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Build a zero value of the flag's Value type, and see if the
     // result of calling its String method equals the value passed in.
     // This works unless the Value type is itself an interface type.
@@ -374,11 +372,13 @@ pub fn isZeroValue_body(flag: go.flag.FlagPtr, value: rt.Str, ok_res: rt.Ptr<boo
     // Catch panics calling the String method, which shouldn't prevent the
     // usage message from being printed, but that we should report to the
     // user so that they know to fix their code.
-    rt.defer_call(rt.recovering(rt.Func { id: 262, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_), typ); rt.store<go.flag.FlagPtr>(rt.addr(new_env_) + 4, flag); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, err_res); new_env_ } }))
+    rt.defer_call(rt.recovering(rt.Func.of(262, { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_), typ); rt.store<go.flag.FlagPtr>(rt.addr(new_env_) + 4, flag); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 8, err_res); new_env_ })))
     let t2_ = rt.Str.eq(value, gen.m_String_4({ let t1_ = z.Interface(); if !gen.is_Set_String(t1_.t) { gen.bad_iface(t1_.t, "flag.Value") }; t1_ }))
     let t3_ = rt.Iface {}
     ok_res.set(t2_)
     err_res.set(t3_)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return
 }
 
@@ -386,7 +386,6 @@ pub fn isZeroValue_body(flag: go.flag.FlagPtr, value: rt.Str, ok_res: rt.Ptr<boo
 @overflow(wrap)
 pub fn isZeroValue_f1(env: u32) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let typ = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env))
     let flag = rt.load<go.flag.FlagPtr>(rt.addr(env) + 4)
     let err_res = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 8)
@@ -400,6 +399,7 @@ pub fn isZeroValue_f1(env: u32) needs { rt.Go } {
             err_res.set(go.fmt.Errorf(lit.s_panic_calling_String_method_on_zero__v_f, rt.slice_at<rt.Iface>(frame_.at, [typ.get(), rt.Iface { t: 7, k: 1, d: flag.Name().v }, e])))
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: flag.go:416
@@ -418,7 +418,7 @@ pub fn sortFlags(flags: rt.Map<rt.Str, go.flag.FlagPtr>) -> rt.Slice<go.flag.Fla
             t3_ = t2_.next(t3_)
         }
     }
-    go.slices.SortFunc_Slice_FlagPtr_FlagPtr(result, rt.Func { id: 1, env: 0 })
+    go.slices.SortFunc_Slice_FlagPtr_FlagPtr(result, rt.Func.of(1, 0))
     return result
 }
 
@@ -433,13 +433,13 @@ pub fn sortFlags_f1(env: u32, a: go.flag.FlagPtr, b: go.flag.FlagPtr) -> i64 nee
 @overflow(wrap)
 pub fn FlagSetPtr.defaultUsage(f: go.flag.FlagSetPtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(f.name(), rt.Str { v: 0 }) {
         let _ = go.fmt.Fprintf(f.Output(), lit.s_Usage__, rt.Slice<rt.Iface> {})
     } else {
         let _ = go.fmt.Fprintf(f.Output(), lit.s_Usage_of__s__, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: f.name().v }]))
     }
     f.PrintDefaults()
+    rt.unframe(frame_)
 }
 
 // Go: flag.go:144
@@ -494,4 +494,20 @@ pub fn Ptr_uint64Value_String(i: rt.Ptr<u64>) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Ptr_boolValue_IsBoolFlag(b: rt.Ptr<bool>) -> bool needs { rt.Go } {
     return true
+}
+
+// Go: flag.go:456
+// VisitAll visits the flags in lexicographical order, calling fn for each.
+// It visits all flags, even those not set.
+@overflow(wrap)
+pub fn FlagSetPtr.VisitAll_with1(f: go.flag.FlagSetPtr, r#fn: rt.Func) needs { rt.Go } {
+    {
+        let t1_ = go.flag.sortFlags(f.formal())
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let flag = t1_.at(t2_)
+            { let t3_: go.flag.FlagPtr = flag; go.flag.FlagSetPtr_PrintDefaults_f1(r#fn.env(), t3_) }
+            t2_ += 1
+        }
+    }
 }

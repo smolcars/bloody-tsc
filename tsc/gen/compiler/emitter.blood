@@ -49,7 +49,7 @@ pub fn sourceFileMayBeEmitted(sourceFile: ast.SourceFilePtr, host: rt.Iface, for
     }
     // Otherwise, if rootDir is specified or a config file exists, we know the common source directory and can check if the file would be emitted in the same location
     if !rt.Str.eq(options.RootDir(), rt.Str { v: 0 }) || !rt.Str.eq(options.ConfigFilePath(), rt.Str { v: 0 }) {
-        let commonDir = outputpaths.GetCommonSourceDirectory(options, rt.Func { id: 2, env: 0 }, gen.m_BaseDirectory_2(host), gen.m_CaseSensitivity_5(host), rt.Func {})
+        let commonDir = outputpaths.GetCommonSourceDirectory_with2(options, rt.Func.of(2, 0), gen.m_BaseDirectory_2(host), gen.m_CaseSensitivity_5(host), rt.Func {})
         let t1_ = sourceFile.FileName()
         let t2_ = gen.m_CaseSensitivity_5(host)
         let outputPath = outputpaths.GetSourceFileNameInNewDir(t1_, options.OutDir(), commonDir, t2_)
@@ -70,12 +70,13 @@ pub fn sourceFileMayBeEmitted_f1(env: u32) -> rt.Slice<rt.Str> needs { rt.Go } {
 @overflow(wrap)
 pub fn getSourceFilesToEmit(host: rt.Iface, targetSourceFiles: rt.Slice<ast.SourceFilePtr>, forceDtsEmit: bool, forceJsEmit: bool) -> rt.Slice<ast.SourceFilePtr> needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let targetSourceFiles = targetSourceFiles
     if targetSourceFiles.is_nil() {
         targetSourceFiles = gen.m_SourceFiles_2(host)
     }
-    return core.Filter_SourceFilePtr(targetSourceFiles, rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<rt.Iface>(rt.addr(new_env_), host); rt.store<bool>(rt.addr(new_env_) + 16, forceDtsEmit); rt.store<bool>(rt.addr(new_env_) + 17, forceJsEmit); new_env_ } })
+    let ret_: rt.Slice<ast.SourceFilePtr> = core.Filter_SourceFilePtr_with3(targetSourceFiles, rt.Func.of(3, { let new_env_ = frame_.at; rt.store<rt.Iface>(rt.addr(new_env_), host); rt.store<bool>(rt.addr(new_env_) + 16, forceDtsEmit); rt.store<bool>(rt.addr(new_env_) + 17, forceJsEmit); new_env_ }))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 568
@@ -91,8 +92,8 @@ pub fn getSourceFilesToEmit_f1(env: u32, sourceFile: ast.SourceFilePtr) -> bool 
 @overflow(wrap)
 pub fn getDeclarationDiagnostics(host: rt.Iface, file: ast.SourceFilePtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
     // TODO: use p.getSourceFilesToEmit cache
-    let fullFiles = core.Filter_SourceFilePtr(compiler.getSourceFilesToEmit(host, core.SingleElementSlice_SourceFile(file), false, false), rt.Func { id: 12 })
-    if !core.Some_SourceFilePtr(fullFiles, rt.Func { id: 13, env: file.h }) {
+    let fullFiles = core.Filter_SourceFilePtr_with12(compiler.getSourceFilesToEmit(host, core.SingleElementSlice_SourceFile(file), false, false), rt.Func.of(12, 0))
+    if !core.Some_SourceFilePtr_with13(fullFiles, rt.Func.of(13, file.h)) {
         return rt.Slice.make<ast.DiagnosticPtr>(0, 0)
     }
     let options = gen.m_Options_5(host)
@@ -121,12 +122,11 @@ pub fn isSourceFileNotJson(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn EmitterPtr.transform(e: compiler.EmitterPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !e.tr().is_nil() {
         let t2_ = { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_path, rt.Iface { t: 7, k: 1, d: e.sourceFile().PathKey().v })
 t1_ }
-        rt.defer_call(rt.Func { id: 374, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emit, t2_, true)); new_env_ } })
+        rt.defer_call(rt.Func.of(374, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emit, t2_, true)); new_env_ }))
     }
     let emitContext = printer.NewEmitContext()
     let emitResolver = gen.m_NewEmitResolver(e.host(), emitContext)
@@ -136,6 +136,7 @@ t1_ }
     let t6_ = e.paths().DeclarationFilePath()
     let t7_ = e.paths().DeclarationMapPath()
     e.emitDeclarationFile(emitResolver, e.sourceFile(), t6_, t7_)
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -150,12 +151,11 @@ pub fn EmitterPtr_transform_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn EmitterPtr.print(e: compiler.EmitterPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !e.tr().is_nil() {
         let t2_ = { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_path, rt.Iface { t: 7, k: 1, d: e.sourceFile().PathKey().v })
 t1_ }
-        rt.defer_call(rt.Func { id: 375, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emitPrint, t2_, true)); new_env_ } })
+        rt.defer_call(rt.Func.of(375, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emitPrint, t2_, true)); new_env_ }))
     }
     {
         let t4_ = e.prints()
@@ -168,6 +168,7 @@ t1_ }
     }
     e.set_prints(rt.Slice<rt.Func> {})
     e.set_emitResult_Diagnostics((ast.DiagnosticsCollectionPtr { h: e.h + 3 }).GetDiagnostics())
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -181,20 +182,21 @@ pub fn EmitterPtr_print_go1(env: u32) needs { rt.Go } {
 pub fn EmitterPtr.emitJSFile(e: compiler.EmitterPtr, emitResolver: rt.Iface, sourceFile: ast.SourceFilePtr, jsFilePath: rt.Str, sourceMapFilePath: rt.Str) needs { rt.Go } {
     let sourceFile = rt.Ptr.new<ast.SourceFilePtr>(sourceFile)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let emitContext = gen.m_EmitContext(emitResolver)
     let options = gen.m_Options_5(e.host())
     if sourceFile.get().is_nil() || (e.emitOnly() != compiler.EmitAll && e.emitOnly() != compiler.EmitOnlyJs) || rt.Str.eq(jsFilePath, rt.Str { v: 0 }) {
+        rt.defer_end(mark_)
         return
     }
     if (!e.forceEmit()) && (options.NoEmit() == core.TSTrue || gen.m_IsEmitBlocked(e.host(), jsFilePath)) {
         e.set_emitResult_EmitSkipped(true)
+        rt.defer_end(mark_)
         return
     }
     if !e.tr().is_nil() {
-        rt.defer_call(rt.Func { id: 377, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emitJsFileOrBundle, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
+        rt.defer_call(rt.Func.of(377, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emitJsFileOrBundle, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_jsFilePath, rt.Iface { t: 38, k: 1, d: jsFilePath.v })
-t1_ }, true)); new_env_ } })
+t1_ }, true)); new_env_ }))
     }
     sourceFile.set(e.runScriptTransformers(emitResolver, sourceFile.get()))
     let t3_ = core.Tristate_IsTrue(options.RemoveComments())
@@ -207,7 +209,8 @@ t1_ }, true)); new_env_ } })
     // create a printer to print the nodes
     let printer_ = printer.NewPrinter(printerOptions, printer.PrintHandlers {}, emitContext)
     // !!!
-    e.set_prints(e.prints().push(rt.Func { id: 378, env: { let new_env_ = rt.alloc(36); rt.store<compiler.EmitterPtr>(rt.addr(new_env_), e); rt.store<printer.EmitContextPtr>(rt.addr(new_env_) + 4, emitContext); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsFilePath); rt.store<rt.Str>(rt.addr(new_env_) + 16, sourceMapFilePath); rt.store<rt.Ptr<ast.SourceFilePtr>>(rt.addr(new_env_) + 24, sourceFile); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 28, printer_); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 32, options); new_env_ } }))
+    e.set_prints(e.prints().push(rt.Func.of(378, { let new_env_ = rt.alloc(36); rt.store<compiler.EmitterPtr>(rt.addr(new_env_), e); rt.store<printer.EmitContextPtr>(rt.addr(new_env_) + 4, emitContext); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsFilePath); rt.store<rt.Str>(rt.addr(new_env_) + 16, sourceMapFilePath); rt.store<rt.Ptr<ast.SourceFilePtr>>(rt.addr(new_env_) + 24, sourceFile); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 28, printer_); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 32, options); new_env_ })))
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -235,18 +238,18 @@ pub fn EmitterPtr_emitJSFile_f2(env: u32) needs { rt.Go } {
 pub fn EmitterPtr.emitDeclarationFile(e: compiler.EmitterPtr, emitResolver: rt.Iface, sourceFile: ast.SourceFilePtr, declarationFilePath: rt.Str, declarationMapPath: rt.Str) needs { rt.Go } {
     let sourceFile = rt.Ptr.new<ast.SourceFilePtr>(sourceFile)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let emitContext = gen.m_EmitContext(emitResolver)
     let options = gen.m_Options_5(e.host())
     if sourceFile.get().is_nil() || e.emitOnly() == compiler.EmitOnlyJs || rt.Str.eq(declarationFilePath, rt.Str { v: 0 }) {
+        rt.defer_end(mark_)
         return
     }
     let emitDeclarationMap = e.emitOnly() != compiler.EmitOnlyBuilderSignature && core.Tristate_IsTrue(options.DeclarationMap())
     let contentMappedSource = sourceFile.get()
     if !e.tr().is_nil() {
-        rt.defer_call(rt.Func { id: 379, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emitDeclarationFileOrBundle, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
+        rt.defer_call(rt.Func.of(379, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_emitDeclarationFileOrBundle, { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_declarationFilePath, rt.Iface { t: 38, k: 1, d: declarationFilePath.v })
-t1_ }, true)); new_env_ } })
+t1_ }, true)); new_env_ }))
     }
     let (t3_, t4_) = e.runDeclarationTransformers(emitResolver, sourceFile.get(), declarationFilePath, declarationMapPath)
     sourceFile.set(t3_)
@@ -263,11 +266,13 @@ t1_ }, true)); new_env_ } })
     }
     if (!e.forceEmit()) && e.emitOnly() != compiler.EmitOnlyBuilderSignature && (options.NoEmit() == core.TSTrue || gen.m_IsEmitBlocked(e.host(), declarationFilePath)) {
         e.set_emitResult_EmitSkipped(true)
+        rt.defer_end(mark_)
         return
     }
     let declBlocked = diags.len() > 0 && (!e.forceEmit()) && e.emitOnly() != compiler.EmitOnlyBuilderSignature
     if declBlocked {
         e.set_emitResult_EmitSkipped(true)
+        rt.defer_end(mark_)
         return
     }
     let t7_ = core.Tristate_IsTrue(options.RemoveComments())
@@ -284,13 +289,14 @@ t1_ }, true)); new_env_ } })
         let spanMap = contentMappedSource.SpanMap()
         if emitDeclarationMap && !spanMap.is_nil() {
             let originalSource = compiler.newDeclarationMapSource(contentMappedSource)
-            printHandlers.MapSourcePosition = rt.Func { id: 1, env: { let new_env_ = rt.alloc(12); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), contentMappedSource); rt.store<spanmap.SpanMapPtr>(rt.addr(new_env_) + 4, spanMap); rt.store<compiler.DeclarationMapSourcePtr>(rt.addr(new_env_) + 8, originalSource); new_env_ } }
+            printHandlers.MapSourcePosition = rt.Func.of(1, { let new_env_ = rt.alloc(12); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), contentMappedSource); rt.store<spanmap.SpanMapPtr>(rt.addr(new_env_) + 4, spanMap); rt.store<compiler.DeclarationMapSourcePtr>(rt.addr(new_env_) + 8, originalSource); new_env_ })
         }
     }
     let printer_ = printer.NewPrinter(printerOptions, printHandlers, emitContext)
     let declarationMapOptions = core.CompilerOptionsPtr.new_(core.CompilerOptions { SourceMap: core.IfElse_Tristate(emitDeclarationMap, core.TSTrue, core.TSFalse), SourceRoot: options.SourceRoot(), MapRoot: options.MapRoot() })
     // Explicitly do not pass through either inline option.
-    e.set_prints(e.prints().push(rt.Func { id: 380, env: { let new_env_ = rt.alloc(36); rt.store<compiler.EmitterPtr>(rt.addr(new_env_), e); rt.store<printer.EmitContextPtr>(rt.addr(new_env_) + 4, emitContext); rt.store<rt.Str>(rt.addr(new_env_) + 8, declarationFilePath); rt.store<rt.Str>(rt.addr(new_env_) + 16, declarationMapPath); rt.store<rt.Ptr<ast.SourceFilePtr>>(rt.addr(new_env_) + 24, sourceFile); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 28, printer_); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 32, declarationMapOptions); new_env_ } }))
+    e.set_prints(e.prints().push(rt.Func.of(380, { let new_env_ = rt.alloc(36); rt.store<compiler.EmitterPtr>(rt.addr(new_env_), e); rt.store<printer.EmitContextPtr>(rt.addr(new_env_) + 4, emitContext); rt.store<rt.Str>(rt.addr(new_env_) + 8, declarationFilePath); rt.store<rt.Str>(rt.addr(new_env_) + 16, declarationMapPath); rt.store<rt.Ptr<ast.SourceFilePtr>>(rt.addr(new_env_) + 24, sourceFile); rt.store<printer.PrinterPtr>(rt.addr(new_env_) + 28, printer_); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 32, declarationMapOptions); new_env_ })))
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -334,12 +340,11 @@ pub fn EmitterPtr_emitDeclarationFile_f3(env: u32) needs { rt.Go } {
 pub fn EmitterPtr.runDeclarationTransformers(e: compiler.EmitterPtr, emitResolver: rt.Iface, sourceFile: ast.SourceFilePtr, declarationFilePath: rt.Str, declarationMapPath: rt.Str) -> (ast.SourceFilePtr, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
     let sourceFile = sourceFile
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !e.tr().is_nil() {
         let t2_ = { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_path, rt.Iface { t: 7, k: 1, d: sourceFile.PathKey().v })
 t1_ }
-        rt.defer_call(rt.Func { id: 381, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_transformNodes, t2_, false)); new_env_ } })
+        rt.defer_call(rt.Func.of(381, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_transformNodes, t2_, false)); new_env_ }))
     }
     let diags: rt.Slice<ast.DiagnosticPtr> = rt.Slice<ast.DiagnosticPtr> {}
     {
@@ -352,7 +357,9 @@ t1_ }
             t5_ += 1
         }
     }
-    return (sourceFile, diags)
+    let ret_: (ast.SourceFilePtr, rt.Slice<ast.DiagnosticPtr>) = (sourceFile, diags)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -372,7 +379,6 @@ pub fn newDeclarationMapSource(sourceFile: ast.SourceFilePtr) -> compiler.Declar
 @overflow(wrap)
 pub fn EmitterPtr.printSourceFile(e: compiler.EmitterPtr, emitContext: printer.EmitContextPtr, jsFilePath: rt.Str, sourceMapFilePath: rt.Str, sourceFile: ast.SourceFilePtr, printer_: printer.PrinterPtr, mapOptions: core.CompilerOptionsPtr, shouldEmitSourceMaps: bool) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     // !!! sourceMapGenerator
     let options = gen.m_Options_5(e.host())
     let sourceMapGenerator: sourcemap.GeneratorPtr = sourcemap.GeneratorPtr {}
@@ -429,6 +435,7 @@ pub fn EmitterPtr.printSourceFile(e: compiler.EmitterPtr, emitContext: printer.E
     }
     // Reset state
     gen.m_Clear(e.writer())
+    rt.unframe(frame_)
 }
 
 // Go: emitter.go:423
@@ -512,12 +519,11 @@ pub fn EmitterPtr.getDeclarationTransformers(e: compiler.EmitterPtr, emitResolve
 pub fn EmitterPtr.runScriptTransformers(e: compiler.EmitterPtr, emitResolver: rt.Iface, sourceFile: ast.SourceFilePtr) -> ast.SourceFilePtr needs { rt.Go } {
     let sourceFile = sourceFile
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !e.tr().is_nil() {
         let t2_ = { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_path, rt.Iface { t: 7, k: 1, d: sourceFile.PathKey().v })
 t1_ }
-        rt.defer_call(rt.Func { id: 382, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_transformNodes, t2_, false)); new_env_ } })
+        rt.defer_call(rt.Func.of(382, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), e.tr().Push(lit.s_emit, lit.s_transformNodes, t2_, false)); new_env_ }))
     }
     {
         let t4_ = compiler.getScriptTransformers(emitResolver, e.host(), sourceFile)
@@ -528,6 +534,7 @@ t1_ }
             t5_ += 1
         }
     }
+    rt.defer_end(mark_)
     return sourceFile
 }
 
@@ -555,7 +562,7 @@ pub fn getScriptTransformers(emitResolver: rt.Iface, host: rt.Iface, sourceFile:
     } else {
         referenceResolver = binder.NewReferenceResolver(options, binder.ReferenceResolverHooks {})
     }
-    let opts = transformers.TransformOptionsPtr.new_(transformers.TransformOptions { Context: emitContext, CompilerOptions: options, Resolver: referenceResolver, EmitResolver: emitResolver, GetEmitModuleFormatOfFile: rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(host).h }, ContentMapperExtensionRewrites: gen.m_ContentMapperExtensionRewrites_5(host), ContentMapperExtensionForFileName: rt.Func { id: 9, env: rt.Ptr.new<rt.Iface>(host).h }, CaseSensitivity: gen.m_CaseSensitivity_8(host) })
+    let opts = transformers.TransformOptionsPtr.new_(transformers.TransformOptions { Context: emitContext, CompilerOptions: options, Resolver: referenceResolver, EmitResolver: emitResolver, GetEmitModuleFormatOfFile: rt.Func.of(1, rt.Ptr.new<rt.Iface>(host).h), ContentMapperExtensionRewrites: gen.m_ContentMapperExtensionRewrites_5(host), ContentMapperExtensionForFileName: rt.Func.of(9, rt.Ptr.new<rt.Iface>(host).h), CaseSensitivity: gen.m_CaseSensitivity_8(host) })
     // transform TypeScript syntax
     {
         // use type nodes to add metadata decorators

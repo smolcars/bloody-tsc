@@ -45,14 +45,17 @@ pub fn UnmarshalRead(r#in: rt.Iface, out: rt.Iface, opts: rt.Slice<rt.Iface>) ->
 @overflow(wrap)
 pub fn MarshalIndent(r#in: rt.Iface, prefix: rt.Str, indent: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let out: rt.Slice<u8> = rt.Slice<u8> {}
     let err: rt.Iface = rt.Iface {}
     if rt.Str.eq(prefix, rt.Str { v: 0 }) && rt.Str.eq(indent, rt.Str { v: 0 }) {
         // WithIndentPrefix and WithIndent imply multiline output, so skip them.
-        return json.Marshal(r#in, rt.Slice<rt.Iface> {})
+        let ret_: (rt.Slice<u8>, rt.Iface) = json.Marshal(r#in, rt.Slice<rt.Iface> {})
+        rt.unframe(frame_)
+        return ret_
     }
-    return json.Marshal(r#in, rt.slice_at<rt.Iface>(frame_.at, [go.encoding.json.jsontext.WithIndentPrefix(prefix), go.encoding.json.jsontext.WithIndent(indent)]))
+    let ret_: (rt.Slice<u8>, rt.Iface) = json.Marshal(r#in, rt.slice_at<rt.Iface>(frame_.at, [go.encoding.json.jsontext.WithIndentPrefix(prefix), go.encoding.json.jsontext.WithIndent(indent)]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: json.go:56
@@ -72,13 +75,16 @@ pub fn AllowDuplicateNames(allow: bool) -> rt.Iface needs { rt.Go } {
 @overflow(wrap)
 pub fn MarshalIndentWrite(out: rt.Iface, r#in: rt.Iface, prefix: rt.Str, indent: rt.Str) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let err: rt.Iface = rt.Iface {}
     if rt.Str.eq(prefix, rt.Str { v: 0 }) && rt.Str.eq(indent, rt.Str { v: 0 }) {
         // WithIndentPrefix and WithIndent imply multiline output, so skip them.
-        return json.MarshalWrite(out, r#in, rt.Slice<rt.Iface> {})
+        let ret_: rt.Iface = json.MarshalWrite(out, r#in, rt.Slice<rt.Iface> {})
+        rt.unframe(frame_)
+        return ret_
     }
-    return json.MarshalWrite(out, r#in, rt.slice_at<rt.Iface>(frame_.at, [go.encoding.json.jsontext.WithIndentPrefix(prefix), go.encoding.json.jsontext.WithIndent(indent)]))
+    let ret_: rt.Iface = json.MarshalWrite(out, r#in, rt.slice_at<rt.Iface>(frame_.at, [go.encoding.json.jsontext.WithIndentPrefix(prefix), go.encoding.json.jsontext.WithIndent(indent)]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: json.go:60

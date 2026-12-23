@@ -151,11 +151,12 @@ pub fn DecoderStatePtr.ReadValue(d: go.encoding.json.jsontext.DecoderStatePtr, f
 @overflow(wrap)
 pub fn DecodeBufferPtr.PreviousTokenOrValue(d: go.encoding.json.jsontext.DecodeBufferPtr) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let b = d.previousBuffer()
     // If peek was called, then the previous token or buffer is invalidated.
     if d.peekPos() > 0 || (b.len() > 0 && b.at(0) == 35) {
-        return rt.Slice<u8> {}
+        let ret_: rt.Slice<u8> = rt.Slice<u8> {}
+        rt.unframe(frame_)
+        return ret_
     }
     // ReadToken does not preserve the buffer for null, bools, or delimiters.
     // Manually re-construct that buffer.
@@ -168,12 +169,15 @@ pub fn DecodeBufferPtr.PreviousTokenOrValue(d: go.encoding.json.jsontext.DecodeB
             while t2_ < t1_.len() {
                 let tok = t1_.at(t2_)
                 if b.len() >= tok.len() && rt.Str.eq(rt.Str.from_bytes(b.from(b.len() - tok.len())), tok) {
-                    return b.from(b.len() - tok.len())
+                    let ret_: rt.Slice<u8> = b.from(b.len() - tok.len())
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 t2_ += 1
             }
         }
     }
+    rt.unframe(frame_)
     return b
 }
 
@@ -215,7 +219,7 @@ pub fn DecodeBufferPtr.previousBuffer(d: go.encoding.json.jsontext.DecodeBufferP
 pub fn DecodeBufferPtr.invalidatePreviousRead(d: go.encoding.json.jsontext.DecodeBufferPtr) needs { rt.Go } {
     // Avoid mutating the buffer if d.rd is nil which implies that d.buf
     // is provided by the user code and may not expect mutations.
-    let isBytesBuffer = rt.Func { id: 1, env: 0 }
+    let isBytesBuffer = rt.Func.of(1, 0)
     if !d.rd().is_nil() && (!gen.call_Reader__bool(isBytesBuffer, d.rd())) && d.prevStart() < d.prevEnd() && d.prevStart().to_u64() < d.r#buf().len().to_u64() {
         d.r#buf().set(d.prevStart(), 35)
         d.set_prevStart(d.prevEnd())
@@ -479,25 +483,26 @@ pub fn DecoderStatePtr.consumeNumber(d: go.encoding.json.jsontext.DecoderStatePt
 @overflow(wrap)
 pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePtr, flags: rt.Ptr<u64>, pos: i64, depth: i64) -> (i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let pos = pos
     let depth = depth
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let newPos: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     let n: i64 = 0i64
     let names: go.encoding.json.jsontext.ObjectNamespacePtr = go.encoding.json.jsontext.ObjectNamespacePtr {}
     if !d.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {
         go.encoding.json.jsontext.Ptr_objectNamespaceStack_push(rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: d.h + 7 })
-        rt.defer_call(rt.Func { id: 60, env: (rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: d.h + 7 }).h })
+        rt.defer_call(rt.Func.of(60, (rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: d.h + 7 }).h))
         names = go.encoding.json.jsontext.objectNamespaceStack_Last(d.Namespaces())
     }
     // Handle before start.
     if pos.to_u64() >= d.r#buf().len().to_u64() || d.r#buf().at(pos) != 123 {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_BUG__consumeObject_must_be_called_with_a.v })
     } else if depth == 10001 {
-        return (pos, go.encoding.json.jsontext.errMaxDepth.get())
+        let ret_: (i64, rt.Iface) = (pos, go.encoding.json.jsontext.errMaxDepth.get())
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     pos += 1
     // Handle after start.
@@ -508,13 +513,19 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
             pos = t2_
             err = t3_
             if !err.is_nil() {
-                return (pos, err)
+                let ret_: (i64, rt.Iface) = (pos, err)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
     if d.r#buf().at(pos) == 125 {
         pos += 1
-        return (pos, rt.Iface {})
+        let ret_: (i64, rt.Iface) = (pos, rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     depth += 1
     while true {
@@ -526,7 +537,10 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
                 pos = t4_
                 err = t5_
                 if !err.is_nil() {
-                    return (pos, err)
+                    let ret_: (i64, rt.Iface) = (pos, err)
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -542,7 +556,10 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
                 n = newAbsPos - oldAbsPos
                 go.encoding.json.internal.jsonwire.Ptr_ValueFlags_Join(flags, flags2.get())
                 if !err.is_nil() {
-                    return (pos, err)
+                    let ret_: (i64, rt.Iface) = (pos, err)
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else {
                 pos += n
@@ -550,7 +567,10 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
         }
         let quotedName = d.r#buf().sub(pos - n, pos)
         if (!d.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames)) && (!names.insertQuoted(quotedName, go.encoding.json.internal.jsonwire.ValueFlags_IsVerbatim(flags2.get()))) {
-            return (pos - n, go.encoding.json.jsontext.wrapWithObjectName(go.encoding.json.jsontext.ErrDuplicateName.get(), quotedName))
+            let ret_: (i64, rt.Iface) = (pos - n, go.encoding.json.jsontext.wrapWithObjectName(go.encoding.json.jsontext.ErrDuplicateName.get(), quotedName))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         // Handle after name.
         pos += go.encoding.json.internal.jsonwire.ConsumeWhitespace(d.r#buf().from(pos))
@@ -560,13 +580,19 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
                 pos = t8_
                 err = t9_
                 if !err.is_nil() {
-                    return (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+                    let ret_: (i64, rt.Iface) = (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
         if d.r#buf().at(pos) != 58 {
             let err = go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Slice_byte(d.r#buf().from(pos), lit.s_after_object_name__expecting_____)
-            return (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            let ret_: (i64, rt.Iface) = (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pos += 1
         // Handle before value.
@@ -577,7 +603,10 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
                 pos = t10_
                 err = t11_
                 if !err.is_nil() {
-                    return (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+                    let ret_: (i64, rt.Iface) = (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -585,7 +614,10 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
         pos = t12_
         err = t13_
         if !err.is_nil() {
-            return (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            let ret_: (i64, rt.Iface) = (pos, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         // Handle after value.
         pos += go.encoding.json.internal.jsonwire.ConsumeWhitespace(d.r#buf().from(pos))
@@ -595,7 +627,10 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
                 pos = t14_
                 err = t15_
                 if !err.is_nil() {
-                    return (pos, err)
+                    let ret_: (i64, rt.Iface) = (pos, err)
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -606,10 +641,16 @@ pub fn DecoderStatePtr.consumeObject(d: go.encoding.json.jsontext.DecoderStatePt
             }
             125 => {
                 pos += 1
-                return (pos, rt.Iface {})
+                let ret_: (i64, rt.Iface) = (pos, rt.Iface {})
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             _ => {
-                return (pos, go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Slice_byte(d.r#buf().from(pos), lit.s_after_object_value__expecting_____or____))
+                let ret_: (i64, rt.Iface) = (pos, go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Slice_byte(d.r#buf().from(pos), lit.s_after_object_value__expecting_____or____))
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
@@ -791,7 +832,6 @@ pub fn DecoderStatePtr.fetch(d: go.encoding.json.jsontext.DecoderStatePtr) -> rt
 @overflow(wrap)
 pub fn DecoderStatePtr.SkipValue(d: go.encoding.json.jsontext.DecoderStatePtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     match d.PeekKind() {
         123 | 91 => {
             // For JSON objects and arrays, keep skipping all tokens
@@ -801,11 +841,14 @@ pub fn DecoderStatePtr.SkipValue(d: go.encoding.json.jsontext.DecoderStatePtr) -
                 {
                     let (_, err) = d.ReadToken()
                     if !err.is_nil() {
+                        rt.unframe(frame_)
                         return err
                     }
                 }
                 if depth >= d.Tokens().Depth() {
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -816,10 +859,13 @@ pub fn DecoderStatePtr.SkipValue(d: go.encoding.json.jsontext.DecoderStatePtr) -
             {
                 let (_, err) = d.ReadValue(flags)
                 if !err.is_nil() {
+                    rt.unframe(frame_)
                     return err
                 }
             }
-            return rt.Iface {}
+            let ret_: rt.Iface = rt.Iface {}
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (rt.Iface {})
@@ -903,7 +949,6 @@ pub fn DecoderStatePtr.PeekKind(d: go.encoding.json.jsontext.DecoderStatePtr) ->
 @overflow(wrap)
 pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -> (go.encoding.json.jsontext.Token, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     // Determine the next kind.
     let err: rt.Iface = rt.Iface {}
     let next: u8 = 0u8
@@ -917,7 +962,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             d.set_peekPos(t1_)
             d.set_peekErr(t2_)
             // possibly a transient I/O error
-            return (go.encoding.json.jsontext.Token {}, err)
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, err)
+            rt.unframe(frame_)
+            return ret_
         }
         next = go.encoding.json.jsontext.Kind_normalize(d.r#buf().at(pos))
         d.set_peekPos(0)
@@ -937,7 +984,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                         err = go.io.EOF.get()
                         // EOF possibly if no Tokens present after top-level value
                     }
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 0))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 0))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -956,7 +1005,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                         err = t6_
                         if !err.is_nil() {
                             err = go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 0)
-                            return (go.encoding.json.jsontext.Token {}, d.checkDelimBeforeIOError(delim, err))
+                            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, d.checkDelimBeforeIOError(delim, err))
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                 }
@@ -964,7 +1015,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
         }
         next = go.encoding.json.jsontext.Kind_normalize(d.r#buf().at(pos))
         if d.Tokens().needDelim(next) != delim {
-            return (go.encoding.json.jsontext.Token {}, d.checkDelim(delim, next))
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, d.checkDelim(delim, next))
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // Handle the next token.
@@ -976,7 +1029,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                 pos = t7_
                 err = t8_
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else {
                 pos += 4
@@ -984,7 +1039,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).appendLiteral()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - 4, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - 4, 1))
+                    rt.unframe(frame_)
+                    return ret_
                     // report position at start of literal
                 }
             }
@@ -992,7 +1049,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t10_ = pos
             d.set_prevStart(t9_)
             d.set_prevEnd(t10_)
-            return (go.encoding.json.jsontext.Null.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Null.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         102 => {
             if go.encoding.json.internal.jsonwire.ConsumeFalse(d.r#buf().from(pos)) == 0 {
@@ -1000,7 +1059,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                 pos = t11_
                 err = t12_
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else {
                 pos += 5
@@ -1008,7 +1069,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).appendLiteral()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - 5, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - 5, 1))
+                    rt.unframe(frame_)
+                    return ret_
                     // report position at start of literal
                 }
             }
@@ -1016,7 +1079,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t14_ = pos
             d.set_prevStart(t13_)
             d.set_prevEnd(t14_)
-            return (go.encoding.json.jsontext.False.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.False.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         116 => {
             if go.encoding.json.internal.jsonwire.ConsumeTrue(d.r#buf().from(pos)) == 0 {
@@ -1024,7 +1089,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                 pos = t15_
                 err = t16_
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else {
                 pos += 4
@@ -1032,7 +1099,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).appendLiteral()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - 4, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - 4, 1))
+                    rt.unframe(frame_)
+                    return ret_
                     // report position at start of literal
                 }
             }
@@ -1040,7 +1109,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t18_ = pos
             d.set_prevStart(t17_)
             d.set_prevEnd(t18_)
-            return (go.encoding.json.jsontext.True.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.True.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         34 => {
             let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
@@ -1055,7 +1126,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                     let newAbsPos = d.baseOffset() + pos
                     n = newAbsPos - oldAbsPos
                     if !err.is_nil() {
-                        return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                        let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 } else {
                     pos += n
@@ -1064,11 +1137,15 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             if go.encoding.json.jsontext.stateEntry_NeedObjectName(d.Tokens_Last()) {
                 if !d.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {
                     if !go.encoding.json.jsontext.stateEntry_isValidNamespace(d.Tokens_Last()) {
-                        return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, go.encoding.json.jsontext.errInvalidNamespace.get(), pos - n, 1))
+                        let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, go.encoding.json.jsontext.errInvalidNamespace.get(), pos - n, 1))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     if go.encoding.json.jsontext.stateEntry_isActiveNamespace(d.Tokens_Last()) && (!go.encoding.json.jsontext.objectNamespaceStack_Last(d.Namespaces()).insertQuoted(d.r#buf().sub(pos - n, pos), go.encoding.json.internal.jsonwire.ValueFlags_IsVerbatim(flags.get()))) {
                         err = go.encoding.json.jsontext.wrapWithObjectName(go.encoding.json.jsontext.ErrDuplicateName.get(), d.r#buf().sub(pos - n, pos))
-                        return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - n, 1))
+                        let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - n, 1))
+                        rt.unframe(frame_)
+                        return ret_
                         // report position at start of string
                     }
                 }
@@ -1078,7 +1155,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).appendString()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - n, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - n, 1))
+                    rt.unframe(frame_)
+                    return ret_
                     // report position at start of string
                 }
             }
@@ -1086,7 +1165,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t22_ = pos
             d.set_prevStart(t21_)
             d.set_prevEnd(t22_)
-            return (go.encoding.json.jsontext.Token { raw: go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }, num: (go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }).previousOffsetStart().to_u64() }, rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token { raw: go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }, num: (go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }).previousOffsetStart().to_u64() }, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         48 => {
             // NOTE: Since JSON numbers are not self-terminating,
@@ -1101,7 +1182,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
                     let newAbsPos = d.baseOffset() + pos
                     n = newAbsPos - oldAbsPos
                     if !err.is_nil() {
-                        return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                        let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 } else {
                     pos += n
@@ -1110,7 +1193,9 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).appendNumber()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - n, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos - n, 1))
+                    rt.unframe(frame_)
+                    return ret_
                     // report position at start of number
                 }
             }
@@ -1118,13 +1203,17 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t26_ = pos
             d.set_prevStart(t25_)
             d.set_prevEnd(t26_)
-            return (go.encoding.json.jsontext.Token { raw: go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }, num: (go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }).previousOffsetStart().to_u64() }, rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token { raw: go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }, num: (go.encoding.json.jsontext.DecodeBufferPtr { h: d.h + 9 }).previousOffsetStart().to_u64() }, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         123 => {
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).pushObject()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             go.encoding.json.jsontext.ObjectNameStackPtr.push(go.encoding.json.jsontext.ObjectNameStackPtr { h: d.h + 3 })
@@ -1138,13 +1227,17 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t28_ = pos
             d.set_prevStart(t27_)
             d.set_prevEnd(t28_)
-            return (go.encoding.json.jsontext.BeginObject.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.BeginObject.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         125 => {
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).popObject()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             go.encoding.json.jsontext.ObjectNameStackPtr.pop(go.encoding.json.jsontext.ObjectNameStackPtr { h: d.h + 3 })
@@ -1156,13 +1249,17 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t30_ = pos
             d.set_prevStart(t29_)
             d.set_prevEnd(t30_)
-            return (go.encoding.json.jsontext.EndObject.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.EndObject.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         91 => {
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).pushArray()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             (go.encoding.json.internal.jsonflags.FlagsPtr { h: d.h + 19 }).Clear(go.encoding.json.internal.jsonflags.TagFlags)
@@ -1172,13 +1269,17 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t32_ = pos
             d.set_prevStart(t31_)
             d.set_prevEnd(t32_)
-            return (go.encoding.json.jsontext.BeginArray.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.BeginArray.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         93 => {
             {
                 err = (go.encoding.json.jsontext.StateMachinePtr { h: d.h + 0 }).popArray()
                 if !err.is_nil() {
-                    return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             pos += 1
@@ -1186,11 +1287,15 @@ pub fn DecoderStatePtr.ReadToken(d: go.encoding.json.jsontext.DecoderStatePtr) -
             let t34_ = pos
             d.set_prevStart(t33_)
             d.set_prevEnd(t34_)
-            return (go.encoding.json.jsontext.EndArray.get_(), rt.Iface {})
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.EndArray.get_(), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             err = go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Slice_byte(d.r#buf().from(pos), lit.s_at_start_of_value)
-            return (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+            let ret_: (go.encoding.json.jsontext.Token, rt.Iface) = (go.encoding.json.jsontext.Token {}, go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1))
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (go.encoding.json.jsontext.Token {}, rt.Iface {})
@@ -1269,9 +1374,10 @@ pub fn DecodeBufferPtr.unreadBuffer(d: go.encoding.json.jsontext.DecodeBufferPtr
 @overflow(wrap)
 pub fn DecoderPtr.ReadValue(d: go.encoding.json.jsontext.DecoderPtr) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
-    return (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).ReadValue(flags)
+    let ret_: (rt.Slice<u8>, rt.Iface) = (go.encoding.json.jsontext.DecoderStatePtr { h: d.h + 0 }).ReadValue(flags)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: decode.go:801
@@ -1311,13 +1417,13 @@ pub fn DecoderPtr.ReadToken(d: go.encoding.json.jsontext.DecoderPtr) -> (go.enco
 @overflow(wrap)
 pub fn DecoderStatePtr.reset(d: go.encoding.json.jsontext.DecoderStatePtr, b: rt.Slice<u8>, r: rt.Iface, opts: rt.Slice<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(11)
-    defer { rt.unframe(frame_) }
     (go.encoding.json.jsontext.StatePtr { h: d.h + 0 }).reset()
     d.set_decodeBuffer(go.encoding.json.jsontext.DecodeBuffer { r#buf: b, rd: r })
     let opts2 = { let t1_ = go.encoding.json.internal.jsonopts.StructPtr { h: frame_.at }; t1_.set_(go.encoding.json.internal.jsonopts.Struct {}); t1_ }
     // avoid mutating d.Struct in case it is part of opts
     opts2.Join(opts)
     d.set_Struct(opts2.get_())
+    rt.unframe(frame_)
 }
 
 // Go: decode.go:1213
@@ -1388,7 +1494,6 @@ pub fn DecoderStatePtr.checkEOF(d: go.encoding.json.jsontext.DecoderStatePtr, po
 @overflow(wrap)
 pub fn DecoderStatePtr.CheckNextValue(d: go.encoding.json.jsontext.DecoderStatePtr, last: bool) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let _ = d.PeekKind()
     // populates d.peekPos and d.peekErr
     let pos = d.peekPos()
@@ -1398,18 +1503,25 @@ pub fn DecoderStatePtr.CheckNextValue(d: go.encoding.json.jsontext.DecoderStateP
     d.set_peekPos(t1_)
     d.set_peekErr(t2_)
     if !err.is_nil() {
+        rt.unframe(frame_)
         return err
     }
     let flags = rt.Ptr.at<u64>(frame_.at, 0u64)
     {
         let (pos, err) = d.consumeValue(flags, pos, d.Tokens().Depth())
         if !err.is_nil() {
-            return go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1)
+            let ret_: rt.Iface = go.encoding.json.jsontext.wrapSyntacticError(rt.Iface { t: 108, d: d.h.to_u64() }, err, pos, 1)
+            rt.unframe(frame_)
+            return ret_
         } else if last {
-            return d.checkEOF(pos)
+            let ret_: rt.Iface = d.checkEOF(pos)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: decode.go:1155

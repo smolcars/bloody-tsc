@@ -224,7 +224,6 @@ pub fn PathIsAbsolute(path: rt.Str) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn GetNormalizedAbsolutePath(fileName: rt.Str, currentDirectory: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let fileName = fileName
     let rootLength = tspath.GetRootLength(fileName)
     if rootLength == 0 && !rt.Str.eq(currentDirectory, rt.Str { v: 0 }) {
@@ -233,7 +232,9 @@ pub fn GetNormalizedAbsolutePath(fileName: rt.Str, currentDirectory: rt.Str) -> 
         // CombinePaths normalizes slashes, so not necessary in other branch
         fileName = tspath.NormalizeSlashes(fileName)
     }
-    return tspath.getNormalizedAbsolutePathFromNormalizedSlashes(fileName)
+    let ret_: rt.Str = tspath.getNormalizedAbsolutePathFromNormalizedSlashes(fileName)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: path.go:255
@@ -266,7 +267,6 @@ pub fn GetRootLength(path: rt.Str) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn CombinePaths(firstPath: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     let firstPath = firstPath
     // TODO (drosen): There is potential for a fast path here.
     // In the case where we find the last absolute path and just path.Join from there.
@@ -287,8 +287,8 @@ pub fn CombinePaths(firstPath: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs 
     // To provide a way to "set" the path, keep track of the start and then slice.
     // This will waste some memory each time we do it, but saving memory is more common.
     let start = rt.Ptr.at<i64>(frame_.at + 2, 0i64)
-    let result = rt.Func { id: 1, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), start); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, b); new_env_ } }
-    let setResult = rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), start); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, b); new_env_ } }
+    let result = rt.Func.of(1, { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), start); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, b); new_env_ })
+    let setResult = rt.Func.of(1, { let new_env_ = frame_.at + 4; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), start); rt.store<go.strings.BuilderPtr>(rt.addr(new_env_) + 4, b); new_env_ })
     {
         let t4_ = paths
         let t5_: i64 = 0
@@ -313,7 +313,9 @@ pub fn CombinePaths(firstPath: rt.Str, paths: rt.Slice<rt.Str>) -> rt.Str needs 
             t5_ += 1
         }
     }
-    return gen.call__Str(result)
+    let ret_: rt.Str = gen.call__Str(result)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 100
@@ -588,7 +590,7 @@ pub fn ToFileNameLowerCase(fileName: rt.Str) -> rt.Str needs { rt.Go } {
         // (4) Non-empty: On this path len(b) > 0, so &b[0] is a valid, non-nil pointer.
         return { let t3_ = b; let _ = t3_.at(0); rt.Str.unsafe_of(t3_.sub(0, b.len())) }
     }
-    return go.strings.Map(rt.Func { id: 2, env: 0 }, fileName)
+    return go.strings.Map(rt.Func.of(2, 0), fileName)
 }
 
 // Go: line 706
@@ -961,10 +963,11 @@ pub fn resolvePathComponentsRelativeTo(r#from: rt.Str, to: rt.Str, currentDirect
 @overflow(wrap)
 pub fn resolvePathComponents(path: rt.Str, currentDirectory: rt.Str) -> rt.Slice<rt.Str> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let path = path
     path = tspath.CombinePaths(currentDirectory, rt.slice_at<rt.Str>(frame_.at, [path]))
-    return tspath.pathComponents(path, tspath.GetRootLength(path))
+    let ret_: rt.Slice<rt.Str> = tspath.pathComponents(path, tspath.GetRootLength(path))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: path.go:333
@@ -1061,9 +1064,10 @@ pub fn CaseSensitivity_IsCaseInsensitive(c: u8) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn GetNormalizedPathComponents(path: rt.Str, currentDirectory: rt.Str) -> rt.Slice<rt.Str> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let combined = tspath.CombinePaths(currentDirectory, rt.slice_at<rt.Str>(frame_.at, [path]))
-    return tspath.getNormalizedPathComponentsFromCombined(combined)
+    let ret_: rt.Slice<rt.Str> = tspath.getNormalizedPathComponentsFromCombined(combined)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: path.go:356

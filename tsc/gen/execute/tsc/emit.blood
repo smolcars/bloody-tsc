@@ -5,12 +5,13 @@ namespace execute.tsc
 @overflow(wrap)
 pub fn EmitAndReportStatistics(ctx: rt.Iface, input: execute.tsc.EmitInput) -> (execute.tsc.CompileAndEmitResult, execute.tsc.StatisticsPtr) needs { rt.Go } {
     let frame_ = rt.frame(539)
-    defer { rt.unframe(frame_) }
     let statistics: execute.tsc.StatisticsPtr = execute.tsc.StatisticsPtr {}
     let result = execute.tsc.EmitFilesAndReportErrors(ctx, input)
     if result.Status != execute.tsc.ExitStatusSuccess {
         // compile exited early
-        return (result, execute.tsc.StatisticsPtr {})
+        let ret_: (execute.tsc.CompileAndEmitResult, execute.tsc.StatisticsPtr) = (result, execute.tsc.StatisticsPtr {})
+        rt.unframe(frame_)
+        return ret_
     }
     result.times.set_totalTime(gen.m_SinceStart(input.Sys))
     if core.Tristate_IsTrue(tsoptions.ParsedCommandLinePtr.CompilerOptions(input.Config).Diagnostics()) || core.Tristate_IsTrue(tsoptions.ParsedCommandLinePtr.CompilerOptions(input.Config).ExtendedDiagnostics()) {
@@ -18,16 +19,22 @@ pub fn EmitAndReportStatistics(ctx: rt.Iface, input: execute.tsc.EmitInput) -> (
         // GC must be called twice to allow things to settle.
         go.runtime.GC()
         if !gen.m_Err(ctx).is_nil() {
-            return (execute.tsc.cancelledCompilation(input.CompileTimes), execute.tsc.StatisticsPtr {})
+            let ret_: (execute.tsc.CompileAndEmitResult, execute.tsc.StatisticsPtr) = (execute.tsc.cancelledCompilation(input.CompileTimes), execute.tsc.StatisticsPtr {})
+            rt.unframe(frame_)
+            return ret_
         }
         go.runtime.GC()
         if !gen.m_Err(ctx).is_nil() {
-            return (execute.tsc.cancelledCompilation(input.CompileTimes), execute.tsc.StatisticsPtr {})
+            let ret_: (execute.tsc.CompileAndEmitResult, execute.tsc.StatisticsPtr) = (execute.tsc.cancelledCompilation(input.CompileTimes), execute.tsc.StatisticsPtr {})
+            rt.unframe(frame_)
+            return ret_
         }
         go.runtime.ReadMemStats(memStats)
         statistics = execute.tsc.statisticsFromProgram(input, memStats)
         if !gen.m_Err(ctx).is_nil() {
-            return (execute.tsc.cancelledCompilation(input.CompileTimes), execute.tsc.StatisticsPtr {})
+            let ret_: (execute.tsc.CompileAndEmitResult, execute.tsc.StatisticsPtr) = (execute.tsc.cancelledCompilation(input.CompileTimes), execute.tsc.StatisticsPtr {})
+            rt.unframe(frame_)
+            return ret_
         }
         statistics.Report(input.Writer, input.Testing)
     }
@@ -36,22 +43,27 @@ pub fn EmitAndReportStatistics(ctx: rt.Iface, input: execute.tsc.EmitInput) -> (
     } else if result.Diagnostics.len() > 0 {
         result.Status = execute.tsc.ExitStatusDiagnosticsPresent_OutputsGenerated
     }
-    return (result, statistics)
+    let ret_: (execute.tsc.CompileAndEmitResult, execute.tsc.StatisticsPtr) = (result, statistics)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: emit.go:91
 @overflow(wrap)
 pub fn EmitFilesAndReportErrors(ctx: rt.Iface, input: execute.tsc.EmitInput) -> execute.tsc.CompileAndEmitResult needs { rt.Go } {
     let frame_ = rt.frame(35)
-    defer { rt.unframe(frame_) }
     let result = { let t1_ = execute.tsc.CompileAndEmitResultPtr { h: frame_.at }; t1_.set_(execute.tsc.CompileAndEmitResult {}); t1_ }
     result.set_times(input.CompileTimes)
     if !gen.m_Err(ctx).is_nil() {
-        return execute.tsc.cancelledCompilation(input.CompileTimes)
+        let ret_: execute.tsc.CompileAndEmitResult = execute.tsc.cancelledCompilation(input.CompileTimes)
+        rt.unframe(frame_)
+        return ret_
     }
-    let allDiagnostics = compiler.GetDiagnosticsOfAnyProgram(ctx, input.ProgramLike, rt.Slice<ast.SourceFilePtr> {}, false, rt.Func { id: 1, env: { let new_env_ = frame_.at + 5; rt.store<execute.tsc.EmitInput>(rt.addr(new_env_), input); rt.store<execute.tsc.CompileAndEmitResultPtr>(rt.addr(new_env_) + 112, result); new_env_ } }, rt.Func { id: 2, env: { let new_env_ = frame_.at + 20; rt.store<execute.tsc.EmitInput>(rt.addr(new_env_), input); rt.store<execute.tsc.CompileAndEmitResultPtr>(rt.addr(new_env_) + 112, result); new_env_ } })
+    let allDiagnostics = compiler.GetDiagnosticsOfAnyProgram(ctx, input.ProgramLike, rt.Slice<ast.SourceFilePtr> {}, false, rt.Func.of(1, { let new_env_ = frame_.at + 5; rt.store<execute.tsc.EmitInput>(rt.addr(new_env_), input); rt.store<execute.tsc.CompileAndEmitResultPtr>(rt.addr(new_env_) + 112, result); new_env_ }), rt.Func.of(2, { let new_env_ = frame_.at + 20; rt.store<execute.tsc.EmitInput>(rt.addr(new_env_), input); rt.store<execute.tsc.CompileAndEmitResultPtr>(rt.addr(new_env_) + 112, result); new_env_ }))
     if !gen.m_Err(ctx).is_nil() {
-        return execute.tsc.cancelledCompilation(input.CompileTimes)
+        let ret_: execute.tsc.CompileAndEmitResult = execute.tsc.cancelledCompilation(input.CompileTimes)
+        rt.unframe(frame_)
+        return ret_
     }
     let emitResult = compiler.EmitResultPtr.new_(compiler.EmitResult { EmitSkipped: true, Diagnostics: rt.Slice.make<ast.DiagnosticPtr>(0, 0) })
     if !core.Tristate_IsTrue(gen.m_Options(input.ProgramLike).ListFilesOnly()) {
@@ -63,7 +75,9 @@ pub fn EmitFilesAndReportErrors(ctx: rt.Iface, input: execute.tsc.EmitInput) -> 
         t12_.set_emitTime(t12_.emitTime() + t11_)
     }
     if !gen.m_Err(ctx).is_nil() {
-        return execute.tsc.cancelledCompilation(input.CompileTimes)
+        let ret_: execute.tsc.CompileAndEmitResult = execute.tsc.cancelledCompilation(input.CompileTimes)
+        rt.unframe(frame_)
+        return ret_
     }
     if !emitResult.is_nil() {
         allDiagnostics = allDiagnostics.push_all(emitResult.Diagnostics())
@@ -78,24 +92,32 @@ pub fn EmitFilesAndReportErrors(ctx: rt.Iface, input: execute.tsc.EmitInput) -> 
         while t14_ < t13_.len() {
             let diagnostic = t13_.at(t14_)
             if !gen.m_Err(ctx).is_nil() {
-                return execute.tsc.cancelledCompilation(input.CompileTimes)
+                let ret_: execute.tsc.CompileAndEmitResult = execute.tsc.cancelledCompilation(input.CompileTimes)
+                rt.unframe(frame_)
+                return ret_
             }
             gen.call_DiagnosticPtr(input.ReportDiagnostic, diagnostic)
             t14_ += 1
         }
     }
     if !gen.m_Err(ctx).is_nil() {
-        return execute.tsc.cancelledCompilation(input.CompileTimes)
+        let ret_: execute.tsc.CompileAndEmitResult = execute.tsc.cancelledCompilation(input.CompileTimes)
+        rt.unframe(frame_)
+        return ret_
     }
     execute.tsc.listFiles(ctx, input, emitResult)
     if !gen.m_Err(ctx).is_nil() {
-        return execute.tsc.cancelledCompilation(input.CompileTimes)
+        let ret_: execute.tsc.CompileAndEmitResult = execute.tsc.cancelledCompilation(input.CompileTimes)
+        rt.unframe(frame_)
+        return ret_
     }
     gen.call_Slice_DiagnosticPtr(input.ReportErrorSummary, allDiagnostics)
     result.set_Diagnostics(allDiagnostics)
     result.set_EmitResult(emitResult)
     result.set_Status(execute.tsc.ExitStatusSuccess)
-    return result.get_()
+    let ret_: execute.tsc.CompileAndEmitResult = result.get_()
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -110,14 +132,13 @@ pub fn EmitFilesAndReportErrors_f1(env: u32, ctx: rt.Iface, file: ast.SourceFile
     let input = rt.load<execute.tsc.EmitInput>(rt.addr(env))
     let result = rt.load<execute.tsc.CompileAndEmitResultPtr>(rt.addr(env) + 112)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Options diagnostics include global diagnostics (even though we collect them separately),
     // and global diagnostics create checkers, which then bind all of the files. Do this binding
     // early so we can track the time.
     {
         let tr = input.Tracing
         if !tr.is_nil() {
-            rt.defer_call(rt.Func { id: 26, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_bind, lit.s_bindSourceFiles, rt.Map<rt.Str, rt.Iface> {}, true)); new_env_ } })
+            rt.defer_call(rt.Func.of(26, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_bind, lit.s_bindSourceFiles, rt.Map<rt.Str, rt.Iface> {}, true)); new_env_ }))
         }
     }
     let bindStart = gen.m_Now(input.Sys)
@@ -125,6 +146,7 @@ pub fn EmitFilesAndReportErrors_f1(env: u32, ctx: rt.Iface, file: ast.SourceFile
     let t3_ = gen.m_Now(input.Sys)
     let t4_ = t3_.Sub(bindStart)
     result.times().set_bindTime(t4_)
+    rt.defer_end(mark_)
     return diags
 }
 
@@ -140,11 +162,10 @@ pub fn EmitFilesAndReportErrors_f3(env: u32, ctx: rt.Iface, file: ast.SourceFile
     let input = rt.load<execute.tsc.EmitInput>(rt.addr(env))
     let result = rt.load<execute.tsc.CompileAndEmitResultPtr>(rt.addr(env) + 112)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     {
         let tr = input.Tracing
         if !tr.is_nil() {
-            rt.defer_call(rt.Func { id: 27, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkSourceFiles, rt.Map<rt.Str, rt.Iface> {}, true)); new_env_ } })
+            rt.defer_call(rt.Func.of(27, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), tr.Push(lit.s_check, lit.s_checkSourceFiles, rt.Map<rt.Str, rt.Iface> {}, true)); new_env_ }))
         }
     }
     let checkStart = gen.m_Now(input.Sys)
@@ -166,6 +187,7 @@ pub fn EmitFilesAndReportErrors_f3(env: u32, ctx: rt.Iface, file: ast.SourceFile
             t9_.set_emitTime(t9_.emitTime() + nestedEmitTime)
         }
     }
+    rt.defer_end(mark_)
     return diags
 }
 
@@ -179,12 +201,10 @@ pub fn cancelledCompilation(times: execute.tsc.CompileTimesPtr) -> execute.tsc.C
 @overflow(wrap)
 pub fn listFiles(ctx: rt.Iface, input: execute.tsc.EmitInput, emitResult: compiler.EmitResultPtr) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !input.Testing.is_nil() {
         gen.m_OnListFilesStart(input.Testing, input.Writer)
-        rt.defer_call(rt.Func { id: 151, env: { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(input.Testing)); rt.store<rt.Iface>(rt.addr(new_env_) + 16, input.Writer); new_env_ } })
+        rt.defer_call(rt.Func.of(151, { let new_env_ = rt.alloc(32); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(input.Testing)); rt.store<rt.Iface>(rt.addr(new_env_) + 16, input.Writer); new_env_ }))
     }
     let options = compiler.ProgramPtr.Options(input.Program)
     if core.Tristate_IsTrue(options.ListEmittedFiles()) {
@@ -194,6 +214,8 @@ pub fn listFiles(ctx: rt.Iface, input: execute.tsc.EmitInput, emitResult: compil
             while t4_ < t3_.len() {
                 let file = t3_.at(t4_)
                 if !gen.m_Err(ctx).is_nil() {
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
                     return
                 }
                 let _ = go.fmt.Fprintln(input.Writer, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_TSFILE_.v }, rt.Iface { t: 7, k: 1, d: tspath.RootedFilePath_AsString(file).v }]))
@@ -210,6 +232,8 @@ pub fn listFiles(ctx: rt.Iface, input: execute.tsc.EmitInput, emitResult: compil
             while t6_ < t5_.len() {
                 let file = t5_.at(t6_)
                 if !gen.m_Err(ctx).is_nil() {
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
                     return
                 }
                 let _ = go.fmt.Fprintln(input.Writer, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 38, k: 1, d: file.FileName().v }]))
@@ -217,6 +241,8 @@ pub fn listFiles(ctx: rt.Iface, input: execute.tsc.EmitInput, emitResult: compil
             }
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)
@@ -230,7 +256,7 @@ pub fn listFiles_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn GetTraceWithWriterFromSys(w: rt.Iface, locale_: locale.Locale, testing: rt.Iface) -> rt.Func needs { rt.Go } {
     if testing.is_nil() {
-        return rt.Func { id: 2, env: { let new_env_ = rt.alloc(40); rt.store<rt.Iface>(rt.addr(new_env_), w); rt.store<locale.Locale>(rt.addr(new_env_) + 16, locale_); new_env_ } }
+        return rt.Func.of(2, { let new_env_ = rt.alloc(40); rt.store<rt.Iface>(rt.addr(new_env_), w); rt.store<locale.Locale>(rt.addr(new_env_) + 16, locale_); new_env_ })
     } else {
         return gen.m_GetTrace(testing, w, locale_)
     }
@@ -241,8 +267,8 @@ pub fn GetTraceWithWriterFromSys(w: rt.Iface, locale_: locale.Locale, testing: r
 @overflow(wrap)
 pub fn GetTraceWithWriterFromSys_f1(env: u32, msg: diagnostics.MessagePtr, args: rt.Slice<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let w = rt.load<rt.Iface>(rt.addr(env))
     let locale_ = rt.load<locale.Locale>(rt.addr(env) + 16)
     let _ = go.fmt.Fprintln(w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: msg.Localize(locale_, args).v }]))
+    rt.unframe(frame_)
 }

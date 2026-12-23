@@ -73,7 +73,7 @@ pub fn RegexpPtr.Equal(x: go.regexp.syntax.RegexpPtr, y: go.regexp.syntax.Regexp
             return (x.Flags() & go.regexp.syntax.FoldCase) == (y.Flags() & go.regexp.syntax.FoldCase) && go.slices.Equal_Slice_rune_rune(x.Rune(), y.Rune())
         }
         go.regexp.syntax.OpAlternate | go.regexp.syntax.OpConcat => {
-            return go.slices.EqualFunc_Slice_RegexpPtr_Slice_RegexpPtr_RegexpPtr_RegexpPtr(x.Sub(), y.Sub(), rt.Func { id: 1 })
+            return go.slices.EqualFunc_Slice_RegexpPtr_Slice_RegexpPtr_RegexpPtr_RegexpPtr_with1(x.Sub(), y.Sub(), rt.Func.of(1, 0))
         }
         go.regexp.syntax.OpStar | go.regexp.syntax.OpPlus | go.regexp.syntax.OpQuest => {
             if (x.Flags() & go.regexp.syntax.NonGreedy) != (y.Flags() & go.regexp.syntax.NonGreedy) || (!x.Sub().at(0).Equal(y.Sub().at(0))) {
@@ -99,7 +99,6 @@ pub fn RegexpPtr.Equal(x: go.regexp.syntax.RegexpPtr, y: go.regexp.syntax.Regexp
 @overflow(wrap)
 pub fn RegexpPtr.String(re: go.regexp.syntax.RegexpPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let flags = rt.Ptr.at<rt.Map<go.regexp.syntax.RegexpPtr, u8>>(frame_.at + 2, rt.Map<go.regexp.syntax.RegexpPtr, u8> {})
     let (must, cant) = go.regexp.syntax.calcFlags(re, flags)
@@ -108,7 +107,9 @@ pub fn RegexpPtr.String(re: go.regexp.syntax.RegexpPtr) -> rt.Str needs { rt.Go 
         must |= go.regexp.syntax.flagOff
     }
     go.regexp.syntax.writeRegexp(b, re, must, flags.get())
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: regexp.go:129
@@ -253,7 +254,6 @@ pub fn calcFlags(re: go.regexp.syntax.RegexpPtr, flags: rt.Ptr<rt.Map<go.regexp.
 pub fn writeRegexp(b: go.strings.BuilderPtr, re: go.regexp.syntax.RegexpPtr, f: u8, flags: rt.Map<go.regexp.syntax.RegexpPtr, u8>) needs { rt.Go } {
     let f = f
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     f |= flags.get(re)
     if (f & go.regexp.syntax.flagPrec) != 0 && (f & ~24) != 0 && (f & go.regexp.syntax.flagOff) != 0 {
         // flagPrec is redundant with other flags being added and terminated
@@ -282,11 +282,11 @@ pub fn writeRegexp(b: go.strings.BuilderPtr, re: go.regexp.syntax.RegexpPtr, f: 
         let _ = b.WriteString(lit.s_x3a)
     }
     if (f & go.regexp.syntax.flagOff) != 0 {
-        rt.defer_call(rt.Func { id: 425, env: b.h })
+        rt.defer_call(rt.Func.of(425, b.h))
     }
     if (f & go.regexp.syntax.flagPrec) != 0 {
         let _ = b.WriteString(lit.s_x283f3a)
-        rt.defer_call(rt.Func { id: 426, env: b.h })
+        rt.defer_call(rt.Func.of(426, b.h))
     }
     loop {
         match re.Op() {
@@ -460,6 +460,7 @@ pub fn writeRegexp(b: go.strings.BuilderPtr, re: go.regexp.syntax.RegexpPtr, f: 
         }
         break
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)

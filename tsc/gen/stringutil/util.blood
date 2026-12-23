@@ -221,8 +221,8 @@ pub fn SurrogatePairToCodePoint(high: i32, low: i32) -> i32 needs { rt.Go } {
 @overflow(wrap)
 pub fn CombineSurrogatePairs(s: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if go.strings.IndexByte(s, 237) < 0 {
+        rt.unframe(frame_)
         return s
     }
     let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
@@ -245,7 +245,9 @@ pub fn CombineSurrogatePairs(s: rt.Str) -> rt.Str needs { rt.Go } {
             i += size
         }
     }
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: util.go:244
@@ -255,7 +257,7 @@ pub fn UnquoteString(str: rt.Str) -> rt.Str needs { rt.Go } {
     let inner = stringutil.StripQuotes(str)
     // In strada we do str.replace(/\\./g, s => s.substring(1)) - which is to say, replace all backslash-something with just something
     // That's replicated here faithfully, but it seems wrong! This should probably be an actual unquote operation?
-    return stringutil.matchSlashSomething.get().ReplaceAllStringFunc(inner, rt.Func { id: 5 })
+    return stringutil.matchSlashSomething.get().ReplaceAllStringFunc(inner, rt.Func.of(5, 0))
 }
 
 // Go: util.go:226
@@ -330,7 +332,6 @@ pub fn getByteOrderMarkLength(text: rt.Str) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn EncodeURI(s: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let builder = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
         let t2_ = s.len()
@@ -356,7 +357,9 @@ pub fn EncodeURI(s: rt.Str) -> rt.Str needs { rt.Go } {
             i += 1
         }
     }
-    return builder.String()
+    let ret_: rt.Str = builder.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: util.go:168

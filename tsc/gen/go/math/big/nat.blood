@@ -426,42 +426,53 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
     let z = z
     let stk = stk
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if go.math.big.alias(z, x) || go.math.big.alias(z, y) {
         // We cannot allow in-place modification of x or y.
         z = rt.Slice<u64> {}
     }
     // x**y mod 1 == 0
     if m.len() == 1 && m.at(0) == 1 {
-        return go.math.big.nat_setWord(z, 0)
+        let ret_: rt.Slice<u64> = go.math.big.nat_setWord(z, 0)
+        rt.defer_end(mark_)
+        return ret_
     }
     // m == 0 || m > 1
     // x**0 == 1
     if y.len() == 0 {
-        return go.math.big.nat_setWord(z, 1)
+        let ret_: rt.Slice<u64> = go.math.big.nat_setWord(z, 1)
+        rt.defer_end(mark_)
+        return ret_
     }
     // y > 0
     // 0**y = 0
     if x.len() == 0 {
-        return go.math.big.nat_setWord(z, 0)
+        let ret_: rt.Slice<u64> = go.math.big.nat_setWord(z, 0)
+        rt.defer_end(mark_)
+        return ret_
     }
     // x > 0
     // 1**y = 1
     if x.len() == 1 && x.at(0) == 1 {
-        return go.math.big.nat_setWord(z, 1)
+        let ret_: rt.Slice<u64> = go.math.big.nat_setWord(z, 1)
+        rt.defer_end(mark_)
+        return ret_
     }
     // x > 1
     // x**1 == x
     if y.len() == 1 && y.at(0) == 1 && m.len() == 0 {
-        return go.math.big.nat_set(z, x)
+        let ret_: rt.Slice<u64> = go.math.big.nat_set(z, x)
+        rt.defer_end(mark_)
+        return ret_
     }
     if stk.is_nil() {
         stk = go.math.big.getStack()
-        rt.defer_call(rt.Func { id: 51, env: stk.h })
+        rt.defer_call(rt.Func.of(51, stk.h))
     }
     if y.len() == 1 && y.at(0) == 1 {
         // len(m) > 0
-        return go.math.big.nat_rem(z, stk, x, m)
+        let ret_: rt.Slice<u64> = go.math.big.nat_rem(z, stk, x, m)
+        rt.defer_end(mark_)
+        return ret_
     }
     // y > 1
     if m.len() != 0 {
@@ -474,15 +485,21 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
         // instance of each of the first two cases).
         if y.len() > 1 && (!slow) {
             if (m.at(0) & 1) == 1 {
-                return go.math.big.nat_expNNMontgomery(z, stk, x, y, m)
+                let ret_: rt.Slice<u64> = go.math.big.nat_expNNMontgomery(z, stk, x, y, m)
+                rt.defer_end(mark_)
+                return ret_
             }
             {
                 let (logM, ok) = go.math.big.nat_isPow2(m)
                 if ok {
-                    return go.math.big.nat_expNNWindowed(z, stk, x, y, logM)
+                    let ret_: rt.Slice<u64> = go.math.big.nat_expNNWindowed(z, stk, x, y, logM)
+                    rt.defer_end(mark_)
+                    return ret_
                 }
             }
-            return go.math.big.nat_expNNMontgomeryEven(z, stk, x, y, m)
+            let ret_: rt.Slice<u64> = go.math.big.nat_expNNMontgomeryEven(z, stk, x, y, m)
+            rt.defer_end(mark_)
+            return ret_
         }
     }
     z = go.math.big.nat_set(z, x)
@@ -570,7 +587,9 @@ pub fn nat_expNN(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, 
             i -= 1
         }
     }
-    return go.math.big.nat_norm(z)
+    let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -709,24 +728,28 @@ pub fn nat_isPow2(x: rt.Slice<u64>) -> (u64, bool) needs { rt.Go } {
 @overflow(wrap)
 pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y: rt.Slice<u64>, logM: u64) -> rt.Slice<u64> needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     let z = z
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if y.len() <= 1 {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_big__misuse_of_expNNWindowed.v })
     }
     if (x.at(0) & 1) == 0 {
         // len(y) > 1, so y  > logM.
         // x is even, so x**y is a multiple of 2**y which is a multiple of 2**logM.
-        return go.math.big.nat_setWord(z, 0)
+        let ret_: rt.Slice<u64> = go.math.big.nat_setWord(z, 0)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if logM == 1 {
-        return go.math.big.nat_setWord(z, 1)
+        let ret_: rt.Slice<u64> = go.math.big.nat_setWord(z, 1)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     // zz is used to avoid allocating in mul as otherwise
     // the arguments would alias.
-    rt.defer_call(rt.Func { id: 53, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
+    rt.defer_call(rt.Func.of(53, { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ }))
     let w = (((logM + 64) - 1) / 64).to_i64()
     let zz = stk.nat(w)
     // powers[i] contains x^i.
@@ -825,7 +848,10 @@ pub fn nat_expNNWindowed(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slic
         }
         i -= 1
     }
-    return go.math.big.nat_norm(z)
+    let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)

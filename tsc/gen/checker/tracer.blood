@@ -22,7 +22,7 @@ pub fn TracerPtr.Push(t: checker.TracerPtr, phase: rt.Str, name: rt.Str, args: r
     let restore = t3_
     let pop = t.tracing().Push(phase, name, args.get(), separateBeginAndEnd)
     gen.call(restore)
-    return rt.Func { id: 82, env: { let new_env_ = rt.alloc(16); rt.store<checker.TracerPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Func>(rt.addr(new_env_) + 8, pop); new_env_ } }
+    return rt.Func.of(82, { let new_env_ = rt.alloc(16); rt.store<checker.TracerPtr>(rt.addr(new_env_), t); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Func>(rt.addr(new_env_) + 8, pop); new_env_ })
 }
 
 @overflow(wrap)
@@ -38,10 +38,10 @@ pub fn TracerPtr_Push_f1(env: u32) needs { rt.Go } {
     let args = rt.load<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(env) + 4)
     let pop = rt.load<rt.Func>(rt.addr(env) + 8)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let (_, restoreEndArgs) = t.temporarilyAddCheckerIndex(args.get())
-    rt.defer_call(rt.Func { id: 81, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), restoreEndArgs); new_env_ } })
+    rt.defer_call(rt.Func.of(81, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), restoreEndArgs); new_env_ }))
     gen.call(pop)
+    rt.defer_end(mark_)
 }
 
 // Go: tracer.go:25
@@ -86,7 +86,7 @@ t1_ })
     }
     let (previous, hadPrevious) = args.get().get2(lit.s_checkerId)
     args.get().set(lit.s_checkerId, rt.Iface { t: 20, d: t.checkerIndex().to_u64() })
-    return (args.get(), rt.Func { id: 142, env: { let new_env_ = rt.alloc(24); rt.store<bool>(rt.addr(new_env_), hadPrevious); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Iface>(rt.addr(new_env_) + 8, previous); new_env_ } })
+    return (args.get(), rt.Func.of(142, { let new_env_ = rt.alloc(24); rt.store<bool>(rt.addr(new_env_), hadPrevious); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Iface>>>(rt.addr(new_env_) + 4, args); rt.store<rt.Iface>(rt.addr(new_env_) + 8, previous); new_env_ }))
 }
 
 // Go: line 64
@@ -423,7 +423,7 @@ pub fn TracedTypeAdapterPtr_Display_run(env: u32) needs { rt.Go } {
 pub fn TracedTypeAdapterPtr.Display(a: checker.TracedTypeAdapterPtr) -> rt.Str needs { rt.Go } {
     let t1__res_out = rt.Ptr.new<rt.Str>(rt.Str {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 305, env: { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<checker.TracedTypeAdapterPtr>(rt.addr(new_env_) + 8, a); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 12, t1__res_out); new_env_ } })
+    rt.go(rt.Func.of(305, { let new_env_ = rt.alloc(16); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<checker.TracedTypeAdapterPtr>(rt.addr(new_env_) + 8, a); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 12, t1__res_out); new_env_ }))
     rt.catch_wait(catch_)
     return t1__res_out.get()
 }
@@ -431,7 +431,6 @@ pub fn TracedTypeAdapterPtr.Display(a: checker.TracedTypeAdapterPtr) -> rt.Str n
 @overflow(wrap)
 pub fn TracedTypeAdapterPtr_Display_body(a: checker.TracedTypeAdapterPtr, t1__res: rt.Ptr<rt.Str>) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Compute display text only for Anonymous|Literal types, matching TypeScript.
     // Printing a type is not free: it resolves parts of the type that checking
     // never needed, which creates new types. For unions, intersections, and
@@ -441,14 +440,17 @@ pub fn TracedTypeAdapterPtr_Display_body(a: checker.TracedTypeAdapterPtr, t1__re
     // suppress (returning ""), matching TypeScript's try/catch around typeToString.
     if a.checker().is_nil() {
         t1__res.set(rt.Str { v: 0 })
+        rt.defer_end(mark_)
         return
     }
     if (a.t().objectFlags() & checker.ObjectFlagsAnonymous) != 0 || (a.t().flags() & checker.TypeFlagsLiteral) != 0 {
-        rt.defer_call(rt.recovering(rt.Func { id: 304, env: 0 }))
+        rt.defer_call(rt.recovering(rt.Func.of(304, 0)))
         t1__res.set(a.checker().TypeToString(a.t()))
+        rt.defer_end(mark_)
         return
     }
     t1__res.set(rt.Str { v: 0 })
+    rt.defer_end(mark_)
     return
 }
 

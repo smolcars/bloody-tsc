@@ -5,7 +5,6 @@ namespace tsoptions
 @overflow(wrap)
 pub fn ParseBuildCommandLine(commandLine: rt.Slice<rt.Str>, fs: rt.Iface, currentDirectory: rt.Str) -> tsoptions.ParsedBuildCommandLinePtr needs { rt.Go } {
     let frame_ = rt.frame(16)
-    defer { rt.unframe(frame_) }
     let commandLine = commandLine
     if commandLine.is_nil() {
         commandLine = rt.Slice.make<rt.Str>(0, 0)
@@ -15,7 +14,7 @@ pub fn ParseBuildCommandLine(commandLine: rt.Slice<rt.Str>, fs: rt.Iface, curren
     {
         let t1_ = parser_.options().Entries()
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t1_, rt.Func { id: 1, env: compilerOptions.h })
+        gen.call_Func(t1_, rt.Func.of(1, compilerOptions.h))
     }
     let result = tsoptions.ParsedBuildCommandLinePtr.new_(tsoptions.ParsedBuildCommandLine { BuildOptions: tsoptions.convertMapToOptions_BuildOptionsParserPtr(parser_.options(), tsoptions.BuildOptionsParserPtr.new_(tsoptions.BuildOptionsParser { BuildOptions: core.BuildOptionsPtr.new_(core.BuildOptions {}) })).BuildOptions(), CompilerOptions: compilerOptions, Projects: parser_.fileNames(), Errors: parser_.errors(), Raw: rt.Iface { t: 37, d: parser_.options().h.to_u64() }, currentDirectory: currentDirectory })
     if result.Projects().len() == 0 {
@@ -39,6 +38,7 @@ pub fn ParseBuildCommandLine(commandLine: rt.Slice<rt.Str>, fs: rt.Iface, curren
         let t6_ = ast.NewCompilerDiagnostic(diagnostics.Options_0_and_1_cannot_be_combined.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 7, k: 1, d: lit.s_watch.v }, rt.Iface { t: 7, k: 1, d: lit.s_dry.v }]))
         result.set_Errors(result.Errors().push(t6_))
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -52,14 +52,13 @@ pub fn ParseBuildCommandLine_f1(env: u32, p0_: rt.Str, p1_: rt.Iface) -> bool ne
     if buildOption == tsoptions.TscBuildOption || buildOption == tsoptions.CompilerNameMap.get().Get(key) {
         tsoptions.ParseCompilerOptions(key, value, compilerOptions)
     }
-    true
+    return true
 }
 
 // Go: commandlineparser.go:43
 @overflow(wrap)
 pub fn ParseCommandLine(commandLine: rt.Slice<rt.Str>, fs: rt.Iface, currentDirectory: rt.Str) -> tsoptions.ParsedCommandLinePtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let commandLine = commandLine
     if commandLine.is_nil() {
         commandLine = rt.Slice.make<rt.Str>(0, 0)
@@ -68,10 +67,11 @@ pub fn ParseCommandLine(commandLine: rt.Slice<rt.Str>, fs: rt.Iface, currentDire
     let options = tsoptions.convertToOptionsWithAbsolutePaths(parser_.options().Clone(), tsoptions.CommandLineCompilerOptionsMap.get(), currentDirectory)
     let compilerOptions = tsoptions.convertMapToOptions_CompilerOptionsParserPtr(options, tsoptions.CompilerOptionsParserPtr.new_(tsoptions.CompilerOptionsParser { CompilerOptions: core.CompilerOptionsPtr.new_(core.CompilerOptions {}) })).CompilerOptions()
     let caseSensitivity = gen.m_CaseSensitivity(fs)
-    let result = tsoptions.NewParsedCommandLine(compilerOptions, core.Map_Str_RootedFilePath(parser_.fileNames(), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), currentDirectory); new_env_ } }), rt.Slice<core.ProjectReferencePtr> {}, currentDirectory, caseSensitivity)
+    let result = tsoptions.NewParsedCommandLine(compilerOptions, core.Map_Str_RootedFilePath_with1(parser_.fileNames(), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), currentDirectory); new_env_ })), rt.Slice<core.ProjectReferencePtr> {}, currentDirectory, caseSensitivity)
     result.set_rootFileNamesForDiagnostics(parser_.fileNames())
     result.set_Errors(parser_.errors())
     result.set_Raw(rt.Iface { t: 37, d: parser_.options().h.to_u64() })
+    rt.unframe(frame_)
     return result
 }
 
@@ -133,22 +133,24 @@ pub fn CommandLineParserPtr.parseStrings(p: tsoptions.CommandLineParserPtr, args
 @overflow(wrap)
 pub fn CommandLineParserPtr.parseResponseFile(p: tsoptions.CommandLineParserPtr, fileName: rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let typedFileName = tspath.RootedFilePathFromPath(tspath.RootedDirectoryPath_AsPath(p.currentDirectory()))
     if !rt.Str.eq(fileName, rt.Str { v: 0 }) {
         typedFileName = tspath.ToRootedFilePath(fileName, p.currentDirectory())
     }
     let path = tspath.CaseSensitivity_PathKey(gen.m_CaseSensitivity(p.fs()), tspath.RootedFilePath_AsPath(typedFileName))
     if (collections.Set_PathKeyPtr { h: p.h + 9 }).Has(path) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     (collections.Set_PathKeyPtr { h: p.h + 9 }).Add(path)
-    rt.defer_call(rt.Func { id: 12, env: { let new_env_ = rt.alloc(16); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_), collections.Set_PathKeyPtr { h: p.h + 9 }); rt.store<rt.Str>(rt.addr(new_env_) + 8, path); new_env_ } })
-    let (fileContents, errors) = tsoptions.tryReadFile(typedFileName, rt.Func { id: 1, env: p.h }, p.errors())
+    rt.defer_call(rt.Func.of(12, { let new_env_ = rt.alloc(16); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_), collections.Set_PathKeyPtr { h: p.h + 9 }); rt.store<rt.Str>(rt.addr(new_env_) + 8, path); new_env_ }))
+    let (fileContents, errors) = tsoptions.tryReadFile_with1(typedFileName, rt.Func.of(1, p.h), p.errors())
     p.set_errors(errors)
     if rt.Str.eq(fileContents, rt.Str { v: 0 }) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let args: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
@@ -183,6 +185,8 @@ pub fn CommandLineParserPtr.parseResponseFile(p: tsoptions.CommandLineParserPtr,
         }
     }
     p.parseStrings(args)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)
@@ -214,7 +218,6 @@ pub fn getInputOptionName(input: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn CommandLineParserPtr.parseOptionValue(p: tsoptions.CommandLineParserPtr, args: rt.Slice<rt.Str>, i: i64, opt: tsoptions.CommandLineOptionPtr, diag: diagnostics.MessagePtr) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(20)
-    defer { rt.unframe(frame_) }
     let i = i
     if rt.Str.eq(opt.Name(), lit.s_runExternalCode) && (collections.Set_PathKeyPtr { h: p.h + 9 }).Len() > 0 {
         let t1_ = ast.NewCompilerDiagnostic(diagnostics.Option_0_can_only_be_specified_on_command_line.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: opt.Name().v }]))
@@ -222,6 +225,7 @@ pub fn CommandLineParserPtr.parseOptionValue(p: tsoptions.CommandLineParserPtr, 
         if i < args.len() && (rt.Str.eq(args.at(i), lit.s_true) || rt.Str.eq(args.at(i), lit.s_false) || rt.Str.eq(args.at(i), lit.s_null)) {
             i += 1
         }
+        rt.unframe(frame_)
         return i
     }
     if opt.IsTSConfigOnly() && i <= args.len() {
@@ -266,6 +270,7 @@ pub fn CommandLineParserPtr.parseOptionValue(p: tsoptions.CommandLineParserPtr, 
             } else {
                 p.options().Set(opt.Name(), rt.Iface { t: 6, d: gen.bool_bits(true) })
             }
+            rt.unframe(frame_)
             return i
         }
         if !rt.Str.eq(args.at(i), lit.s_null) {
@@ -324,7 +329,7 @@ pub fn CommandLineParserPtr.parseOptionValue(p: tsoptions.CommandLineParserPtr, 
                 // If not a primitive, the possible types are specified in what is effectively a map of options.
                 gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_listOrElement_not_supported_here.v })
             } else {
-                let (val, err) = tsoptions.convertJsonOptionOfEnumType(opt, go.strings.TrimFunc(args.at(i), rt.Func { id: 1 }), ast.NodePtr {}, ast.SourceFilePtr {})
+                let (val, err) = tsoptions.convertJsonOptionOfEnumType(opt, go.strings.TrimFunc_with1(args.at(i), rt.Func.of(1, 0)), ast.NodePtr {}, ast.SourceFilePtr {})
                 p.options().Set(opt.Name(), val)
                 p.set_errors(p.errors().push_all(err))
                 i += 1
@@ -334,6 +339,7 @@ pub fn CommandLineParserPtr.parseOptionValue(p: tsoptions.CommandLineParserPtr, 
             i += 1
         }
     }
+    rt.unframe(frame_)
     return i
 }
 
@@ -383,35 +389,46 @@ pub fn convertJsonOptionOfEnumType(opt: tsoptions.CommandLineOptionPtr, value: r
 @overflow(wrap)
 pub fn ParseListTypeOption(opt: tsoptions.CommandLineOptionPtr, value: rt.Str) -> (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let value = value
     value = go.strings.TrimSpace(value)
     let errors = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     if go.strings.HasPrefix(value, lit.s_x2d) {
-        return (rt.Slice.make<rt.Iface>(0, 0), errors.get())
+        let ret_: (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) = (rt.Slice.make<rt.Iface>(0, 0), errors.get())
+        rt.unframe(frame_)
+        return ret_
     }
     if rt.Str.eq(opt.Kind(), lit.s_listOrElement) && (!go.strings.ContainsRune(value, 44)) {
         let (val, err) = tsoptions.validateJsonOptionValue(opt, rt.Iface { t: 7, k: 1, d: value.v }, ast.NodePtr {}, ast.SourceFilePtr {})
         if !err.is_nil() {
-            return (rt.Slice.make<rt.Iface>(0, 0), err)
+            let ret_: (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) = (rt.Slice.make<rt.Iface>(0, 0), err)
+            rt.unframe(frame_)
+            return ret_
         }
-        return (rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: (rt.Str { v: gen.expect(val, 7).d }).v }]), errors.get())
+        let ret_: (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) = (rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: (rt.Str { v: gen.expect(val, 7).d }).v }]), errors.get())
+        rt.unframe(frame_)
+        return ret_
     }
     if rt.Str.eq(value, rt.Str { v: 0 }) {
-        return (rt.Slice.make<rt.Iface>(0, 0), errors.get())
+        let ret_: (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) = (rt.Slice.make<rt.Iface>(0, 0), errors.get())
+        rt.unframe(frame_)
+        return ret_
     }
     let values = go.strings.Split(value, lit.s_x2c)
     let t1_ = opt.Elements().Kind()
     if rt.Str.eq(t1_, lit.s_string) {
-        let elements = core.MapFiltered_Str_Iface(values, rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<tsoptions.CommandLineOptionPtr>(rt.addr(new_env_), opt); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); new_env_ } })
-        return (elements, errors.get())
+        let elements = core.MapFiltered_Str_Iface_with1(values, rt.Func.of(1, { let new_env_ = frame_.at + 2; rt.store<tsoptions.CommandLineOptionPtr>(rt.addr(new_env_), opt); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); new_env_ }))
+        let ret_: (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) = (elements, errors.get())
+        rt.unframe(frame_)
+        return ret_
     } else if rt.Str.eq(t1_, lit.s_boolean) || rt.Str.eq(t1_, lit.s_object) || rt.Str.eq(t1_, lit.s_number) {
         // do nothing: only string and enum/object types currently allowed as list entries
         // 				!!! we don't actually have number list options, so I didn't implement number list parsing
         gen.panic_value(rt.Iface { t: 53, k: 1, d: lit.s_List_of_.concat(opt.Elements().Kind()).concat(lit.s__is_not_yet_supported_).v })
     } else {
-        let result = core.MapFiltered_Str_Iface(values, rt.Func { id: 2, env: { let new_env_ = frame_.at + 3; rt.store<tsoptions.CommandLineOptionPtr>(rt.addr(new_env_), opt); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); new_env_ } })
-        return (result, errors.get())
+        let result = core.MapFiltered_Str_Iface_with2(values, rt.Func.of(2, { let new_env_ = frame_.at + 3; rt.store<tsoptions.CommandLineOptionPtr>(rt.addr(new_env_), opt); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, errors); new_env_ }))
+        let ret_: (rt.Slice<rt.Iface>, rt.Slice<ast.DiagnosticPtr>) = (result, errors.get())
+        rt.unframe(frame_)
+        return ret_
     }
     (rt.Slice<rt.Iface> {}, rt.Slice<ast.DiagnosticPtr> {})
 }
@@ -437,7 +454,7 @@ pub fn ParseListTypeOption_f1(env: u32, v: rt.Str) -> (rt.Iface, bool) needs { r
 pub fn ParseListTypeOption_f2(env: u32, v: rt.Str) -> (rt.Iface, bool) needs { rt.Go } {
     let opt = rt.load<tsoptions.CommandLineOptionPtr>(rt.addr(env))
     let errors = rt.load<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(env) + 4)
-    let (val, err) = tsoptions.convertJsonOptionOfEnumType(opt.Elements(), go.strings.TrimFunc(v, rt.Func { id: 1 }), ast.NodePtr {}, ast.SourceFilePtr {})
+    let (val, err) = tsoptions.convertJsonOptionOfEnumType(opt.Elements(), go.strings.TrimFunc_with1(v, rt.Func.of(1, 0)), ast.NodePtr {}, ast.SourceFilePtr {})
     {
         let (s, ok) = { if val.t == 7 { (rt.Str { v: val.d }, true) } else { (rt.Str {}, false) } }
         if ok && err.len() == 0 && !rt.Str.eq(s, rt.Str { v: 0 }) {
@@ -452,7 +469,6 @@ pub fn ParseListTypeOption_f2(env: u32, v: rt.Str) -> (rt.Iface, bool) needs { r
 @overflow(wrap)
 pub fn tryReadFile(fileName: rt.Str, readFile: rt.Func, errors: rt.Slice<ast.DiagnosticPtr>) -> (rt.Str, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let errors = errors
     // this function adds a compiler diagnostic if the file cannot be read
     let (text, e) = gen.call_RootedFilePath__Str_bool(readFile, fileName)
@@ -463,5 +479,45 @@ pub fn tryReadFile(fileName: rt.Str, readFile: rt.Func, errors: rt.Slice<ast.Dia
         let t1_ = tspath.RootedFilePath_AsString(fileName)
         errors = errors.push(ast.NewCompilerDiagnostic(diagnostics.Cannot_read_file_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }])))
     }
-    return (text, errors)
+    let ret_: (rt.Str, rt.Slice<ast.DiagnosticPtr>) = (text, errors)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: commandlineparser.go:219
+@overflow(wrap)
+pub fn tryReadFile_with1(fileName: rt.Str, readFile: rt.Func, errors: rt.Slice<ast.DiagnosticPtr>) -> (rt.Str, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let errors = errors
+    // this function adds a compiler diagnostic if the file cannot be read
+    let (text, e) = { let t1_: rt.Str = fileName; tsoptions.CommandLineParserPtr_parseResponseFile_f2(readFile.env(), t1_) }
+    if !e {
+        // !!! Divergence: the returned error will not give a useful message
+        // errors = append(errors, ast.NewCompilerDiagnostic(diagnostics.Cannot_read_file_0_Colon_1, *e));
+        text = rt.Str { v: 0 }
+        let t2_ = tspath.RootedFilePath_AsString(fileName)
+        errors = errors.push(ast.NewCompilerDiagnostic(diagnostics.Cannot_read_file_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t2_.v }])))
+    }
+    let ret_: (rt.Str, rt.Slice<ast.DiagnosticPtr>) = (text, errors)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: commandlineparser.go:219
+@overflow(wrap)
+pub fn tryReadFile_with2(fileName: rt.Str, readFile: rt.Func, errors: rt.Slice<ast.DiagnosticPtr>) -> (rt.Str, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let errors = errors
+    // this function adds a compiler diagnostic if the file cannot be read
+    let (text, e) = { let t1_: rt.Str = fileName; gen.m_ReadFile(rt.load<rt.Iface>(rt.addr(readFile.env())), t1_) }
+    if !e {
+        // !!! Divergence: the returned error will not give a useful message
+        // errors = append(errors, ast.NewCompilerDiagnostic(diagnostics.Cannot_read_file_0_Colon_1, *e));
+        text = rt.Str { v: 0 }
+        let t2_ = tspath.RootedFilePath_AsString(fileName)
+        errors = errors.push(ast.NewCompilerDiagnostic(diagnostics.Cannot_read_file_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t2_.v }])))
+    }
+    let ret_: (rt.Str, rt.Slice<ast.DiagnosticPtr>) = (text, errors)
+    rt.unframe(frame_)
+    return ret_
 }

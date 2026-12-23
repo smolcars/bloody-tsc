@@ -143,7 +143,6 @@ pub fn ObjectNameStackPtr.copyQuotedBuffer(ns: go.encoding.json.jsontext.ObjectN
 @overflow(wrap)
 pub fn State.appendStackPointer(s: go.encoding.json.jsontext.State, b: rt.Slice<u8>, r#where: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(9)
-    defer { rt.unframe(frame_) }
     let s = { let t1_ = go.encoding.json.jsontext.StatePtr { h: frame_.at }; t1_.set_(s); t1_ }
     let b = b
     let objectDepth: i64 = 0i64
@@ -157,6 +156,7 @@ pub fn State.appendStackPointer(s: go.encoding.json.jsontext.State, b: rt.Slice<
                 let isLast = i == (s.Tokens().Depth() - 1)
                 if isLast {
                     if (r#where < 0 && go.encoding.json.jsontext.stateEntry_Length(e.get()) == 0) || (r#where == 0 && (!go.encoding.json.jsontext.stateEntry_needObjectValue(e.get()))) || (r#where > 0 && go.encoding.json.jsontext.stateEntry_NeedObjectName(e.get())) {
+                        rt.unframe(frame_)
                         return b
                     } else if r#where > 0 && go.encoding.json.jsontext.stateEntry_isArray(e.get()) {
                         arrayDelta = 0
@@ -173,6 +173,7 @@ pub fn State.appendStackPointer(s: go.encoding.json.jsontext.State, b: rt.Slice<
             i += 1
         }
     }
+    rt.unframe(frame_)
     return b
 }
 

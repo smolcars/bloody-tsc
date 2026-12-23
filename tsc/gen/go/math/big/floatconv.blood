@@ -50,18 +50,21 @@ namespace go.math.big
 @overflow(wrap)
 pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math.big.FloatPtr, i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let f: go.math.big.FloatPtr = go.math.big.FloatPtr {}
     let b: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     // scan doesn't handle ±Inf
     if s.len() == 3 && (rt.Str.eq(s, lit.s_Inf) || rt.Str.eq(s, lit.s_inf)) {
         f = z.SetInf(false)
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     if s.len() == 4 && (s.at(0) == 43 || s.at(0) == 45) && (rt.Str.eq(s.from(1), lit.s_Inf) || rt.Str.eq(s.from(1), lit.s_inf)) {
         f = z.SetInf(s.at(0) == 45)
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     let r = go.strings.NewReader(s)
     {
@@ -70,7 +73,9 @@ pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math
         b = t2_
         err = t3_
         if !err.is_nil() {
-            return (f, b, err)
+            let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // entire string must have been consumed
@@ -82,7 +87,9 @@ pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math
             err = err2
         }
     }
-    return (f, b, err)
+    let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: floatconv.go:33
@@ -93,7 +100,6 @@ pub fn FloatPtr.Parse(z: go.math.big.FloatPtr, s: rt.Str, base: i64) -> (go.math
 @overflow(wrap)
 pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.math.big.FloatPtr, i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let f: go.math.big.FloatPtr = go.math.big.FloatPtr {}
     let b: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
@@ -108,7 +114,9 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
     z.set_neg(t1_)
     err = t2_
     if !err.is_nil() {
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     // mantissa
     let fcount: i64 = 0i64
@@ -119,7 +127,9 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
     fcount = t5_
     err = t6_
     if !err.is_nil() {
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     // exponent
     let exp: i64 = 0i64
@@ -129,7 +139,9 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
     ebase = t8_
     err = t9_
     if !err.is_nil() {
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     // special-case 0
     if z.mant().len() == 0 {
@@ -137,7 +149,9 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
         z.set_acc(go.math.big.Exact)
         z.set_form(go.math.big.zero)
         f = z
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     // len(z.mant) > 0
     // The mantissa may have a radix point (fcount <= 0) and there
@@ -205,12 +219,16 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
         f = z
     } else {
         err = go.fmt.Errorf(lit.s_exponent_overflow, rt.Slice<rt.Iface> {})
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     if exp5 == 0 {
         // no decimal exponent contribution
         z.round(0)
-        return (f, b, err)
+        let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+        rt.unframe(frame_)
+        return ret_
     }
     // exp5 != 0
     // apply 5**exp5
@@ -221,7 +239,9 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
     } else {
         let _ = z.Mul(z, p.pow5(exp5.to_u64()))
     }
-    return (f, b, err)
+    let ret_: (go.math.big.FloatPtr, i64, rt.Iface) = (f, b, err)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: floatconv.go:189
@@ -230,10 +250,11 @@ pub fn FloatPtr.scan(z: go.math.big.FloatPtr, r: rt.Iface, base: i64) -> (go.mat
 @overflow(wrap)
 pub fn FloatPtr.pow5(z: go.math.big.FloatPtr, n: u64) -> go.math.big.FloatPtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let n = n
     if n <= 27 {
-        return z.SetUint64(rt.load<u64>(rt.addr(go.math.big.pow5tab.h) + rt.index(n.to_i64(), 28) * 8))
+        let ret_: go.math.big.FloatPtr = z.SetUint64(rt.load<u64>(rt.addr(go.math.big.pow5tab.h) + rt.index(n.to_i64(), 28) * 8))
+        rt.unframe(frame_)
+        return ret_
     }
     // n > m
     let _ = z.SetUint64(rt.load<u64>(rt.addr(go.math.big.pow5tab.h) + 216))
@@ -248,5 +269,6 @@ pub fn FloatPtr.pow5(z: go.math.big.FloatPtr, n: u64) -> go.math.big.FloatPtr ne
         let _ = f.Mul(f, f)
         n = n >> 1
     }
+    rt.unframe(frame_)
     return z
 }

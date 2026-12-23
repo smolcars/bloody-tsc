@@ -26,7 +26,12 @@ type Translator struct {
 	typeIDs  map[string]int
 	typeList []types.Type
 
-	sigs     map[string]*Sig
+	sigs map[string]*Sig
+
+	copied     map[*ast.FuncDecl]bool // see known.go
+	knownKeys  map[string]bool
+	knownOrder []*known
+
 	sigOrder []*Sig
 
 	usesRecover bool // see recover.go
@@ -83,7 +88,7 @@ func newTranslator(prog *Program, reach *Reach) *Translator {
 	t := &Translator{
 		prog: prog, reach: reach, names: newNames(), files: map[string]*File{},
 		structs: map[string]*Struct{}, pointedAt: map[*types.Var]bool{}, mutated: map[*types.Var]bool{}, embedded: map[*types.Var]bool{}, rounded: map[string]bool{},
-		typeIDs: map[string]int{}, sigs: map[string]*Sig{}, methods: map[string]*Dispatch{},
+		typeIDs: map[string]int{}, sigs: map[string]*Sig{}, copied: map[*ast.FuncDecl]bool{}, knownKeys: map[string]bool{}, methods: map[string]*Dispatch{},
 		consts: map[*types.Const]string{}, literals: map[string]string{},
 		globals: map[*types.Var]string{}, problems: map[string]int{},
 		natives: map[*types.Func]string{}, tests: map[string]string{},
@@ -142,9 +147,13 @@ func (t *Translator) run(out string) error {
 	t.alignForReflection()
 	t.staticVars()
 	for _, f := range t.reach.FuncOrder {
-		t.guard(f.Key, func() { t.function(f) })
+		t.guard(f.Key, func() { t.function(f, nil) })
 	}
 	t.packageVars()
+	for n := 0; n < len(t.knownOrder); n++ { // writing one can need others
+		k := t.knownOrder[n]
+		t.guard(k.f.Key+k.suffix, func() { t.function(k.f, k) })
+	}
 	t.describeTypes()
 	t.emitPanicText()
 	t.emitDispatch()

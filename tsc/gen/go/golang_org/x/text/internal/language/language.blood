@@ -8,8 +8,8 @@ namespace go.golang_org.x.text.internal.language
 @overflow(wrap)
 pub fn TagPtr.RemakeString(t: go.golang_org.x.text.internal.language.TagPtr) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(t.str(), rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return
     }
     let extra = t.str().from(t.pVariant().to_i64())
@@ -20,6 +20,7 @@ pub fn TagPtr.RemakeString(t: go.golang_org.x.text.internal.language.TagPtr) nee
         t.set_str(extra)
         t.set_pVariant(0)
         t.set_pExt(0)
+        rt.unframe(frame_)
         return
     }
     let r#buf = rt.Ptr.at<[u8; 32]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
@@ -36,6 +37,7 @@ pub fn TagPtr.RemakeString(t: go.golang_org.x.text.internal.language.TagPtr) nee
         t.set_pExt(b.len().to_u16())
     }
     t.set_str(rt.Str.from_bytes(b))
+    rt.unframe(frame_)
 }
 
 // Go: language.go:74
@@ -125,7 +127,7 @@ pub fn ParseRegion(s: rt.Str) -> (u16, rt.Iface) needs { rt.Go } {
     let r_res_out = rt.Ptr.new<u16>(0u16)
     let err_res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 19, env: { let new_env_ = rt.alloc(24); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<rt.Str>(rt.addr(new_env_) + 8, s); rt.store<rt.Ptr<u16>>(rt.addr(new_env_) + 16, r_res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 20, err_res_out); new_env_ } })
+    rt.go(rt.Func.of(19, { let new_env_ = rt.alloc(24); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<rt.Str>(rt.addr(new_env_) + 8, s); rt.store<rt.Ptr<u16>>(rt.addr(new_env_) + 16, r_res_out); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 20, err_res_out); new_env_ }))
     rt.catch_wait(catch_)
     return (r_res_out.get(), err_res_out.get())
 }
@@ -133,10 +135,8 @@ pub fn ParseRegion(s: rt.Str) -> (u16, rt.Iface) needs { rt.Go } {
 @overflow(wrap)
 pub fn ParseRegion_body(s: rt.Str, r_res: rt.Ptr<u16>, err_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
-    rt.defer_call(rt.recovering(rt.Func { id: 18, env: { let new_env_ = frame_.at; rt.store<rt.Ptr<u16>>(rt.addr(new_env_), r_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err_res); new_env_ } }))
+    rt.defer_call(rt.recovering(rt.Func.of(18, { let new_env_ = frame_.at; rt.store<rt.Ptr<u16>>(rt.addr(new_env_), r_res); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err_res); new_env_ })))
     {
         let n = s.len()
         if n < 2 || 3i64 < n {
@@ -144,6 +144,8 @@ pub fn ParseRegion_body(s: rt.Str, r_res: rt.Ptr<u16>, err_res: rt.Ptr<rt.Iface>
             let t2_ = go.golang_org.x.text.internal.language.ErrSyntax.get()
             r_res.set(t1_)
             err_res.set(t2_)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return
         }
     }
@@ -153,6 +155,8 @@ pub fn ParseRegion_body(s: rt.Str, r_res: rt.Ptr<u16>, err_res: rt.Ptr<rt.Iface>
     let t6_ = t4_
     r_res.set(t5_)
     err_res.set(t6_)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return
 }
 
@@ -176,13 +180,16 @@ pub fn ParseRegion_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn Tag.SetTypeForKey(t: go.golang_org.x.text.internal.language.Tag, key: rt.Str, value: rt.Str) -> (go.golang_org.x.text.internal.language.Tag, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(33)
-    defer { rt.unframe(frame_) }
     let t = { let t1_ = go.golang_org.x.text.internal.language.TagPtr { h: frame_.at }; t1_.set_(t); t1_ }
     if t.get_().IsPrivateUse() {
-        return (t.get_(), go.golang_org.x.text.internal.language.errPrivateUse.get())
+        let ret_: (go.golang_org.x.text.internal.language.Tag, rt.Iface) = (t.get_(), go.golang_org.x.text.internal.language.errPrivateUse.get())
+        rt.unframe(frame_)
+        return ret_
     }
     if key.len() != 2 {
-        return (t.get_(), go.golang_org.x.text.internal.language.errInvalidArguments.get())
+        let ret_: (go.golang_org.x.text.internal.language.Tag, rt.Iface) = (t.get_(), go.golang_org.x.text.internal.language.errInvalidArguments.get())
+        rt.unframe(frame_)
+        return ret_
     }
     // Remove the setting if value is "".
     if rt.Str.eq(value, rt.Str { v: 0 }) {
@@ -207,10 +214,14 @@ pub fn Tag.SetTypeForKey(t: go.golang_org.x.text.internal.language.Tag, key: rt.
                 t.set_str(go.fmt.Sprintf(lit.s__s_s, rt.slice_at<rt.Iface>(frame_.at + 3, [rt.Iface { t: 7, k: 1, d: t.str().sub(0, start).v }, rt.Iface { t: 7, k: 1, d: t.str().from(end).v }])))
             }
         }
-        return (t.get_(), rt.Iface {})
+        let ret_: (go.golang_org.x.text.internal.language.Tag, rt.Iface) = (t.get_(), rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     if value.len() < 3 || value.len() > 8 {
-        return (t.get_(), go.golang_org.x.text.internal.language.errInvalidArguments.get())
+        let ret_: (go.golang_org.x.text.internal.language.Tag, rt.Iface) = (t.get_(), go.golang_org.x.text.internal.language.errInvalidArguments.get())
+        rt.unframe(frame_)
+        return ret_
     }
     let r#buf = rt.Ptr.new<[u8; 26]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
     let uStart: i64 = 0i64
@@ -231,7 +242,9 @@ pub fn Tag.SetTypeForKey(t: go.golang_org.x.text.internal.language.Tag, key: rt.
     {
         let _ = go.golang_org.x.text.internal.language.parseExtensions(scan)
         if !scan.err().is_nil() {
-            return (t.get_(), scan.err())
+            let ret_: (go.golang_org.x.text.internal.language.Tag, rt.Iface) = (t.get_(), scan.err())
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // Assemble the replacement string.
@@ -254,7 +267,9 @@ pub fn Tag.SetTypeForKey(t: go.golang_org.x.text.internal.language.Tag, key: rt.
             t.set_str(go.fmt.Sprintf(lit.s__s__s_s, rt.slice_at<rt.Iface>(frame_.at + 27, [rt.Iface { t: 7, k: 1, d: s.sub(0, start + 3).v }, rt.Iface { t: 7, k: 1, d: value.v }, rt.Iface { t: 7, k: 1, d: s.from(end).v }])))
         }
     }
-    return (t.get_(), rt.Iface {})
+    let ret_: (go.golang_org.x.text.internal.language.Tag, rt.Iface) = (t.get_(), rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: language.go:69
@@ -538,16 +553,21 @@ pub fn Tag.VariantOrPrivateUseTags(t: go.golang_org.x.text.internal.language.Tag
 @overflow(wrap)
 pub fn Tag.String(t: go.golang_org.x.text.internal.language.Tag) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     let t = { let t1_ = go.golang_org.x.text.internal.language.TagPtr { h: frame_.at }; t1_.set_(t); t1_ }
     if !rt.Str.eq(t.str(), rt.Str { v: 0 }) {
-        return t.str()
+        let ret_: rt.Str = t.str()
+        rt.unframe(frame_)
+        return ret_
     }
     if t.ScriptID() == 0 && t.RegionID() == 0 {
-        return go.golang_org.x.text.internal.language.Language_String(t.LangID())
+        let ret_: rt.Str = go.golang_org.x.text.internal.language.Language_String(t.LangID())
+        rt.unframe(frame_)
+        return ret_
     }
     let r#buf = rt.Ptr.at<[u8; 12]>(frame_.at + 3, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
-    return rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(r#buf.h), len: 12, cap: 12 }.sub(0, t.genCoreBytes(rt.Slice<u8> { off: rt.addr(r#buf.h), len: 12, cap: 12 })))
+    let ret_: rt.Str = rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(r#buf.h), len: 12, cap: 12 }.sub(0, t.genCoreBytes(rt.Slice<u8> { off: rt.addr(r#buf.h), len: 12, cap: 12 })))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: language.go:153
@@ -555,7 +575,6 @@ pub fn Tag.String(t: go.golang_org.x.text.internal.language.Tag) -> rt.Str needs
 @overflow(wrap)
 pub fn Tag.MarshalText(t: go.golang_org.x.text.internal.language.Tag) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let t = { let t1_ = go.golang_org.x.text.internal.language.TagPtr { h: frame_.at }; t1_.set_(t); t1_ }
     let text: rt.Slice<u8> = rt.Slice<u8> {}
     let err: rt.Iface = rt.Iface {}
@@ -567,7 +586,9 @@ pub fn Tag.MarshalText(t: go.golang_org.x.text.internal.language.Tag) -> (rt.Sli
         let r#buf = rt.Ptr.new<[u8; 12]>([0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         text = rt.Slice<u8> { off: rt.addr(r#buf.h), len: 12, cap: 12 }.sub(0, t.genCoreBytes(rt.Slice<u8> { off: rt.addr(r#buf.h), len: 12, cap: 12 }))
     }
-    return (text, rt.Iface {})
+    let ret_: (rt.Slice<u8>, rt.Iface) = (text, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: language.go:166

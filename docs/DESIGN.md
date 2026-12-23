@@ -49,7 +49,7 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
 | `*T`, T a named struct | `TPtr { h: u32 }`, one type for each struct | 4, 4 |
 | `*T`, any other T | `rt.Ptr<T> { h: u32 }` | 4, 4 |
 | `map[K]V` | `rt.Map<K, V> { h: u32 }` | 4, 4 |
-| `func(..) ..` | `rt.Func { id: u32, env: u32 }`. `id == 0` is nil | 8, 4 |
+| `func(..) ..` | `rt.Func { v: u64 }`: `env << 32 | id`. `id == 0` is nil | 8, 8 |
 | any interface | `rt.Iface { t: u32, k: u32, d: u64 }`. `t == 0` is nil | 16, 8 |
 | `chan T` | `rt.Chan<T> { h: u32 }` | 4, 4 |
 | `[N]T` | `[T; N]` | as in C |
@@ -59,7 +59,9 @@ Every Go value is a plain `Copy` value in Blood. Structs are `@repr(C)`. The tra
   4 the handle of a map, which can't be compared.
   Methods are called through generated functions that `match` on `t`.
 - **Functions:** `id` is the number of a function in the program, `env` the handle of its captured variables. For each
-  signature the translator writes one function that calls by `match` on `id`.
+  signature the translator writes one function that calls by `match` on `id`. A small function that gets a function
+  which the caller names, such as `core.Filter`, is copied for it and calls it directly
+  ([`known.go`](../tools/go2blood/known.go)).
 - **Generics:** one copy of a function or type for each set of types.
 - **Embedded structs and fields whose address is taken** start at a multiple of 8, so that a handle can point to them.
 - **Captured or address-taken local variables** live in the heap when they can change after the capture. Others are copied.

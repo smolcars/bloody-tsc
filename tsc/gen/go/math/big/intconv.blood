@@ -100,7 +100,6 @@ pub fn IntPtr.String(x: go.math.big.IntPtr) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn IntPtr.Format(x: go.math.big.IntPtr, s: rt.Iface, ch: i32) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     // determine base
     let base: i64 = 0i64
     match ch {
@@ -119,11 +118,13 @@ pub fn IntPtr.Format(x: go.math.big.IntPtr, s: rt.Iface, ch: i32) needs { rt.Go 
         _ => {
             // unknown format
             let _ = go.fmt.Fprintf(s, lit.s_____c_big_Int__s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 23, d: ch.to_u64() }, rt.Iface { t: 7, k: 1, d: x.String().v }]))
+            rt.unframe(frame_)
             return
         }
     }
     if x.is_nil() {
         let _ = go.fmt.Fprint(s, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: lit.s__nil_.v }]))
+        rt.unframe(frame_)
         return
     }
     // determine sign character
@@ -190,6 +191,7 @@ pub fn IntPtr.Format(x: go.math.big.IntPtr, s: rt.Iface, ch: i32) needs { rt.Go 
             zeros = precision - digits.len()
         } else if digits.len() == 1 && digits.at(0) == 48 && precision == 0 {
             // count of zero padding
+            rt.unframe(frame_)
             return
         }
         // print nothing if zero value (x == 0) and zero precision ("." or ".0")
@@ -222,6 +224,7 @@ pub fn IntPtr.Format(x: go.math.big.IntPtr, s: rt.Iface, ch: i32) needs { rt.Go 
     go.math.big.writeMultiple(s, lit.s_0, zeros)
     let _ = gen.m_Write_3(s, digits)
     go.math.big.writeMultiple(s, lit.s_x20, right)
+    rt.unframe(frame_)
 }
 
 // Go: intconv.go:30

@@ -37,13 +37,14 @@ pub fn ProgPtr.StartCond(p: go.regexp.syntax.ProgPtr) -> u8 needs { rt.Go } {
 @overflow(wrap)
 pub fn ProgPtr.Prefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let prefix: rt.Str = rt.Str {}
     let complete: bool = false
     let i = p.skipNop(p.Start().to_u32())
     // Avoid allocation of buffer if prefix is empty.
     if i.op() != go.regexp.syntax.InstRune || i.Rune().len() != 1 {
-        return (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch)
+        let ret_: (rt.Str, bool) = (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch)
+        rt.unframe(frame_)
+        return ret_
     }
     // Have prefix; gather characters.
     let r#buf = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
@@ -51,7 +52,9 @@ pub fn ProgPtr.Prefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool) needs { rt.
         let _ = r#buf.WriteRune(i.Rune().at(0))
         i = p.skipNop(i.Out())
     }
-    return (r#buf.String(), i.Op() == go.regexp.syntax.InstMatch)
+    let ret_: (rt.Str, bool) = (r#buf.String(), i.Op() == go.regexp.syntax.InstMatch)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: prog.go:129
@@ -188,27 +191,28 @@ pub fn InstOp_String(i: u8) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn InstPtr.String(i: go.regexp.syntax.InstPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     go.regexp.syntax.dumpInst(b, i)
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: prog.go:122
 @overflow(wrap)
 pub fn ProgPtr.String(p: go.regexp.syntax.ProgPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     go.regexp.syntax.dumpProg(b, p)
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: prog.go:296
 @overflow(wrap)
 pub fn dumpProg(b: go.strings.BuilderPtr, p: go.regexp.syntax.ProgPtr) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     {
         let t1_ = p.Inst()
         let j: i64 = 0
@@ -227,6 +231,7 @@ pub fn dumpProg(b: go.strings.BuilderPtr, p: go.regexp.syntax.ProgPtr) needs { r
             j += 1
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: prog.go:290
@@ -247,7 +252,6 @@ pub fn bw(b: go.strings.BuilderPtr, args: rt.Slice<rt.Str>) needs { rt.Go } {
 @overflow(wrap)
 pub fn dumpInst(b: go.strings.BuilderPtr, i: go.regexp.syntax.InstPtr) needs { rt.Go } {
     let frame_ = rt.frame(34)
-    defer { rt.unframe(frame_) }
     match i.Op() {
         go.regexp.syntax.InstAlt => {
             go.regexp.syntax.bw(b, rt.slice_at<rt.Str>(frame_.at, [lit.s_alt____, go.regexp.syntax.u32(i.Out()), lit.s_x2c20, go.regexp.syntax.u32(i.Arg())]))
@@ -292,6 +296,7 @@ pub fn dumpInst(b: go.strings.BuilderPtr, i: go.regexp.syntax.InstPtr) needs { r
         }
         _ => {}
     }
+    rt.unframe(frame_)
 }
 
 // Go: prog.go:312

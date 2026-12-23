@@ -9,6 +9,7 @@ import (
 	"math/bits"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -87,7 +88,7 @@ func (t *Translator) packageVars() {
 				return
 			}
 			f := t.file(ns, "init_")
-			fmt.Fprintf(&f.body, "\n@overflow(wrap)\npub fn %s() needs { rt.Go } {\n%s}\n", c.name, c.body.String())
+			fmt.Fprintf(&f.body, "\n@overflow(wrap)\npub fn %s() needs { rt.Go } {\n%s}\n", c.name, c.withEnds())
 			for _, l := range c.lifted {
 				f.body.WriteString(l)
 			}
@@ -173,7 +174,7 @@ func (t *Translator) initFuncs(p *Package, ns string) {
 			out := t.file(ns, "init_")
 			out.body.WriteString("\n")
 			name, results := c.splitResults(&out.body, c.name, nil, nil, c.sig)
-			fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s) needs { rt.Go } {\n%s}\n", name, results, c.body.String())
+			fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s) needs { rt.Go } {\n%s}\n", name, results, c.withEnds())
 			for _, l := range c.lifted {
 				out.body.WriteString(l)
 			}
@@ -194,15 +195,39 @@ func (t *Translator) emitSigs() {
 		if s.sig.Results().Len() > 0 {
 			result = " -> " + t.typ(s.sig.Results())
 		}
-		fmt.Fprintf(&f.body, "\n@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n    match f.id {\n", s.name, strings.Join(params, ", "), result)
-		for i, call := range s.targets {
-			fmt.Fprintf(&f.body, "        %d => { %s }\n", i+1, call)
+		var ids []string
+		for i := range s.targets {
+			ids = append(ids, fmt.Sprint(i+1))
 		}
-		if result == "" {
-			f.body.WriteString("        _ => { nil_call() }\n    }\n}\n")
-		} else {
-			fmt.Fprintf(&f.body, "        _ => { nil_call(); %s }\n    }\n}\n", t.zero(s.sig.Results()))
+		t.emitMatch(f, s.name, "f.id()", params, result, ids, s.targets, s.sig)
+	}
+}
+
+// emitMatch writes a function that makes one of many calls. Each call is in a function of its own, with the same
+// parameters, so the jump to it is all that this one does. Otherwise LLVM puts the small ones in here, and each call
+// saves the registers that the largest of them needs. For a few calls that doesn't matter.
+func (t *Translator) emitMatch(f *File, name, on string, params []string, result string, ids, calls []string, sig *types.Signature) {
+	if len(calls) > 3 {
+		var args []string
+		for _, p := range params {
+			arg, _, _ := strings.Cut(p, ":")
+			args = append(args, arg)
 		}
+		calls = slices.Clone(calls)
+		for i, call := range calls {
+			own := fmt.Sprintf("%s_case%d", name, i+1)
+			fmt.Fprintf(&f.body, "\n@inline(never)\n@overflow(wrap)\npriv fn %s(%s)%s needs { rt.Go } { %s }\n", own, strings.Join(params, ", "), result, call)
+			calls[i] = own + "(" + strings.Join(args, ", ") + ")"
+		}
+	}
+	fmt.Fprintf(&f.body, "\n@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n    match %s {\n", name, strings.Join(params, ", "), result, on)
+	for i, call := range calls {
+		fmt.Fprintf(&f.body, "        %s => { %s }\n", ids[i], call)
+	}
+	if result == "" {
+		f.body.WriteString("        _ => { nil_call() }\n    }\n}\n")
+	} else {
+		fmt.Fprintf(&f.body, "        _ => { nil_call(); %s }\n    }\n}\n", t.zero(sig.Results()))
 	}
 }
 
@@ -265,15 +290,11 @@ func (t *Translator) emitDispatch() {
 			}
 			byCall[call] = append(byCall[call], fmt.Sprint(id))
 		}
-		fmt.Fprintf(&f.body, "\n@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n    match i.t {\n", d.name, strings.Join(params, ", "), result)
+		var ids []string
 		for _, call := range order {
-			fmt.Fprintf(&f.body, "        %s => { %s }\n", strings.Join(byCall[call], " | "), call)
+			ids = append(ids, strings.Join(byCall[call], " | "))
 		}
-		if result == "" {
-			f.body.WriteString("        _ => { nil_call() }\n    }\n}\n")
-		} else {
-			fmt.Fprintf(&f.body, "        _ => { nil_call(); %s }\n    }\n}\n", t.zero(d.sig.Results()))
-		}
+		t.emitMatch(f, d.name, "i.t", params, result, ids, order, d.sig)
 	}
 	for _, i := range t.testOrder {
 		var ids []string

@@ -98,7 +98,6 @@ pub fn NameGeneratorPtr.makeName(g: printer.NameGeneratorPtr, name: ast.NodePtr)
 @overflow(wrap)
 pub fn NameGeneratorPtr.makeTempVariableName(g: printer.NameGeneratorPtr, flags: i64, reservedInNestedScopes: bool, privateName: bool, prefix: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let tempFlags: i64 = 0i64
     let key: rt.Str = rt.Str {}
     let simple = prefix.len() == 0 && suffix.len() == 0
@@ -124,6 +123,7 @@ pub fn NameGeneratorPtr.makeTempVariableName(g: printer.NameGeneratorPtr, flags:
             } else {
                 g.setTempFlagsForFormattedName(privateName, key, tempFlags)
             }
+            rt.unframe(frame_)
             return fullName
         }
     }
@@ -147,6 +147,7 @@ pub fn NameGeneratorPtr.makeTempVariableName(g: printer.NameGeneratorPtr, flags:
                 } else {
                     g.setTempFlagsForFormattedName(privateName, key, tempFlags)
                 }
+                rt.unframe(frame_)
                 return fullName
             }
         }
@@ -163,7 +164,6 @@ pub fn NameGeneratorPtr.makeTempVariableName(g: printer.NameGeneratorPtr, flags:
 @overflow(wrap)
 pub fn NameGeneratorPtr.makeUniqueName(g: printer.NameGeneratorPtr, baseName: rt.Str, checkFn: rt.Func, optimistic: bool, scoped: bool, privateName: bool, prefix: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let baseName = baseName
     baseName = printer.removeLeadingHash(baseName)
     if optimistic {
@@ -171,6 +171,7 @@ pub fn NameGeneratorPtr.makeUniqueName(g: printer.NameGeneratorPtr, baseName: rt
         if g.checkUniqueName(fullName, privateName, checkFn) {
             g.reserveName(fullName, privateName, scoped, false)
             // temp
+            rt.unframe(frame_)
             return fullName
         }
     }
@@ -184,6 +185,7 @@ pub fn NameGeneratorPtr.makeUniqueName(g: printer.NameGeneratorPtr, baseName: rt
         if g.checkUniqueName(fullName, privateName, checkFn) {
             g.reserveName(fullName, privateName, scoped, false)
             // temp
+            rt.unframe(frame_)
             return fullName
         }
         i += 1

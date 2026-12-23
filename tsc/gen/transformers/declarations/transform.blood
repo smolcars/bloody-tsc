@@ -13,14 +13,14 @@ pub fn NewDeclarationTransformer(host: rt.Iface, resolver: rt.Iface, compilerOpt
     let tracker = transformers.declarations.NewSymbolTracker(host, resolver, state)
     // TODO: Use new host GetOutputPathsFor method instead of passing in entrypoint paths (which will also better support bundled emit)
     let tx = transformers.declarations.DeclarationTransformerPtr.new_(transformers.declarations.DeclarationTransformer { host: host, compilerOptions: compilerOptions, tracker: tracker, state: state, resolver: resolver, declarationFilePath: declarationFilePath })
-    tx.state().set_reportExpandoFunctionErrors(rt.Func { id: 5, env: { let new_env_ = rt.alloc(24); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<rt.Iface>(rt.addr(new_env_) + 8, resolver); new_env_ } })
-    let _ = (transformers.TransformerPtr { h: tx.h + 0 }).NewTransformer(rt.Func { id: 60, env: tx.h }, context)
-    tx.set_bindingNameVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func { id: 61, env: tx.h }))
-    tx.set_expressionVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func { id: 62, env: tx.h }))
-    tx.set_exportStrippingVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func { id: 63, env: tx.h }))
-    tx.set_thisPropertyVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func { id: 64, env: tx.h }))
-    tx.set_cjsExportAssignmentVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func { id: 65, env: tx.h }))
-    tx.set_declareStrippingVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func { id: 66, env: tx.h }))
+    tx.state().set_reportExpandoFunctionErrors(rt.Func.of(5, { let new_env_ = rt.alloc(24); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<rt.Iface>(rt.addr(new_env_) + 8, resolver); new_env_ }))
+    let _ = (transformers.TransformerPtr { h: tx.h + 0 }).NewTransformer(rt.Func.of(60, tx.h), context)
+    tx.set_bindingNameVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func.of(61, tx.h)))
+    tx.set_expressionVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func.of(62, tx.h)))
+    tx.set_exportStrippingVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func.of(63, tx.h)))
+    tx.set_thisPropertyVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func.of(64, tx.h)))
+    tx.set_cjsExportAssignmentVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func.of(65, tx.h)))
+    tx.set_declareStrippingVisitor((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().NewNodeVisitor(rt.Func.of(66, tx.h)))
     return tx
 }
 
@@ -118,10 +118,9 @@ pub fn DeclarationTransformerPtr.visitBindingName(tx: transformers.declarations.
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.visitNestedExpression(tx: transformers.declarations.DeclarationTransformerPtr, expression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !expression.is_nil() {
         let (_, savedDiag) = tx.setupDiagnosticContext(expression)
-        rt.defer_call(rt.Func { id: 358, env: { let new_env_ = rt.alloc(28); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 4, savedDiag); new_env_ } })
+        rt.defer_call(rt.Func.of(358, { let new_env_ = rt.alloc(32); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 8, savedDiag); new_env_ }))
         match ast.GetAssignmentDeclarationKind(expression) {
             ast.JSDeclarationKindProperty => {
                 tx.transformExpandoAssignment(expression.AsBinaryExpression())
@@ -144,16 +143,20 @@ pub fn DeclarationTransformerPtr.visitNestedExpression(tx: transformers.declarat
             }
             _ => {}
         }
-        return tx.expressionVisitor().VisitEachChild(expression)
+        let ret_: ast.NodePtr = tx.expressionVisitor().VisitEachChild(expression)
+        rt.defer_end(mark_)
+        return ret_
         // recur through the whole tree, looking for special assignments
     }
-    return ast.NodePtr {}
+    let ret_: ast.NodePtr = ast.NodePtr {}
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
 pub fn DeclarationTransformerPtr_visitNestedExpression_go1(env: u32) needs { rt.Go } {
     let t1_ = rt.load<transformers.declarations.DeclarationTransformerPtr>(rt.addr(env))
-    let t2_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 4)
+    let t2_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 8)
     t1_.restoreDiagnosticContext(t2_)
 }
 
@@ -174,7 +177,7 @@ pub fn DeclarationTransformerPtr.stripExportModifiers(tx: transformers.declarati
         return statement
     }
     let newFlags = oldFlags & 131039
-    let modifiers = ast.CreateModifiersFromModifierFlags(newFlags, rt.Func { id: 1, env: (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h })
+    let modifiers = ast.CreateModifiersFromModifierFlags(newFlags, rt.Func.of(1, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h))
     return ast.ReplaceModifiers((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).AsNodeFactory(), statement, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(modifiers))
 }
 
@@ -225,7 +228,7 @@ pub fn DeclarationTransformerPtr.visitThisPropertyAssignments(tx: transformers.d
                 }
                 let mods: ast.ModifierListPtr = ast.ModifierListPtr {}
                 if modifierFlags != ast.ModifierFlagsNone {
-                    mods = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(modifierFlags, rt.Func { id: 1, env: (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h }))
+                    mods = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(modifierFlags, rt.Func.of(1, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h)))
                 }
                 if ast.HasDynamicName(node) {
                     if !transformers.IsSimpleInlineableExpression(name) {
@@ -260,10 +263,9 @@ pub fn DeclarationTransformerPtr.visitThisPropertyAssignments(tx: transformers.d
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.visitCJSExportAssignments(tx: transformers.declarations.DeclarationTransformerPtr, expression: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !expression.is_nil() {
         let (_, savedDiag) = tx.setupDiagnosticContext(expression)
-        rt.defer_call(rt.Func { id: 359, env: { let new_env_ = rt.alloc(28); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 4, savedDiag); new_env_ } })
+        rt.defer_call(rt.Func.of(359, { let new_env_ = rt.alloc(32); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 8, savedDiag); new_env_ }))
         match ast.GetAssignmentDeclarationKind(expression) {
             ast.JSDeclarationKindModuleExports => {
                 if !tx.state().currentSourceFile().CommonJSModuleIndicator().is_nil() {
@@ -279,16 +281,20 @@ pub fn DeclarationTransformerPtr.visitCJSExportAssignments(tx: transformers.decl
             }
             _ => {}
         }
-        return tx.cjsExportAssignmentVisitor().VisitEachChild(expression)
+        let ret_: ast.NodePtr = tx.cjsExportAssignmentVisitor().VisitEachChild(expression)
+        rt.defer_end(mark_)
+        return ret_
         // recur through the whole tree, looking for module.exports=
     }
-    return ast.NodePtr {}
+    let ret_: ast.NodePtr = ast.NodePtr {}
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
 pub fn DeclarationTransformerPtr_visitCJSExportAssignments_go1(env: u32) needs { rt.Go } {
     let t1_ = rt.load<transformers.declarations.DeclarationTransformerPtr>(rt.addr(env))
-    let t2_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 4)
+    let t2_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 8)
     t1_.restoreDiagnosticContext(t2_)
 }
 
@@ -302,7 +308,7 @@ pub fn DeclarationTransformerPtr.stripDeclareModifiers(tx: transformers.declarat
     if !mods.is_nil() {
         let flags = node.ModifierFlags()
         if (flags & ast.ModifierFlagsAmbient) != 0 {
-            let filtered = core.Filter_NodePtr(mods.Nodes(), rt.Func { id: 224 })
+            let filtered = core.Filter_NodePtr_with224(mods.Nodes(), rt.Func.of(224, 0))
             node.AsMutable().SetModifiers((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(filtered))
         }
     }
@@ -353,7 +359,7 @@ pub fn DeclarationTransformerPtr.transformExportAssignment(tx: transformers.decl
         tx.preserveJsDoc(exportAssignment, input)
         return exportAssignment
     }
-    let t1_ = transformers.declarations.customDiagnosticContext(rt.Func { id: 1, env: input.h })
+    let t1_ = transformers.declarations.customDiagnosticContext(rt.Func.of(1, input.h))
     tx.state().set_diagnosticContext(t1_)
     tx.tracker().PushErrorFallbackNode(assignment)
     // Check if the expression is a class expression - emit as a class declaration + export assignment
@@ -454,14 +460,12 @@ pub fn DeclarationTransformerPtr.getNameOfExportedAssignedExpression(tx: transfo
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformClassExpressionToDeclaration(tx: transformers.declarations.DeclarationTransformerPtr, classExpr: ast.NodePtr, className: ast.NodePtr, modifiers: ast.ModifierListPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let previousEnclosingDeclaration = tx.enclosingDeclaration()
     tx.set_enclosingDeclaration(classExpr)
     let previousInClassExpressionDeclaration = tx.inClassExpressionDeclaration()
     tx.set_inClassExpressionDeclaration(true)
-    rt.defer_call(rt.Func { id: 360, env: { let new_env_ = frame_.at; rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, previousEnclosingDeclaration); rt.store<bool>(rt.addr(new_env_) + 8, previousInClassExpressionDeclaration); new_env_ } })
+    rt.defer_call(rt.Func.of(360, { let new_env_ = frame_.at; rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, previousEnclosingDeclaration); rt.store<bool>(rt.addr(new_env_) + 8, previousInClassExpressionDeclaration); new_env_ }))
     let extraMembers: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
     if ast.IsInJSFile(classExpr) {
         extraMembers = tx.collectThisPropertyAssignments(classExpr)
@@ -469,7 +473,10 @@ pub fn DeclarationTransformerPtr.transformClassExpressionToDeclaration(tx: trans
     let members = tx.buildClassMembers(classExpr, extraMembers)
     let typeParameters = tx.ensureTypeParams(classExpr, classExpr.AsClassExpression().TypeParameters())
     let heritageClauses = (transformers.TransformerPtr { h: tx.h + 0 }).Visitor().VisitNodes(classExpr.AsClassExpression().HeritageClauses())
-    return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewClassDeclaration(modifiers, className, typeParameters, heritageClauses, members)
+    let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewClassDeclaration(modifiers, className, typeParameters, heritageClauses, members)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1641
@@ -696,9 +703,7 @@ pub fn DeclarationTransformerPtr.ensureNoInitializer(tx: transformers.declaratio
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.collectThisPropertyAssignments(tx: transformers.declarations.DeclarationTransformerPtr, classNode: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let members = classNode.ClassLikeData().Members()
     let seen = { let t1_ = collections.Set_ThisPropertyAssignmentKeyPtr { h: frame_.at }; t1_.set_(collections.Set_ThisPropertyAssignmentKey {}); t1_ }
     // Pre-populate seen with existing direct member nodes to avoid duplicates
@@ -715,9 +720,9 @@ pub fn DeclarationTransformerPtr.collectThisPropertyAssignments(tx: transformers
         }
     }
     tx.set_seenProperties(seen.get_())
-    rt.defer_call(rt.Func { id: 361, env: (collections.Set_ThisPropertyAssignmentKeyPtr { h: tx.h + 14 }).h })
+    rt.defer_call(rt.Func.of(361, (collections.Set_ThisPropertyAssignmentKeyPtr { h: tx.h + 14 }).h))
     tx.set_thisPropertyAssignmentsCollected(rt.Slice.make<ast.NodePtr>(0, 0))
-    rt.defer_call(rt.Func { id: 362, env: tx.h })
+    rt.defer_call(rt.Func.of(362, tx.h))
     {
         let t5_ = members.Nodes()
         let t6_: i64 = 0
@@ -727,7 +732,10 @@ pub fn DeclarationTransformerPtr.collectThisPropertyAssignments(tx: transformers
             t6_ += 1
         }
     }
-    return tx.thisPropertyAssignmentsCollected()
+    let ret_: rt.Slice<ast.NodePtr> = tx.thisPropertyAssignmentsCollected()
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -780,7 +788,7 @@ pub fn DeclarationTransformerPtr.buildClassMembers(tx: transformers.declarations
     // When the class has at least one private identifier, create a unique constant identifier to retain the nominal typing behavior
     // Prevents other classes with the same public members from being used in place of the current class
     let privateIdentifier: ast.NodePtr = ast.NodePtr {}
-    if core.Some_NodePtr(classNode.ClassLikeData().Members().Nodes(), rt.Func { id: 225, env: 0 }) {
+    if core.Some_NodePtr_with225(classNode.ClassLikeData().Members().Nodes(), rt.Func.of(225, 0)) {
         privateIdentifier = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewPropertyDeclaration(ast.ModifierListPtr {}, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewPrivateIdentifier(lit.s__private), ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {})
     }
     let lateIndexes = gen.m_CreateLateBoundIndexSignatures(tx.resolver(), classNode, tx.enclosingDeclaration(), transformers.declarations.declarationEmitNodeBuilderFlags, transformers.declarations.declarationEmitInternalNodeBuilderFlags, rt.Iface { t: 387, d: tx.tracker().h.to_u64() })
@@ -822,10 +830,10 @@ pub fn DeclarationTransformerPtr.ensureModifiers(tx: transformers.declarations.D
             return mods
         }
         if transformers.declarations.canReuseModifierNodes(mods.Nodes()) {
-            return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(core.Filter_NodePtr(mods.Nodes(), rt.Func { id: 4 }))
+            return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(core.Filter_NodePtr_with4(mods.Nodes(), rt.Func.of(4, 0)))
         }
     }
-    let result = ast.CreateModifiersFromModifierFlags(newFlags, rt.Func { id: 1, env: (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h })
+    let result = ast.CreateModifiersFromModifierFlags(newFlags, rt.Func.of(1, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h))
     if result.len() == 0 {
         return ast.ModifierListPtr {}
     }
@@ -883,18 +891,19 @@ pub fn DeclarationTransformerPtr.ensureModifierFlags(tx: transformers.declaratio
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.isInternalDeclaration(tx: transformers.declarations.DeclarationTransformerPtr, node: ast.NodePtr, sourceFile: ast.SourceFilePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let t1__res = rt.Ptr.new<bool>(false)
     if node.is_nil() {
+        rt.unframe(frame_)
         return false
     }
     let parseTreeNode = (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext().MostOriginal(node)
     if !ast.IsParseTreeNode(parseTreeNode) {
+        rt.unframe(frame_)
         return false
     }
     if parseTreeNode.Kind() == ast.KindParameter {
         let params = parseTreeNode.Parent().Parameters()
-        let paramIdx = go.slices.IndexFunc_Slice_NodePtr_NodePtr(params, rt.Func { id: 226, env: parseTreeNode.h })
+        let paramIdx = go.slices.IndexFunc_Slice_NodePtr_NodePtr_with226(params, rt.Func.of(226, parseTreeNode.h))
         let previousSibling: ast.NodePtr = ast.NodePtr {}
         if paramIdx > 0 {
             previousSibling = params.at(paramIdx - 1).AsNode()
@@ -909,34 +918,40 @@ pub fn DeclarationTransformerPtr.isInternalDeclaration(tx: transformers.declarat
             {
                 let t3_ = scanner.GetTrailingCommentRanges((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).AsNodeFactory(), text, trailingPos)
                 let t4_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_5(t3_, rt.Func { id: 15, env: commentRanges.h })
+                gen.call_Func_5(t3_, rt.Func.of(15, commentRanges.h))
             }
             {
                 let t5_ = scanner.GetLeadingCommentRanges((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).AsNodeFactory(), text, node.Pos())
                 let t6_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_5(t5_, rt.Func { id: 16, env: commentRanges.h })
+                gen.call_Func_5(t5_, rt.Func.of(16, commentRanges.h))
             }
         } else {
             let trailingPos = scanner.SkipTriviaEx(text, node.Pos(), { let t7_ = scanner.SkipTriviaOptionsPtr { h: frame_.at + 1 }; t7_.set_(scanner.SkipTriviaOptions { StopAtComments: true }); t7_ })
             {
                 let t8_ = scanner.GetTrailingCommentRanges((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).AsNodeFactory(), text, trailingPos)
                 let t9_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_5(t8_, rt.Func { id: 17, env: commentRanges.h })
+                gen.call_Func_5(t8_, rt.Func.of(17, commentRanges.h))
             }
         }
         if commentRanges.get().len() > 0 {
-            return transformers.declarations.hasInternalAnnotation(commentRanges.get().at(commentRanges.get().len() - 1), sourceFile)
+            let ret_: bool = transformers.declarations.hasInternalAnnotation(commentRanges.get().at(commentRanges.get().len() - 1), sourceFile)
+            rt.unframe(frame_)
+            return ret_
         }
+        rt.unframe(frame_)
         return false
     }
     {
         let t10_ = tx.getLeadingCommentRangesOfNode(parseTreeNode, sourceFile)
         let t11_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_5(t10_, rt.Func { id: 18, env: { let new_env_ = rt.alloc(12); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), sourceFile); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 8, t11_); new_env_ } })
+        gen.call_Func_5(t10_, rt.Func.of(18, { let new_env_ = rt.alloc(12); rt.store<ast.SourceFilePtr>(rt.addr(new_env_), sourceFile); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 8, t11_); new_env_ }))
         if t11_.get() == 1 {
-            return t1__res.get()
+            let ret_: bool = t1__res.get()
+            rt.unframe(frame_)
+            return ret_
         }
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -953,7 +968,7 @@ pub fn DeclarationTransformerPtr_isInternalDeclaration_f2(env: u32, p0_: ast.Com
     let commentRanges = rt.Ptr<rt.Slice<ast.CommentRange>> { h: env }
     let comment = p0_
     commentRanges.set(commentRanges.get().push(comment))
-    true
+    return true
 }
 
 // Go: line 179
@@ -962,7 +977,7 @@ pub fn DeclarationTransformerPtr_isInternalDeclaration_f3(env: u32, p0_: ast.Com
     let commentRanges = rt.Ptr<rt.Slice<ast.CommentRange>> { h: env }
     let comment = p0_
     commentRanges.set(commentRanges.get().push(comment))
-    true
+    return true
 }
 
 // Go: line 184
@@ -971,7 +986,7 @@ pub fn DeclarationTransformerPtr_isInternalDeclaration_f4(env: u32, p0_: ast.Com
     let commentRanges = rt.Ptr<rt.Slice<ast.CommentRange>> { h: env }
     let comment = p0_
     commentRanges.set(commentRanges.get().push(comment))
-    true
+    return true
 }
 
 // Go: line 195
@@ -986,7 +1001,7 @@ pub fn DeclarationTransformerPtr_isInternalDeclaration_f5(env: u32, p0_: ast.Com
         t11_.set(1)
         return false
     }
-    true
+    return true
 }
 
 // Go: transform.go:210
@@ -1098,42 +1113,58 @@ pub fn throwDiagnostic(result: printer.SymbolAccessibilityResult) -> transformer
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformExpandoAssignment(tx: transformers.declarations.DeclarationTransformerPtr, node: ast.BinaryExpressionPtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let left = node.Left()
     let symbol = node.Symbol()
     if symbol.is_nil() || (symbol.Flags() & ast.SymbolFlagsAssignment) == 0 {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let ns = ast.GetLeftmostAccessExpression(left)
     if ns.is_nil() || ns.Kind() != ast.KindIdentifier {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let declaration = gen.m_GetReferencedValueDeclaration_2(tx.resolver(), ns)
     if declaration.is_nil() {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     if tx.shouldStripInternal(declaration) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     if ast.IsVariableDeclaration(declaration) && !declaration.Type().is_nil() {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     if ast.IsFunctionDeclaration(declaration) && !declaration.FunctionLikeData().FullSignature().is_nil() {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     if ast.IsVariableDeclaration(declaration) && (!ast.IsFunctionLike(declaration.Initializer())) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
         // We're going to add a type, no need to dupe members with a namespace
     }
     let host = declaration.Symbol()
     if host.is_nil() {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let name = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewIdentifier(ns.Text())
     let property = tx.tryGetPropertyName(left)
     if rt.Str.eq(property, rt.Str { v: 0 }) || (!scanner.IsIdentifierText(property, core.LanguageVariantStandard)) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let hostId = tx.getExpandoHostId(declaration)
@@ -1143,9 +1174,13 @@ pub fn DeclarationTransformerPtr.transformExpandoAssignment(tx: transformers.dec
         // so defer the assignment to be processed if and when that happens.
         let t1_ = tx.deferredExpandoAssignments().get(hostId).push(node)
         tx.deferredExpandoAssignments().set(hostId, t1_)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     if ast.IsFunctionDeclaration(declaration) && (!transformers.declarations.shouldEmitFunctionProperties(declaration.AsFunctionDeclaration())) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     tx.transformExpandoHost(name, declaration)
@@ -1160,8 +1195,8 @@ pub fn DeclarationTransformerPtr.transformExpandoAssignment(tx: transformers.dec
         localName = (transformers.TransformerPtr { h: tx.h + 0 }).Factory().NewGeneratedNameForNode((ast.NodePtr { h: node.h + 0 }).AsNode())
     }
     let (_, savedDiag) = tx.setupDiagnosticContext((ast.NodePtr { h: node.h + 0 }).AsNode())
-    rt.defer_call(rt.Func { id: 363, env: { let new_env_ = rt.alloc(28); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 4, savedDiag); new_env_ } })
-    let preexistingExpandoHasExport = core.Some_NodePtr(tx.expandoMembers().get(hostId), rt.Func { id: 37 })
+    rt.defer_call(rt.Func.of(363, { let new_env_ = rt.alloc(32); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 8, savedDiag); new_env_ }))
+    let preexistingExpandoHasExport = core.Some_NodePtr_with37(tx.expandoMembers().get(hostId), rt.Func.of(37, 0))
     if ast.IsIdentifier(node.Right()) {
         if !preexistingExpandoHasExport {
             tx.addExportModifierToExpandoMembers(hostId)
@@ -1170,11 +1205,13 @@ pub fn DeclarationTransformerPtr.transformExpandoAssignment(tx: transformers.dec
         let result = tx.transformBinaryExpressionToExportDeclaration((ast.NodePtr { h: node.h + 0 }).AsNode(), exportName)
         let t4_ = tx.expandoMembers().get(hostId).push(result)
         tx.expandoMembers().set(hostId, t4_)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let varModifiers: ast.ModifierListPtr = ast.ModifierListPtr {}
     if preexistingExpandoHasExport {
-        varModifiers = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(ast.ModifierFlagsExport, rt.Func { id: 1, env: (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h }))
+        varModifiers = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(ast.ModifierFlagsExport, rt.Func.of(1, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h)))
     }
     let synthesizedNamespace = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModuleDeclaration(ast.ModifierListPtr {}, ast.KindNamespaceKeyword, name, ast.NodePtr {}, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModuleBlock((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(rt.Slice.make<ast.NodePtr>(0, 0))))
     // modifiers
@@ -1187,7 +1224,7 @@ pub fn DeclarationTransformerPtr.transformExpandoAssignment(tx: transformers.dec
     containerData.Locals().Set(t5_, symbol)
     let oldEnclosing = tx.enclosingDeclaration()
     tx.set_enclosingDeclaration(synthesizedNamespace)
-    rt.defer_call(rt.Func { id: 364, env: { let new_env_ = frame_.at; rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, oldEnclosing); new_env_ } })
+    rt.defer_call(rt.Func.of(364, { let new_env_ = frame_.at; rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, oldEnclosing); new_env_ }))
     let statements = rt.slice_at<ast.NodePtr>(frame_.at + 1, [(ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableStatement(varModifiers, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableDeclarationList((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([(ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableDeclaration(localName, ast.NodePtr {}, tx.ensureType((ast.NodePtr { h: node.h + 0 }).AsNode(), false), ast.NodePtr {})])), ast.NodeFlagsNone))])
     // exclamationToken
     // initializer
@@ -1206,12 +1243,14 @@ pub fn DeclarationTransformerPtr.transformExpandoAssignment(tx: transformers.dec
     }
     let t6_ = tx.expandoMembers().get(hostId).push_all(statements)
     tx.expandoMembers().set(hostId, t6_)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)
 pub fn DeclarationTransformerPtr_transformExpandoAssignment_go1(env: u32) needs { rt.Go } {
     let t2_ = rt.load<transformers.declarations.DeclarationTransformerPtr>(rt.addr(env))
-    let t3_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 4)
+    let t3_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 8)
     t2_.restoreDiagnosticContext(t3_)
 }
 
@@ -1265,13 +1304,14 @@ pub fn DeclarationTransformerPtr.getNameExpressionPreferringIdentifier(tx: trans
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.declarations.DeclarationTransformerPtr, input: ast.NodePtr, name: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let nameText: rt.Str = rt.Str {}
     if ast.IsIdentifier(name) || ast.IsStringLiteral(name) {
         nameText = name.Text()
     }
     if (collections.Set_StrPtr { h: tx.h + 11 }).Has(nameText) && !rt.Str.eq(nameText, rt.Str { v: 0 }) {
-        return ast.NodePtr {}
+        let ret_: ast.NodePtr = ast.NodePtr {}
+        rt.defer_end(mark_)
+        return ret_
         // Already emitted this export name
     }
     (collections.Set_StrPtr { h: tx.h + 11 }).Add(nameText)
@@ -1281,7 +1321,9 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
     if transformers.declarations.isCommonJSAliasExport(input) && ast.IsExpressionStatement(input.Parent()) && ast.IsSourceFile(input.Parent().Parent()) {
         // export { name }
         // export { source as name }
-        return tx.transformBinaryExpressionToExportDeclaration(input, name)
+        let ret_: ast.NodePtr = tx.transformBinaryExpressionToExportDeclaration(input, name)
+        rt.defer_end(mark_)
+        return ret_
     }
     // Check if the RHS is a class expression - emit as a class declaration instead of a typed variable
     if ast.IsBinaryExpression(input) {
@@ -1297,7 +1339,7 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
                     let t1_ = rhs.Symbol()
                     tx.tracker().set_watchedClassSymbol(t1_)
                     tx.tracker().set_classSymbolTracked(false)
-                    rt.defer_call(rt.Func { id: 365, env: tx.h })
+                    rt.defer_call(rt.Func.of(365, tx.h))
                     // Serialize class members using the class expression name, which
                     // triggers TrackSymbol for any self-referential member types.
                     let className = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewIdentifier(classExprName.Text())
@@ -1329,7 +1371,9 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
                         let exportSpecifier = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewExportSpecifier(false, importAlias, name)
                         let exportDecl = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewExportDeclaration(ast.ModifierListPtr {}, false, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNamedExports((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([exportSpecifier]))), ast.NodePtr {}, ast.NodePtr {})
                         tx.removeAllComments(exportDecl)
-                        return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([nsDecl, importDecl]).push(exportDecl))
+                        let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([nsDecl, importDecl]).push(exportDecl))
+                        rt.defer_end(mark_)
+                        return ret_
                     }
                     // No isolation needed: names match and no self-references.
                     // Update modifiers to include declare if needed.
@@ -1348,6 +1392,7 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
                     let t9_ = classDecl.AsClassDeclaration()
                     let t10_ = classDecl.AsClassDeclaration()
                     classDecl = (ast.NodeFactoryPtr { h: t2_.h + 0 }).UpdateClassDeclaration(t3_, t5_, t7_, t8_.TypeParameters(), t9_.HeritageClauses(), t10_.Members())
+                    rt.defer_end(mark_)
                     return classDecl
                 }
                 let mods: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
@@ -1365,8 +1410,11 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
                     // Non-identifier name: emit class declaration + named export
                     let exportDecl = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewExportDeclaration(ast.ModifierListPtr {}, false, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNamedExports((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([(ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewExportSpecifier(false, className, name)]))), ast.NodePtr {}, ast.NodePtr {})
                     tx.removeAllComments(exportDecl)
-                    return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([classDecl, exportDecl]))
+                    let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([classDecl, exportDecl]))
+                    rt.defer_end(mark_)
+                    return ret_
                 }
+                rt.defer_end(mark_)
                 return classDecl
             }
         }
@@ -1375,7 +1423,7 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
         if rt.Str.eq(name.Text(), lit.s_default) {
             // const _default: Type; export default _default;
             let newId = (transformers.TransformerPtr { h: tx.h + 0 }).Factory().NewUniqueNameEx(lit.s__default, printer.AutoGenerateOptions { Flags: 16 })
-            let t11_ = transformers.declarations.customDiagnosticContext(rt.Func { id: 8, env: input.h })
+            let t11_ = transformers.declarations.customDiagnosticContext(rt.Func.of(8, input.h))
             tx.state().set_diagnosticContext(t11_)
             tx.tracker().PushErrorFallbackNode(input)
             let type_ = tx.ensureType(input, false)
@@ -1392,7 +1440,9 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
             // Remove comments from the export declaration and copy them onto the synthetic _default declaration
             tx.preserveJsDoc(statement, input)
             tx.removeAllComments(assignment)
-            return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([statement, assignment]))
+            let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([statement, assignment]))
+            rt.defer_end(mark_)
+            return ret_
         } else if gen.m_GetReferencedValueDeclaration_2(tx.resolver(), name) == input || gen.m_GetReferencedValueDeclaration_2(tx.resolver(), name).is_nil() {
             // only inline to a export var if the `name` lookup points at this assignment or nothing - if it points at something else, we must use a temp name
             // export var name: Type
@@ -1406,12 +1456,14 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
             } else {
                 modList = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(rt.slice_of<ast.NodePtr>([(ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifier(ast.KindExportKeyword)]))
             }
-            return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableStatement(modList, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableDeclarationList((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([varDecl])), ast.NodeFlagsNone))
+            let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableStatement(modList, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewVariableDeclarationList((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([varDecl])), ast.NodeFlagsNone))
+            rt.defer_end(mark_)
+            return ret_
         }
     }
     // const _exported: Type; export {_exported as "name"};
     let newId = (transformers.TransformerPtr { h: tx.h + 0 }).Factory().NewUniqueNameEx(lit.s__exported, printer.AutoGenerateOptions { Flags: 16 })
-    let t12_ = transformers.declarations.customDiagnosticContext(rt.Func { id: 9, env: input.h })
+    let t12_ = transformers.declarations.customDiagnosticContext(rt.Func.of(9, input.h))
     tx.state().set_diagnosticContext(t12_)
     tx.tracker().PushErrorFallbackNode(input)
     let type_ = tx.ensureType(input, false)
@@ -1428,7 +1480,9 @@ pub fn DeclarationTransformerPtr.transformCommonJSExportWorker(tx: transformers.
     // Remove comments from the export declaration and copy them onto the synthetic _default declaration
     tx.preserveJsDoc(statement, input)
     tx.removeAllComments(assignment)
-    return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([statement, assignment]))
+    let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([statement, assignment]))
+    rt.defer_end(mark_)
+    return ret_
 }
 
 // Go: line 1443
@@ -1528,12 +1582,12 @@ pub fn DeclarationTransformerPtr.getExpandoHostId(tx: transformers.declarations.
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformExpandoHost(tx: transformers.declarations.DeclarationTransformerPtr, name: ast.NodePtr, declaration: ast.NodePtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let root = core.IfElse_NodePtr(ast.IsVariableDeclaration(declaration), declaration.Parent().Parent(), declaration)
     let id = tx.getExpandoHostId(declaration)
     {
         let (_, ok) = tx.expandoHosts().get2(id)
         if ok {
+            rt.defer_end(mark_)
             return
         }
     }
@@ -1548,8 +1602,8 @@ pub fn DeclarationTransformerPtr.transformExpandoHost(tx: transformers.declarati
         modifierFlags ^= ast.ModifierFlagsExport
     }
     let (_, savedDiag) = tx.setupDiagnosticContext(declaration)
-    rt.defer_call(rt.Func { id: 366, env: { let new_env_ = rt.alloc(28); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 4, savedDiag); new_env_ } })
-    let modifiers = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(modifierFlags, rt.Func { id: 1, env: (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h }))
+    rt.defer_call(rt.Func.of(366, { let new_env_ = rt.alloc(32); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 8, savedDiag); new_env_ }))
+    let modifiers = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(modifierFlags, rt.Func.of(1, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h)))
     let replacement = rt.Slice.make<ast.NodePtr>(0, 0)
     if ast.IsFunctionDeclaration(declaration) {
         let (typeParameters, parameters, asteriskToken) = transformers.declarations.extractExpandoHostParams(declaration)
@@ -1565,6 +1619,7 @@ pub fn DeclarationTransformerPtr.transformExpandoHost(tx: transformers.declarati
     } else {
         let t3_ = tx.transformTopLevelDeclaration(declaration)
         tx.expandoHosts().set(id, t3_)
+        rt.defer_end(mark_)
         return
     }
     gen.call_NodePtr(tx.state().reportExpandoFunctionErrors(), declaration)
@@ -1589,12 +1644,13 @@ pub fn DeclarationTransformerPtr.transformExpandoHost(tx: transformers.declarati
             tx.lateStatementReplacementMap().set(id, t6_)
         }
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
 pub fn DeclarationTransformerPtr_transformExpandoHost_go1(env: u32) needs { rt.Go } {
     let t1_ = rt.load<transformers.declarations.DeclarationTransformerPtr>(rt.addr(env))
-    let t2_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 4)
+    let t2_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 8)
     t1_.restoreDiagnosticContext(t2_)
 }
 
@@ -1609,7 +1665,7 @@ pub fn DeclarationTransformerPtr.addExportModifierToExpandoMembers(tx: transform
             let decl = t1_.at(t2_)
             // only invoked when `tx.expandoMembers` does not *yet* contain an `export` declaration, so no need to skip one here to prevent `export export {}`
             let modifierFlags = ast.ModifierFlagsExport | ast.GetCombinedModifierFlags(decl)
-            decl.AsMutable().SetModifiers((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(modifierFlags, rt.Func { id: 1, env: (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h })))
+            decl.AsMutable().SetModifiers((ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewModifierList(ast.CreateModifiersFromModifierFlags(modifierFlags, rt.Func.of(1, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).h))))
             t2_ += 1
         }
     }
@@ -1644,7 +1700,7 @@ pub fn extractExpandoHostParams(node: ast.NodePtr) -> (ast.NodeListPtr, ast.Node
 pub fn DeclarationTransformerPtr.transformTopLevelDeclaration(tx: transformers.declarations.DeclarationTransformerPtr, input: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     if tx.state().lateMarkedStatements().len() > 0 {
         // Remove duplicates of the current statement from the deferred work queue (this was done via orderedRemoveItem in strada - why? to ensure the same backing array? microop?)
-        let t1_ = core.Filter_NodePtr(tx.state().lateMarkedStatements(), rt.Func { id: 228, env: input.h })
+        let t1_ = core.Filter_NodePtr_with228(tx.state().lateMarkedStatements(), rt.Func.of(228, input.h))
         tx.state().set_lateMarkedStatements(t1_)
     }
     if tx.shouldStripInternal(input) {
@@ -1768,7 +1824,7 @@ pub fn DeclarationTransformerPtr.createFullExpandoBlock(tx: transformers.declara
                 {
                     let t3_ = (ast.NodePtr { h: n.AsSyntaxList().h + 0 }).IterChildren()
                     let t4_ = rt.Ptr.new<i64>(0)
-                    gen.call_Func_11(t3_, rt.Func { id: 229, env: { let new_env_ = rt.alloc(12); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, name); rt.store<rt.Ptr<ast.ModifierListPtr>>(rt.addr(new_env_) + 8, modifiers); new_env_ } })
+                    gen.call_Func_11(t3_, rt.Func.of(229, { let new_env_ = rt.alloc(12); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, name); rt.store<rt.Ptr<ast.ModifierListPtr>>(rt.addr(new_env_) + 8, modifiers); new_env_ }))
                 }
                 host = n.AsSyntaxList().Children()
             } else if !n.is_nil() {
@@ -1807,7 +1863,7 @@ pub fn DeclarationTransformerPtr_createFullExpandoBlock_f1(env: u32, p0_: ast.No
         }
         return false
     }
-    true
+    return true
 }
 
 // Go: transform.go:2558
@@ -1882,7 +1938,7 @@ pub fn DeclarationTransformerPtr.transformImportDeclaration(tx: transformers.dec
         return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateImportDeclaration(decl, (ast.ModifiersBasePtr { h: decl.h + 5 }).Modifiers(), (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateImportClause(decl.ImportClause().AsImportClause(), phaseModifier, visibleDefaultBinding, namedBindings), tx.rewriteModuleSpecifier((ast.NodePtr { h: decl.h + 0 }).AsNode(), decl.ModuleSpecifier()), decl.Attributes())
     }
     // Named imports (optionally with visible default)
-    let bindingList = core.Filter_NodePtr(decl.ImportClause().AsImportClause().NamedBindings().Elements(), rt.Func { id: 231, env: tx.h })
+    let bindingList = core.Filter_NodePtr_with231(decl.ImportClause().AsImportClause().NamedBindings().Elements(), rt.Func.of(231, tx.h))
     if bindingList.len() > 0 || !visibleDefaultBinding.is_nil() {
         let namedImports: ast.NodePtr = ast.NodePtr {}
         if bindingList.len() > 0 {
@@ -2005,17 +2061,15 @@ pub fn DeclarationTransformerPtr.transformModuleDeclaration(tx: transformers.dec
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformClassDeclaration(tx: transformers.declarations.DeclarationTransformerPtr, input: ast.ClassDeclarationPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let previousEnclosingDeclaration = tx.enclosingDeclaration()
     tx.set_enclosingDeclaration((ast.NodePtr { h: input.h + 0 }).AsNode())
-    rt.defer_call(rt.Func { id: 367, env: { let new_env_ = frame_.at; rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, previousEnclosingDeclaration); new_env_ } })
+    rt.defer_call(rt.Func.of(367, { let new_env_ = frame_.at; rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, previousEnclosingDeclaration); new_env_ }))
     let t1_ = input.Name()
     tx.state().set_errorNameNode(t1_)
     let t2_ = (ast.NodePtr { h: input.h + 0 }).AsNode()
     tx.tracker().PushErrorFallbackNode(t2_)
-    rt.defer_call(rt.Func { id: 368, env: tx.tracker().h })
+    rt.defer_call(rt.Func.of(368, tx.tracker().h))
     let modifiers = tx.ensureModifiers((ast.NodePtr { h: input.h + 0 }).AsNode())
     let typeParameters = tx.ensureTypeParams((ast.NodePtr { h: input.h + 0 }).AsNode(), input.TypeParameters())
     // Collect this.x property assignments from constructors and static blocks in JS files
@@ -2034,7 +2088,7 @@ pub fn DeclarationTransformerPtr.transformClassDeclaration(tx: transformers.decl
             oldId = input.Name().Text()
         }
         let newId = (transformers.TransformerPtr { h: tx.h + 0 }).Factory().NewUniqueNameEx(oldId.concat(lit.s__base), printer.AutoGenerateOptions { Flags: 16 })
-        let t6_ = transformers.declarations.customDiagnosticContext(rt.Func { id: 10, env: { let new_env_ = rt.alloc(8); rt.store<ast.NodePtr>(rt.addr(new_env_), extendsClause); rt.store<ast.ClassDeclarationPtr>(rt.addr(new_env_) + 4, input); new_env_ } })
+        let t6_ = transformers.declarations.customDiagnosticContext(rt.Func.of(10, { let new_env_ = rt.alloc(8); rt.store<ast.NodePtr>(rt.addr(new_env_), extendsClause); rt.store<ast.ClassDeclarationPtr>(rt.addr(new_env_) + 4, input); new_env_ }))
         tx.state().set_diagnosticContext(t6_)
         let t7_ = (transformers.TransformerPtr { h: tx.h + 0 }).Factory()
         let t8_ = extendsClause.Expression()
@@ -2064,9 +2118,15 @@ pub fn DeclarationTransformerPtr.transformClassDeclaration(tx: transformers.decl
             heritageList = heritageList.push_all(retainedHeritageClauses.Nodes())
         }
         let heritageClauses = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(heritageList)
-        return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([statement, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateClassDeclaration(input, modifiers, input.Name(), typeParameters, heritageClauses, members)]))
+        let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewSyntaxList(rt.slice_of<ast.NodePtr>([statement, (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateClassDeclaration(input, modifiers, input.Name(), typeParameters, heritageClauses, members)]))
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
-    return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateClassDeclaration(input, modifiers, input.Name(), typeParameters, (transformers.TransformerPtr { h: tx.h + 0 }).Visitor().VisitNodes(input.HeritageClauses()), members)
+    let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateClassDeclaration(input, modifiers, input.Name(), typeParameters, (transformers.TransformerPtr { h: tx.h + 0 }).Visitor().VisitNodes(input.HeritageClauses()), members)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 2077
@@ -2185,7 +2245,7 @@ pub fn DeclarationTransformerPtr.transformVariableStatement(tx: transformers.dec
 // Go: transform.go:2372
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformEnumDeclaration(tx: transformers.declarations.DeclarationTransformerPtr, input: ast.EnumDeclarationPtr) -> ast.NodePtr needs { rt.Go } {
-    return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateEnumDeclaration(input, tx.ensureModifiers((ast.NodePtr { h: input.h + 0 }).AsNode()), input.Name(), (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(core.MapNonNil_NodePtr_NodePtr(input.Members().Nodes(), rt.Func { id: 67, env: tx.h })))
+    return (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).UpdateEnumDeclaration(input, tx.ensureModifiers((ast.NodePtr { h: input.h + 0 }).AsNode()), input.Name(), (ast.NodeFactoryPtr { h: (transformers.TransformerPtr { h: tx.h + 0 }).Factory().h + 0 }).NewNodeList(core.MapNonNil_NodePtr_NodePtr_with67(input.Members().Nodes(), rt.Func.of(67, tx.h))))
 }
 
 // Go: line 2377
@@ -2326,7 +2386,7 @@ pub fn DeclarationTransformerPtr.rewriteModuleSpecifier(tx: transformers.declara
         let specifier = tspath.ToModuleSpecifier(input.Text())
         let rewrites = gen.m_ContentMapperExtensionRewrites_4(tx.host())
         let caseSensitivity = gen.m_CaseSensitivity_6(tx.host())
-        rewrites = contentmapper.RewritesForImport(rewrites, tx.state().currentSourceFile().FileName(), specifier, rt.Func { id: 8, env: rt.Ptr.new<rt.Iface>(tx.host()).h }, caseSensitivity)
+        rewrites = contentmapper.RewritesForImport_with8(rewrites, tx.state().currentSourceFile().FileName(), specifier, rt.Func.of(8, rt.Ptr.new<rt.Iface>(tx.host()).h), caseSensitivity)
         if !tspath.ModuleSpecifier_ShouldRewriteExtension(specifier, rewrites, caseSensitivity) {
             return input
         }
@@ -2526,15 +2586,19 @@ pub fn DeclarationTransformerPtr.visitDeclarationStatements(tx: transformers.dec
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.visitDeclarationSubtree(tx: transformers.declarations.DeclarationTransformerPtr, input: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if tx.shouldStripInternal(input) {
-        return ast.NodePtr {}
+        let ret_: ast.NodePtr = ast.NodePtr {}
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if ast.IsDeclaration(input) {
         if transformers.declarations.isDeclarationAndNotVisible((transformers.TransformerPtr { h: tx.h + 0 }).EmitContext(), tx.resolver(), input) {
-            return ast.NodePtr {}
+            let ret_: ast.NodePtr = ast.NodePtr {}
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         if ast.HasDynamicName(input) {
             if tx.state().isolatedDeclarations() {
@@ -2546,39 +2610,57 @@ pub fn DeclarationTransformerPtr.visitDeclarationSubtree(tx: transformers.declar
                     if ast.IsClassDeclaration(input.Parent()) || ast.IsObjectLiteralExpression(input.Parent()) {
                         let t3_ = transformers.declarations.createDiagnosticForNode(input, diagnostics.Computed_property_names_on_class_or_object_literals_cannot_be_inferred_with_isolatedDeclarations.get(), rt.Slice<rt.Iface> {})
                         tx.state().addDiagnostic(t3_)
-                        return ast.NodePtr {}
+                        let ret_: ast.NodePtr = ast.NodePtr {}
+                        rt.defer_end(mark_)
+                        rt.unframe(frame_)
+                        return ret_
                     } else if (ast.IsInterfaceDeclaration(input.Parent()) || ast.IsTypeLiteralNode(input.Parent())) && (!ast.IsEntityNameExpression(input.Name().Expression())) {
                         // Type declarations just need to double-check that the input computed name is an entity name expression
                         let t4_ = transformers.declarations.createDiagnosticForNode(input, diagnostics.Computed_properties_must_be_number_or_string_literals_variables_or_dotted_expressions_with_isolatedDeclarations.get(), rt.Slice<rt.Iface> {})
                         tx.state().addDiagnostic(t4_)
-                        return ast.NodePtr {}
+                        let ret_: ast.NodePtr = ast.NodePtr {}
+                        rt.defer_end(mark_)
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 }
             } else {
                 let t5_ = (transformers.TransformerPtr { h: tx.h + 0 }).EmitContext()
                 let t6_ = t5_.ParseNode(input)
                 if (!gen.m_IsLateBound(tx.resolver(), t6_)) || (!ast.IsEntityNameExpression(input.Name().Expression())) {
-                    return ast.NodePtr {}
+                    let ret_: ast.NodePtr = ast.NodePtr {}
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
     }
     // Elide implementation signatures from overload sets
     if ast.IsFunctionLike(input) && gen.m_IsImplementationOfOverload(tx.resolver(), input) {
-        return ast.NodePtr {}
+        let ret_: ast.NodePtr = ast.NodePtr {}
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if input.Kind() == ast.KindSemicolonClassElement {
-        return ast.NodePtr {}
+        let ret_: ast.NodePtr = ast.NodePtr {}
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if ast.IsHeritageClause(input) && (input.AsHeritageClause().Types().Nodes().len() == 0 || (input.AsHeritageClause().Types().Nodes().len() == 1 && ast.NodeIsMissing(input.AsHeritageClause().Types().Nodes().at(0)))) {
-        return ast.NodePtr {}
+        let ret_: ast.NodePtr = ast.NodePtr {}
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     let previousEnclosingDeclaration = tx.enclosingDeclaration()
     if transformers.declarations.isEnclosingDeclaration(input) {
         tx.set_enclosingDeclaration(input)
     }
     let (canProduceDiagnostic, savedDiag) = tx.setupDiagnosticContext(input)
-    rt.defer_call(rt.Func { id: 369, env: { let new_env_ = rt.alloc(28); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 4, savedDiag); new_env_ } })
+    rt.defer_call(rt.Func.of(369, { let new_env_ = rt.alloc(32); rt.store<transformers.declarations.DeclarationTransformerPtr>(rt.addr(new_env_), tx); rt.store<transformers.declarations.SavedDiagnosticContext>(rt.addr(new_env_) + 8, savedDiag); new_env_ }))
     let result: ast.NodePtr = ast.NodePtr {}
     match input.Kind() {
         ast.KindMappedType => {
@@ -2694,13 +2776,15 @@ pub fn DeclarationTransformerPtr.visitDeclarationSubtree(tx: transformers.declar
         tx.checkName(input)
     }
     tx.set_enclosingDeclaration(previousEnclosingDeclaration)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return result
 }
 
 @overflow(wrap)
 pub fn DeclarationTransformerPtr_visitDeclarationSubtree_go1(env: u32) needs { rt.Go } {
     let t7_ = rt.load<transformers.declarations.DeclarationTransformerPtr>(rt.addr(env))
-    let t8_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 4)
+    let t8_ = rt.load<transformers.declarations.SavedDiagnosticContext>(rt.addr(env) + 8)
     t7_.restoreDiagnosticContext(t8_)
 }
 
@@ -2725,7 +2809,7 @@ pub fn DeclarationTransformerPtr.transformMappedTypeNode(tx: transformers.declar
 // Go: transform.go:748
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformHeritageClause(tx: transformers.declarations.DeclarationTransformerPtr, clause: ast.HeritageClausePtr) -> ast.NodePtr needs { rt.Go } {
-    let retainedClauses = core.Filter_NodePtr(clause.Types().Nodes(), rt.Func { id: 233, env: clause.h })
+    let retainedClauses = core.Filter_NodePtr_with233(clause.Types().Nodes(), rt.Func.of(233, clause.h))
     if retainedClauses.len() == 0 {
         return ast.NodePtr {}
         // elide empty clause
@@ -2910,7 +2994,7 @@ pub fn DeclarationTransformerPtr.transformVariableDeclaration(tx: transformers.d
             return tx.transformCjsRequireVariableDeclaration(input)
         }
         // Declare dynamic, nested and rest bindings with their types; the remaining bindings are imported by transformVariableStatement.
-        return tx.recreateBindingElements(core.Filter_NodePtr(input.Name().AsBindingPattern().Elements().Nodes(), rt.Func { id: 234, env: 0 }))
+        return tx.recreateBindingElements(core.Filter_NodePtr_with234(input.Name().AsBindingPattern().Elements().Nodes(), rt.Func.of(234, 0)))
     }
     if ast.IsBindingPattern(input.Name()) && transformers.declarations.hasAnyBindingInitializers(input.Name().AsBindingPattern()) {
         return tx.recreateBindingPattern(input.Name().AsBindingPattern())
@@ -3212,7 +3296,7 @@ pub fn DeclarationTransformerPtr.omitPrivateMethodType(tx: transformers.declarat
 // Go: transform.go:310
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.collectFileReferences(tx: transformers.declarations.DeclarationTransformerPtr, sourceFile: ast.SourceFilePtr) needs { rt.Go } {
-    let t1_ = core.Map_FileReferencePtr_ReferencedFilePair(sourceFile.ReferencedFiles(), rt.Func { id: 1, env: sourceFile.h })
+    let t1_ = core.Map_FileReferencePtr_ReferencedFilePair_with1(sourceFile.ReferencedFiles(), rt.Func.of(1, sourceFile.h))
     tx.set_rawReferencedFiles(tx.rawReferencedFiles().push_all(t1_))
     tx.set_rawTypeReferenceDirectives(tx.rawTypeReferenceDirectives().push_all(sourceFile.TypeReferenceDirectives()))
     tx.set_rawLibReferenceDirectives(tx.rawLibReferenceDirectives().push_all(sourceFile.LibReferenceDirectives()))
@@ -3229,11 +3313,10 @@ pub fn DeclarationTransformerPtr_collectFileReferences_f1(env: u32, ref: ast.Fil
 @overflow(wrap)
 pub fn DeclarationTransformerPtr.transformSourceFile(tx: transformers.declarations.DeclarationTransformerPtr, node: ast.SourceFilePtr) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     tx.set_cjsExportAssignment(ast.NodePtr {})
     tx.set_cjsExportAssignmentName(ast.NodePtr {})
     tx.set_cjsExportMembers(rt.Slice<ast.NodePtr> {})
-    rt.defer_call(rt.Func { id: 370, env: tx.h })
+    rt.defer_call(rt.Func.of(370, tx.h))
     let t1_ = (ast.NodePtr { h: node.h + 0 }).AsNode()
     let _ = tx.cjsExportAssignmentVisitor().VisitNode(t1_)
     // collect nested module.exports= assignments
@@ -3277,7 +3360,9 @@ pub fn DeclarationTransformerPtr.transformSourceFile(tx: transformers.declaratio
     result.AsSourceFile().set_TypeReferenceDirectives(tx.getTypeReferences())
     result.AsSourceFile().set_IsDeclarationFile(true)
     result.AsSourceFile().set_ReferencedFiles(tx.getReferencedFiles(tspath.RootedFilePath_Directory(tx.declarationFilePath())))
-    return result.AsNode()
+    let ret_: ast.NodePtr = result.AsNode()
+    rt.defer_end(mark_)
+    return ret_
 }
 
 // Go: line 345
@@ -3400,7 +3485,7 @@ pub fn DeclarationTransformerPtr.getReferencedFiles(tx: transformers.declaration
 // Go: transform.go:323
 @overflow(wrap)
 pub fn flattenSyntaxLists(nodes: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    return core.FlatMap_NodePtr_NodePtr(nodes, rt.Func { id: 3 })
+    return core.FlatMap_NodePtr_NodePtr_with3(nodes, rt.Func.of(3, 0))
 }
 
 // Go: transform.go:316

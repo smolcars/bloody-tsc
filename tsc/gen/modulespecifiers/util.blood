@@ -136,7 +136,6 @@ pub fn TryGetRealFileNameForNonJSDeclarationFileName(fileName: rt.Str) -> rt.Str
 @overflow(wrap)
 pub fn tryGetAnyFileFromPath(host: rt.Iface, path: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(142)
-    defer { rt.unframe(frame_) }
     // !!! TODO: shouldn't this use readdir instead of fileexists for perf?
     // We check all js, `node` and `json` extensions in addition to TS, since node module resolution would also choose those over the directory
     let extGroups = tsoptions.GetSupportedExtensions({ let t1_ = core.CompilerOptionsPtr { h: frame_.at }; t1_.set_(core.CompilerOptions { AllowJs: core.TSTrue }); t1_ }, rt.slice_at<rt.Str>(frame_.at + 140, [lit.s__node, lit.s__json]))
@@ -151,6 +150,7 @@ pub fn tryGetAnyFileFromPath(host: rt.Iface, path: rt.Str) -> bool needs { rt.Go
                 while t5_ < t4_.len() {
                     let e = t4_.at(t5_)
                     if gen.m_FileExists_3(host, tspath.RootedFilePath_AppendSuffix(path, e)) {
+                        rt.unframe(frame_)
                         return true
                     }
                     t5_ += 1
@@ -159,6 +159,7 @@ pub fn tryGetAnyFileFromPath(host: rt.Iface, path: rt.Str) -> bool needs { rt.Go
             t3_ += 1
         }
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -286,7 +287,6 @@ pub fn comparePathsByRedirect(a: modulespecifiers.ModulePath, b: modulespecifier
 pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
     let pattern = pattern
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let caseInsensitive = false
     if pattern.len() > 2 && pattern.at(0) == 47 {
         let lastSlash = go.strings.LastIndex(pattern, lit.s_x2f)
@@ -328,14 +328,16 @@ pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
     let (re, ok) = modulespecifiers.regexPatternCache.get().get2(key)
     modulespecifiers.regexPatternCacheMu.RUnlock()
     if ok {
+        rt.defer_end(mark_)
         return re
     }
     modulespecifiers.regexPatternCacheMu.Lock()
-    rt.defer_call(rt.Func { id: 145, env: modulespecifiers.regexPatternCacheMu.h })
+    rt.defer_call(rt.Func.of(145, modulespecifiers.regexPatternCacheMu.h))
     let (t6_, t7_) = modulespecifiers.regexPatternCache.get().get2(key)
     re = t6_
     ok = t7_
     if ok {
+        rt.defer_end(mark_)
         return re
     }
     if modulespecifiers.regexPatternCache.get().len() > 1000 {
@@ -350,9 +352,12 @@ pub fn stringToRegex(pattern: rt.Str) -> go.regexp.RegexpPtr needs { rt.Go } {
     let (compiled, err) = go.regexp.Compile(compilePattern)
     if !err.is_nil() {
         modulespecifiers.regexPatternCache.get().set(key, go.regexp.RegexpPtr {})
-        return go.regexp.RegexpPtr {}
+        let ret_: go.regexp.RegexpPtr = go.regexp.RegexpPtr {}
+        rt.defer_end(mark_)
+        return ret_
     }
     modulespecifiers.regexPatternCache.get().set(key, compiled)
+    rt.defer_end(mark_)
     return compiled
 }
 

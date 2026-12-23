@@ -21,17 +21,17 @@ pub fn Value_Kind(v: rt.Slice<u8>) -> u8 needs { rt.Go } {
 @overflow(wrap)
 pub fn mustReorderObjects(b: rt.Slice<u8>) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Obtain a buffered encoder just to use its internal buffer as
     // a scratch buffer for reordering object members.
     let e2 = go.encoding.json.jsontext.getBufferedEncoder(rt.Slice<rt.Iface> {})
-    rt.defer_call(rt.Func { id: 63, env: e2.h })
+    rt.defer_call(rt.Func.of(63, e2.h))
     // Disable unnecessary checks to syntactically parse the JSON value.
     let d = go.encoding.json.jsontext.getBufferedDecoder(b, rt.Slice<rt.Iface> {})
-    rt.defer_call(rt.Func { id: 64, env: d.h })
+    rt.defer_call(rt.Func.of(64, d.h))
     (go.encoding.json.internal.jsonflags.FlagsPtr { h: d.h + 19 }).Set(7)
     go.encoding.json.jsontext.mustReorderObjectsFromDecoder(d, rt.Ptr<rt.Slice<u8>> { h: e2.h + 9 })
     // per RFC 8785, section 3.2.3
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -64,16 +64,14 @@ pub fn mustReorderObjects_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, scratch: rt.Ptr<rt.Slice<u8>>) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     {
         let (tok, err) = d.ReadToken()
         match tok.Kind() {
             123 => {
                 // Iterate and collect the name and offsets for every object member.
                 let members = go.encoding.json.jsontext.getObjectMembers()
-                rt.defer_call(rt.Func { id: 65, env: members.h })
+                rt.defer_call(rt.Func.of(65, members.h))
                 let prevMember: go.encoding.json.jsontext.ObjectMember = go.encoding.json.jsontext.ObjectMember {}
                 let isSorted = true
                 let beforeBody = d.InputOffset()
@@ -97,10 +95,12 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
                 let _ = d.ReadToken()
                 // Sort the members; return early if it's already sorted.
                 if isSorted {
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
                     return
                 }
                 let firstBufferBeforeSorting = rt.load<rt.Slice<u8>>(members.get().addr(0) + 16)
-                go.slices.SortFunc_Slice_ObjectMember_ObjectMember(members.get(), rt.Func { id: 1 })
+                go.slices.SortFunc_Slice_ObjectMember_ObjectMember(members.get(), rt.Func.of(1, 0))
                 let firstBufferAfterSorting = rt.load<rt.Slice<u8>>(members.get().addr(0) + 16)
                 // Append the reordered members to a new buffer,
                 // then copy the reordered members back over the original members.
@@ -110,7 +110,7 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
                 //
                 // The following invariant must hold:
                 //	sum([m.after-m.before for m in members]) == afterBody-beforeBody
-                let commaAndWhitespacePrefix = rt.Func { id: 1, env: 0 }
+                let commaAndWhitespacePrefix = rt.Func.of(1, 0)
                 let sorted = scratch.get().sub(0, 0)
                 {
                     let t2_ = members.get()
@@ -155,6 +155,8 @@ pub fn mustReorderObjectsFromDecoder(d: go.encoding.json.jsontext.DecoderPtr, sc
             }
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)

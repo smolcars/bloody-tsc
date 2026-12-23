@@ -81,13 +81,14 @@ pub fn compileOnePass(prog: go.regexp.syntax.ProgPtr) -> go.regexp.OnePassProgPt
 @overflow(wrap)
 pub fn onePassPrefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool, u32) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let prefix: rt.Str = rt.Str {}
     let complete: bool = false
     let pc: u32 = 0u32
     let i = go.regexp.syntax.InstPtr { h: rt.handle(p.Inst().addr(p.Start())) }
     if i.Op() != go.regexp.syntax.InstEmptyWidth || (i.Arg().to_u8() & go.regexp.syntax.EmptyBeginText) == 0 {
-        return (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch, p.Start().to_u32())
+        let ret_: (rt.Str, bool, u32) = (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch, p.Start().to_u32())
+        rt.unframe(frame_)
+        return ret_
     }
     pc = i.Out()
     i = go.regexp.syntax.InstPtr { h: rt.handle(p.Inst().addr(pc.to_i64())) }
@@ -97,7 +98,9 @@ pub fn onePassPrefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool, u32) needs {
     }
     // Avoid allocation of buffer if prefix is empty.
     if go.regexp.iop(i) != go.regexp.syntax.InstRune || i.Rune().len() != 1 {
-        return (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch, p.Start().to_u32())
+        let ret_: (rt.Str, bool, u32) = (rt.Str { v: 0 }, i.Op() == go.regexp.syntax.InstMatch, p.Start().to_u32())
+        rt.unframe(frame_)
+        return ret_
     }
     // Have prefix; gather characters.
     let r#buf = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
@@ -111,7 +114,9 @@ pub fn onePassPrefix(p: go.regexp.syntax.ProgPtr) -> (rt.Str, bool, u32) needs {
     if i.Op() == go.regexp.syntax.InstEmptyWidth && (i.Arg().to_u8() & go.regexp.syntax.EmptyEndText) != 0 && rt.load<u8>(p.Inst().addr(i.Out().to_i64())) == go.regexp.syntax.InstMatch {
         complete = true
     }
-    return (r#buf.String(), complete, pc)
+    let ret_: (rt.Str, bool, u32) = (r#buf.String(), complete, pc)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: onepass.go:86
@@ -218,11 +223,12 @@ pub fn onePassCopy(prog: go.regexp.syntax.ProgPtr) -> go.regexp.OnePassProgPtr n
 @overflow(wrap)
 pub fn makeOnePass(p: go.regexp.OnePassProgPtr) -> go.regexp.OnePassProgPtr needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let p = rt.Ptr.at<go.regexp.OnePassProgPtr>(frame_.at, p)
     // If the machine is very long, it's not worth the time to check if we can use one pass.
     if p.get().Inst().len() >= 1000 {
-        return go.regexp.OnePassProgPtr {}
+        let ret_: go.regexp.OnePassProgPtr = go.regexp.OnePassProgPtr {}
+        rt.unframe(frame_)
+        return ret_
     }
     let instQueue: go.regexp.QueueOnePassPtr = go.regexp.newQueue(p.get().Inst().len())
     let visitQueue: go.regexp.QueueOnePassPtr = go.regexp.newQueue(p.get().Inst().len())
@@ -230,7 +236,7 @@ pub fn makeOnePass(p: go.regexp.OnePassProgPtr) -> go.regexp.OnePassProgPtr need
     let onePassRunes: rt.Slice<rt.Slice<i32>> = { let t1_ = p.get().Inst().len(); rt.Slice.make<rt.Slice<i32>>(t1_, t1_) }
     // check that paths from Alt instructions are unambiguous, and rebuild the new
     // program as a onepass program
-    check.set(rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<go.regexp.OnePassProgPtr>>(rt.addr(new_env_), p); rt.store<go.regexp.QueueOnePassPtr>(rt.addr(new_env_) + 4, visitQueue); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, check); rt.store<rt.Slice<rt.Slice<i32>>>(rt.addr(new_env_) + 16, onePassRunes); rt.store<go.regexp.QueueOnePassPtr>(rt.addr(new_env_) + 32, instQueue); new_env_ } })
+    check.set(rt.Func.of(1, { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<go.regexp.OnePassProgPtr>>(rt.addr(new_env_), p); rt.store<go.regexp.QueueOnePassPtr>(rt.addr(new_env_) + 4, visitQueue); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, check); rt.store<rt.Slice<rt.Slice<i32>>>(rt.addr(new_env_) + 16, onePassRunes); rt.store<go.regexp.QueueOnePassPtr>(rt.addr(new_env_) + 32, instQueue); new_env_ }))
     instQueue.clear()
     instQueue.insert(p.get().Start().to_u32())
     let m = { let t19_ = p.get().Inst().len(); rt.Slice.make<bool>(t19_, t19_) }
@@ -252,7 +258,9 @@ pub fn makeOnePass(p: go.regexp.OnePassProgPtr) -> go.regexp.OnePassProgPtr need
             }
         }
     }
-    return p.get()
+    let ret_: go.regexp.OnePassProgPtr = p.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 308
@@ -497,9 +505,7 @@ pub fn QueueOnePassPtr.insert(q: go.regexp.QueueOnePassPtr, u: u32) needs { rt.G
 @overflow(wrap)
 pub fn mergeRuneSets(leftRunes: rt.Ptr<rt.Slice<i32>>, rightRunes: rt.Ptr<rt.Slice<i32>>, leftPC: u32, rightPC: u32) -> (rt.Slice<i32>, rt.Slice<u32>) needs { rt.Go } {
     let frame_ = rt.frame(12)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let leftLen = leftRunes.get().len()
     let rightLen = rightRunes.get().len()
     if (leftLen & 1) != 0 || (rightLen & 1) != 0 {
@@ -510,9 +516,9 @@ pub fn mergeRuneSets(leftRunes: rt.Ptr<rt.Slice<i32>>, rightRunes: rt.Ptr<rt.Sli
     let merged = rt.Ptr.at<rt.Slice<i32>>(frame_.at + 2, rt.Slice.make<i32>(0, 0))
     let next = rt.Ptr.at<rt.Slice<u32>>(frame_.at + 4, rt.Slice.make<u32>(0, 0))
     let ok = rt.Ptr.at<bool>(frame_.at + 6, true)
-    rt.defer_call(rt.Func { id: 127, env: { let new_env_ = frame_.at + 7; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), ok); rt.store<rt.Ptr<rt.Slice<i32>>>(rt.addr(new_env_) + 4, merged); rt.store<rt.Ptr<rt.Slice<u32>>>(rt.addr(new_env_) + 8, next); new_env_ } })
+    rt.defer_call(rt.Func.of(127, { let new_env_ = frame_.at + 7; rt.store<rt.Ptr<bool>>(rt.addr(new_env_), ok); rt.store<rt.Ptr<rt.Slice<i32>>>(rt.addr(new_env_) + 4, merged); rt.store<rt.Ptr<rt.Slice<u32>>>(rt.addr(new_env_) + 8, next); new_env_ }))
     let ix = rt.Ptr.at<i64>(frame_.at + 9, -1i64)
-    let extend = rt.Func { id: 1, env: { let new_env_ = frame_.at + 10; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), ix); rt.store<rt.Ptr<rt.Slice<i32>>>(rt.addr(new_env_) + 4, merged); rt.store<rt.Ptr<rt.Slice<u32>>>(rt.addr(new_env_) + 8, next); new_env_ } }
+    let extend = rt.Func.of(1, { let new_env_ = frame_.at + 10; rt.store<rt.Ptr<i64>>(rt.addr(new_env_), ix); rt.store<rt.Ptr<rt.Slice<i32>>>(rt.addr(new_env_) + 4, merged); rt.store<rt.Ptr<rt.Slice<u32>>>(rt.addr(new_env_) + 8, next); new_env_ })
     while lx.get() < leftLen || rx.get() < rightLen {
         if rx.get() >= rightLen {
             ok.set(gen.call_Ptr_int_Ptr_Slice_rune_uint32__bool(extend, lx, leftRunes, leftPC))
@@ -524,10 +530,16 @@ pub fn mergeRuneSets(leftRunes: rt.Ptr<rt.Slice<i32>>, rightRunes: rt.Ptr<rt.Sli
             ok.set(gen.call_Ptr_int_Ptr_Slice_rune_uint32__bool(extend, lx, leftRunes, leftPC))
         }
         if !ok.get() {
-            return (go.regexp.noRune.get(), go.regexp.noNext.get())
+            let ret_: (rt.Slice<i32>, rt.Slice<u32>) = (go.regexp.noRune.get(), go.regexp.noNext.get())
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return (merged.get(), next.get())
+    let ret_: (rt.Slice<i32>, rt.Slice<u32>) = (merged.get(), next.get())
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 170

@@ -79,17 +79,26 @@ pub fn GetOutputExtensionForFileName(fileName: rt.Str, jsx: i32) -> rt.Str needs
 @overflow(wrap)
 pub fn GetOutputExtension(fileName: rt.Str, jsx: i32) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     if tspath.FileExtensionIs(fileName, lit.s__json) {
-        return lit.s__json
+        let ret_: rt.Str = lit.s__json
+        rt.unframe(frame_)
+        return ret_
     } else if jsx == core.JsxEmitPreserve && tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at, [lit.s__jsx, lit.s__tsx])) {
-        return lit.s__jsx
+        let ret_: rt.Str = lit.s__jsx
+        rt.unframe(frame_)
+        return ret_
     } else if tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 2, [lit.s__mts, lit.s__mjs])) {
-        return lit.s__mjs
+        let ret_: rt.Str = lit.s__mjs
+        rt.unframe(frame_)
+        return ret_
     } else if tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 4, [lit.s__cts, lit.s__cjs])) {
-        return lit.s__cjs
+        let ret_: rt.Str = lit.s__cjs
+        rt.unframe(frame_)
+        return ret_
     } else {
-        return lit.s__js
+        let ret_: rt.Str = lit.s__js
+        rt.unframe(frame_)
+        return ret_
     }
     (rt.Str {})
 }
@@ -314,4 +323,42 @@ pub fn GetOutputJSFileName(inputFileName: rt.Str, options: core.CompilerOptionsP
 @overflow(wrap)
 pub fn isContentMappedFileName(fileName: rt.Str, host: rt.Iface) -> bool needs { rt.Go } {
     return !rt.Str.eq(gen.m_ContentMapperExtensionForFileName_3(host, fileName), rt.Str { v: 0 })
+}
+
+// Go: outputpaths.go:79
+@overflow(wrap)
+pub fn ForEachEmittedFile_with1(host: rt.Iface, options: core.CompilerOptionsPtr, action: rt.Func, sourceFiles: rt.Slice<ast.SourceFilePtr>, externalOutputSourceFiles: rt.Slice<ast.SourceFilePtr>, forceDtsEmit: bool) -> bool needs { rt.Go } {
+    let seen = rt.Map.make<ast.SourceFilePtr, anon.S141>(sourceFiles.len())
+    {
+        let t1_ = sourceFiles
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let sourceFile = t1_.at(t2_)
+            seen.set(sourceFile, anon.S141 {})
+            if ({ let t3_: outputpaths.OutputPathsPtr = outputpaths.GetOutputPathsFor(sourceFile, options, host, outputpaths.ForceEmitPaths { Dts: forceDtsEmit }); let t4_: ast.SourceFilePtr = sourceFile; compiler.ProgramPtr_verifyCompilerOptions_f22(action.env(), t3_, t4_) }) {
+                return true
+            }
+            t2_ += 1
+        }
+    }
+    {
+        let t5_ = externalOutputSourceFiles
+        let t6_: i64 = 0
+        while t6_ < t5_.len() {
+            let sourceFile = t5_.at(t6_)
+            {
+                let (_, ok) = seen.get2(sourceFile)
+                if ok {
+                    t6_ += 1
+                    continue
+                }
+            }
+            let paths = outputpaths.OutputPathsPtr.new_(outputpaths.OutputPaths { externalOutputFilePath: outputpaths.GetExternalOutputFileName(sourceFile.FileName(), options, host) })
+            if ({ let t7_: outputpaths.OutputPathsPtr = paths; let t8_: ast.SourceFilePtr = sourceFile; compiler.ProgramPtr_verifyCompilerOptions_f22(action.env(), t7_, t8_) }) {
+                return true
+            }
+            t6_ += 1
+        }
+    }
+    return false
 }

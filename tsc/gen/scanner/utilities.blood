@@ -11,9 +11,10 @@ pub fn GetSourceTextOfNodeFromSourceFile(sourceFile: ast.SourceFilePtr, node: as
 @overflow(wrap)
 pub fn GetTextOfNodeFromSourceText(sourceText: rt.Str, node: ast.NodePtr, includeTrivia: bool) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if ast.NodeIsMissing(node) {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     let pos = node.Pos()
     if !includeTrivia {
@@ -27,17 +28,24 @@ pub fn GetTextOfNodeFromSourceText(sourceText: rt.Str, node: ast.NodePtr, includ
         // This is similar to `getLiteralTextOfNode` in the printer, but without the context of an `emitContext` to provide overrides
         if ast.IsStringLiteral(node) {
             if (node.AsStringLiteral().TokenFlags() & ast.TokenFlagsSingleQuote) != 0 {
-                return lit.s_x27.concat(text).concat(lit.s_x27)
+                let ret_: rt.Str = lit.s_x27.concat(text).concat(lit.s_x27)
+                rt.unframe(frame_)
+                return ret_
             }
-            return lit.s_x22.concat(text).concat(lit.s_x22)
+            let ret_: rt.Str = lit.s_x22.concat(text).concat(lit.s_x22)
+            rt.unframe(frame_)
+            return ret_
         } else if ast.IsIdentifier(node) {
-            return node.Text()
+            let ret_: rt.Str = node.Text()
+            rt.unframe(frame_)
+            return ret_
         }
         // Only the above node kinds are currently transformed into one another by the reparser, requiring the textual remapping.
         // (Any reamppings done by emit transforms are handled by `getLiteralTextOfNode` in the printer)
         // Fail on any other kinds.
         debug.FailBadSyntaxKind(rt.Iface { t: 80, d: node.h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Unexpected_reparser_transformed_node_kin.v }]))
     }
+    rt.unframe(frame_)
     return text
 }
 
@@ -66,10 +74,11 @@ pub fn isJSDocTypeExpressionOrChild(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn normalizeJSDocTypeSourceText(text: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let lineStarts = core.ComputeECMALineStarts(text)
     if lineStarts.len() == 1 {
-        return scanner.stripLeadingJSDocComment(text)
+        let ret_: rt.Str = scanner.stripLeadingJSDocComment(text)
+        rt.unframe(frame_)
+        return ret_
     }
     let result = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     result.Grow(text.len())
@@ -86,23 +95,25 @@ pub fn normalizeJSDocTypeSourceText(text: rt.Str) -> rt.Str needs { rt.Go } {
             if (i + 1) < lineStarts.len() {
                 lineEnd = lineStarts.at(i + 1).to_i64()
             }
-            let line = go.strings.TrimRightFunc(text.sub(lineStart.to_i64(), lineEnd), rt.Func { id: 3 })
+            let line = go.strings.TrimRightFunc_with3(text.sub(lineStart.to_i64(), lineEnd), rt.Func.of(3, 0))
             let _ = result.WriteString(scanner.stripLeadingJSDocComment(line))
             i += 1
         }
     }
-    return result.String()
+    let ret_: rt.Str = result.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:64
 @overflow(wrap)
 pub fn stripLeadingJSDocComment(line: rt.Str) -> rt.Str needs { rt.Go } {
     let line = line
-    line = go.strings.TrimLeftFunc(line, rt.Func { id: 1 })
+    line = go.strings.TrimLeftFunc_with1(line, rt.Func.of(1, 0))
     if line.len() > 0 && line.at(0) == 42 {
         line = line.from(1)
     }
-    return go.strings.TrimLeftFunc(line, rt.Func { id: 1 })
+    return go.strings.TrimLeftFunc_with1(line, rt.Func.of(1, 0))
 }
 
 // Go: utilities.go:122
@@ -165,9 +176,10 @@ pub fn tokenIsIdentifierOrKeyword(token: i16) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn GetTextOfJSDocComment(comment: ast.NodeListPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if comment.is_nil() {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
@@ -187,5 +199,7 @@ pub fn GetTextOfJSDocComment(comment: ast.NodeListPtr) -> rt.Str needs { rt.Go }
             t3_ += 1
         }
     }
-    return go.strings.TrimRightFunc(b.String(), rt.Func { id: 2 })
+    let ret_: rt.Str = go.strings.TrimRightFunc_with2(b.String(), rt.Func.of(2, 0))
+    rt.unframe(frame_)
+    return ret_
 }

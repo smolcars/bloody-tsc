@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -41,12 +42,15 @@ type fn struct {
 	catching    bool                    // see recover.go
 	deferList   *types.Var              // see defer.go
 	deferOnce   map[*ast.DeferStmt]bool // those that can't run a second time
+	bloodDefers bool                    // Blood's defer runs the deferred calls
+	ends        []string                // statements at the end of the function, in front of each return
 	framed      bool                    // it may have a frame: see escape.go
 	frame       int64                   // the size of the frame, in units of 8 bytes
 	end         token.Pos               // of the Go function; only in top
 	maybeDefers []string                // declarations of the deferred calls in the outer statement that is written now
 	yields      *yield                  // set in the body of a loop over a function
 	lifted      []string                // finished functions of the literals inside; only in top
+	known       map[*types.Var]int      // see known.go; only in top
 }
 
 // local is a Go variable in a Blood function. A boxed one lives in the heap.
@@ -94,6 +98,47 @@ func (c *fn) emit(format string, args ...any) {
 	c.line(format, args...)
 }
 
+// Where a function returns. What it has to do there is only known at its end: see withEnds.
+const (
+	leaves   = "\x01"
+	left     = "\x02"
+	fallsOff = "\x03"
+)
+
+// ret returns a value, or nothing for "".
+func (c *fn) ret(value string) { c.emit("%s", leaves+value+left) }
+
+var (
+	exits = regexp.MustCompile(`(?m)^( *)\x01([^\x02]*)\x02$|^( *)\x03\n`)
+	plain = regexp.MustCompile(`^\w*$`)
+)
+
+// withEnds is the body with the function's ends in front of its returns. Blood's own defer would do the same, but
+// takes some 25 instructions for it.
+func (c *fn) withEnds() string {
+	return exits.ReplaceAllStringFunc(c.body.String(), func(exit string) string {
+		m := exits.FindStringSubmatch(exit)
+		indent, value := m[1]+m[3], m[2]
+		var lines []string
+		if len(c.ends) > 0 && !plain.MatchString(value) {
+			lines = append(lines, fmt.Sprintf("let ret_: %s = %s", strings.TrimPrefix(c.resultText(), " -> "), value))
+			value = "ret_"
+		}
+		lines = append(lines, c.ends...)
+		if !strings.HasSuffix(exit, "\n") {
+			lines = append(lines, strings.TrimSpace("return "+value))
+		}
+		text := ""
+		for _, l := range lines {
+			text += indent + l + "\n"
+		}
+		if strings.HasSuffix(exit, "\n") {
+			return text
+		}
+		return strings.TrimSuffix(text, "\n")
+	})
+}
+
 // nested evaluates an expression that may not run, or may run many times: what it needs goes into a
 // block of its own.
 func (c *fn) nested(write func() string) string {
@@ -110,17 +155,23 @@ func (c *fn) nested(write func() string) string {
 var reservedNames = wordSet("rt gen lit go std native anon env frame_")
 
 // function translates one reached function.
-func (t *Translator) function(f *Func) {
+func (t *Translator) function(f *Func, k *known) {
 	if f.Decl.Body == nil {
 		return // a native: calls go to the runtime
 	}
 	sig := f.Obj.Signature()
 	ns, name := t.funcName(f.Obj, f.Args, f.Recv)
+	if k != nil {
+		name += k.suffix
+	}
 	c := &fn{
 		t: t, pkg: f.Pkg, ns: ns, name: strings.NewReplacer(".", "_", "r#", "").Replace(name), subst: f.Subst,
 		locals: map[*types.Var]*local{}, hoisted: map[ast.Expr]string{}, framed: true, end: f.Decl.End(),
 	}
 	c.top = c
+	if k != nil {
+		c.known = k.ids
+	}
 	c.vars = c.analyze(f.Decl)
 	c.comments = commentsIn(f.Pkg, f.Decl)
 	c.sig = t.prog.apply(f.Subst, types.NewSignatureType(nil, nil, nil, sig.Params(), sig.Results(), false)).(*types.Signature)
@@ -150,7 +201,7 @@ func (t *Translator) function(f *Func) {
 	name, results := c.splitResults(&out.body, name, in, append(typs, varTypes(c.sig.Params())...), c.sig)
 	fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", name, strings.Join(in, ", ")+results, c.resultText())
 	out.body.WriteString(c.openFrame())
-	out.body.WriteString(c.body.String())
+	out.body.WriteString(c.withEnds())
 	out.body.WriteString("}\n")
 	for _, l := range c.lifted {
 		out.body.WriteString(l)
@@ -333,8 +384,13 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 	}
 	c.stmts(body.List)
 	c.writeComments(body.Rbrace)
-	if c.sig.Results().Len() > 0 && !endsWithReturn(body.List) && !c.outResults {
+	if endsWithReturn(body.List) {
+		return
+	}
+	if c.sig.Results().Len() > 0 && !c.outResults {
 		c.line("%s", c.t.zero(c.sig.Results())) // not reached
+	} else {
+		c.line("%s", fallsOff)
 	}
 }
 

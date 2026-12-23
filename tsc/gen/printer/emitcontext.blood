@@ -442,7 +442,7 @@ pub fn EmitContextPtr.AddVariableDeclaration(c: printer.EmitContextPtr, name: as
 // Creates a new NodeVisitor attached to this EmitContext
 @overflow(wrap)
 pub fn EmitContextPtr.NewNodeVisitor(c: printer.EmitContextPtr, visit: rt.Func) -> ast.NodeVisitorPtr needs { rt.Go } {
-    return ast.NewNodeVisitor(visit, (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).AsNodeFactory(), ast.NodeVisitorHooks { VisitParameters: rt.Func { id: 3, env: c.h }, VisitFunctionBody: rt.Func { id: 2, env: c.h }, VisitIterationBody: rt.Func { id: 3, env: c.h }, VisitTopLevelStatements: rt.Func { id: 4, env: c.h }, VisitEmbeddedStatement: rt.Func { id: 4, env: c.h } })
+    return ast.NewNodeVisitor(visit, (ast.NodeFactoryPtr { h: c.Factory().h + 0 }).AsNodeFactory(), ast.NodeVisitorHooks { VisitParameters: rt.Func.of(3, c.h), VisitFunctionBody: rt.Func.of(2, c.h), VisitIterationBody: rt.Func.of(3, c.h), VisitTopLevelStatements: rt.Func.of(4, c.h), VisitEmbeddedStatement: rt.Func.of(4, c.h) })
 }
 
 // Go: emitcontext.go:804
@@ -593,9 +593,10 @@ pub fn EmitContextPtr.endAndMergeVariableEnvironment(c: printer.EmitContextPtr, 
 @overflow(wrap)
 pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt.Slice<ast.NodePtr>, declarations: rt.Slice<ast.NodePtr>) -> (rt.Slice<ast.NodePtr>, bool) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if declarations.len() == 0 {
-        return (statements, false)
+        let ret_: (rt.Slice<ast.NodePtr>, bool) = (statements, false)
+        rt.unframe(frame_)
+        return ret_
     }
     // When we merge new lexical statements into an existing statement list, we merge them in the following manner:
     //
@@ -627,14 +628,14 @@ pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt
     // as the prior transformation may depend on the evaluation of the lexical init statements to be in the correct state.
     let changed = false
     // find standard prologues on left in the following order: standard directives, hoisted functions, hoisted variables, other custom
-    let leftStandardPrologueEnd = printer.findSpanEnd_NodePtr(statements, rt.Func { id: 199 }, 0)
-    let leftHoistedFunctionsEnd = printer.findSpanEndWithEmitContext_NodePtr(c, statements, rt.Func { id: 1 }, leftStandardPrologueEnd)
-    let leftHoistedVariablesEnd = printer.findSpanEndWithEmitContext_NodePtr(c, statements, rt.Func { id: 2 }, leftHoistedFunctionsEnd)
+    let leftStandardPrologueEnd = printer.findSpanEnd_NodePtr_with199(statements, rt.Func.of(199, 0), 0)
+    let leftHoistedFunctionsEnd = printer.findSpanEndWithEmitContext_NodePtr_with1(c, statements, rt.Func.of(1, 0), leftStandardPrologueEnd)
+    let leftHoistedVariablesEnd = printer.findSpanEndWithEmitContext_NodePtr_with2(c, statements, rt.Func.of(2, 0), leftHoistedFunctionsEnd)
     // find standard prologues on right in the following order: standard directives, hoisted functions, hoisted variables, other custom
-    let rightStandardPrologueEnd = printer.findSpanEnd_NodePtr(declarations, rt.Func { id: 199 }, 0)
-    let rightHoistedFunctionsEnd = printer.findSpanEndWithEmitContext_NodePtr(c, declarations, rt.Func { id: 1 }, rightStandardPrologueEnd)
-    let rightHoistedVariablesEnd = printer.findSpanEndWithEmitContext_NodePtr(c, declarations, rt.Func { id: 2 }, rightHoistedFunctionsEnd)
-    let rightCustomPrologueEnd = printer.findSpanEndWithEmitContext_NodePtr(c, declarations, rt.Func { id: 3 }, rightHoistedVariablesEnd)
+    let rightStandardPrologueEnd = printer.findSpanEnd_NodePtr_with199(declarations, rt.Func.of(199, 0), 0)
+    let rightHoistedFunctionsEnd = printer.findSpanEndWithEmitContext_NodePtr_with1(c, declarations, rt.Func.of(1, 0), rightStandardPrologueEnd)
+    let rightHoistedVariablesEnd = printer.findSpanEndWithEmitContext_NodePtr_with2(c, declarations, rt.Func.of(2, 0), rightHoistedFunctionsEnd)
+    let rightCustomPrologueEnd = printer.findSpanEndWithEmitContext_NodePtr_with3(c, declarations, rt.Func.of(3, 0), rightHoistedVariablesEnd)
     if rightCustomPrologueEnd != declarations.len() {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Expected_declarations_to_be_valid_standa.v })
     }
@@ -683,7 +684,9 @@ pub fn EmitContextPtr.mergeEnvironment(c: printer.EmitContextPtr, statements: rt
             }
         }
     }
-    return (left, changed)
+    let ret_: (rt.Slice<ast.NodePtr>, bool) = (left, changed)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: emitcontext.go:97
@@ -740,7 +743,7 @@ pub fn EmitContextPtr.isHoistedFunction(c: printer.EmitContextPtr, node: ast.Nod
 // Go: emitcontext.go:346
 @overflow(wrap)
 pub fn EmitContextPtr.isHoistedVariableStatement(c: printer.EmitContextPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
-    return c.isCustomPrologue(node) && ast.IsVariableStatement(node) && core.Every_NodePtr(node.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes(), rt.Func { id: 200 })
+    return c.isCustomPrologue(node) && ast.IsVariableStatement(node) && core.Every_NodePtr_with200(node.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes(), rt.Func.of(200, 0))
 }
 
 // Go: emitcontext.go:334

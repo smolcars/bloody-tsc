@@ -47,19 +47,19 @@ pub fn NodeFactoryPtr.AsNodeFactory(f: ast.NodeFactoryPtr) -> ast.NodeFactoryPtr
 @overflow(wrap)
 pub fn SourceFilePtr.ECMALineMap(node: ast.SourceFilePtr) -> rt.Slice<i32> needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: node.h + 63 }).RLock()
     let lineMap = node.ecmaLineMap()
     (go.sync.RWMutexPtr { h: node.h + 63 }).RUnlock()
     if lineMap.is_nil() {
         (go.sync.RWMutexPtr { h: node.h + 63 }).Lock()
-        rt.defer_call(rt.Func { id: 38, env: (go.sync.RWMutexPtr { h: node.h + 63 }).h })
+        rt.defer_call(rt.Func.of(38, (go.sync.RWMutexPtr { h: node.h + 63 }).h))
         lineMap = node.ecmaLineMap()
         if lineMap.is_nil() {
             lineMap = core.ComputeECMALineStarts(node.Text())
             node.set_ecmaLineMap(lineMap)
         }
     }
+    rt.defer_end(mark_)
     return lineMap
 }
 
@@ -990,7 +990,7 @@ pub fn NodePtr.ModifierFlags(n: ast.NodePtr) -> u32 needs { rt.Go } {
 // Go: ast.go:2610
 @overflow(wrap)
 pub fn SourceFilePtr.HasIdentifier(file: ast.SourceFilePtr, name: rt.Str) -> bool needs { rt.Go } {
-    (go.sync.OncePtr { h: file.h + 37 }).Do(rt.Func { id: 87, env: file.h })
+    (go.sync.OncePtr { h: file.h + 37 }).Do(rt.Func.of(87, file.h))
     return (collections.Set_StrPtr { h: file.h + 39 }).Has(name)
 }
 
@@ -1005,13 +1005,14 @@ pub fn SourceFilePtr_HasIdentifier_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn collectIdentifiersForSourceFile(sourceFile: ast.SourceFilePtr) -> collections.Set_Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let identifiers = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(collections.Set_Str {}); t1_ }
     let collect = rt.Ptr.at<rt.Func>(frame_.at + 1, rt.Func {})
-    collect.set(rt.Func { id: 9, env: { let new_env_ = frame_.at + 2; rt.store<collections.Set_StrPtr>(rt.addr(new_env_), identifiers); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, collect); new_env_ } })
+    collect.set(rt.Func.of(9, { let new_env_ = frame_.at + 2; rt.store<collections.Set_StrPtr>(rt.addr(new_env_), identifiers); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, collect); new_env_ }))
     let t2_ = (ast.NodePtr { h: sourceFile.h + 0 }).AsNode()
     let _ = gen.call_NodePtr__bool(collect.get(), t2_)
-    return identifiers.get_()
+    let ret_: collections.Set_Str = identifiers.get_()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 2620
@@ -1395,7 +1396,7 @@ pub fn NodePtr.GetResolutionModeOverride(node: ast.NodePtr, grammarErrorOnNode: 
         return (core.ResolutionModeNone, false)
     }
     let attributes = node.AsImportAttributes().Attributes()
-    let attribute = core.Find_NodePtr(attributes.Nodes(), rt.Func { id: 43, env: 0 })
+    let attribute = core.Find_NodePtr_with43(attributes.Nodes(), rt.Func.of(43, 0))
     if attribute.is_nil() {
         return (core.ResolutionModeNone, false)
     }
@@ -1664,7 +1665,6 @@ pub fn NodePtr.JSDoc(node: ast.NodePtr, file: ast.SourceFilePtr) -> rt.Slice<ast
 @overflow(wrap)
 pub fn SourceFilePtr.resolveJSDoc(node: ast.SourceFilePtr, n: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if ast.parseJSDocForNode.get().is_nil() {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_resolveJSDoc_called_but_parseJSDocForNod.v })
     }
@@ -1674,17 +1674,19 @@ pub fn SourceFilePtr.resolveJSDoc(node: ast.SourceFilePtr, n: ast.NodePtr) -> rt
         let (jsdocs, ok) = node.jsdocCache().get2(n)
         if ok {
             (go.sync.RWMutexPtr { h: node.h + 35 }).RUnlock()
+            rt.defer_end(mark_)
             return jsdocs
         }
     }
     (go.sync.RWMutexPtr { h: node.h + 35 }).RUnlock()
     // Slow path: parse and cache under write lock
     (go.sync.RWMutexPtr { h: node.h + 35 }).Lock()
-    rt.defer_call(rt.Func { id: 122, env: (go.sync.RWMutexPtr { h: node.h + 35 }).h })
+    rt.defer_call(rt.Func.of(122, (go.sync.RWMutexPtr { h: node.h + 35 }).h))
     // Double-check after acquiring write lock
     {
         let (jsdocs, ok) = node.jsdocCache().get2(n)
         if ok {
+            rt.defer_end(mark_)
             return jsdocs
         }
     }
@@ -1693,6 +1695,7 @@ pub fn SourceFilePtr.resolveJSDoc(node: ast.SourceFilePtr, n: ast.NodePtr) -> rt
         node.set_jsdocCache(rt.Map.make<ast.NodePtr, rt.Slice<ast.NodePtr>>(0))
     }
     node.jsdocCache().set(n, jsdocs)
+    rt.defer_end(mark_)
     return jsdocs
 }
 
@@ -1708,7 +1711,7 @@ pub fn NodePtr.Decorators(n: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go
     if n.Modifiers().is_nil() {
         return rt.Slice<ast.NodePtr> {}
     }
-    return core.Filter_NodePtr(n.Modifiers().Nodes(), rt.Func { id: 5 })
+    return core.Filter_NodePtr_with5(n.Modifiers().Nodes(), rt.Func.of(5, 0))
 }
 
 // Go: ast.go:1838
@@ -1952,8 +1955,8 @@ pub fn SourceFilePtr.IsBound(node: ast.SourceFilePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn SourceFilePtr.BindOnce(node: ast.SourceFilePtr, bind: rt.Func) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    (go.sync.OncePtr { h: node.h + 55 }).Do(rt.Func { id: 163, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), bind); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, node); new_env_ } })
+    (go.sync.OncePtr { h: node.h + 55 }).Do(rt.Func.of(163, { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), bind); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, node); new_env_ }))
+    rt.unframe(frame_)
 }
 
 // Go: line 2832
@@ -2247,7 +2250,7 @@ pub fn VariableDeclarationPtr.computeSubtreeFacts(node: ast.VariableDeclarationP
 // Go: ast.go:1659
 @overflow(wrap)
 pub fn VariableDeclarationListPtr.computeSubtreeFacts(node: ast.VariableDeclarationListPtr) -> u32 needs { rt.Go } {
-    return ast.propagateNodeListSubtreeFacts(node.Declarations(), rt.Func { id: 1 }) | core.IfElse_SubtreeFacts((node.Flags() & ast.NodeFlagsUsing) != 0, ast.SubtreeContainsUsing, ast.SubtreeFactsNone)
+    return ast.propagateNodeListSubtreeFacts_with1(node.Declarations(), rt.Func.of(1, 0)) | core.IfElse_SubtreeFacts((node.Flags() & ast.NodeFlagsUsing) != 0, ast.SubtreeContainsUsing, ast.SubtreeFactsNone)
 }
 
 // Go: ast.go:1668
@@ -2255,10 +2258,10 @@ pub fn VariableDeclarationListPtr.computeSubtreeFacts(node: ast.VariableDeclarat
 pub fn BindingPatternPtr.computeSubtreeFacts(node: ast.BindingPatternPtr) -> u32 needs { rt.Go } {
     match node.Kind() {
         ast.KindObjectBindingPattern => {
-            return ast.propagateNodeListSubtreeFacts(node.Elements(), rt.Func { id: 2 })
+            return ast.propagateNodeListSubtreeFacts_with2(node.Elements(), rt.Func.of(2, 0))
         }
         ast.KindArrayBindingPattern => {
-            return ast.propagateNodeListSubtreeFacts(node.Elements(), rt.Func { id: 3 })
+            return ast.propagateNodeListSubtreeFacts_with3(node.Elements(), rt.Func.of(3, 0))
         }
         _ => {
             return ast.SubtreeFactsNone
@@ -2292,7 +2295,7 @@ pub fn FunctionDeclarationPtr.computeSubtreeFacts(node: ast.FunctionDeclarationP
     } else {
         let isAsync = ((ast.NodePtr { h: node.h + 0 }).ModifierFlags() & ast.ModifierFlagsAsync) != 0
         let isGenerator = !node.AsteriskToken().is_nil()
-        return ((((((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.AsteriskToken())) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.Parameters(), rt.Func { id: 1 })) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())) | core.IfElse_SubtreeFacts(isAsync && isGenerator, ast.SubtreeContainsForAwaitOrAsyncGenerator, ast.SubtreeFactsNone)) | core.IfElse_SubtreeFacts(isAsync && (!isGenerator), ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
+        return ((((((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.AsteriskToken())) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.Parameters(), rt.Func.of(1, 0))) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())) | core.IfElse_SubtreeFacts(isAsync && isGenerator, ast.SubtreeContainsForAwaitOrAsyncGenerator, ast.SubtreeFactsNone)) | core.IfElse_SubtreeFacts(isAsync && (!isGenerator), ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
     }
     (0u32)
 }
@@ -2303,7 +2306,7 @@ pub fn ClassLikeBasePtr.computeSubtreeFacts(node: ast.ClassLikeBasePtr) -> u32 n
     if !node.modifiers().is_nil() && (node.modifiers().ModifierFlags() & ast.ModifierFlagsAmbient) != 0 {
         return ast.SubtreeContainsTypeScript
     } else {
-        return (((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.HeritageClauses(), rt.Func { id: 1 })) | ast.propagateNodeListSubtreeFacts(node.Members(), rt.Func { id: 1 })
+        return (((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.HeritageClauses(), rt.Func.of(1, 0))) | ast.propagateNodeListSubtreeFacts_with1(node.Members(), rt.Func.of(1, 0))
     }
     (0u32)
 }
@@ -2313,7 +2316,7 @@ pub fn ClassLikeBasePtr.computeSubtreeFacts(node: ast.ClassLikeBasePtr) -> u32 n
 pub fn HeritageClausePtr.computeSubtreeFacts(node: ast.HeritageClausePtr) -> u32 needs { rt.Go } {
     match node.Token() {
         ast.KindExtendsKeyword => {
-            return ast.propagateNodeListSubtreeFacts(node.Types(), rt.Func { id: 1 })
+            return ast.propagateNodeListSubtreeFacts_with1(node.Types(), rt.Func.of(1, 0))
         }
         ast.KindImplementsKeyword => {
             return ast.SubtreeContainsTypeScript
@@ -2337,7 +2340,7 @@ pub fn EnumDeclarationPtr.computeSubtreeFacts(node: ast.EnumDeclarationPtr) -> u
     if !node.modifiers().is_nil() && (node.modifiers().ModifierFlags() & ast.ModifierFlagsAmbient) != 0 {
         return ast.SubtreeContainsTypeScript
     } else {
-        return ((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.name())) | ast.propagateNodeListSubtreeFacts(node.Members(), rt.Func { id: 1 })) | ast.SubtreeContainsTypeScript
+        return ((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.name())) | ast.propagateNodeListSubtreeFacts_with1(node.Members(), rt.Func.of(1, 0))) | ast.SubtreeContainsTypeScript
     }
     (0u32)
 }
@@ -2365,7 +2368,7 @@ pub fn ConstructorDeclarationPtr.computeSubtreeFacts(node: ast.ConstructorDeclar
     if node.Body().is_nil() {
         return ast.SubtreeContainsTypeScript
     } else {
-        return ((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.Parameters(), rt.Func { id: 1 })) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())
+        return ((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.Parameters(), rt.Func.of(1, 0))) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())
     }
     (0u32)
 }
@@ -2376,7 +2379,7 @@ pub fn AccessorDeclarationBasePtr.computeSubtreeFacts(node: ast.AccessorDeclarat
     if node.Body().is_nil() {
         return ast.SubtreeContainsTypeScript
     } else {
-        return (((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.Parameters(), rt.Func { id: 1 })) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())
+        return (((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.Parameters(), rt.Func.of(1, 0))) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())
     }
     (0u32)
 }
@@ -2389,7 +2392,7 @@ pub fn MethodDeclarationPtr.computeSubtreeFacts(node: ast.MethodDeclarationPtr) 
     } else {
         let isAsync = !node.modifiers().is_nil() && (node.modifiers().ModifierFlags() & ast.ModifierFlagsAsync) != 0
         let isGenerator = !node.AsteriskToken().is_nil()
-        return (((((((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.AsteriskToken())) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxSubtreeFacts(node.PostfixToken())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.Parameters(), rt.Func { id: 1 })) | ast.propagateSubtreeFacts(node.Body())) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | core.IfElse_SubtreeFacts(isAsync && isGenerator, ast.SubtreeContainsForAwaitOrAsyncGenerator, ast.SubtreeFactsNone)) | core.IfElse_SubtreeFacts(isAsync && (!isGenerator), ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
+        return (((((((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.AsteriskToken())) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxSubtreeFacts(node.PostfixToken())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.Parameters(), rt.Func.of(1, 0))) | ast.propagateSubtreeFacts(node.Body())) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | core.IfElse_SubtreeFacts(isAsync && isGenerator, ast.SubtreeContainsForAwaitOrAsyncGenerator, ast.SubtreeFactsNone)) | core.IfElse_SubtreeFacts(isAsync && (!isGenerator), ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
     }
     (0u32)
 }
@@ -2427,7 +2430,7 @@ pub fn YieldExpressionPtr.computeSubtreeFacts(node: ast.YieldExpressionPtr) -> u
 // Go: ast.go:1998
 @overflow(wrap)
 pub fn ArrowFunctionPtr.computeSubtreeFacts(node: ast.ArrowFunctionPtr) -> u32 needs { rt.Go } {
-    return (((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.Parameters(), rt.Func { id: 1 })) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())) | core.IfElse_SubtreeFacts(((ast.NodePtr { h: node.h + 0 }).ModifierFlags() & ast.ModifierFlagsAsync) != 0, ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
+    return (((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.Parameters(), rt.Func.of(1, 0))) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())) | core.IfElse_SubtreeFacts(((ast.NodePtr { h: node.h + 0 }).ModifierFlags() & ast.ModifierFlagsAsync) != 0, ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
 }
 
 // Go: ast.go:2012
@@ -2435,7 +2438,7 @@ pub fn ArrowFunctionPtr.computeSubtreeFacts(node: ast.ArrowFunctionPtr) -> u32 n
 pub fn FunctionExpressionPtr.computeSubtreeFacts(node: ast.FunctionExpressionPtr) -> u32 needs { rt.Go } {
     let isAsync = !node.modifiers().is_nil() && (node.modifiers().ModifierFlags() & ast.ModifierFlagsAsync) != 0
     let isGenerator = !node.AsteriskToken().is_nil()
-    return ((((((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.AsteriskToken())) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts(node.Parameters(), rt.Func { id: 1 })) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())) | core.IfElse_SubtreeFacts(isAsync && isGenerator, ast.SubtreeContainsForAwaitOrAsyncGenerator, ast.SubtreeFactsNone)) | core.IfElse_SubtreeFacts(isAsync && (!isGenerator), ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
+    return ((((((((ast.propagateModifierListSubtreeFacts(node.modifiers()) | ast.propagateSubtreeFacts(node.AsteriskToken())) | ast.propagateSubtreeFacts(node.name())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeParameters())) | ast.propagateNodeListSubtreeFacts_with1(node.Parameters(), rt.Func.of(1, 0))) | ast.propagateEraseableSyntaxSubtreeFacts(node.Type())) | ast.propagateEraseableSyntaxSubtreeFacts(node.FullSignature())) | ast.propagateSubtreeFacts(node.Body())) | core.IfElse_SubtreeFacts(isAsync && isGenerator, ast.SubtreeContainsForAwaitOrAsyncGenerator, ast.SubtreeFactsNone)) | core.IfElse_SubtreeFacts(isAsync && (!isGenerator), ast.SubtreeContainsAnyAwait, ast.SubtreeFactsNone)
 }
 
 // Go: ast.go:2031
@@ -2463,13 +2466,13 @@ pub fn PropertyAccessExpressionPtr.computeSubtreeFacts(node: ast.PropertyAccessE
 // Go: ast.go:2065
 @overflow(wrap)
 pub fn CallExpressionPtr.computeSubtreeFacts(node: ast.CallExpressionPtr) -> u32 needs { rt.Go } {
-    return (((ast.propagateSubtreeFacts(node.Expression()) | ast.propagateSubtreeFacts(node.QuestionDotToken())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeArguments())) | ast.propagateNodeListSubtreeFacts(node.Arguments(), rt.Func { id: 1 })) | core.IfElse_SubtreeFacts(ast.IsImportCall((ast.NodePtr { h: node.h + 0 }).AsNode()), ast.SubtreeContainsDynamicImport, ast.SubtreeFactsNone)
+    return (((ast.propagateSubtreeFacts(node.Expression()) | ast.propagateSubtreeFacts(node.QuestionDotToken())) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeArguments())) | ast.propagateNodeListSubtreeFacts_with1(node.Arguments(), rt.Func.of(1, 0))) | core.IfElse_SubtreeFacts(ast.IsImportCall((ast.NodePtr { h: node.h + 0 }).AsNode()), ast.SubtreeContainsDynamicImport, ast.SubtreeFactsNone)
 }
 
 // Go: ast.go:2077
 @overflow(wrap)
 pub fn NewExpressionPtr.computeSubtreeFacts(node: ast.NewExpressionPtr) -> u32 needs { rt.Go } {
-    return (ast.propagateSubtreeFacts(node.Expression()) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeArguments())) | ast.propagateNodeListSubtreeFacts(node.Arguments(), rt.Func { id: 1 })
+    return (ast.propagateSubtreeFacts(node.Expression()) | ast.propagateEraseableSyntaxListSubtreeFacts(node.TypeArguments())) | ast.propagateNodeListSubtreeFacts_with1(node.Arguments(), rt.Func.of(1, 0))
 }
 
 // Go: ast.go:2087
@@ -2536,13 +2539,13 @@ pub fn ExpressionWithTypeArgumentsPtr.computeSubtreeFacts(node: ast.ExpressionWi
 // Go: ast.go:2213
 @overflow(wrap)
 pub fn JsxElementPtr.computeSubtreeFacts(node: ast.JsxElementPtr) -> u32 needs { rt.Go } {
-    return ((ast.propagateSubtreeFacts(node.OpeningElement()) | ast.propagateNodeListSubtreeFacts(node.Children(), rt.Func { id: 1 })) | ast.propagateSubtreeFacts(node.ClosingElement())) | ast.SubtreeContainsJsx
+    return ((ast.propagateSubtreeFacts(node.OpeningElement()) | ast.propagateNodeListSubtreeFacts_with1(node.Children(), rt.Func.of(1, 0))) | ast.propagateSubtreeFacts(node.ClosingElement())) | ast.SubtreeContainsJsx
 }
 
 // Go: ast.go:2220
 @overflow(wrap)
 pub fn JsxAttributesPtr.computeSubtreeFacts(node: ast.JsxAttributesPtr) -> u32 needs { rt.Go } {
-    return ast.propagateNodeListSubtreeFacts(node.Properties(), rt.Func { id: 1 }) | ast.SubtreeContainsJsx
+    return ast.propagateNodeListSubtreeFacts_with1(node.Properties(), rt.Func.of(1, 0)) | ast.SubtreeContainsJsx
 }
 
 // Go: ast.go:2225
@@ -2566,7 +2569,7 @@ pub fn JsxSelfClosingElementPtr.computeSubtreeFacts(node: ast.JsxSelfClosingElem
 // Go: ast.go:2245
 @overflow(wrap)
 pub fn JsxFragmentPtr.computeSubtreeFacts(node: ast.JsxFragmentPtr) -> u32 needs { rt.Go } {
-    return ast.propagateNodeListSubtreeFacts(node.Children(), rt.Func { id: 1 }) | ast.SubtreeContainsJsx
+    return ast.propagateNodeListSubtreeFacts_with1(node.Children(), rt.Func.of(1, 0)) | ast.SubtreeContainsJsx
 }
 
 // Go: ast.go:2250
@@ -2608,7 +2611,7 @@ pub fn JsxExpressionPtr.computeSubtreeFacts(node: ast.JsxExpressionPtr) -> u32 n
 // Go: ast.go:2757
 @overflow(wrap)
 pub fn SourceFilePtr.computeSubtreeFacts(node: ast.SourceFilePtr) -> u32 needs { rt.Go } {
-    return ast.propagateNodeListSubtreeFacts(node.Statements(), rt.Func { id: 1 })
+    return ast.propagateNodeListSubtreeFacts_with1(node.Statements(), rt.Func.of(1, 0))
 }
 
 // Go: ast.go:1787
@@ -3118,7 +3121,7 @@ pub fn SourceFilePtr.IsJS(node: ast.SourceFilePtr) -> bool needs { rt.Go } {
 pub fn NodePtr.IterChildren(n: ast.NodePtr) -> rt.Func needs { rt.Go } {
     // `true` stops a TS visitor early, whereas `false` stops a Go iterator yield,
     // so the result is inverted.
-    return rt.Func { id: 3, env: n.h }
+    return rt.Func.of(3, n.h)
 }
 
 // Go: line 196
@@ -3132,9 +3135,9 @@ pub fn NodePtr_IterChildren_f2(env: u32, child: ast.NodePtr) -> bool needs { rt.
 @overflow(wrap)
 pub fn NodePtr_IterChildren_f1(env: u32, yield: rt.Func) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let n = ast.NodePtr { h: env }
-    let _ = n.ForEachChild(rt.Func { id: 230, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), yield); new_env_ } })
+    let _ = n.ForEachChild(rt.Func.of(230, { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), yield); new_env_ }))
+    rt.unframe(frame_)
 }
 
 // Go: ast.go:2657
@@ -3176,4 +3179,39 @@ pub fn SourceFilePtr.DiagnosticDirectives(node: ast.SourceFilePtr) -> rt.Slice<a
         return rt.Slice<ast.MappedDiagnosticDirective> {}
     }
     return node.contentMapperInfo().DiagnosticDirectives()
+}
+
+// Go: ast.go:32
+@overflow(wrap)
+pub fn visit_with163(v: rt.Func, node: ast.NodePtr) -> bool needs { rt.Go } {
+    if !node.is_nil() {
+        return { let t1_: ast.NodePtr = node; checker.CheckerPtr_checkGrammarObjectLiteralExpression_f1(v.env(), t1_) }
+    }
+    return false
+}
+
+// Go: ast.go:55
+@overflow(wrap)
+pub fn visitModifiers_with163(v: rt.Func, modifiers: ast.ModifierListPtr) -> bool needs { rt.Go } {
+    if !modifiers.is_nil() {
+        return ast.visitNodes_with163(rt.Func.of(163, v.env()), modifiers.Nodes())
+    }
+    return false
+}
+
+// Go: ast.go:39
+@overflow(wrap)
+pub fn visitNodes_with163(v: rt.Func, nodes: rt.Slice<ast.NodePtr>) -> bool needs { rt.Go } {
+    {
+        let t1_ = nodes
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let node = t1_.at(t2_)
+            if ({ let t3_: ast.NodePtr = node; checker.CheckerPtr_checkGrammarObjectLiteralExpression_f1(v.env(), t3_) }) {
+                return true
+            }
+            t2_ += 1
+        }
+    }
+    return false
 }

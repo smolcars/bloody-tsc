@@ -28,14 +28,20 @@ pub fn Ptr.get<T: std.Copy>(p: Ptr<T>) -> T needs { Go } { load<T>(p.addr()) }
 @inline(always)
 pub fn Ptr.set<T: std.Copy>(p: Ptr<T>, move v: T) needs { Go } { store<T>(p.addr(), move v) }
 
-/// Any function value: the number of a function in the program and its captured variables.
-@repr(C)
+/// Any function value: the number of a function in the program, and above it the handle of its captured variables.
+@repr(transparent)
 @derive(Copy, Eq)
-pub struct Func { id: u32 = 0, env: u32 = 0 }
+pub struct Func { v: u64 = 0 }
 @inline(always)
-pub fn Func.nil() -> Func { Func { id: 0, env: 0 } }
+pub fn Func.of(id: u32, env: u32) -> Func { Func { v: id.to_u64() | env.to_u64() << 32 } }
 @inline(always)
-pub fn Func.is_nil(f: Func) -> bool { f.id == 0 }
+pub fn Func.nil() -> Func { Func { v: 0 } }
+@inline(always)
+pub fn Func.is_nil(f: Func) -> bool { f.id() == 0 }
+@inline(always)
+pub fn Func.id(f: Func) -> u32 { (f.v & 0xffff_ffff).to_u32() }
+@inline(always)
+pub fn Func.env(f: Func) -> u32 { (f.v >> 32).to_u32() }
 
 /// Any interface value: the number of its dynamic type, and the value itself or, if it needs more
 /// than 8 bytes, the handle of a copy. `==` compares these bits, `iface_eq` the values.

@@ -62,20 +62,25 @@ pub fn ReorderBufferPtr.insertCGJ(rb: go.golang_org.x.text.unicode.norm.ReorderB
 @overflow(wrap)
 pub fn ReorderBufferPtr.insertFlush(rb: go.golang_org.x.text.unicode.norm.ReorderBufferPtr, src: go.golang_org.x.text.unicode.norm.Input, i: i64, info: go.golang_org.x.text.unicode.norm.Properties) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let src = { let t1_ = go.golang_org.x.text.unicode.norm.InputPtr { h: frame_.at }; t1_.set_(src); t1_ }
     {
         let rune = src.hangul(i)
         if rune != 0 {
             rb.decomposeHangul(rune)
-            return go.golang_org.x.text.unicode.norm.iSuccess
+            let ret_: i64 = go.golang_org.x.text.unicode.norm.iSuccess
+            rt.unframe(frame_)
+            return ret_
         }
     }
     if info.hasDecomposition() {
-        return rb.insertDecomposed(info.Decomposition())
+        let ret_: i64 = rb.insertDecomposed(info.Decomposition())
+        rt.unframe(frame_)
+        return ret_
     }
     rb.insertSingle(src.get_(), i, info)
-    return go.golang_org.x.text.unicode.norm.iSuccess
+    let ret_: i64 = go.golang_org.x.text.unicode.norm.iSuccess
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: composition.go:139
@@ -97,7 +102,7 @@ pub fn ReorderBufferPtr.doFlush(rb: go.golang_org.x.text.unicode.norm.ReorderBuf
 pub fn ReorderBufferPtr.compose(rb: go.golang_org.x.text.unicode.norm.ReorderBufferPtr) needs { rt.Go } {
     // Lazily load the map used by the combine func below, but do
     // it outside of the loop.
-    go.golang_org.x.text.unicode.norm.recompMapOnce.Do(rt.Func { id: 492 })
+    go.golang_org.x.text.unicode.norm.recompMapOnce.Do(rt.Func.of(492, 0))
     // UAX #15, section X5 , including Corrigendum #5
     // "In any character sequence beginning with starter S, a character C is
     //  blocked from S if and only if there is some character B between S
@@ -298,10 +303,10 @@ pub fn ReorderBufferPtr.insertDecomposed(rb: go.golang_org.x.text.unicode.norm.R
 @overflow(wrap)
 pub fn ReorderBufferPtr.insertSingle(rb: go.golang_org.x.text.unicode.norm.ReorderBufferPtr, src: go.golang_org.x.text.unicode.norm.Input, i: i64, info: go.golang_org.x.text.unicode.norm.Properties) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let src = { let t1_ = go.golang_org.x.text.unicode.norm.InputPtr { h: frame_.at }; t1_.set_(src); t1_ }
     let _ = src.copySlice(rt.Slice<u8> { off: rt.addr(rb.h) + 256, len: 128, cap: 128 }.from(rb.nbyte().to_i64()), i, i + info.size.to_i64())
     rb.insertOrdered(info)
+    rt.unframe(frame_)
 }
 
 // Go: composition.go:184
@@ -414,7 +419,6 @@ pub fn decomposeHangul(r#buf: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn ReorderBufferPtr.insertUnsafe(rb: go.golang_org.x.text.unicode.norm.ReorderBufferPtr, src: go.golang_org.x.text.unicode.norm.Input, i: i64, info: go.golang_org.x.text.unicode.norm.Properties) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let src = { let t1_ = go.golang_org.x.text.unicode.norm.InputPtr { h: frame_.at }; t1_.set_(src); t1_ }
     {
         let rune = src.hangul(i)
@@ -428,6 +432,7 @@ pub fn ReorderBufferPtr.insertUnsafe(rb: go.golang_org.x.text.unicode.norm.Reord
     } else {
         rb.insertSingle(src.get_(), i, info)
     }
+    rt.unframe(frame_)
 }
 
 // Go: composition.go:171

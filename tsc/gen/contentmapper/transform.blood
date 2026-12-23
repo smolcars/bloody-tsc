@@ -130,6 +130,25 @@ pub fn ParseResult(parseOptions: ast.SourceFileParseOptions, content: rt.Str, ma
 @overflow(wrap)
 pub fn isModuleVirtualExtension(extension: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
-    return go.slices.Contains_Slice_Str_Str(rt.slice_at<rt.Str>(frame_.at, [lit.s__mts, lit.s__cts, lit.s__mjs, lit.s__cjs]), extension)
+    let ret_: bool = go.slices.Contains_Slice_Str_Str(rt.slice_at<rt.Str>(frame_.at, [lit.s__mts, lit.s__cts, lit.s__mjs, lit.s__cjs]), extension)
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: transform.go:128
+// CheckSupplementalFileNameCollisions rejects compiler-assigned virtual filenames that name physical files.
+@overflow(wrap)
+pub fn CheckSupplementalFileNameCollisions_with1(files: contentmapper.SourceFiles, fileExists: rt.Func) -> rt.Iface needs { rt.Go } {
+    {
+        let t1_ = files.Supplemental
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let file = t1_.at(t2_)
+            if ({ let t3_: rt.Str = file.FileName(); gen.m_FileExists(rt.load<rt.Iface>(rt.addr(fileExists.env())), t3_) }) {
+                return rt.Iface { t: 233, d: contentmapper.SupplementalFileCollisionErrorPtr.new_(contentmapper.SupplementalFileCollisionError { FileName: file.FileName() }).h.to_u64() }
+            }
+            t2_ += 1
+        }
+    }
+    return rt.Iface {}
 }

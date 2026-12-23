@@ -72,7 +72,7 @@ pub fn FromString(s: rt.Str) -> f64 needs { rt.Go } {
     // such that Go's own parsing functionality can handle it. This won't be
     // the fastest method, but it saves us from writing the full parser and
     // conversion logic.
-    s = go.strings.TrimFunc(s, rt.Func { id: 4 })
+    s = go.strings.TrimFunc_with4(s, rt.Func.of(4, 0))
     let t1_ = s
     if rt.Str.eq(t1_, rt.Str { v: 0 }) {
         return 0.0f64
@@ -170,7 +170,6 @@ pub fn isNumberRune(r: i32) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let s = s
     let i: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
@@ -181,7 +180,9 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
         let t1_ = prefix
         if rt.Str.eq(t1_, lit.s_0b) || rt.Str.eq(t1_, lit.s_0B) {
             if !jsnum.isAllBinaryDigits(rest) {
-                return (jsnum.NaN(), true)
+                let ret_: (f64, bool) = (jsnum.NaN(), true)
+                rt.unframe(frame_)
+                return ret_
             }
             let (t2_, t3_) = go.strconv.ParseInt(rest, 2, 64)
             i = t2_
@@ -189,7 +190,9 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
             hasIntResult = true
         } else if rt.Str.eq(t1_, lit.s_0o) || rt.Str.eq(t1_, lit.s_0O) {
             if !jsnum.isAllOctalDigits(rest) {
-                return (jsnum.NaN(), true)
+                let ret_: (f64, bool) = (jsnum.NaN(), true)
+                rt.unframe(frame_)
+                return ret_
             }
             let (t4_, t5_) = go.strconv.ParseInt(rest, 8, 64)
             i = t4_
@@ -197,7 +200,9 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
             hasIntResult = true
         } else if rt.Str.eq(t1_, lit.s_0x) || rt.Str.eq(t1_, lit.s_0X) {
             if !jsnum.isAllHexDigits(rest) {
-                return (jsnum.NaN(), true)
+                let ret_: (f64, bool) = (jsnum.NaN(), true)
+                rt.unframe(frame_)
+                return ret_
             }
             let (t6_, t7_) = go.strconv.ParseInt(rest, 16, 64)
             i = t6_
@@ -209,7 +214,9 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
         // StringToNumber does not parse leading zeros as octal.
         s = jsnum.trimLeadingZeros(s)
         if !jsnum.isAllDigits(s) {
-            return (0.0f64, false)
+            let ret_: (f64, bool) = (0.0f64, false)
+            rt.unframe(frame_)
+            return ret_
         }
         let (t8_, t9_) = go.strconv.ParseInt(s, 10, 64)
         i = t8_
@@ -217,22 +224,27 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
         hasIntResult = true
     }
     if hasIntResult && err.is_nil() {
-        return (i.to_f64(), true)
+        let ret_: (f64, bool) = (i.to_f64(), true)
+        rt.unframe(frame_)
+        return ret_
     }
     // Using this to parse large integers.
     let (bi, ok) = ({ let t10_ = go.math.big.IntPtr { h: frame_.at }; t10_.set_(go.math.big.Int {}); t10_ }).SetString(s, 0)
     if !ok {
-        return (jsnum.NaN(), true)
+        let ret_: (f64, bool) = (jsnum.NaN(), true)
+        rt.unframe(frame_)
+        return ret_
     }
     let (f, _) = bi.Float64()
-    return (f, true)
+    let ret_: (f64, bool) = (f, true)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: string.go:199
 @overflow(wrap)
 pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let hasDot: bool = false
     let hasExp: bool = false
     // <a>
@@ -266,16 +278,22 @@ pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
     sb.Grow(((a.len() + b.len()) + c.len()) + 3)
     if rt.Str.eq(a, rt.Str { v: 0 }) {
         if hasDot && rt.Str.eq(b, rt.Str { v: 0 }) {
-            return go.math.NaN()
+            let ret_: f64 = go.math.NaN()
+            rt.unframe(frame_)
+            return ret_
         }
         if hasExp && rt.Str.eq(c, rt.Str { v: 0 }) {
-            return go.math.NaN()
+            let ret_: f64 = go.math.NaN()
+            rt.unframe(frame_)
+            return ret_
         }
         let _ = sb.WriteString(lit.s_0)
     } else {
         a = jsnum.trimLeadingZeros(a)
         if !jsnum.isAllDigits(a) {
-            return go.math.NaN()
+            let ret_: f64 = go.math.NaN()
+            rt.unframe(frame_)
+            return ret_
         }
         let _ = sb.WriteString(a)
     }
@@ -286,7 +304,9 @@ pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
         } else {
             b = jsnum.trimTrailingZeros(b)
             if !jsnum.isAllDigits(b) {
-                return go.math.NaN()
+                let ret_: f64 = go.math.NaN()
+                rt.unframe(frame_)
+                return ret_
             }
             let _ = sb.WriteString(b)
         }
@@ -302,11 +322,15 @@ pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
         }
         c = jsnum.trimLeadingZeros(c)
         if !jsnum.isAllDigits(c) {
-            return go.math.NaN()
+            let ret_: f64 = go.math.NaN()
+            rt.unframe(frame_)
+            return ret_
         }
         let _ = sb.WriteString(c)
     }
-    return jsnum.stringToFloat64(sb.String())
+    let ret_: f64 = jsnum.stringToFloat64(sb.String())
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: string.go:270

@@ -13,7 +13,6 @@ pub fn NodeFactoryPtr.NewUniqueNameEx(f: printer.NodeFactoryPtr, text: rt.Str, o
 @overflow(wrap)
 pub fn NodeFactoryPtr.newGeneratedIdentifier(f: printer.NodeFactoryPtr, kind: i64, text: rt.Str, node: ast.NodePtr, options: printer.AutoGenerateOptions) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let text = text
     let id = printer.nextAutoGenerateId.Add(1)
     if text.len() == 0 {
@@ -33,13 +32,14 @@ pub fn NodeFactoryPtr.newGeneratedIdentifier(f: printer.NodeFactoryPtr, kind: i6
         f.emitContext().set_autoGenerate(rt.Map.make<ast.NodePtr, printer.AutoGenerateInfoPtr>(0))
     }
     f.emitContext().autoGenerate().set(name, autoGenerate)
+    rt.unframe(frame_)
     return name
 }
 
 // Go: factory.go:19
 @overflow(wrap)
 pub fn NewNodeFactory(context: printer.EmitContextPtr) -> printer.NodeFactoryPtr needs { rt.Go } {
-    return printer.NodeFactoryPtr.new_(printer.NodeFactory { NodeFactory: ast.NewNodeFactory(ast.NodeFactoryHooks { OnCreate: rt.Func { id: 1, env: context.h }, OnUpdate: rt.Func { id: 1, env: context.h }, OnClone: rt.Func { id: 2, env: context.h } }).get_(), emitContext: context })
+    return printer.NodeFactoryPtr.new_(printer.NodeFactory { NodeFactory: ast.NewNodeFactory(ast.NodeFactoryHooks { OnCreate: rt.Func.of(1, context.h), OnUpdate: rt.Func.of(1, context.h), OnClone: rt.Func.of(2, context.h) }).get_(), emitContext: context })
 }
 
 // Go: factory.go:387
@@ -378,7 +378,6 @@ pub fn NodeFactoryPtr.NewArraySliceCall(f: printer.NodeFactoryPtr, array: ast.No
 @overflow(wrap)
 pub fn NodeFactoryPtr.NewRestHelper(f: printer.NodeFactoryPtr, value: ast.NodePtr, elements: rt.Slice<ast.NodePtr>, computedTempVariables: rt.Slice<ast.NodePtr>, location: core.TextRange) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     f.emitContext().RequestEmitHelper(printer.restHelper)
     let propertyNames: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
     let computedTempVariableOffset = 0i64
@@ -407,7 +406,9 @@ pub fn NodeFactoryPtr.NewRestHelper(f: printer.NodeFactoryPtr, value: ast.NodePt
     }
     let propNames = (ast.NodeFactoryPtr { h: f.h + 0 }).NewArrayLiteralExpression((ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(propertyNames), false)
     propNames.set_Loc(location)
-    return (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rest), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([value, propNames])), ast.NodeFlagsNone)
+    let ret_: ast.NodePtr = (ast.NodeFactoryPtr { h: f.h + 0 }).NewCallExpression(f.NewUnscopedHelperName(lit.s___rest), ast.NodePtr {}, ast.NodeListPtr {}, (ast.NodeFactoryPtr { h: f.h + 0 }).NewNodeList(rt.slice_of<ast.NodePtr>([value, propNames])), ast.NodeFlagsNone)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: factory.go:166
@@ -710,7 +711,6 @@ pub fn NodeFactoryPtr.NewObjectDefinePropertyCall(f: printer.NodeFactoryPtr, tar
 @overflow(wrap)
 pub fn NodeFactoryPtr.newGeneratedPrivateIdentifier(f: printer.NodeFactoryPtr, kind: i64, text: rt.Str, node: ast.NodePtr, options: printer.AutoGenerateOptions) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let text = text
     let id = printer.nextAutoGenerateId.Add(1)
     if text.len() == 0 {
@@ -732,6 +732,7 @@ pub fn NodeFactoryPtr.newGeneratedPrivateIdentifier(f: printer.NodeFactoryPtr, k
         f.emitContext().set_autoGenerate(rt.Map.make<ast.NodePtr, printer.AutoGenerateInfoPtr>(0))
     }
     f.emitContext().autoGenerate().set(name, autoGenerate)
+    rt.unframe(frame_)
     return name
 }
 

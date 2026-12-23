@@ -5,17 +5,18 @@ namespace compiler
 @overflow(wrap)
 pub fn FileIncludeReasonPtr.toDiagnostic(r: compiler.FileIncludeReasonPtr, program: compiler.ProgramPtr, relativeFileName: bool, relativeTo: rt.Str) -> ast.DiagnosticPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let key = compiler.IncludeReasonDiagnosticKey { reason: r, relativeFileName: relativeFileName, relativeTo: relativeTo }
     {
         let (diagnostic, ok) = (collections.SyncMap_IncludeReasonDiagnosticKey_DiagnosticPtrPtr { h: program.h + 11 }).Load(key)
         if ok {
+            rt.unframe(frame_)
             return diagnostic
         }
     }
-    let diagnostic = r.computeDiagnostic(program, rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), relativeFileName); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 4, program); rt.store<rt.Str>(rt.addr(new_env_) + 8, relativeTo); new_env_ } })
+    let diagnostic = r.computeDiagnostic(program, rt.Func.of(4, { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), relativeFileName); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 4, program); rt.store<rt.Str>(rt.addr(new_env_) + 8, relativeTo); new_env_ }))
     let (t1_, _) = (collections.SyncMap_IncludeReasonDiagnosticKey_DiagnosticPtrPtr { h: program.h + 11 }).LoadOrStore(key, diagnostic)
     diagnostic = t1_
+    rt.unframe(frame_)
     return diagnostic
 }
 
@@ -40,9 +41,10 @@ pub fn FileIncludeReasonPtr_toDiagnostic_f1(env: u32, fileName: rt.Str) -> rt.St
 @overflow(wrap)
 pub fn FileIncludeReasonPtr.computeDiagnostic(r: compiler.FileIncludeReasonPtr, program: compiler.ProgramPtr, toFileName: rt.Func) -> ast.DiagnosticPtr needs { rt.Go } {
     let frame_ = rt.frame(26)
-    defer { rt.unframe(frame_) }
     if r.isReferencedFile() {
-        return r.computeReferenceFileDiagnostic(program, toFileName)
+        let ret_: ast.DiagnosticPtr = r.computeReferenceFileDiagnostic(program, toFileName)
+        rt.unframe(frame_)
+        return ret_
     }
     match r.kind() {
         4 => {
@@ -53,26 +55,36 @@ pub fn FileIncludeReasonPtr.computeDiagnostic(r: compiler.FileIncludeReasonPtr, 
                     let matchedFileSpec = config.GetMatchedFileSpec(fileName)
                     if !rt.Str.eq(matchedFileSpec, rt.Str { v: 0 }) {
                         let t1_ = gen.call_RootedFilePath__Str(toFileName, fileName)
-                        return ast.NewCompilerDiagnostic(diagnostics.Part_of_files_list_in_tsconfig_json.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: matchedFileSpec.v }, rt.Iface { t: 7, k: 1, d: t1_.v }]))
+                        let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Part_of_files_list_in_tsconfig_json.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: matchedFileSpec.v }, rt.Iface { t: 7, k: 1, d: t1_.v }]))
+                        rt.unframe(frame_)
+                        return ret_
                     } else {
                         {
                             let (matchedIncludeSpec, isDefaultIncludeSpec) = config.GetMatchedIncludeSpec(fileName)
                             if !rt.Str.eq(matchedIncludeSpec, rt.Str { v: 0 }) {
                                 if isDefaultIncludeSpec {
-                                    return ast.NewCompilerDiagnostic(diagnostics.Matched_by_default_include_pattern_Asterisk_Asterisk_Slash_Asterisk.get(), rt.Slice<rt.Iface> {})
+                                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Matched_by_default_include_pattern_Asterisk_Asterisk_Slash_Asterisk.get(), rt.Slice<rt.Iface> {})
+                                    rt.unframe(frame_)
+                                    return ret_
                                 } else {
                                     let t2_ = config.ConfigName()
                                     let t3_ = gen.call_RootedFilePath__Str(toFileName, t2_)
-                                    return ast.NewCompilerDiagnostic(diagnostics.Matched_by_include_pattern_0_in_1.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: matchedIncludeSpec.v }, rt.Iface { t: 7, k: 1, d: t3_.v }]))
+                                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Matched_by_include_pattern_0_in_1.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 7, k: 1, d: matchedIncludeSpec.v }, rt.Iface { t: 7, k: 1, d: t3_.v }]))
+                                    rt.unframe(frame_)
+                                    return ret_
                                 }
                             } else {
-                                return ast.NewCompilerDiagnostic(diagnostics.Root_file_specified_for_compilation.get(), rt.Slice<rt.Iface> {})
+                                let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Root_file_specified_for_compilation.get(), rt.Slice<rt.Iface> {})
+                                rt.unframe(frame_)
+                                return ret_
                             }
                         }
                     }
                 }
             } else {
-                return ast.NewCompilerDiagnostic(diagnostics.Root_file_specified_for_compilation.get(), rt.Slice<rt.Iface> {})
+                let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Root_file_specified_for_compilation.get(), rt.Slice<rt.Iface> {})
+                rt.unframe(frame_)
+                return ret_
             }
         }
         6 => {
@@ -80,16 +92,24 @@ pub fn FileIncludeReasonPtr.computeDiagnostic(r: compiler.FileIncludeReasonPtr, 
             if !program.Options().UsesWildcardTypes() {
                 if !rt.Str.eq(data.packageId_Name(), rt.Str { v: 0 }) {
                     let t4_ = (module.PackageIdPtr { h: data.h + 1 }).String()
-                    return ast.NewCompilerDiagnostic(diagnostics.Entry_point_of_type_library_0_specified_in_compilerOptions_with_packageId_1.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }, rt.Iface { t: 7, k: 1, d: t4_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Entry_point_of_type_library_0_specified_in_compilerOptions_with_packageId_1.get(), rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }, rt.Iface { t: 7, k: 1, d: t4_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 } else {
-                    return ast.NewCompilerDiagnostic(diagnostics.Entry_point_of_type_library_0_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Entry_point_of_type_library_0_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else {
                 if !rt.Str.eq(data.packageId_Name(), rt.Str { v: 0 }) {
                     let t5_ = (module.PackageIdPtr { h: data.h + 1 }).String()
-                    return ast.NewCompilerDiagnostic(diagnostics.Entry_point_for_implicit_type_library_0_with_packageId_1.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }, rt.Iface { t: 7, k: 1, d: t5_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Entry_point_for_implicit_type_library_0_with_packageId_1.get(), rt.slice_at<rt.Iface>(frame_.at + 14, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }, rt.Iface { t: 7, k: 1, d: t5_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 } else {
-                    return ast.NewCompilerDiagnostic(diagnostics.Entry_point_for_implicit_type_library_0.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Entry_point_for_implicit_type_library_0.get(), rt.slice_at<rt.Iface>(frame_.at + 18, [rt.Iface { t: 7, k: 1, d: data.typeReference().v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -98,14 +118,20 @@ pub fn FileIncludeReasonPtr.computeDiagnostic(r: compiler.FileIncludeReasonPtr, 
                 let (index, ok) = r.asLibFileIndex()
                 if ok {
                     let t6_ = program.Options()
-                    return ast.NewCompilerDiagnostic(diagnostics.Library_0_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 7, k: 1, d: t6_.Lib().at(index).v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Library_0_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 7, k: 1, d: t6_.Lib().at(index).v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 } else {
                     {
                         let target = core.ScriptTarget_String(program.Options().GetEmitScriptTarget())
                         if !rt.Str.eq(target, rt.Str { v: 0 }) {
-                            return ast.NewCompilerDiagnostic(diagnostics.Default_library_for_target_0.get(), rt.slice_at<rt.Iface>(frame_.at + 22, [rt.Iface { t: 7, k: 1, d: target.v }]))
+                            let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Default_library_for_target_0.get(), rt.slice_at<rt.Iface>(frame_.at + 22, [rt.Iface { t: 7, k: 1, d: target.v }]))
+                            rt.unframe(frame_)
+                            return ret_
                         } else {
-                            return ast.NewCompilerDiagnostic(diagnostics.Default_library.get(), rt.Slice<rt.Iface> {})
+                            let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Default_library.get(), rt.Slice<rt.Iface> {})
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                 }
@@ -115,7 +141,9 @@ pub fn FileIncludeReasonPtr.computeDiagnostic(r: compiler.FileIncludeReasonPtr, 
             let canonical = program.GetSourceFileByPath(r.canonicalSourceFile())
             let t7_ = canonical.FileName()
             let t8_ = gen.call_RootedFilePath__Str(toFileName, t7_)
-            return ast.NewCompilerDiagnostic(diagnostics.Supplemental_virtual_file_produced_by_the_content_mapper_for_file_0.get(), rt.slice_at<rt.Iface>(frame_.at + 24, [rt.Iface { t: 7, k: 1, d: t8_.v }]))
+            let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Supplemental_virtual_file_produced_by_the_content_mapper_for_file_0.get(), rt.slice_at<rt.Iface>(frame_.at + 24, [rt.Iface { t: 7, k: 1, d: t8_.v }]))
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_unknown_reason___v, rt.slice_of<rt.Iface>([rt.Iface { t: 203, d: r.kind().to_u64() }])).v })
@@ -134,7 +162,6 @@ pub fn FileIncludeReasonPtr.isReferencedFile(r: compiler.FileIncludeReasonPtr) -
 @overflow(wrap)
 pub fn FileIncludeReasonPtr.computeReferenceFileDiagnostic(r: compiler.FileIncludeReasonPtr, program: compiler.ProgramPtr, toFileName: rt.Func) -> ast.DiagnosticPtr needs { rt.Go } {
     let frame_ = rt.frame(48)
-    defer { rt.unframe(frame_) }
     let referenceLocation = (compiler.IncludeProcessorPtr { h: program.h + 11 }).getReferenceLocation(r, program)
     let referenceText = referenceLocation.text()
     match r.kind() {
@@ -144,57 +171,77 @@ pub fn FileIncludeReasonPtr.computeReferenceFileDiagnostic(r: compiler.FileInclu
                     let t1_ = referenceLocation.file().FileName()
                     let t2_ = gen.call_RootedFilePath__Str(toFileName, t1_)
                     let t3_ = (module.PackageIdPtr { h: referenceLocation.h + 2 }).String()
-                    return ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_with_packageId_2.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t2_.v }, rt.Iface { t: 7, k: 1, d: t3_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_with_packageId_2.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t2_.v }, rt.Iface { t: 7, k: 1, d: t3_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 } else {
                     let t4_ = referenceLocation.file().FileName()
                     let t5_ = gen.call_RootedFilePath__Str(toFileName, t4_)
-                    return ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t5_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t5_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else if r.referencedFile().synthetic() == compiler.syntheticImportHelpers {
                 if !rt.Str.eq(referenceLocation.packageId_Name(), rt.Str { v: 0 }) {
                     let t6_ = referenceLocation.file().FileName()
                     let t7_ = gen.call_RootedFilePath__Str(toFileName, t6_)
                     let t8_ = (module.PackageIdPtr { h: referenceLocation.h + 2 }).String()
-                    return ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_with_packageId_2_to_import_importHelpers_as_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t7_.v }, rt.Iface { t: 7, k: 1, d: t8_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_with_packageId_2_to_import_importHelpers_as_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 10, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t7_.v }, rt.Iface { t: 7, k: 1, d: t8_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 } else {
                     let t9_ = referenceLocation.file().FileName()
                     let t10_ = gen.call_RootedFilePath__Str(toFileName, t9_)
-                    return ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_to_import_importHelpers_as_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t10_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_to_import_importHelpers_as_specified_in_compilerOptions.get(), rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t10_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             } else {
                 if !rt.Str.eq(referenceLocation.packageId_Name(), rt.Str { v: 0 }) {
                     let t11_ = referenceLocation.file().FileName()
                     let t12_ = gen.call_RootedFilePath__Str(toFileName, t11_)
                     let t13_ = (module.PackageIdPtr { h: referenceLocation.h + 2 }).String()
-                    return ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_with_packageId_2_to_import_jsx_and_jsxs_factory_functions.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t12_.v }, rt.Iface { t: 7, k: 1, d: t13_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_with_packageId_2_to_import_jsx_and_jsxs_factory_functions.get(), rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t12_.v }, rt.Iface { t: 7, k: 1, d: t13_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 } else {
                     let t14_ = referenceLocation.file().FileName()
                     let t15_ = gen.call_RootedFilePath__Str(toFileName, t14_)
-                    return ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_to_import_jsx_and_jsxs_factory_functions.get(), rt.slice_at<rt.Iface>(frame_.at + 26, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t15_.v }]))
+                    let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Imported_via_0_from_file_1_to_import_jsx_and_jsxs_factory_functions.get(), rt.slice_at<rt.Iface>(frame_.at + 26, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t15_.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
         1 => {
             let t16_ = referenceLocation.file().FileName()
             let t17_ = gen.call_RootedFilePath__Str(toFileName, t16_)
-            return ast.NewCompilerDiagnostic(diagnostics.Referenced_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 30, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t17_.v }]))
+            let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Referenced_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 30, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t17_.v }]))
+            rt.unframe(frame_)
+            return ret_
         }
         2 => {
             if !rt.Str.eq(referenceLocation.packageId_Name(), rt.Str { v: 0 }) {
                 let t18_ = referenceLocation.file().FileName()
                 let t19_ = gen.call_RootedFilePath__Str(toFileName, t18_)
                 let t20_ = (module.PackageIdPtr { h: referenceLocation.h + 2 }).String()
-                return ast.NewCompilerDiagnostic(diagnostics.Type_library_referenced_via_0_from_file_1_with_packageId_2.get(), rt.slice_at<rt.Iface>(frame_.at + 34, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t19_.v }, rt.Iface { t: 7, k: 1, d: t20_.v }]))
+                let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Type_library_referenced_via_0_from_file_1_with_packageId_2.get(), rt.slice_at<rt.Iface>(frame_.at + 34, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t19_.v }, rt.Iface { t: 7, k: 1, d: t20_.v }]))
+                rt.unframe(frame_)
+                return ret_
             } else {
                 let t21_ = referenceLocation.file().FileName()
                 let t22_ = gen.call_RootedFilePath__Str(toFileName, t21_)
-                return ast.NewCompilerDiagnostic(diagnostics.Type_library_referenced_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 40, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t22_.v }]))
+                let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Type_library_referenced_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 40, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t22_.v }]))
+                rt.unframe(frame_)
+                return ret_
             }
         }
         3 => {
             let t23_ = referenceLocation.file().FileName()
             let t24_ = gen.call_RootedFilePath__Str(toFileName, t23_)
-            return ast.NewCompilerDiagnostic(diagnostics.Library_referenced_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 44, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t24_.v }]))
+            let ret_: ast.DiagnosticPtr = ast.NewCompilerDiagnostic(diagnostics.Library_referenced_via_0_from_file_1.get(), rt.slice_at<rt.Iface>(frame_.at + 44, [rt.Iface { t: 7, k: 1, d: referenceText.v }, rt.Iface { t: 7, k: 1, d: t24_.v }]))
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_unknown_reason___v, rt.slice_of<rt.Iface>([rt.Iface { t: 203, d: r.kind().to_u64() }])).v })
@@ -225,15 +272,20 @@ pub fn FileIncludeReasonPtr.asLibFileIndex(r: compiler.FileIncludeReasonPtr) -> 
 @overflow(wrap)
 pub fn ReferenceFileLocationPtr.text(r: compiler.ReferenceFileLocationPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if !r.node().is_nil() {
         if !ast.NodeIsSynthesized(r.node()) {
-            return r.file().Text().sub(scanner.SkipTrivia(r.file().Text(), r.node().Loc().Pos()), r.node().End())
+            let ret_: rt.Str = r.file().Text().sub(scanner.SkipTrivia(r.file().Text(), r.node().Loc().Pos()), r.node().End())
+            rt.unframe(frame_)
+            return ret_
         } else {
-            return go.fmt.Sprintf(lit.s___s__2, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: r.node().Text().v }]))
+            let ret_: rt.Str = go.fmt.Sprintf(lit.s___s__2, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: r.node().Text().v }]))
+            rt.unframe(frame_)
+            return ret_
         }
     } else {
-        return r.file().Text().sub(r.ref().TextRange().Pos(), r.ref().TextRange().End())
+        let ret_: rt.Str = r.file().Text().sub(r.ref().TextRange().Pos(), r.ref().TextRange().End())
+        rt.unframe(frame_)
+        return ret_
     }
     (rt.Str {})
 }

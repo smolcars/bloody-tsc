@@ -540,7 +540,7 @@ func (c *fn) returnStmt(s *ast.ReturnStmt) {
 			same = same && (types.IsInterface(from[i]) || !types.IsInterface(res.At(i).Type()))
 		}
 		if same && !c.outResults && c.yields == nil {
-			c.emit("return %s", text)
+			c.ret(text)
 			return
 		}
 		names := make([]string, len(from))
@@ -577,10 +577,10 @@ func (c *fn) returnValues(values []string) {
 		return
 	}
 	if len(values) == 1 {
-		c.emit("return %s", values[0])
+		c.ret(values[0])
 		return
 	}
-	c.emit("return (%s)", strings.Join(values, ", "))
+	c.ret("(" + strings.Join(values, ", ") + ")")
 }
 
 // returnResults returns what is in the result variables, if there are any.
@@ -589,11 +589,11 @@ func (c *fn) returnResults() {
 	case c.yields != nil:
 		c.yields.returns = true
 		c.emit("%s", c.store(c.varPlace(c.yields.stateVar), "1"))
-		c.line("return false")
+		c.ret("false")
 	case c.outResults || len(c.results) == 0:
-		c.emit("return")
+		c.ret("")
 	default:
-		c.emit("return %s", c.namedResults())
+		c.ret(c.namedResults())
 	}
 }
 
@@ -1130,6 +1130,6 @@ func (c *fn) thunk(e *ast.CallExpr) string {
 		env.add(p.name, p.typ, p.value)
 	}
 	c.top.lifted = append(c.top.lifted, fmt.Sprintf("\n@overflow(wrap)\npub fn %s(env: u32) needs { rt.Go } {\n%s    %s\n}\n", name, env.loads(), call))
-	id := c.t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target(c.ns + "." + name + "(f.env)")
-	return fmt.Sprintf("rt.Func { id: %d, env: %s }", id, env.create(""))
+	id := c.t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target(c.ns + "." + name + "(f.env())")
+	return fmt.Sprintf("rt.Func.of(%d, %s)", id, env.create(""))
 }

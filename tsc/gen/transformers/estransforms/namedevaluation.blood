@@ -317,7 +317,7 @@ pub fn injectClassNamedEvaluationHelperBlockIfMissing(emitContext: printer.EmitC
         let t3_ = node.Name()
         emitContext.SetSourceMapRange(t2_.at(0), t3_.Loc())
     }
-    let insertionIndex = go.slices.IndexFunc_Slice_NodePtr_NodePtr(node.Members(), rt.Func { id: 206, env: emitContext.h }) + 1
+    let insertionIndex = go.slices.IndexFunc_Slice_NodePtr_NodePtr_with206(node.Members(), rt.Func.of(206, emitContext.h)) + 1
     let leading = go.slices.Clone_Slice_NodePtr_NodePtr(node.Members().sub(0, insertionIndex))
     let trailing = go.slices.Clone_Slice_NodePtr_NodePtr(node.Members().from(insertionIndex))
     let members: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
@@ -447,22 +447,27 @@ pub fn getAssignedNameOfIdentifier(emitContext: printer.EmitContextPtr, name: as
 @overflow(wrap)
 pub fn getAssignedNameOfPropertyName(emitContext: printer.EmitContextPtr, name: ast.NodePtr, assignedNameText: rt.Str) -> (ast.NodePtr, ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let assignedName: ast.NodePtr = ast.NodePtr {}
     let updatedName: ast.NodePtr = ast.NodePtr {}
     let factory = emitContext.Factory()
     if assignedNameText.len() > 0 {
         let assignedName = (ast.NodeFactoryPtr { h: factory.h + 0 }).NewStringLiteral(assignedNameText, ast.TokenFlagsNone)
-        return (assignedName, name)
+        let ret_: (ast.NodePtr, ast.NodePtr) = (assignedName, name)
+        rt.unframe(frame_)
+        return ret_
     }
     if ast.IsPropertyNameLiteral(name) || ast.IsPrivateIdentifier(name) {
         let assignedName = factory.NewStringLiteralFromNode(name)
-        return (assignedName, name)
+        let ret_: (ast.NodePtr, ast.NodePtr) = (assignedName, name)
+        rt.unframe(frame_)
+        return ret_
     }
     let expression = name.Expression()
     if ast.IsPropertyNameLiteral(expression) && (!ast.IsIdentifier(expression)) {
         let assignedName = factory.NewStringLiteralFromNode(expression)
-        return (assignedName, name)
+        let ret_: (ast.NodePtr, ast.NodePtr) = (assignedName, name)
+        rt.unframe(frame_)
+        return ret_
     }
     debug.Assert(ast.IsComputedPropertyName(name), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Expected_computed_property_name.v }]))
     assignedName = factory.NewGeneratedNameForNode(name)
@@ -470,7 +475,9 @@ pub fn getAssignedNameOfPropertyName(emitContext: printer.EmitContextPtr, name: 
     let key = factory.NewPropKeyHelper(expression)
     let assignment = factory.NewAssignmentExpression(assignedName, key)
     updatedName = (ast.NodeFactoryPtr { h: factory.h + 0 }).UpdateComputedPropertyName(name.AsComputedPropertyName(), assignment)
-    return (assignedName, updatedName)
+    let ret_: (ast.NodePtr, ast.NodePtr) = (assignedName, updatedName)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: namedevaluation.go:89
@@ -541,4 +548,63 @@ pub fn isAnonymousFunctionDefinition(emitContext: printer.EmitContextPtr, node: 
 @overflow(wrap)
 pub fn classHasDeclaredOrExplicitlyAssignedName(emitContext: printer.EmitContextPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.Name().is_nil() || transformers.estransforms.classHasExplicitlyAssignedName(emitContext, node)
+}
+
+// Go: namedevaluation.go:89
+@overflow(wrap)
+pub fn isNamedEvaluationAnd_with221(emitContext: printer.EmitContextPtr, node: ast.NodePtr, cb: rt.Func) -> bool needs { rt.Go } {
+    if !ast.IsNamedEvaluationSource(node) {
+        return false
+    }
+    match node.Kind() {
+        ast.KindShorthandPropertyAssignment => {
+            return transformers.estransforms.isAnonymousFunctionDefinition_with221(emitContext, node.AsShorthandPropertyAssignment().ObjectAssignmentInitializer(), rt.Func.of(221, cb.env()))
+        }
+        ast.KindPropertyAssignment | ast.KindVariableDeclaration | ast.KindParameter | ast.KindBindingElement | ast.KindPropertyDeclaration => {
+            return transformers.estransforms.isAnonymousFunctionDefinition_with221(emitContext, node.Initializer(), rt.Func.of(221, cb.env()))
+        }
+        ast.KindBinaryExpression => {
+            return transformers.estransforms.isAnonymousFunctionDefinition_with221(emitContext, node.AsBinaryExpression().Right(), rt.Func.of(221, cb.env()))
+        }
+        ast.KindExportAssignment => {
+            return transformers.estransforms.isAnonymousFunctionDefinition_with221(emitContext, node.Expression(), rt.Func.of(221, cb.env()))
+        }
+        _ => {
+            debug.Fail(lit.s_Unhandled_case_in_isNamedEvaluation)
+            return false
+        }
+    }
+    (false)
+}
+
+// Go: namedevaluation.go:63
+// Indicates whether an expression is an anonymous function definition.
+//
+// See https://tc39.es/ecma262/#sec-isanonymousfunctiondefinition
+@overflow(wrap)
+pub fn isAnonymousFunctionDefinition_with221(emitContext: printer.EmitContextPtr, node: ast.NodePtr, cb: rt.Func) -> bool needs { rt.Go } {
+    let node = node
+    node = ast.SkipOuterExpressions(node, ast.OEKAll)
+    match node.Kind() {
+        ast.KindClassExpression => {
+            if transformers.estransforms.classHasDeclaredOrExplicitlyAssignedName(emitContext, node) {
+                return false
+            }
+        }
+        ast.KindFunctionExpression => {
+            if !node.AsFunctionExpression().Name().is_nil() {
+                return false
+            }
+        }
+        ast.KindArrowFunction => {
+        }
+        _ => {
+            // arrow functions are always anonymous
+            return false
+        }
+    }
+    if !rt.Func.of(221, cb.env()).is_nil() {
+        return { let t1_: ast.NodePtr = node; transformers.estransforms.isAnonymousClassNeedingAssignedName(t1_) }
+    }
+    return true
 }

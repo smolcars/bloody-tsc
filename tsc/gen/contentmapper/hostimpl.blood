@@ -7,7 +7,7 @@ namespace contentmapper
 pub fn NewHostWithOptions(ctx: rt.Iface, spawner: rt.Iface, diagnosticLocale: locale.Locale, options: contentmapper.HostOptions) -> rt.Iface needs { rt.Go } {
     let logger = options.Logger
     let timing = contentmapper.TimingCollectorPtr.new_(contentmapper.TimingCollector { mappers: rt.Map.make<rt.Str, contentmapper.MapperTimingCollectorPtr>(0) })
-    return rt.Iface { t: 254, d: contentmapper.newWithDial(ctx, diagnosticLocale, timing, rt.Func { id: 1, env: { let new_env_ = rt.alloc(32); rt.store<contentmapper.TimingCollectorPtr>(rt.addr(new_env_), timing); rt.store<rt.Func>(rt.addr(new_env_) + 4, logger); rt.store<rt.Iface>(rt.addr(new_env_) + 16, spawner); new_env_ } }).h.to_u64() }
+    return rt.Iface { t: 254, d: contentmapper.newWithDial(ctx, diagnosticLocale, timing, rt.Func.of(1, { let new_env_ = rt.alloc(32); rt.store<contentmapper.TimingCollectorPtr>(rt.addr(new_env_), timing); rt.store<rt.Func>(rt.addr(new_env_) + 8, logger); rt.store<rt.Iface>(rt.addr(new_env_) + 16, spawner); new_env_ })).h.to_u64() }
 }
 
 // Go: line 340
@@ -24,12 +24,13 @@ pub fn NewHostWithOptions_f2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn NewHostWithOptions_f1(env: u32, ctx: rt.Iface, mapper: contentmapper.MapperPtr, diagnosticLocale: locale.Locale) -> (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let timing = rt.load<contentmapper.TimingCollectorPtr>(rt.addr(env))
-    let logger = rt.load<rt.Func>(rt.addr(env) + 4)
+    let logger = rt.load<rt.Func>(rt.addr(env) + 8)
     let spawner = rt.load<rt.Iface>(rt.addr(env) + 16)
     if mapper.Exec().len() == 0 {
-        return (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, go.fmt.Errorf(lit.s_content_mapper__q_declares_no_command_to, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: mapper.Package().v }])))
+        let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, go.fmt.Errorf(lit.s_content_mapper__q_declares_no_command_to, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: mapper.Package().v }])))
+        rt.unframe(frame_)
+        return ret_
     }
     let mapperTiming = timing.mapper(mapper.Identity())
     let diagnosticName = mapper.DiagnosticName()
@@ -47,7 +48,9 @@ pub fn NewHostWithOptions_f1(env: u32, ctx: rt.Iface, mapper: contentmapper.Mapp
     (contentmapper.OperationTiming_Ptr { h: mapperTiming.h + 0 }).record(spawnStart)
     if !err.is_nil() {
         let t4_ = gen.m_Error(err)
-        return (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindProcessStart, MapperName: diagnosticName, Command: mapper.Exec().at(0), Detail: t4_ }).h.to_u64() })
+        let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindProcessStart, MapperName: diagnosticName, Command: mapper.Exec().at(0), Detail: t4_ }).h.to_u64() })
+        rt.unframe(frame_)
+        return ret_
     }
     if !stderrLog.is_nil() {
         rwc.set(rt.Iface { t: 248, d: contentmapper.LoggedProcessPtr.new_(contentmapper.LoggedProcess { ReadWriteCloser: rwc.get(), stderr: stderrLog }).h.to_u64() })
@@ -58,7 +61,7 @@ pub fn NewHostWithOptions_f1(env: u32, ctx: rt.Iface, mapper: contentmapper.Mapp
         protocol = rt.Iface { t: 251, d: contentmapper.LoggingProtocolPtr.new_(contentmapper.LoggingProtocol { Protocol: protocol, mapperName: diagnosticName, logger: logger }).h.to_u64() }
     }
     let conn = ipc.NewAsyncConnWithProtocol(rwc.get(), protocol, rt.Iface { t: 252, k: 3, d: rt.Ptr.new<contentmapper.RejectHandler>(contentmapper.RejectHandler {}).h.to_u64() })
-    rt.go(rt.Func { id: 191, env: { let new_env_ = rt.alloc(28); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), conn); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 24, rwc); new_env_ } })
+    rt.go(rt.Func.of(191, { let new_env_ = rt.alloc(28); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), conn); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 24, rwc); new_env_ }))
     let (initializeCtx, cancel) = go.context.WithTimeout(ctx, contentmapper.initializeTimeout)
     let initializeStart = mapperTiming.startRequest()
     let (t5_, t6_, t7_) = contentmapper.handshake(initializeCtx, rt.Iface { t: 253, d: conn.h.to_u64() }, diagnosticLocale)
@@ -84,18 +87,28 @@ pub fn NewHostWithOptions_f1(env: u32, ctx: rt.Iface, mapper: contentmapper.Mapp
             let (initializeError, ok) = go.errors.AsType_InitializeErrorPtr(err)
             if ok {
                 initializeError.set_MapperName(diagnosticName)
-                return (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: initializeError.h.to_u64() })
+                let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: initializeError.h.to_u64() })
+                rt.unframe(frame_)
+                return ret_
             }
         }
         if exited {
-            return (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindProcessExit, MapperName: diagnosticName, ExitCode: exitCode }).h.to_u64() })
+            let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindProcessExit, MapperName: diagnosticName, ExitCode: exitCode }).h.to_u64() })
+            rt.unframe(frame_)
+            return ret_
         }
         if !initializeCtxErr.is_nil() || go.errors.Is(err, go.context.Canceled.get()) || go.errors.Is(err, go.context.DeadlineExceeded.get()) {
-            return (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindNoResponse, MapperName: diagnosticName, TimeoutSeconds: 5 }).h.to_u64() })
+            let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindNoResponse, MapperName: diagnosticName, TimeoutSeconds: 5 }).h.to_u64() })
+            rt.unframe(frame_)
+            return ret_
         }
-        return (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindRequest, MapperName: diagnosticName, Detail: gen.m_Error(err) }).h.to_u64() })
+        let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface {}, rt.Iface {}, rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindRequest, MapperName: diagnosticName, Detail: gen.m_Error(err) }).h.to_u64() })
+        rt.unframe(frame_)
+        return ret_
     }
-    return (rt.Iface { t: 253, d: conn.h.to_u64() }, rwc.get(), positionEncoding, diagnosticSource, rt.Iface {})
+    let ret_: (rt.Iface, rt.Iface, rt.Str, rt.Str, rt.Iface) = (rt.Iface { t: 253, d: conn.h.to_u64() }, rwc.get(), positionEncoding, diagnosticSource, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:373
@@ -103,7 +116,7 @@ pub fn NewHostWithOptions_f1(env: u32, ctx: rt.Iface, mapper: contentmapper.Mapp
 pub fn newWithDial(ctx: rt.Iface, diagnosticLocale: locale.Locale, timing: contentmapper.TimingCollectorPtr, dial: rt.Func) -> contentmapper.Host_Ptr needs { rt.Go } {
     let (hostCtx, cancel) = go.context.WithCancel(ctx)
     let h = contentmapper.Host_Ptr.new_(contentmapper.Host_ { ctx: hostCtx, cancel: cancel, dial: dial, timing: timing, diagnosticLocale: diagnosticLocale, conns: rt.Map.make<rt.Str, contentmapper.MapperConnPtr>(0), projects: rt.Map.make<rt.Str, contentmapper.ProjectEntryPtr>(0), projectLeases: rt.Map.make<rt.Str, contentmapper.ProjectLeasePtr>(0) })
-    h.set_stop(go.context.AfterFunc(ctx, rt.Func { id: 193, env: h.h }))
+    h.set_stop(go.context.AfterFunc(ctx, rt.Func.of(193, h.h)))
     return h
 }
 
@@ -118,17 +131,18 @@ pub fn newWithDial_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn TimingCollectorPtr.mapper(t: contentmapper.TimingCollectorPtr, identity: rt.Str) -> contentmapper.MapperTimingCollectorPtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: t.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 194, env: (go.sync.MutexPtr { h: t.h + 0 }).h })
+    rt.defer_call(rt.Func.of(194, (go.sync.MutexPtr { h: t.h + 0 }).h))
     {
         let timing = t.mappers().get(identity)
         if !timing.is_nil() {
+            rt.defer_end(mark_)
             return timing
         }
     }
     let timing = contentmapper.MapperTimingCollectorPtr.new_(contentmapper.MapperTimingCollector { owner: t })
     t.mappers().set(identity, timing)
+    rt.defer_end(mark_)
     return timing
 }
 
@@ -183,7 +197,7 @@ pub fn handshake(ctx: rt.Iface, conn: rt.Iface, diagnosticLocale: locale.Locale)
         return (rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindReservedDiagnosticSource, DiagnosticSource: res.DiagnosticSource() }).h.to_u64() })
     }
     let nativeExtensions = core.Flatten_Str(tspath.AllSupportedExtensionsWithJson.get())
-    if go.slices.ContainsFunc_Slice_Str_Str(nativeExtensions, rt.Func { id: 13, env: res.h }) {
+    if go.slices.ContainsFunc_Slice_Str_Str_with13(nativeExtensions, rt.Func.of(13, res.h)) {
         return (rt.Str { v: 0 }, rt.Str { v: 0 }, rt.Iface { t: 231, d: contentmapper.InitializeErrorPtr.new_(contentmapper.InitializeError { Kind: contentmapper.InitializeErrorKindReservedDiagnosticSource, DiagnosticSource: res.DiagnosticSource() }).h.to_u64() })
     }
     return (res.PositionEncoding(), res.DiagnosticSource(), rt.Iface {})
@@ -218,10 +232,9 @@ pub fn MapperTimingCollectorPtr.finishRequest(t: contentmapper.MapperTimingColle
 @overflow(wrap)
 pub fn Host_Ptr.Close(h: contentmapper.Host_Ptr) -> rt.Iface needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     gen.call(h.cancel())
     (go.sync.RWMutexPtr { h: h.h + 6 }).Lock()
-    rt.defer_call(rt.Func { id: 217, env: (go.sync.RWMutexPtr { h: h.h + 6 }).h })
+    rt.defer_call(rt.Func.of(217, (go.sync.RWMutexPtr { h: h.h + 6 }).h))
     let _ = gen.call__bool(h.stop())
     (go.sync.MutexPtr { h: h.h + 10 }).Lock()
     let closers: rt.Slice<rt.Iface> = rt.Slice<rt.Iface> {}
@@ -255,7 +268,9 @@ pub fn Host_Ptr.Close(h: contentmapper.Host_Ptr) -> rt.Iface needs { rt.Go } {
             t5_ += 1
         }
     }
-    return go.errors.Join(errs)
+    let ret_: rt.Iface = go.errors.Join(errs)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -268,9 +283,8 @@ pub fn Host_Ptr_Close_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn StderrLoggerPtr.Write(w: contentmapper.StderrLoggerPtr, data: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: w.h + 2 }).Lock()
-    rt.defer_call(rt.Func { id: 279, env: (go.sync.MutexPtr { h: w.h + 2 }).h })
+    rt.defer_call(rt.Func.of(279, (go.sync.MutexPtr { h: w.h + 2 }).h))
     w.set_pending(w.pending().concat(rt.Str.from_bytes(data)))
     while true {
         let index = go.strings.IndexByte(w.pending(), 10)
@@ -280,7 +294,9 @@ pub fn StderrLoggerPtr.Write(w: contentmapper.StderrLoggerPtr, data: rt.Slice<u8
         w.log(go.strings.TrimSuffix(w.pending().sub(0, index), lit.s_x0d))
         w.set_pending(w.pending().from(index + 1))
     }
-    return (data.len(), rt.Iface {})
+    let ret_: (i64, rt.Iface) = (data.len(), rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -293,10 +309,11 @@ pub fn StderrLoggerPtr_Write_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ProjectLeasePtr.Close(p: contentmapper.ProjectLeasePtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let result = rt.Ptr.at<rt.Iface>(frame_.at, rt.Iface {})
-    (go.sync.OncePtr { h: p.h + 6 }).Do(rt.Func { id: 283, env: { let new_env_ = frame_.at + 2; rt.store<contentmapper.ProjectLeasePtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, result); new_env_ } })
-    return result.get()
+    (go.sync.OncePtr { h: p.h + 6 }).Do(rt.Func.of(283, { let new_env_ = frame_.at + 2; rt.store<contentmapper.ProjectLeasePtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, result); new_env_ }))
+    let ret_: rt.Iface = result.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 843
@@ -324,7 +341,7 @@ pub fn LoggedProcessPtr.Close(p: contentmapper.LoggedProcessPtr) -> rt.Iface nee
 // Go: hostimpl.go:289
 @overflow(wrap)
 pub fn CloseOnceReadWriteCloserPtr.Close(c: contentmapper.CloseOnceReadWriteCloserPtr) -> rt.Iface needs { rt.Go } {
-    (go.sync.OncePtr { h: c.h + 2 }).Do(rt.Func { id: 303, env: c.h })
+    (go.sync.OncePtr { h: c.h + 2 }).Do(rt.Func.of(303, c.h))
     return c.err()
 }
 
@@ -339,13 +356,14 @@ pub fn CloseOnceReadWriteCloserPtr_Close_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ProjectLeasePtr.Diagnostics(p: contentmapper.ProjectLeasePtr) -> rt.Slice<contentmapper.OptionDiagnostic> needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 306, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+    rt.defer_call(rt.Func.of(306, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
     (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 307, env: (go.sync.MutexPtr { h: p.host().h + 10 }).h })
+    rt.defer_call(rt.Func.of(307, (go.sync.MutexPtr { h: p.host().h + 10 }).h))
     if p.host().projects().is_nil() {
-        return rt.Slice<contentmapper.OptionDiagnostic> {}
+        let ret_: rt.Slice<contentmapper.OptionDiagnostic> = rt.Slice<contentmapper.OptionDiagnostic> {}
+        rt.defer_end(mark_)
+        return ret_
     }
     let diagnostics_: rt.Slice<contentmapper.OptionDiagnostic> = rt.Slice<contentmapper.OptionDiagnostic> {}
     {
@@ -366,6 +384,7 @@ pub fn ProjectLeasePtr.Diagnostics(p: contentmapper.ProjectLeasePtr) -> rt.Slice
             t4_ += 1
         }
     }
+    rt.defer_end(mark_)
     return diagnostics_
 }
 
@@ -385,35 +404,51 @@ pub fn ProjectLeasePtr_Diagnostics_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ProjectLeasePtr.Identity(p: contentmapper.ProjectLeasePtr, mapper: contentmapper.MapperPtr) -> (rt.Str, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 309, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+    rt.defer_call(rt.Func.of(309, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
     (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 310, env: (go.sync.MutexPtr { h: p.host().h + 10 }).h })
+    rt.defer_call(rt.Func.of(310, (go.sync.MutexPtr { h: p.host().h + 10 }).h))
     if p.host().projects().is_nil() {
-        return (rt.Str { v: 0 }, rt.Iface {})
+        let ret_: (rt.Str, rt.Iface) = (rt.Str { v: 0 }, rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     let (key, ok) = p.entries().get2(mapper)
     if !ok {
-        return (rt.Str { v: 0 }, rt.Iface {})
+        let ret_: (rt.Str, rt.Iface) = (rt.Str { v: 0 }, rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     let entry = p.host().projects().get(key)
     if entry.is_nil() {
-        return (rt.Str { v: 0 }, rt.Iface {})
+        let ret_: (rt.Str, rt.Iface) = (rt.Str { v: 0 }, rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if mapper.DynamicConfig() {
         {
             let err = p.host().openProjectLocked(p.host().ctx(), entry)
             if !err.is_nil() {
-                return (rt.Str { v: 0 }, err)
+                let ret_: (rt.Str, rt.Iface) = (rt.Str { v: 0 }, err)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         }
-        return (contentmapper.combinedIdentity(mapper, entry.configIdentity(), entry.spec_CompilerOptions()), rt.Iface {})
+        let ret_: (rt.Str, rt.Iface) = (contentmapper.combinedIdentity(mapper, entry.configIdentity(), entry.spec_CompilerOptions()), rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     let hash = rt.Ptr.at<[u8; 16]>(frame_.at, mapper.TransformIdentity(entry.spec_CompilerOptions()).Bytes())
-    return (mapper.Identity().concat(lit.s_x3a).concat(go.encoding.hex.EncodeToString(rt.Slice<u8> { off: rt.addr(hash.h), len: 16, cap: 16 })), rt.Iface {})
+    let ret_: (rt.Str, rt.Iface) = (mapper.Identity().concat(lit.s_x3a).concat(go.encoding.hex.EncodeToString(rt.Slice<u8> { off: rt.addr(hash.h), len: 16, cap: 16 })), rt.Iface {})
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -432,21 +467,25 @@ pub fn ProjectLeasePtr_Identity_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn Host_Ptr.Project(h: contentmapper.Host_Ptr, spec: contentmapper.ProjectSpec) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: h.h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 312, env: (go.sync.RWMutexPtr { h: h.h + 6 }).h })
+    rt.defer_call(rt.Func.of(312, (go.sync.RWMutexPtr { h: h.h + 6 }).h))
     let key = contentmapper.projectSpecKey(spec)
     (go.sync.MutexPtr { h: h.h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 313, env: (go.sync.MutexPtr { h: h.h + 10 }).h })
+    rt.defer_call(rt.Func.of(313, (go.sync.MutexPtr { h: h.h + 10 }).h))
     if h.projects().is_nil() {
-        return rt.Iface {}
+        let ret_: rt.Iface = rt.Iface {}
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let lease = h.projectLeases().get(key)
         if !lease.is_nil() {
-            return lease.retainLocked()
+            let ret_: rt.Iface = lease.retainLocked()
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let lease = contentmapper.ProjectLeasePtr.new_(contentmapper.ProjectLease { host: h, key: key, mappers: go.slices.Clone_Slice_MapperPtr_MapperPtr(spec.Mappers), entries: rt.Map.make<contentmapper.MapperPtr, rt.Str>(spec.Mappers.len()) })
@@ -473,7 +512,10 @@ pub fn Host_Ptr.Project(h: contentmapper.Host_Ptr, spec: contentmapper.ProjectSp
         }
     }
     h.projectLeases().set(key, lease)
-    return rt.Iface { t: 362, d: lease.h.to_u64() }
+    let ret_: rt.Iface = rt.Iface { t: 362, d: lease.h.to_u64() }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -536,23 +578,25 @@ pub fn LoggingProtocolPtr.WriteError(p: contentmapper.LoggingProtocolPtr, id: js
 @overflow(wrap)
 pub fn RejectHandler.HandleRequest(recv_: contentmapper.RejectHandler, ctx: rt.Iface, method: rt.Str, params: rt.Slice<u8>) -> (rt.Iface, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    return (rt.Iface {}, go.fmt.Errorf(lit.s_content_mapper_sent_an_unexpected_reques, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: method.v }])))
+    let ret_: (rt.Iface, rt.Iface) = (rt.Iface {}, go.fmt.Errorf(lit.s_content_mapper_sent_an_unexpected_reques, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: method.v }])))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:719
 @overflow(wrap)
 pub fn ProjectLeasePtr.Identities(p: contentmapper.ProjectLeasePtr) -> (rt.Slice<rt.Str>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 318, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+    rt.defer_call(rt.Func.of(318, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
     (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 319, env: (go.sync.MutexPtr { h: p.host().h + 10 }).h })
+    rt.defer_call(rt.Func.of(319, (go.sync.MutexPtr { h: p.host().h + 10 }).h))
     if p.host().projects().is_nil() {
-        return (rt.Slice<rt.Str> {}, rt.Iface {})
+        let ret_: (rt.Slice<rt.Str>, rt.Iface) = (rt.Slice<rt.Str> {}, rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     let identities = rt.Slice.make<rt.Str>(0, p.entries().len())
     {
@@ -570,7 +614,10 @@ pub fn ProjectLeasePtr.Identities(p: contentmapper.ProjectLeasePtr) -> (rt.Slice
                 {
                     let err = p.host().openProjectLocked(p.host().ctx(), entry)
                     if !err.is_nil() {
-                        return (rt.Slice<rt.Str> {}, err)
+                        let ret_: (rt.Slice<rt.Str>, rt.Iface) = (rt.Slice<rt.Str> {}, err)
+                        rt.defer_end(mark_)
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 }
                 identities = identities.push(contentmapper.combinedIdentity(mapper, entry.configIdentity(), entry.spec_CompilerOptions()))
@@ -581,7 +628,10 @@ pub fn ProjectLeasePtr.Identities(p: contentmapper.ProjectLeasePtr) -> (rt.Slice
             t4_ += 1
         }
     }
-    return (identities, rt.Iface {})
+    let ret_: (rt.Slice<rt.Str>, rt.Iface) = (identities, rt.Iface {})
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -600,15 +650,16 @@ pub fn ProjectLeasePtr_Identities_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ProjectLeasePtr.Refresh(p: contentmapper.ProjectLeasePtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 320, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+    rt.defer_call(rt.Func.of(320, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
     (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 321, env: (go.sync.MutexPtr { h: p.host().h + 10 }).h })
+    rt.defer_call(rt.Func.of(321, (go.sync.MutexPtr { h: p.host().h + 10 }).h))
     if p.host().projects().is_nil() {
-        return rt.Iface {}
+        let ret_: rt.Iface = rt.Iface {}
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     let result: rt.Iface = rt.Iface {}
     {
@@ -632,6 +683,8 @@ pub fn ProjectLeasePtr.Refresh(p: contentmapper.ProjectLeasePtr) -> rt.Iface nee
             t4_ = t3_.next(t4_)
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return result
 }
 
@@ -651,13 +704,14 @@ pub fn ProjectLeasePtr_Refresh_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ProjectLeasePtr.WatchedFiles(p: contentmapper.ProjectLeasePtr) -> (rt.Slice<rt.Str>, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 322, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+    rt.defer_call(rt.Func.of(322, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
     (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 323, env: (go.sync.MutexPtr { h: p.host().h + 10 }).h })
+    rt.defer_call(rt.Func.of(323, (go.sync.MutexPtr { h: p.host().h + 10 }).h))
     if p.host().projects().is_nil() {
-        return (rt.Slice<rt.Str> {}, rt.Iface {})
+        let ret_: (rt.Slice<rt.Str>, rt.Iface) = (rt.Slice<rt.Str> {}, rt.Iface {})
+        rt.defer_end(mark_)
+        return ret_
     }
     let files: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
     {
@@ -674,7 +728,9 @@ pub fn ProjectLeasePtr.WatchedFiles(p: contentmapper.ProjectLeasePtr) -> (rt.Sli
                 {
                     let err = p.host().openProjectLocked(p.host().ctx(), entry)
                     if !err.is_nil() {
-                        return (rt.Slice<rt.Str> {}, err)
+                        let ret_: (rt.Slice<rt.Str>, rt.Iface) = (rt.Slice<rt.Str> {}, err)
+                        rt.defer_end(mark_)
+                        return ret_
                     }
                 }
             }
@@ -683,7 +739,9 @@ pub fn ProjectLeasePtr.WatchedFiles(p: contentmapper.ProjectLeasePtr) -> (rt.Sli
         }
     }
     go.slices.Sort_Slice_RootedFilePath_RootedFilePath(files)
-    return (go.slices.Compact_Slice_RootedFilePath_RootedFilePath(files), rt.Iface {})
+    let ret_: (rt.Slice<rt.Str>, rt.Iface) = (go.slices.Compact_Slice_RootedFilePath_RootedFilePath(files), rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -843,7 +901,6 @@ pub fn Host_Ptr.closeProject(h: contentmapper.Host_Ptr, mapper: contentmapper.Ma
 @overflow(wrap)
 pub fn combinedIdentity(mapper: contentmapper.MapperPtr, configIdentity: rt.Str, compilerOptions: core.CompilerOptionsPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let transformIdentity = rt.Ptr.at<[u8; 16]>(frame_.at, mapper.TransformIdentity(compilerOptions).Bytes())
     let r#buf = rt.Slice.make<u8>(0, (((mapper.Identity().len() + mapper.Options().len()) + configIdentity.len()) + 16) + 3)
     r#buf = rt.push_str(r#buf, mapper.Identity())
@@ -854,29 +911,31 @@ pub fn combinedIdentity(mapper: contentmapper.MapperPtr, configIdentity: rt.Str,
     r#buf = r#buf.push(0)
     r#buf = r#buf.push_all(rt.Slice<u8> { off: rt.addr(transformIdentity.h), len: 16, cap: 16 })
     let hash = rt.Ptr.at<[u8; 16]>(frame_.at + 2, go.github_com.zeebo.xxh3.Hash128(r#buf).Bytes())
-    return mapper.Identity().concat(lit.s_x3a).concat(go.encoding.hex.EncodeToString(rt.Slice<u8> { off: rt.addr(hash.h), len: 16, cap: 16 }))
+    let ret_: rt.Str = mapper.Identity().concat(lit.s_x3a).concat(go.encoding.hex.EncodeToString(rt.Slice<u8> { off: rt.addr(hash.h), len: 16, cap: 16 }))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:196
 @overflow(wrap)
 pub fn LoggingProtocolPtr.log(p: contentmapper.LoggingProtocolPtr, direction: rt.Str, message: rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(12)
-    defer { rt.unframe(frame_) }
     let (data, err) = json.Marshal(message, rt.Slice<rt.Iface> {})
     if !err.is_nil() {
         let t1_ = go.fmt.Sprintf(lit.s__content_mapper___s___s___failed_to_seri, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: p.mapperName().v }, rt.Iface { t: 7, k: 1, d: direction.v }, err]))
         gen.call_Str(p.logger(), t1_)
+        rt.unframe(frame_)
         return
     }
     let t2_ = go.fmt.Sprintf(lit.s__content_mapper___s___s___s, rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: p.mapperName().v }, rt.Iface { t: 7, k: 1, d: direction.v }, rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(data).h.to_u64() }]))
     gen.call_Str(p.logger(), t2_)
+    rt.unframe(frame_)
 }
 
 // Go: hostimpl.go:445
 @overflow(wrap)
 pub fn projectSpecKey(spec: contentmapper.ProjectSpec) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let key = go.strings.BuilderPtr.new_(go.strings.Builder {})
     let _ = go.fmt.Fprintf(rt.Iface { t: 189, d: key.h.to_u64() }, lit.s__s__p, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 38, k: 1, d: spec.ConfigFileName.v }, rt.Iface { t: 242, d: spec.CompilerOptions.h.to_u64() }]))
     {
@@ -888,7 +947,9 @@ pub fn projectSpecKey(spec: contentmapper.ProjectSpec) -> rt.Str needs { rt.Go }
             t2_ += 1
         }
     }
-    return key.String()
+    let ret_: rt.Str = key.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:687
@@ -902,13 +963,13 @@ pub fn ProjectLeasePtr.retainLocked(p: contentmapper.ProjectLeasePtr) -> rt.Ifac
 @overflow(wrap)
 pub fn StderrLoggerPtr.flush(w: contentmapper.StderrLoggerPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: w.h + 2 }).Lock()
-    rt.defer_call(rt.Func { id: 373, env: (go.sync.MutexPtr { h: w.h + 2 }).h })
+    rt.defer_call(rt.Func.of(373, (go.sync.MutexPtr { h: w.h + 2 }).h))
     if !rt.Str.eq(w.pending(), rt.Str { v: 0 }) {
         w.log(go.strings.TrimSuffix(w.pending(), lit.s_x0d))
         w.set_pending(rt.Str { v: 0 })
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -921,9 +982,9 @@ pub fn StderrLoggerPtr_flush_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn StderrLoggerPtr.log(w: contentmapper.StderrLoggerPtr, message: rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let t1_ = go.fmt.Sprintf(lit.s__content_mapper___s__stderr___s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: w.mapperName().v }, rt.Iface { t: 7, k: 1, d: message.v }]))
     gen.call_Str(w.logger(), t1_)
+    rt.unframe(frame_)
 }
 
 // Go: hostimpl.go:120
@@ -961,13 +1022,11 @@ pub fn OperationTiming_Ptr.snapshot(t: contentmapper.OperationTiming_Ptr) -> con
 @overflow(wrap)
 pub fn ProjectLeasePtr.release(p: contentmapper.ProjectLeasePtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let result: rt.Iface = rt.Iface {}
     {
         (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-        rt.defer_call(rt.Func { id: 423, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+        rt.defer_call(rt.Func.of(423, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
         let releasedIdentities: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
         (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
         p.set_refs(p.refs() - 1)
@@ -977,7 +1036,10 @@ pub fn ProjectLeasePtr.release(p: contentmapper.ProjectLeasePtr) -> rt.Iface nee
         }
         if p.refs() != 0 {
             (go.sync.MutexPtr { h: p.host().h + 10 }).Unlock()
-            return rt.Iface {}
+            let ret_: rt.Iface = rt.Iface {}
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         if p.host().projectLeases().get(p.key()) == p {
             p.host().projectLeases().delete(p.key())
@@ -1009,6 +1071,8 @@ pub fn ProjectLeasePtr.release(p: contentmapper.ProjectLeasePtr) -> rt.Iface nee
         (go.sync.MutexPtr { h: p.host().h + 10 }).Unlock()
         p.host().release(releasedIdentities)
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return result
 }
 
@@ -1061,10 +1125,11 @@ pub fn Host_Ptr.release(h: contentmapper.Host_Ptr, identities: rt.Slice<rt.Str>)
 @overflow(wrap)
 pub fn RetainedProjectPtr.Close(p: contentmapper.RetainedProjectPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let err = rt.Ptr.at<rt.Iface>(frame_.at, rt.Iface {})
-    (go.sync.OncePtr { h: p.h + 1 }).Do(rt.Func { id: 430, env: { let new_env_ = frame_.at + 2; rt.store<contentmapper.RetainedProjectPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err); new_env_ } })
-    return err.get()
+    (go.sync.OncePtr { h: p.h + 1 }).Do(rt.Func.of(430, { let new_env_ = frame_.at + 2; rt.store<contentmapper.RetainedProjectPtr>(rt.addr(new_env_), p); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err); new_env_ }))
+    let ret_: rt.Iface = err.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 693
@@ -1087,14 +1152,15 @@ pub fn LoggingProtocolPtr.WriteRequest(p: contentmapper.LoggingProtocolPtr, id: 
 @overflow(wrap)
 pub fn ProjectLeasePtr.Transform(p: contentmapper.ProjectLeasePtr, mapper: contentmapper.MapperPtr, request: contentmapper.Request) -> (contentmapper.Result, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.RWMutexPtr { h: p.host().h + 6 }).RLock()
-    rt.defer_call(rt.Func { id: 435, env: (go.sync.RWMutexPtr { h: p.host().h + 6 }).h })
+    rt.defer_call(rt.Func.of(435, (go.sync.RWMutexPtr { h: p.host().h + 6 }).h))
     (go.sync.MutexPtr { h: p.host().h + 10 }).Lock()
     let entry = p.host().projects().get(p.entries().get(mapper))
     if entry.is_nil() {
         (go.sync.MutexPtr { h: p.host().h + 10 }).Unlock()
-        return (contentmapper.Result {}, go.errors.New(lit.s_content_mapper_project_is_closed))
+        let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, go.errors.New(lit.s_content_mapper_project_is_closed))
+        rt.defer_end(mark_)
+        return ret_
     }
     {
         let err = p.host().openProjectLocked(p.host().ctx(), entry)
@@ -1103,15 +1169,21 @@ pub fn ProjectLeasePtr.Transform(p: contentmapper.ProjectLeasePtr, mapper: conte
             {
                 let (_, ok) = go.errors.AsType_InitializeErrorPtr(err)
                 if ok {
-                    return (contentmapper.Result {}, rt.Iface { t: 221, d: contentmapper.NewTransformError(contentmapper.TransformErrorKindInitialize, err).h.to_u64() })
+                    let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, rt.Iface { t: 221, d: contentmapper.NewTransformError(contentmapper.TransformErrorKindInitialize, err).h.to_u64() })
+                    rt.defer_end(mark_)
+                    return ret_
                 }
             }
-            return (contentmapper.Result {}, rt.Iface { t: 221, d: contentmapper.NewTransformError(contentmapper.TransformErrorKindProject, err).h.to_u64() })
+            let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, rt.Iface { t: 221, d: contentmapper.NewTransformError(contentmapper.TransformErrorKindProject, err).h.to_u64() })
+            rt.defer_end(mark_)
+            return ret_
         }
     }
     let handle = entry.projectHandle()
     (go.sync.MutexPtr { h: p.host().h + 10 }).Unlock()
-    return p.host().transformLocked(mapper, request, handle)
+    let ret_: (contentmapper.Result, rt.Iface) = p.host().transformLocked(mapper, request, handle)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -1156,10 +1228,11 @@ pub fn Host_Ptr.transformLocked(h: contentmapper.Host_Ptr, mapper: contentmapper
 @overflow(wrap)
 pub fn Host_Ptr.connFor(h: contentmapper.Host_Ptr, mapper: contentmapper.MapperPtr) -> (rt.Iface, rt.Str, rt.Str, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: h.h + 10 }).Lock()
-    rt.defer_call(rt.Func { id: 476, env: (go.sync.MutexPtr { h: h.h + 10 }).h })
-    return h.connForLocked(mapper)
+    rt.defer_call(rt.Func.of(476, (go.sync.MutexPtr { h: h.h + 10 }).h))
+    let ret_: (rt.Iface, rt.Str, rt.Str, rt.Iface) = h.connForLocked(mapper)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -1172,17 +1245,20 @@ pub fn Host_Ptr_connFor_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn decodeTransformResult(raw: rt.Slice<u8>, originalText: rt.Str, positionEncoding: rt.Str, diagnosticSource: rt.Str) -> (contentmapper.Result, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let res = contentmapper.TransformResultPtr.new_(contentmapper.TransformResult {})
     {
         let err = json.Unmarshal(raw, rt.Iface { t: 423, d: res.h.to_u64() }, rt.Slice<rt.Iface> {})
         if !err.is_nil() {
-            return (contentmapper.Result {}, err)
+            let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, err)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let (mapped, originalPositions, err) = contentmapper.decodeMappedOutput(res.MappedOutput(), originalText, positionEncoding, diagnosticSource)
     if !err.is_nil() {
-        return (contentmapper.Result {}, err)
+        let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, err)
+        rt.unframe(frame_)
+        return ret_
     }
     let result = contentmapper.Result { Text: mapped.Text, VirtualExtension: mapped.VirtualExtension, Mappings: mapped.Mappings, DiagnosticDirectives: mapped.DiagnosticDirectives }
     {
@@ -1198,7 +1274,9 @@ pub fn decodeTransformResult(raw: rt.Slice<u8>, originalText: rt.Str, positionEn
                         directiveError.set_SupplementalIndex(supplementalIndex)
                     }
                 }
-                return (contentmapper.Result {}, err)
+                let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, err)
+                rt.unframe(frame_)
+                return ret_
             }
             result.Supplemental = result.Supplemental.push(mapped)
             supplementalIndex += 1
@@ -1210,23 +1288,31 @@ pub fn decodeTransformResult(raw: rt.Slice<u8>, originalText: rt.Str, positionEn
         while t3_ < t2_.len() {
             let d = t2_.at(t3_)
             if d.Start < 0 || d.Length < 0 || d.Start > (9223372036854775807i64 - d.Length) {
-                return (contentmapper.Result {}, go.fmt.Errorf(lit.s_invalid_content_mapper_diagnostic_range_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: d.Start.to_u64() }, rt.Iface { t: 20, d: (d.Start + d.Length).to_u64() }])))
+                let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, go.fmt.Errorf(lit.s_invalid_content_mapper_diagnostic_range_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: d.Start.to_u64() }, rt.Iface { t: 20, d: (d.Start + d.Length).to_u64() }])))
+                rt.unframe(frame_)
+                return ret_
             }
             let (start, err) = originalPositions.normalize(d.Start)
             if !err.is_nil() {
-                return (contentmapper.Result {}, go.fmt.Errorf(lit.s_invalid_content_mapper_diagnostic_start_, rt.slice_at<rt.Iface>(frame_.at + 4, [err])))
+                let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, go.fmt.Errorf(lit.s_invalid_content_mapper_diagnostic_start_, rt.slice_at<rt.Iface>(frame_.at + 4, [err])))
+                rt.unframe(frame_)
+                return ret_
             }
             let (t4_, t5_) = originalPositions.normalize(d.Start + d.Length)
             let end = t4_
             err = t5_
             if !err.is_nil() {
-                return (contentmapper.Result {}, go.fmt.Errorf(lit.s_invalid_content_mapper_diagnostic_end___, rt.slice_at<rt.Iface>(frame_.at + 6, [err])))
+                let ret_: (contentmapper.Result, rt.Iface) = (contentmapper.Result {}, go.fmt.Errorf(lit.s_invalid_content_mapper_diagnostic_end___, rt.slice_at<rt.Iface>(frame_.at + 6, [err])))
+                rt.unframe(frame_)
+                return ret_
             }
             result.Diagnostics = result.Diagnostics.push(ast.NewExternalDiagnostic(ast.SourceFilePtr {}, core.NewTextRange(start, end), diagnosticSource, diagnostics.CategoryError, d.Code, d.MessageText))
             t3_ += 1
         }
     }
-    return (result, rt.Iface {})
+    let ret_: (contentmapper.Result, rt.Iface) = (result, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:990
@@ -1276,12 +1362,15 @@ pub fn decodeMappedOutput(output: contentmapper.MappedOutput, originalText: rt.S
 @overflow(wrap)
 pub fn PositionNormalizerPtr.normalize(n: contentmapper.PositionNormalizerPtr, position: i64) -> (i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     if position < 0 {
-        return (0i64, go.fmt.Errorf(lit.s_position__d_is_negative, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: position.to_u64() }])))
+        let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_position__d_is_negative, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: position.to_u64() }])))
+        rt.unframe(frame_)
+        return ret_
     }
     if position > n.length() {
-        return (0i64, go.fmt.Errorf(lit.s_position__d_exceeds__s_length__d, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 20, d: position.to_u64() }, rt.Iface { t: 223, k: 1, d: n.encoding().v }, rt.Iface { t: 20, d: n.length().to_u64() }])))
+        let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_position__d_exceeds__s_length__d, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 20, d: position.to_u64() }, rt.Iface { t: 223, k: 1, d: n.encoding().v }, rt.Iface { t: 20, d: n.length().to_u64() }])))
+        rt.unframe(frame_)
+        return ret_
     }
     let bytePosition: i64 = 0i64
     let t1_ = n.encoding()
@@ -1291,16 +1380,19 @@ pub fn PositionNormalizerPtr.normalize(n: contentmapper.PositionNormalizerPtr, p
         bytePosition = n.positionMap().UTF16ToUTF8(position)
     }
     if bytePosition < n.text().len() && (!go.unicode.utf8.RuneStart(n.text().at(bytePosition))) {
-        return (0i64, go.fmt.Errorf(lit.s_position__d_splits_a_Unicode_code_point, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 20, d: position.to_u64() }])))
+        let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_position__d_splits_a_Unicode_code_point, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 20, d: position.to_u64() }])))
+        rt.unframe(frame_)
+        return ret_
     }
-    return (bytePosition, rt.Iface {})
+    let ret_: (i64, rt.Iface) = (bytePosition, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:1143
 @overflow(wrap)
 pub fn newPositionNormalizer(text: rt.Str, encoding: rt.Str) -> (contentmapper.PositionNormalizerPtr, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let normalizer = contentmapper.PositionNormalizerPtr.new_(contentmapper.PositionNormalizer { text: text, encoding: encoding })
     let t1_ = encoding
     if rt.Str.eq(t1_, lit.s_utf_8) {
@@ -1309,16 +1401,19 @@ pub fn newPositionNormalizer(text: rt.Str, encoding: rt.Str) -> (contentmapper.P
         normalizer.set_positionMap(ast.ComputePositionMap(text))
         normalizer.set_length(normalizer.positionMap().UTF8ToUTF16(text.len()))
     } else {
-        return (contentmapper.PositionNormalizerPtr {}, go.fmt.Errorf(lit.s_unsupported_position_encoding__q, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 223, k: 1, d: encoding.v }])))
+        let ret_: (contentmapper.PositionNormalizerPtr, rt.Iface) = (contentmapper.PositionNormalizerPtr {}, go.fmt.Errorf(lit.s_unsupported_position_encoding__q, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 223, k: 1, d: encoding.v }])))
+        rt.unframe(frame_)
+        return ret_
     }
-    return (normalizer, rt.Iface {})
+    let ret_: (contentmapper.PositionNormalizerPtr, rt.Iface) = (normalizer, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:1111
 @overflow(wrap)
 pub fn normalizeMappings(mappings: spanmap.SpanMapPtr, virtualPositions: contentmapper.PositionNormalizerPtr, originalPositions: contentmapper.PositionNormalizerPtr) -> (spanmap.SpanMapPtr, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(16)
-    defer { rt.unframe(frame_) }
     let segments = mappings.Segments()
     {
         let t1_ = segments
@@ -1330,39 +1425,50 @@ pub fn normalizeMappings(mappings: spanmap.SpanMapPtr, virtualPositions: content
             segment.set_VirtualStart(t2_)
             err = t3_
             if !err.is_nil() {
-                return (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_virtua, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_virtua, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                rt.unframe(frame_)
+                return ret_
             }
             let (t4_, t5_) = virtualPositions.normalizeTextPos(segment.VirtualEnd())
             segment.set_VirtualEnd(t4_)
             err = t5_
             if !err.is_nil() {
-                return (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_virtua_2, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_virtua_2, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                rt.unframe(frame_)
+                return ret_
             }
             let (t6_, t7_) = originalPositions.normalizeTextPos(segment.OriginalStart())
             segment.set_OriginalStart(t6_)
             err = t7_
             if !err.is_nil() {
-                return (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_origin, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_origin, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                rt.unframe(frame_)
+                return ret_
             }
             let (t8_, t9_) = originalPositions.normalizeTextPos(segment.OriginalEnd())
             segment.set_OriginalEnd(t8_)
             err = t9_
             if !err.is_nil() {
-                return (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_origin_2, rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.SpanMapPtr {}, go.fmt.Errorf(lit.s_invalid_content_mapper_mapping__d_origin_2, rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 20, d: i.to_u64() }, err])))
+                rt.unframe(frame_)
+                return ret_
             }
             i += 1
         }
     }
-    return (spanmap.New(segments), rt.Iface {})
+    let ret_: (spanmap.SpanMapPtr, rt.Iface) = (spanmap.New(segments), rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: hostimpl.go:1028
 @overflow(wrap)
 pub fn normalizeDiagnosticDirectives(diagnosticDirectives: contentmapper.DiagnosticDirectivesPtr, virtualPositions: contentmapper.PositionNormalizerPtr, originalPositions: contentmapper.PositionNormalizerPtr, diagnosticSource: rt.Str) -> (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if diagnosticDirectives.is_nil() {
-        return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface {})
+        let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     let directives = diagnosticDirectives.Directives()
     let result = { let t1_ = directives.len(); rt.Slice.make<ast.MappedDiagnosticDirective>(t1_, t1_) }
@@ -1371,7 +1477,7 @@ pub fn normalizeDiagnosticDirectives(diagnosticDirectives: contentmapper.Diagnos
         let i: i64 = 0
         while i < t2_.len() {
             let directive = t2_.at(i)
-            let directiveError = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<i64>(rt.addr(new_env_), i); new_env_ } }
+            let directiveError = rt.Func.of(1, { let new_env_ = frame_.at; rt.store<i64>(rt.addr(new_env_), i); new_env_ })
             let normalized = ast.MappedDiagnosticDirective { Source: diagnosticSource }
             match directive.Policy {
                 contentmapper.DiagnosticDirectivePolicyIgnore => {
@@ -1382,10 +1488,14 @@ pub fn normalizeDiagnosticDirectives(diagnosticDirectives: contentmapper.Diagnos
                     if !directive.UnusedExpectDirectiveIndex.is_nil() {
                         unusedDiagnosticIndex = directive.UnusedExpectDirectiveIndex.get()
                     } else if diagnosticDirectives.UnusedExpectDirectiveDiagnostics().len() != 1 {
-                        return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindExpectMissingUnusedDiagnostic).h.to_u64() })
+                        let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindExpectMissingUnusedDiagnostic).h.to_u64() })
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     if unusedDiagnosticIndex < 0 || unusedDiagnosticIndex >= diagnosticDirectives.UnusedExpectDirectiveDiagnostics().len() {
-                        return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidUnusedDiagnosticIndex).h.to_u64() })
+                        let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidUnusedDiagnosticIndex).h.to_u64() })
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     let unusedDiagnostic = diagnosticDirectives.UnusedExpectDirectiveDiagnostics().at(unusedDiagnosticIndex)
                     normalized.Policy = ast.MappedDiagnosticDirectivePolicyExpect
@@ -1395,21 +1505,29 @@ pub fn normalizeDiagnosticDirectives(diagnosticDirectives: contentmapper.Diagnos
                 _ => {
                     let validationError = gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidPolicy)
                     validationError.set_Policy(directive.Policy)
-                    return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: validationError.h.to_u64() })
+                    let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: validationError.h.to_u64() })
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             if directive.VirtualStart < 0 || directive.VirtualEnd < directive.VirtualStart {
-                return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                rt.unframe(frame_)
+                return ret_
             }
             let (virtualStart, err) = virtualPositions.normalize(directive.VirtualStart)
             if !err.is_nil() {
-                return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                rt.unframe(frame_)
+                return ret_
             }
             let (t3_, t4_) = virtualPositions.normalize(directive.VirtualEnd)
             let virtualEnd = t3_
             err = t4_
             if !err.is_nil() {
-                return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                rt.unframe(frame_)
+                return ret_
             }
             normalized.VirtualRange = core.NewTextRange(virtualStart, virtualEnd)
             let validOriginalRange = directive.OriginalStart >= 0 && directive.OriginalLength >= 0 && directive.OriginalStart <= (9223372036854775807i64 - directive.OriginalLength)
@@ -1423,7 +1541,9 @@ pub fn normalizeDiagnosticDirectives(diagnosticDirectives: contentmapper.Diagnos
                 }
             }
             if normalized.Policy == ast.MappedDiagnosticDirectivePolicyExpect && (!validOriginalRange) {
-                return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: gen.call_DiagnosticDirectiveErrorKind__DiagnosticDirectiveErrorPtr(directiveError, contentmapper.DiagnosticDirectiveErrorKindInvalidRange).h.to_u64() })
+                rt.unframe(frame_)
+                return ret_
             }
             result.set(i, normalized)
             i += 1
@@ -1439,17 +1559,21 @@ pub fn normalizeDiagnosticDirectives(diagnosticDirectives: contentmapper.Diagnos
             i += 1
         }
     }
-    go.slices.SortFunc_Slice_IndexedDirective_IndexedDirective(sorted, rt.Func { id: 1, env: 0 })
+    go.slices.SortFunc_Slice_IndexedDirective_IndexedDirective(sorted, rt.Func.of(1, 0))
     {
         let i = 1i64
         while i < sorted.len() {
             if rt.load<core.TextRange>(sorted.addr(i) + 8).Pos() < rt.load<core.TextRange>(sorted.addr(i - 1) + 8).End() {
-                return (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: contentmapper.DiagnosticDirectiveErrorPtr.new_(contentmapper.DiagnosticDirectiveError { Kind: contentmapper.DiagnosticDirectiveErrorKindOverlap, Index: rt.load<i64>(sorted.addr(i) + 40), SupplementalIndex: -1 }).h.to_u64() })
+                let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (rt.Slice<ast.MappedDiagnosticDirective> {}, rt.Iface { t: 225, d: contentmapper.DiagnosticDirectiveErrorPtr.new_(contentmapper.DiagnosticDirectiveError { Kind: contentmapper.DiagnosticDirectiveErrorKindOverlap, Index: rt.load<i64>(sorted.addr(i) + 40), SupplementalIndex: -1 }).h.to_u64() })
+                rt.unframe(frame_)
+                return ret_
             }
             i += 1
         }
     }
-    return (result, rt.Iface {})
+    let ret_: (rt.Slice<ast.MappedDiagnosticDirective>, rt.Iface) = (result, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1035

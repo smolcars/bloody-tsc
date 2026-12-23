@@ -48,7 +48,6 @@ pub fn PseudoBigInt.Sign(value: jsnum.PseudoBigInt) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn ParsePseudoBigInt(stringValue: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let stringValue = stringValue
     stringValue = go.strings.TrimSuffix(stringValue, lit.s_n)
     let b1: u8 = 0u8
@@ -62,8 +61,11 @@ pub fn ParsePseudoBigInt(stringValue: rt.Str) -> rt.Str needs { rt.Go } {
             // Not decimal.
             stringValue = go.strings.TrimLeft(stringValue, lit.s_0)
             if rt.Str.eq(stringValue, rt.Str { v: 0 }) {
-                return lit.s_0
+                let ret_: rt.Str = lit.s_0
+                rt.unframe(frame_)
+                return ret_
             }
+            rt.unframe(frame_)
             return stringValue
         }
     }
@@ -71,7 +73,9 @@ pub fn ParsePseudoBigInt(stringValue: rt.Str) -> rt.Str needs { rt.Go } {
     if !ok {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: go.fmt.Sprintf(lit.s_Failed_to_parse_big_int___q, rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: stringValue.v }])).v })
     }
-    return bi.String()
+    let ret_: rt.Str = bi.String()
+    rt.unframe(frame_)
+    return ret_
     // !!!
 }
 

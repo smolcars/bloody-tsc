@@ -16,13 +16,13 @@ pub fn makeTimeArshaler(fncs: go.encoding.json.v2.ArshalerPtr, t: rt.Iface) -> g
     if rt.iface_eq(t1_, go.encoding.json.v2.timeDurationType.get()) {
         fncs.set_nonDefault(true)
         let marshalNano = fncs.marshal()
-        fncs.set_marshal(rt.Func { id: 6, env: { let new_env_ = rt.alloc(24); rt.store<rt.Iface>(rt.addr(new_env_), t); rt.store<rt.Func>(rt.addr(new_env_) + 16, marshalNano); new_env_ } })
+        fncs.set_marshal(rt.Func.of(6, { let new_env_ = rt.alloc(24); rt.store<rt.Iface>(rt.addr(new_env_), t); rt.store<rt.Func>(rt.addr(new_env_) + 16, marshalNano); new_env_ }))
         let unmarshalNano = fncs.unmarshal()
-        fncs.set_unmarshal(rt.Func { id: 4, env: { let new_env_ = rt.alloc(24); rt.store<rt.Iface>(rt.addr(new_env_), t); rt.store<rt.Func>(rt.addr(new_env_) + 16, unmarshalNano); new_env_ } })
+        fncs.set_unmarshal(rt.Func.of(4, { let new_env_ = rt.alloc(24); rt.store<rt.Iface>(rt.addr(new_env_), t); rt.store<rt.Func>(rt.addr(new_env_) + 16, unmarshalNano); new_env_ }))
     } else if rt.iface_eq(t1_, go.encoding.json.v2.timeTimeType.get()) {
         fncs.set_nonDefault(true)
-        fncs.set_marshal(rt.Func { id: 7, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), t); new_env_ } })
-        fncs.set_unmarshal(rt.Func { id: 5, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), t); new_env_ } })
+        fncs.set_marshal(rt.Func.of(7, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), t); new_env_ }))
+        fncs.set_unmarshal(rt.Func.of(5, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), t); new_env_ }))
     }
     return fncs
 }
@@ -31,74 +31,92 @@ pub fn makeTimeArshaler(fncs: go.encoding.json.v2.ArshalerPtr, t: rt.Iface) -> g
 @overflow(wrap)
 pub fn makeTimeArshaler_f1(env: u32, enc: go.encoding.json.jsontext.EncoderPtr, va: go.encoding.json.v2.AddressableValue, mo: go.encoding.json.internal.jsonopts.StructPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let t = rt.load<rt.Iface>(rt.addr(env))
     let marshalNano = rt.load<rt.Func>(rt.addr(env) + 16)
     let xe = go.encoding.json.v2.export.get_().Encoder(enc)
     let m = { let t2_ = go.encoding.json.v2.DurationArshalerPtr { h: frame_.at }; t2_.set_(go.encoding.json.v2.DurationArshaler {}); t2_ }
     if mo.Flags().Has(go.encoding.json.internal.jsonflags.FormatTag) {
         if !m.initFormat(mo.Format()) {
-            return go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 100, d: enc.h.to_u64() }, t)
+            let ret_: rt.Iface = go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 100, d: enc.h.to_u64() }, t)
+            rt.unframe(frame_)
+            return ret_
         }
     } else if mo.Flags().Get(go.encoding.json.internal.jsonflags.FormatDurationAsNano) {
-        return gen.call_EncoderPtr_AddressableValue_StructPtr__error(marshalNano, enc, va, mo)
+        let ret_: rt.Iface = gen.call_EncoderPtr_AddressableValue_StructPtr__error(marshalNano, enc, va, mo)
+        rt.unframe(frame_)
+        return ret_
     } else {
         // TODO(https://go.dev/issue/71631): Decide on default duration representation.
         let workaround: rt.Str = rt.Str {}
         if mo.Flags().Get(go.encoding.json.internal.jsonflags.FormatTagSupported) {
             workaround = lit.s___specify_an_explicit_format
         }
-        return go.encoding.json.v2.newMarshalErrorBefore(enc, t, go.errors.New(lit.s_no_default_representation.concat(workaround)))
+        let ret_: rt.Iface = go.encoding.json.v2.newMarshalErrorBefore(enc, t, go.errors.New(lit.s_no_default_representation.concat(workaround)))
+        rt.unframe(frame_)
+        return ret_
     }
     if mo.Flags().Get(go.encoding.json.internal.jsonflags.StringTag) && (!m.isNumeric()) && (!mo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics)) {
-        return go.encoding.json.v2.newMarshalErrorBefore(enc, t, go.encoding.json.v2.errInvalidStringTag.get())
+        let ret_: rt.Iface = go.encoding.json.v2.newMarshalErrorBefore(enc, t, go.encoding.json.v2.errInvalidStringTag.get())
+        rt.unframe(frame_)
+        return ret_
     }
     let (t3_, _) = go.reflect.TypeAssert_Duration(va.Value)
     m.set_td(t3_)
     let k = go.encoding.json.v2.stringOrNumberKind((!m.isNumeric()) || go.encoding.json.jsontext.stateEntry_NeedObjectName(xe.Tokens_Last()) || mo.Flags().Get(134479872))
     {
-        let err = xe.AppendRaw(k, true, rt.Func { id: 3, env: m.h })
+        let err = xe.AppendRaw(k, true, rt.Func.of(3, m.h))
         if !err.is_nil() {
             if (!go.encoding.json.v2.isSyntacticError(err)) && (!go.encoding.json.v2.export.get_().IsIOError(err)) {
                 err = go.encoding.json.v2.newMarshalErrorBefore(enc, t, err)
             }
+            rt.unframe(frame_)
             return err
         }
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 78
 @overflow(wrap)
 pub fn makeTimeArshaler_f2(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, va: go.encoding.json.v2.AddressableValue, uo: go.encoding.json.internal.jsonopts.StructPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let t = rt.load<rt.Iface>(rt.addr(env))
     let unmarshalNano = rt.load<rt.Func>(rt.addr(env) + 16)
     let xd = go.encoding.json.v2.export.get_().Decoder(dec)
     let u = { let t4_ = go.encoding.json.v2.DurationArshalerPtr { h: frame_.at }; t4_.set_(go.encoding.json.v2.DurationArshaler {}); t4_ }
     if uo.Flags().Has(go.encoding.json.internal.jsonflags.FormatTag) {
         if !u.initFormat(uo.Format()) {
-            return go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 101, d: dec.h.to_u64() }, t)
+            let ret_: rt.Iface = go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 101, d: dec.h.to_u64() }, t)
+            rt.unframe(frame_)
+            return ret_
         }
     } else if uo.Flags().Get(go.encoding.json.internal.jsonflags.FormatDurationAsNano) {
-        return gen.call_DecoderPtr_AddressableValue_StructPtr__error(unmarshalNano, dec, va, uo)
+        let ret_: rt.Iface = gen.call_DecoderPtr_AddressableValue_StructPtr__error(unmarshalNano, dec, va, uo)
+        rt.unframe(frame_)
+        return ret_
     } else {
         // TODO(https://go.dev/issue/71631): Decide on default duration representation.
         let workaround: rt.Str = rt.Str {}
         if uo.Flags().Get(go.encoding.json.internal.jsonflags.FormatTagSupported) {
             workaround = lit.s___specify_an_explicit_format
         }
-        return go.encoding.json.v2.newUnmarshalErrorBeforeWithSkipping(dec, t, go.errors.New(lit.s_no_default_representation.concat(workaround)))
+        let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorBeforeWithSkipping(dec, t, go.errors.New(lit.s_no_default_representation.concat(workaround)))
+        rt.unframe(frame_)
+        return ret_
     }
     if uo.Flags().Get(go.encoding.json.internal.jsonflags.StringTag) && (!u.isNumeric()) && (!uo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics)) {
-        return go.encoding.json.v2.newUnmarshalErrorBeforeWithSkipping(dec, t, go.encoding.json.v2.errInvalidStringTag.get())
+        let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorBeforeWithSkipping(dec, t, go.encoding.json.v2.errInvalidStringTag.get())
+        rt.unframe(frame_)
+        return ret_
     }
     let stringify = (!u.isNumeric()) || go.encoding.json.jsontext.stateEntry_NeedObjectName(xd.Tokens_Last()) || uo.Flags().Get(134479872)
     let flags = rt.Ptr.at<u64>(frame_.at + 2, 0u64)
     let (td, _) = go.reflect.TypeAssert_Ptr_Duration(go.reflect.Value.Addr(va.Value))
     let (val, err) = xd.ReadValue(flags)
     if !err.is_nil() {
+        rt.unframe(frame_)
         return err
     }
     {
@@ -109,7 +127,9 @@ pub fn makeTimeArshaler_f2(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                     if !uo.Flags().Get(go.encoding.json.internal.jsonflags.MergeWithLegacySemantics) {
                         td.set(0)
                     }
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 34 => {
                     if !stringify {
@@ -119,11 +139,15 @@ pub fn makeTimeArshaler_f2(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                     {
                         let err = u.unmarshal(val)
                         if !err.is_nil() {
-                            return go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                     td.set(u.td())
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 48 => {
                     if stringify {
@@ -132,76 +156,93 @@ pub fn makeTimeArshaler_f2(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                     {
                         let err = u.unmarshal(val)
                         if !err.is_nil() {
-                            return go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                     td.set(u.td())
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 _ => {}
             }
             break
         }
     }
-    return go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, rt.Iface {})
+    let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 136
 @overflow(wrap)
 pub fn makeTimeArshaler_f3(env: u32, enc: go.encoding.json.jsontext.EncoderPtr, va: go.encoding.json.v2.AddressableValue, mo: go.encoding.json.internal.jsonopts.StructPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let t = rt.load<rt.Iface>(rt.addr(env))
     let err: rt.Iface = rt.Iface {}
     let xe = go.encoding.json.v2.export.get_().Encoder(enc)
     let m = { let t5_ = go.encoding.json.v2.TimeArshalerPtr { h: frame_.at }; t5_.set_(go.encoding.json.v2.TimeArshaler {}); t5_ }
     if mo.Flags().Has(go.encoding.json.internal.jsonflags.FormatTag) {
         if !m.initFormat(mo.Format()) {
-            return go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 100, d: enc.h.to_u64() }, t)
+            let ret_: rt.Iface = go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 100, d: enc.h.to_u64() }, t)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     if mo.Flags().Get(go.encoding.json.internal.jsonflags.StringTag) && (!m.isNumeric()) && (!mo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics)) {
-        return go.encoding.json.v2.newMarshalErrorBefore(enc, t, go.encoding.json.v2.errInvalidStringTag.get())
+        let ret_: rt.Iface = go.encoding.json.v2.newMarshalErrorBefore(enc, t, go.encoding.json.v2.errInvalidStringTag.get())
+        rt.unframe(frame_)
+        return ret_
     }
     let (t6_, _) = go.reflect.TypeAssert_Time(va.Value)
     m.set_tt(t6_)
     let k = go.encoding.json.v2.stringOrNumberKind((!m.isNumeric()) || go.encoding.json.jsontext.stateEntry_NeedObjectName(xe.Tokens_Last()) || mo.Flags().Get(134479872))
     {
-        let err = xe.AppendRaw(k, !m.hasCustomFormat(), rt.Func { id: 4, env: m.h })
+        let err = xe.AppendRaw(k, !m.hasCustomFormat(), rt.Func.of(4, m.h))
         if !err.is_nil() {
             if mo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics) {
                 let t7_ = go.reflect.Value.Addr(va.Value)
                 let t8_ = t7_.Interface()
-                return gen.call_Iface_error_Str__error(go.encoding.json.internal.NewMarshalerError.get(), t8_, err, lit.s_MarshalJSON)
+                let ret_: rt.Iface = gen.call_Iface_error_Str__error(go.encoding.json.internal.NewMarshalerError.get(), t8_, err, lit.s_MarshalJSON)
+                rt.unframe(frame_)
+                return ret_
                 // unlike unmarshal, always wrapped
             }
             if (!go.encoding.json.v2.isSyntacticError(err)) && (!go.encoding.json.v2.export.get_().IsIOError(err)) {
                 err = go.encoding.json.v2.newMarshalErrorBefore(enc, t, err)
             }
+            rt.unframe(frame_)
             return err
         }
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 161
 @overflow(wrap)
 pub fn makeTimeArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, va: go.encoding.json.v2.AddressableValue, uo: go.encoding.json.internal.jsonopts.StructPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let t = rt.load<rt.Iface>(rt.addr(env))
     let err: rt.Iface = rt.Iface {}
     let xd = go.encoding.json.v2.export.get_().Decoder(dec)
     let u = { let t9_ = go.encoding.json.v2.TimeArshalerPtr { h: frame_.at }; t9_.set_(go.encoding.json.v2.TimeArshaler {}); t9_ }
     if uo.Flags().Has(go.encoding.json.internal.jsonflags.FormatTag) {
         if !u.initFormat(uo.Format()) {
-            return go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 101, d: dec.h.to_u64() }, t)
+            let ret_: rt.Iface = go.encoding.json.v2.newInvalidFormatError(rt.Iface { t: 101, d: dec.h.to_u64() }, t)
+            rt.unframe(frame_)
+            return ret_
         }
     } else if uo.Flags().Get(go.encoding.json.internal.jsonflags.ParseTimeWithLooseRFC3339) {
         u.set_looseRFC3339(true)
     }
     if uo.Flags().Get(go.encoding.json.internal.jsonflags.StringTag) && (!u.isNumeric()) && (!uo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics)) {
-        return go.encoding.json.v2.newUnmarshalErrorBeforeWithSkipping(dec, t, go.encoding.json.v2.errInvalidStringTag.get())
+        let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorBeforeWithSkipping(dec, t, go.encoding.json.v2.errInvalidStringTag.get())
+        rt.unframe(frame_)
+        return ret_
     }
     let stringify = (!u.isNumeric()) || go.encoding.json.jsontext.stateEntry_NeedObjectName(xd.Tokens_Last()) || uo.Flags().Get(134479872)
     let flags = rt.Ptr.at<u64>(frame_.at + 6, 0u64)
@@ -210,6 +251,7 @@ pub fn makeTimeArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
     let val = t10_
     err = t11_
     if !err.is_nil() {
+        rt.unframe(frame_)
         return err
     }
     {
@@ -220,7 +262,9 @@ pub fn makeTimeArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                     if !uo.Flags().Get(go.encoding.json.internal.jsonflags.MergeWithLegacySemantics) {
                         tt.set_(go.time.Time {})
                     }
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 34 => {
                     if !stringify {
@@ -231,14 +275,19 @@ pub fn makeTimeArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                         let err = u.unmarshal(val)
                         if !err.is_nil() {
                             if uo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics) {
+                                rt.unframe(frame_)
                                 return err
                                 // unlike marshal, never wrapped
                             }
-                            return go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                     tt.set_(u.tt())
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 48 => {
                     if stringify {
@@ -248,21 +297,28 @@ pub fn makeTimeArshaler_f4(env: u32, dec: go.encoding.json.jsontext.DecoderPtr, 
                         let err = u.unmarshal(val)
                         if !err.is_nil() {
                             if uo.Flags().Get(go.encoding.json.internal.jsonflags.ReportErrorsWithLegacySemantics) {
+                                rt.unframe(frame_)
                                 return err
                                 // unlike marshal, never wrapped
                             }
-                            return go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, err)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                     tt.set_(u.tt())
-                    return rt.Iface {}
+                    let ret_: rt.Iface = rt.Iface {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 _ => {}
             }
             break
         }
     }
-    return go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, rt.Iface {})
+    let ret_: rt.Iface = go.encoding.json.v2.newUnmarshalErrorAfter(dec, t, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: arshal_time.go:231
@@ -401,7 +457,7 @@ pub fn TimeArshalerPtr.initFormat(a: go.encoding.json.v2.TimeArshalerPtr, format
         a.set_base(1000000000)
     } else {
         // Reject any Go identifier in case new constants are supported.
-        if rt.Str.eq(go.strings.TrimFunc(format_, rt.Func { id: 5 }), rt.Str { v: 0 }) {
+        if rt.Str.eq(go.strings.TrimFunc_with5(format_, rt.Func.of(5, 0)), rt.Str { v: 0 }) {
             return false
         }
         a.set_format(format_)
@@ -425,7 +481,6 @@ pub fn TimeArshalerPtr.hasCustomFormat(a: go.encoding.json.v2.TimeArshalerPtr) -
 @overflow(wrap)
 pub fn TimeArshalerPtr.appendMarshal(a: go.encoding.json.v2.TimeArshalerPtr, b: rt.Slice<u8>) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let b = b
     match a.base() {
         0 => {
@@ -439,21 +494,31 @@ pub fn TimeArshalerPtr.appendMarshal(a: go.encoding.json.v2.TimeArshalerPtr, b: 
                 let b = b.from(n0)
                 if b.at(4) != 45 {
                     // year must be exactly 4 digits wide
-                    return (b, go.errors.New(lit.s_year_outside_of_range__0_9999_))
+                    let ret_: (rt.Slice<u8>, rt.Iface) = (b, go.errors.New(lit.s_year_outside_of_range__0_9999_))
+                    rt.unframe(frame_)
+                    return ret_
                 } else if b.at(b.len() - 1) != 90 {
                     let c = b.at(b.len() - 6)
                     if (48u8 <= c && c <= 57) || go.encoding.json.v2.parseDec2(b.from(b.len() - 5)) >= 24 {
-                        return (b, go.errors.New(lit.s_timezone_hour_outside_of_range__0_23_))
+                        let ret_: (rt.Slice<u8>, rt.Iface) = (b, go.errors.New(lit.s_timezone_hour_outside_of_range__0_23_))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 }
             }
-            return (b, rt.Iface {})
+            let ret_: (rt.Slice<u8>, rt.Iface) = (b, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         18446744073709551615 => {
-            return (a.tt().AppendFormat(b, a.format()), rt.Iface {})
+            let ret_: (rt.Slice<u8>, rt.Iface) = (a.tt().AppendFormat(b, a.format()), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
-            return (go.encoding.json.v2.appendTimeUnix(b, a.tt(), a.base()), rt.Iface {})
+            let ret_: (rt.Slice<u8>, rt.Iface) = (go.encoding.json.v2.appendTimeUnix(b, a.tt(), a.base()), rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (rt.Slice<u8> {}, rt.Iface {})
@@ -477,7 +542,7 @@ pub fn TimeArshalerPtr.unmarshal(a: go.encoding.json.v2.TimeArshalerPtr, b: rt.S
             // However, the parsing functionality in "time" is too loose and
             // incorrectly accepts invalid timestamps as valid.
             // Remove these manual checks when "time" checks it for us.
-            let newParseError = rt.Func { id: 1, env: 0 }
+            let newParseError = rt.Func.of(1, 0)
             if a.looseRFC3339() {
                 return rt.Iface {}
             } else if b.at(12) == 58 {
@@ -536,7 +601,6 @@ pub fn parseDec2(b: rt.Slice<u8>) -> u8 needs { rt.Go } {
 @overflow(wrap)
 pub fn parseTimeUnix(b: rt.Slice<u8>, pow10: u64) -> (go.time.Time, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let (suffix, neg) = go.encoding.json.v2.consumeSign(b, false)
     // consume sign
     let (wholeBytes, fracBytes) = go.encoding.json.v2.bytesCutByte(suffix, 46, true)
@@ -582,11 +646,17 @@ pub fn parseTimeUnix(b: rt.Slice<u8>, pow10: u64) -> (go.time.Time, rt.Iface) ne
     {
         let t = go.time.Unix(sec, nsec).UTC()
         if ((!okWhole) && whole != 18446744073709551615) || (!okFrac) {
-            return (go.time.Time {}, go.fmt.Errorf(lit.s_invalid_time__q___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrSyntax.get()])))
+            let ret_: (go.time.Time, rt.Iface) = (go.time.Time {}, go.fmt.Errorf(lit.s_invalid_time__q___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrSyntax.get()])))
+            rt.unframe(frame_)
+            return ret_
         } else if (!okWhole) || neg != (t.Unix() < 0) {
-            return (go.time.Time {}, go.fmt.Errorf(lit.s_invalid_time__q___w, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrRange.get()])))
+            let ret_: (go.time.Time, rt.Iface) = (go.time.Time {}, go.fmt.Errorf(lit.s_invalid_time__q___w, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrRange.get()])))
+            rt.unframe(frame_)
+            return ret_
         } else {
-            return (t, rt.Iface {})
+            let ret_: (go.time.Time, rt.Iface) = (t, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (go.time.Time {}, rt.Iface {})
@@ -791,7 +861,6 @@ pub fn appendPaddedBase10(b: rt.Slice<u8>, n: u64, max10: u64) -> rt.Slice<u8> n
 @overflow(wrap)
 pub fn parseDurationISO8601(b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(24)
-    defer { rt.unframe(frame_) }
     let invalid = rt.Ptr.at<bool>(frame_.at, false)
     let overflow = rt.Ptr.at<bool>(frame_.at + 1, false)
     let inaccurate = rt.Ptr.at<bool>(frame_.at + 2, false)
@@ -800,11 +869,11 @@ pub fn parseDurationISO8601(b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } 
     let n = rt.Ptr.at<u64>(frame_.at + 5, 0u64)
     let co = rt.Ptr.at<u64>(frame_.at + 6, 0u64)
     // cutBytes is like [bytes.Cut], but uses either c0 or c1 as the separator.
-    let cutBytes = rt.Func { id: 1, env: 0 }
+    let cutBytes = rt.Func.of(1, 0)
     // mayParseUnit attempts to parse another date or time number
     // identified by the desHi and desLo unit characters.
     // If the part is absent for current unit, it returns b as is.
-    let mayParseUnit = rt.Func { id: 1, env: { let new_env_ = frame_.at + 7; rt.store<rt.Func>(rt.addr(new_env_), cutBytes); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, sawFrac); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, invalid); rt.store<rt.Ptr<u64>>(rt.addr(new_env_) + 16, n); rt.store<rt.Ptr<u64>>(rt.addr(new_env_) + 20, sumNanos); rt.store<rt.Ptr<u64>>(rt.addr(new_env_) + 24, co); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 28, overflow); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 32, inaccurate); new_env_ } }
+    let mayParseUnit = rt.Func.of(1, { let new_env_ = frame_.at + 7; rt.store<rt.Func>(rt.addr(new_env_), cutBytes); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 8, sawFrac); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, invalid); rt.store<rt.Ptr<u64>>(rt.addr(new_env_) + 16, n); rt.store<rt.Ptr<u64>>(rt.addr(new_env_) + 20, sumNanos); rt.store<rt.Ptr<u64>>(rt.addr(new_env_) + 24, co); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 28, overflow); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 32, inaccurate); new_env_ })
     let (suffix, neg) = go.encoding.json.v2.consumeSign(b, true)
     let (t13_, t14_, t15_) = gen.call_Slice_byte_byte_byte__Slice_byte_Slice_byte_bool(cutBytes, suffix, 80, 112)
     let prefix = t13_
@@ -833,13 +902,21 @@ pub fn parseDurationISO8601(b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } 
     overflow.set(overflow.get() || (neg != (d < 0) && d != 0))
     // overflows signed duration
     if invalid.get() {
-        return (0i64, go.fmt.Errorf(lit.s_invalid_ISO_8601_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrSyntax.get()])))
+        let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_invalid_ISO_8601_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 12, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrSyntax.get()])))
+        rt.unframe(frame_)
+        return ret_
     } else if overflow.get() {
-        return (0i64, go.fmt.Errorf(lit.s_invalid_ISO_8601_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrRange.get()])))
+        let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_invalid_ISO_8601_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 16, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrRange.get()])))
+        rt.unframe(frame_)
+        return ret_
     } else if inaccurate.get() {
-        return (d, go.fmt.Errorf(lit.s_invalid_ISO_8601_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.encoding.json.v2.errInaccurateDateUnits.get()])))
+        let ret_: (i64, rt.Iface) = (d, go.fmt.Errorf(lit.s_invalid_ISO_8601_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 20, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.encoding.json.v2.errInaccurateDateUnits.get()])))
+        rt.unframe(frame_)
+        return ret_
     } else {
-        return (d, rt.Iface {})
+        let ret_: (i64, rt.Iface) = (d, rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     (0i64, rt.Iface {})
 }
@@ -932,7 +1009,6 @@ pub fn parseDurationISO8601_f2(env: u32, b: rt.Slice<u8>, desHi: u8, desLo: u8, 
 @overflow(wrap)
 pub fn parseDurationBase10(b: rt.Slice<u8>, pow10: u64) -> (i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let (suffix, neg) = go.encoding.json.v2.consumeSign(b, false)
     // consume sign
     let (wholeBytes, fracBytes) = go.encoding.json.v2.bytesCutByte(suffix, 46, true)
@@ -949,11 +1025,17 @@ pub fn parseDurationBase10(b: rt.Slice<u8>, pow10: u64) -> (i64, rt.Iface) needs
         let d = go.encoding.json.v2.mayApplyDurationSign(sum, neg)
         if ((!okWhole) && whole != 18446744073709551615) || (!okFrac) {
             // overflow if neg != (d < 0)
-            return (0i64, go.fmt.Errorf(lit.s_invalid_duration__q___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrSyntax.get()])))
+            let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_invalid_duration__q___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrSyntax.get()])))
+            rt.unframe(frame_)
+            return ret_
         } else if (!okWhole) || hi > 0 || co > 0 || neg != (d < 0) {
-            return (0i64, go.fmt.Errorf(lit.s_invalid_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrRange.get()])))
+            let ret_: (i64, rt.Iface) = (0i64, go.fmt.Errorf(lit.s_invalid_duration__q___w, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 31, k: 3, d: rt.Ptr.new<rt.Slice<u8>>(b).h.to_u64() }, go.strconv.ErrRange.get()])))
+            rt.unframe(frame_)
+            return ret_
         } else {
-            return (d, rt.Iface {})
+            let ret_: (i64, rt.Iface) = (d, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (0i64, rt.Iface {})

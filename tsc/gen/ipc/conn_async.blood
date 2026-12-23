@@ -21,41 +21,46 @@ pub fn AsyncConnPtr.Run(c: ipc.AsyncConnPtr, ctx: rt.Iface) -> rt.Iface needs { 
 @overflow(wrap)
 pub fn AsyncConnPtr_Run_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, err_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let (handlerCtx, cancelHandlers) = go.context.WithCancel(ctx)
     let requestErrors = rt.Chan.make<rt.Iface>(1)
-    rt.defer_call(rt.Func { id: 195, env: { let new_env_ = frame_.at; rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err_res); rt.store<rt.Func>(rt.addr(new_env_) + 8, cancelHandlers); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 16, requestErrors); new_env_ } })
+    rt.defer_call(rt.Func.of(195, { let new_env_ = frame_.at; rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 4, err_res); rt.store<rt.Func>(rt.addr(new_env_) + 8, cancelHandlers); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 16, requestErrors); new_env_ }))
     while true {
         if !gen.m_Err(ctx).is_nil() {
             err_res.set(gen.m_Err(ctx))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return
         }
         let (msg, err) = gen.m_ReadMessage(c.protocol())
         if !err.is_nil() {
             if go.errors.Is(err, go.io.EOF.get()) {
                 err_res.set(rt.Iface {})
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
                 return
             }
             err_res.set(err)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return
         }
         if msg.IsResponse() {
             c.handleResponse(msg)
         } else if msg.IsRequest() {
-            (go.sync.WaitGroupPtr { h: c.h + 14 }).Go(rt.Func { id: 196, env: { let new_env_ = rt.alloc(32); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<rt.Iface>(rt.addr(new_env_) + 8, handlerCtx); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 24, msg); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 28, requestErrors); new_env_ } })
+            (go.sync.WaitGroupPtr { h: c.h + 14 }).Go(rt.Func.of(196, { let new_env_ = rt.alloc(32); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<rt.Iface>(rt.addr(new_env_) + 8, handlerCtx); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 24, msg); rt.store<rt.Chan<rt.Iface>>(rt.addr(new_env_) + 28, requestErrors); new_env_ }))
         } else if msg.IsNotification() {
-            (go.sync.WaitGroupPtr { h: c.h + 14 }).Go(rt.Func { id: 197, env: { let new_env_ = rt.alloc(28); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<rt.Iface>(rt.addr(new_env_) + 8, handlerCtx); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 24, msg); new_env_ } })
+            (go.sync.WaitGroupPtr { h: c.h + 14 }).Go(rt.Func.of(197, { let new_env_ = rt.alloc(28); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<rt.Iface>(rt.addr(new_env_) + 8, handlerCtx); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 24, msg); new_env_ }))
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 // Go: line 71
 @overflow(wrap)
 pub fn AsyncConnPtr_Run_f1(env: u32) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let c = rt.load<ipc.AsyncConnPtr>(rt.addr(env))
     let err_res = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env) + 4)
     let cancelHandlers = rt.load<rt.Func>(rt.addr(env) + 8)
@@ -84,6 +89,7 @@ pub fn AsyncConnPtr_Run_f1(env: u32) needs { rt.Go } {
         }
     }
     // No request failed before the read loop exited.
+    rt.unframe(frame_)
 }
 
 // Go: line 98
@@ -119,11 +125,11 @@ pub fn AsyncConnPtr_Run_f3(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn AsyncConnPtr.closePendingCalls(c: ipc.AsyncConnPtr, runErr: rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 9 }).Lock()
-    rt.defer_call(rt.Func { id: 207, env: (go.sync.MutexPtr { h: c.h + 9 }).h })
+    rt.defer_call(rt.Func.of(207, (go.sync.MutexPtr { h: c.h + 9 }).h))
     let _ = c.recordTerminalErrorLocked(runErr)
     c.closePendingCallsLocked()
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -166,7 +172,7 @@ pub fn AsyncConnPtr_handleRequest_run(env: u32) needs { rt.Go } {
 pub fn AsyncConnPtr.handleRequest(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: jsonrpc.MessagePtr) -> rt.Iface needs { rt.Go } {
     let retErr_res_out = rt.Ptr.new<rt.Iface>(rt.Iface {})
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 211, env: { let new_env_ = rt.alloc(40); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_) + 8, c); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 32, msg); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 36, retErr_res_out); new_env_ } })
+    rt.go(rt.Func.of(211, { let new_env_ = rt.alloc(40); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_) + 8, c); rt.store<rt.Iface>(rt.addr(new_env_) + 16, ctx); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 32, msg); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 36, retErr_res_out); new_env_ }))
     rt.catch_wait(catch_)
     return retErr_res_out.get()
 }
@@ -174,9 +180,7 @@ pub fn AsyncConnPtr.handleRequest(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: jsonr
 @overflow(wrap)
 pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: jsonrpc.MessagePtr, retErr_res: rt.Ptr<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Intercept the meta-requests for collected server timing before dispatching
     // to the handler, so they are answered directly and not themselves recorded.
     let t1_ = msg.Method()
@@ -187,9 +191,13 @@ pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
         (go.sync.MutexPtr { h: c.h + 13 }).Unlock()
         if !writeErr.is_nil() {
             retErr_res.set(go.fmt.Errorf(lit.s_ipc__failed_to_write_server_timing_respo, rt.slice_at<rt.Iface>(frame_.at, [writeErr])))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return
         }
         retErr_res.set(rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     } else if rt.Str.eq(t1_, lit.s_resetServerTiming) {
         if !c.timing().is_nil() {
@@ -200,9 +208,13 @@ pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
         (go.sync.MutexPtr { h: c.h + 13 }).Unlock()
         if !writeErr.is_nil() {
             retErr_res.set(go.fmt.Errorf(lit.s_ipc__failed_to_write_reset_server_timing, rt.slice_at<rt.Iface>(frame_.at + 2, [writeErr])))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return
         }
         retErr_res.set(rt.Iface {})
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let result: rt.Iface = rt.Iface {}
@@ -212,7 +224,7 @@ pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
         start = go.time.Now()
     }
     // Recover from panics and convert to error response with stack trace
-    rt.defer_call(rt.recovering(rt.Func { id: 209, env: { let new_env_ = frame_.at + 6; rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_), err); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_) + 4, c); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 8, msg); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, retErr_res); new_env_ } }))
+    rt.defer_call(rt.recovering(rt.Func.of(209, { let new_env_ = frame_.at + 6; rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_), err); rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_) + 4, c); rt.store<jsonrpc.MessagePtr>(rt.addr(new_env_) + 8, msg); rt.store<rt.Ptr<rt.Iface>>(rt.addr(new_env_) + 12, retErr_res); new_env_ })))
     let (t4_, t5_) = gen.m_HandleRequest(c.handler(), ctx, msg.Method(), msg.Params())
     result = t4_
     err.set(t5_)
@@ -221,7 +233,7 @@ pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
         c.timing().record(msg.Method(), t6_)
     }
     (go.sync.MutexPtr { h: c.h + 13 }).Lock()
-    rt.defer_call(rt.Func { id: 210, env: (go.sync.MutexPtr { h: c.h + 13 }).h })
+    rt.defer_call(rt.Func.of(210, (go.sync.MutexPtr { h: c.h + 13 }).h))
     let writeErr: rt.Iface = rt.Iface {}
     if !err.get().is_nil() {
         let t8_ = gen.m_Error(err.get())
@@ -231,9 +243,13 @@ pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
     }
     if !writeErr.is_nil() {
         retErr_res.set(go.fmt.Errorf(lit.s_ipc__failed_to_write_response___w, rt.slice_at<rt.Iface>(frame_.at + 8, [writeErr])))
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     retErr_res.set(rt.Iface {})
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return
 }
 
@@ -241,7 +257,6 @@ pub fn AsyncConnPtr_handleRequest_body(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
 @overflow(wrap)
 pub fn AsyncConnPtr_handleRequest_f1(env: u32) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let err = rt.load<rt.Ptr<rt.Iface>>(rt.addr(env))
     let c = rt.load<ipc.AsyncConnPtr>(rt.addr(env) + 4)
     let msg = rt.load<jsonrpc.MessagePtr>(rt.addr(env) + 8)
@@ -261,6 +276,7 @@ pub fn AsyncConnPtr_handleRequest_f1(env: u32) needs { rt.Go } {
             }
         }
     }
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)
@@ -273,14 +289,15 @@ pub fn AsyncConnPtr_handleRequest_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn AsyncConnPtr.recordRequestError(c: ipc.AsyncConnPtr, requestErr: rt.Iface, requestErrors: rt.Chan<rt.Iface>) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 9 }).Lock()
-    rt.defer_call(rt.Func { id: 212, env: (go.sync.MutexPtr { h: c.h + 9 }).h })
+    rt.defer_call(rt.Func.of(212, (go.sync.MutexPtr { h: c.h + 9 }).h))
     if !c.recordTerminalErrorLocked(requestErr) {
+        rt.defer_end(mark_)
         return false
     }
     requestErrors.send(requestErr)
     c.closePendingCallsLocked()
+    rt.defer_end(mark_)
     return true
 }
 
@@ -301,19 +318,21 @@ pub fn AsyncConnPtr.handleNotification(c: ipc.AsyncConnPtr, ctx: rt.Iface, msg: 
 @overflow(wrap)
 pub fn AsyncConnPtr.recordTerminalErrorLocked(c: ipc.AsyncConnPtr, terminalErr: rt.Iface) -> bool needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     if c.terminal().is_nil() {
         c.set_terminal(ipc.ErrConnClosed.get())
         if !terminalErr.is_nil() {
             c.set_terminal(go.errors.Join(rt.slice_at<rt.Iface>(frame_.at, [c.terminal(), terminalErr])))
             c.set_hasCause(true)
+            rt.unframe(frame_)
             return true
         }
     } else if (!c.hasCause()) && !terminalErr.is_nil() {
         c.set_terminal(go.errors.Join(rt.slice_at<rt.Iface>(frame_.at + 4, [c.terminal(), terminalErr])))
         c.set_hasCause(true)
+        rt.unframe(frame_)
         return true
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -338,9 +357,7 @@ pub fn AsyncConnPtr.closePendingCallsLocked(c: ipc.AsyncConnPtr) needs { rt.Go }
 @overflow(wrap)
 pub fn AsyncConnPtr.Call(c: ipc.AsyncConnPtr, ctx: rt.Iface, method: rt.Str, params: rt.Iface) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Create unique request ID
     let id = jsonrpc.NewIDString(go.fmt.Sprintf(lit.s_api_d, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 24, d: (go.sync.atomic.Int64Ptr { h: c.h + 7 }).Add(1).to_u64() }])))
     // Register response channel BEFORE sending request to avoid race
@@ -349,17 +366,23 @@ pub fn AsyncConnPtr.Call(c: ipc.AsyncConnPtr, ctx: rt.Iface, method: rt.Str, par
     if !c.terminal().is_nil() {
         let err = c.terminal()
         (go.sync.MutexPtr { h: c.h + 9 }).Unlock()
-        return (rt.Slice<u8> {}, err)
+        let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, err)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     c.pending().set(id.get_(), responseChan)
     (go.sync.MutexPtr { h: c.h + 9 }).Unlock()
-    rt.defer_call(rt.Func { id: 315, env: { let new_env_ = frame_.at + 2; rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ } })
+    rt.defer_call(rt.Func.of(315, { let new_env_ = frame_.at + 2; rt.store<ipc.AsyncConnPtr>(rt.addr(new_env_), c); rt.store<jsonrpc.IDPtr>(rt.addr(new_env_) + 4, id); new_env_ }))
     // Send the request
     (go.sync.MutexPtr { h: c.h + 13 }).Lock()
     let err = gen.m_WriteRequest(c.protocol(), id, method, params)
     (go.sync.MutexPtr { h: c.h + 13 }).Unlock()
     if !err.is_nil() {
-        return (rt.Slice<u8> {}, err)
+        let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, err)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let t2_ = gen.m_Done(ctx)
@@ -384,7 +407,10 @@ pub fn AsyncConnPtr.Call(c: ipc.AsyncConnPtr, ctx: rt.Iface, method: rt.Str, par
         }
         match t4_ {
             0 => {
-                return (rt.Slice<u8> {}, gen.m_Err(ctx))
+                let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, gen.m_Err(ctx))
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             1 => {
                 let (t9_, t10_) = t6_
@@ -394,12 +420,21 @@ pub fn AsyncConnPtr.Call(c: ipc.AsyncConnPtr, ctx: rt.Iface, method: rt.Str, par
                     (go.sync.MutexPtr { h: c.h + 9 }).Lock()
                     let err = c.terminal()
                     (go.sync.MutexPtr { h: c.h + 9 }).Unlock()
-                    return (rt.Slice<u8> {}, err)
+                    let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, err)
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 if !resp.Error().is_nil() {
-                    return (rt.Slice<u8> {}, go.fmt.Errorf(lit.s_ipc__remote_error___d____s, rt.slice_at<rt.Iface>(frame_.at + 3, [rt.Iface { t: 23, d: resp.Error().Code().to_u64() }, rt.Iface { t: 7, k: 1, d: resp.Error().Message().v }])))
+                    let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, go.fmt.Errorf(lit.s_ipc__remote_error___d____s, rt.slice_at<rt.Iface>(frame_.at + 3, [rt.Iface { t: 23, d: resp.Error().Code().to_u64() }, rt.Iface { t: 7, k: 1, d: resp.Error().Message().v }])))
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return (resp.Result(), rt.Iface {})
+                let ret_: (rt.Slice<u8>, rt.Iface) = (resp.Result(), rt.Iface {})
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             _ => {
             }
@@ -420,9 +455,8 @@ pub fn AsyncConnPtr_Call_f1(env: u32) needs { rt.Go } {
     let c = rt.load<ipc.AsyncConnPtr>(rt.addr(env))
     let id = rt.load<jsonrpc.IDPtr>(rt.addr(env) + 4)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 9 }).Lock()
-    rt.defer_call(rt.Func { id: 314, env: (go.sync.MutexPtr { h: c.h + 9 }).h })
+    rt.defer_call(rt.Func.of(314, (go.sync.MutexPtr { h: c.h + 9 }).h))
     {
         let (ch, ok) = c.pending().get2(id.get_())
         if ok {
@@ -430,4 +464,5 @@ pub fn AsyncConnPtr_Call_f1(env: u32) needs { rt.Go } {
             c.pending().delete(id.get_())
         }
     }
+    rt.defer_end(mark_)
 }

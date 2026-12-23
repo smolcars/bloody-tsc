@@ -52,9 +52,10 @@ func (c *fn) startDeferList(body *ast.BlockStmt) {
 	hasDefer, list, captured := c.listsDefers(body)
 	if hasDefer && c.t.reach.catches {
 		c.line("let mark_ = rt.defer_mark()")
-		c.line("defer { rt.defer_end(mark_) }")
+		c.ends = append(c.ends, "rt.defer_end(mark_)")
 		list = captured
 	}
+	c.bloodDefers = hasDefer && !c.t.reach.catches
 	if !list {
 		return
 	}

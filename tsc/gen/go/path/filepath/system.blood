@@ -151,7 +151,7 @@ pub fn evalSymlinks(path: rt.Str) -> (rt.Str, rt.Iface) needs { rt.Go } {
     path = t1_
     let err = t2_
     if err.is_nil() && go.path.filepath.windows.get() {
-        let (t3_, t4_) = go.path.filepath.toNorm(path, rt.Func { id: 1 })
+        let (t3_, t4_) = go.path.filepath.toNorm_with1(path, rt.Func.of(1, 0))
         path = t3_
         err = t4_
     }
@@ -245,4 +245,55 @@ pub fn normVolumeName(path: rt.Str) -> rt.Str needs { rt.Go } {
 pub fn baseIsDotDot(path: rt.Str) -> bool needs { rt.Go } {
     let i = go.strings.LastIndexByte(path, go.path.filepath.Separator.get())
     return rt.Str.eq(path.from(i + 1), lit.s_x2e2e)
+}
+
+// Go: system.go:185
+// toNorm returns the normalized path that is guaranteed to be unique.
+// It should accept the following formats:
+//   - UNC paths                              (e.g \\server\share\foo\bar)
+//   - absolute paths                         (e.g C:\foo\bar)
+//   - relative paths begin with drive letter (e.g C:foo\bar, C:..\foo\bar, C:.., C:.)
+//   - relative paths begin with '\'          (e.g \foo\bar)
+//   - relative paths begin without '\'       (e.g foo\bar, ..\foo\bar, .., .)
+//
+// The returned normalized path will be in the same form (of 5 listed above) as the input path.
+// If two paths A and B are indicating the same file with the same format, toNorm(A) should be equal to toNorm(B).
+// The normBase parameter should be equal to the normBase func, except for in tests.  See docs on the normBase func.
+@overflow(wrap)
+pub fn toNorm_with1(path: rt.Str, normBase: rt.Func) -> (rt.Str, rt.Iface) needs { rt.Go } {
+    let path = path
+    if rt.Str.eq(path, rt.Str { v: 0 }) {
+        return (path, rt.Iface {})
+    }
+    let volume = go.path.filepath.normVolumeName(path)
+    path = path.from(volume.len())
+    // skip special cases
+    if rt.Str.eq(path, rt.Str { v: 0 }) || rt.Str.eq(path, lit.s_x2e) || rt.Str.eq(path, lit.s_x5c) {
+        return (volume.concat(path), rt.Iface {})
+    }
+    let normPath: rt.Str = rt.Str {}
+    while true {
+        if go.path.filepath.baseIsDotDot(path) {
+            normPath = path.concat(lit.s_x5c).concat(normPath)
+            break
+        }
+        let (name, err) = { let t1_: rt.Str = volume.concat(path); go.path.filepath.normBase(t1_) }
+        if !err.is_nil() {
+            return (rt.Str { v: 0 }, err)
+        }
+        normPath = name.concat(lit.s_x5c).concat(normPath)
+        let i = go.strings.LastIndexByte(path, go.path.filepath.Separator.get())
+        if i == (-1) {
+            break
+        }
+        if i == 0 {
+            // `\Go` or `C:\Go`
+            normPath = lit.s_x5c.concat(normPath)
+            break
+        }
+        path = path.sub(0, i)
+    }
+    normPath = normPath.sub(0, normPath.len() - 1)
+    // remove trailing '\'
+    return (volume.concat(normPath), rt.Iface {})
 }

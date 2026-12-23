@@ -821,10 +821,10 @@ pub fn CheckerPtr.isJSLiteralType(c: checker.CheckerPtr, t: checker.TypePtr) -> 
         return true
     }
     if (t.flags() & checker.TypeFlagsUnion) != 0 {
-        return core.Every_TypePtr(t.AsUnionType().types(), rt.Func { id: 33, env: c.h })
+        return core.Every_TypePtr_with33(t.AsUnionType().types(), rt.Func.of(33, c.h))
     }
     if (t.flags() & checker.TypeFlagsIntersection) != 0 {
-        return core.Some_TypePtr(t.AsIntersectionType().types(), rt.Func { id: 33, env: c.h })
+        return core.Some_TypePtr_with33(t.AsIntersectionType().types(), rt.Func.of(33, c.h))
     }
     if (t.flags() & checker.TypeFlagsInstantiable) != 0 {
         let constraint = c.getResolvedBaseConstraint(t, rt.Slice<checker.BaseConstraintFrame> {})
@@ -878,7 +878,7 @@ pub fn tryGetPropertyAccessOrIdentifierToString(expr: ast.NodePtr) -> rt.Str nee
 // Go: utilities.go:217
 @overflow(wrap)
 pub fn entityNameToString(name: ast.NodePtr) -> rt.Str needs { rt.Go } {
-    return ast.EntityNameToString(name, rt.Func { id: 2 })
+    return ast.EntityNameToString_with2(name, rt.Func.of(2, 0))
 }
 
 // Go: utilities.go:298
@@ -909,7 +909,7 @@ pub fn isTypeAlias(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:2030
 @overflow(wrap)
 pub fn quotedAndCommaSeparated(items: rt.Slice<rt.Str>) -> rt.Str needs { rt.Go } {
-    return go.strings.Join(core.Map_Str_Str(items, rt.Func { id: 3, env: 0 }), lit.s_x2c20)
+    return go.strings.Join(core.Map_Str_Str_with3(items, rt.Func.of(3, 0)), lit.s_x2c20)
 }
 
 // Go: line 2031
@@ -922,10 +922,11 @@ pub fn quotedAndCommaSeparated_f1(env: u32, item: rt.Str) -> rt.Str needs { rt.G
 @overflow(wrap)
 pub fn forEachYieldExpression(body: ast.NodePtr, visitor: rt.Func) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let traverse = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
-    traverse.set(rt.Func { id: 32, env: { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), visitor); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, traverse); new_env_ } })
-    return gen.call_NodePtr__bool(traverse.get(), body)
+    traverse.set(rt.Func.of(32, { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), visitor); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, traverse); new_env_ }))
+    let ret_: bool = gen.call_NodePtr__bool(traverse.get(), body)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1373
@@ -976,7 +977,7 @@ pub fn isObjectOrArrayLiteralType(t: checker.TypePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:228
 @overflow(wrap)
 pub fn isSideEffectImport(node: ast.NodePtr) -> bool needs { rt.Go } {
-    let ancestor = ast.FindAncestor(node, rt.Func { id: 42 })
+    let ancestor = ast.FindAncestor_with42(node, rt.Func.of(42, 0))
     return !ancestor.is_nil() && ancestor.ImportClause().is_nil()
 }
 
@@ -1071,10 +1072,10 @@ pub fn getDeclarationModifierFlagsFromSymbolEx(s: ast.SymbolPtr, isWrite: bool) 
     if !s.ValueDeclaration().is_nil() {
         let declaration: ast.NodePtr = ast.NodePtr {}
         if isWrite {
-            declaration = core.Find_NodePtr(s.Declarations(), rt.Func { id: 48 })
+            declaration = core.Find_NodePtr_with48(s.Declarations(), rt.Func.of(48, 0))
         }
         if declaration.is_nil() && (s.Flags() & ast.SymbolFlagsGetAccessor) != 0 {
-            declaration = core.Find_NodePtr(s.Declarations(), rt.Func { id: 49 })
+            declaration = core.Find_NodePtr_with49(s.Declarations(), rt.Func.of(49, 0))
         }
         if declaration.is_nil() {
             declaration = s.ValueDeclaration()
@@ -1149,7 +1150,7 @@ pub fn getAnyImportSyntax(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
 // Go: utilities.go:1405
 @overflow(wrap)
 pub fn getEnclosingContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 62, env: 0 })
+    return ast.FindAncestor_with62(node.Parent(), rt.Func.of(62, 0))
 }
 
 // Go: line 1406
@@ -1211,7 +1212,7 @@ pub fn CheckerPtr.isOptionalParameter(c: checker.CheckerPtr, node: ast.NodePtr) 
     }
     if !node.Initializer().is_nil() {
         let signature = c.getSignatureFromDeclaration(node.Parent())
-        let parameterIndex = core.FindIndex_NodePtr(node.Parent().Parameters(), rt.Func { id: 69, env: node.h })
+        let parameterIndex = core.FindIndex_NodePtr_with69(node.Parent().Parameters(), rt.Func.of(69, node.h))
         debug.Assert(parameterIndex >= 0, rt.Slice<rt.Iface> {})
         // Only consider syntactic or instantiated parameters as optional, not `void` parameters as this function is used
         // in grammar checks and checking for `void` too early results in parameter types widening too early
@@ -1220,7 +1221,7 @@ pub fn CheckerPtr.isOptionalParameter(c: checker.CheckerPtr, node: ast.NodePtr) 
     }
     let iife = ast.GetImmediatelyInvokedFunctionExpression(node.Parent())
     if !iife.is_nil() {
-        let parameterIndex = core.FindIndex_NodePtr(node.Parent().Parameters(), rt.Func { id: 70, env: node.h })
+        let parameterIndex = core.FindIndex_NodePtr_with70(node.Parent().Parameters(), rt.Func.of(70, node.h))
         return node.Type().is_nil() && node.AsParameterDeclaration().DotDotDotToken().is_nil() && parameterIndex >= c.getEffectiveCallArguments(iife).len()
     }
     return false
@@ -1323,7 +1324,7 @@ pub fn IsInTypeQuery(node: ast.NodePtr) -> bool needs { rt.Go } {
     // TypeScript 1.0 spec (April 2014): 3.6.3
     // A type query consists of the keyword typeof followed by an expression.
     // The expression is restricted to a single identifier or a sequence of identifiers separated by periods
-    return !ast.FindAncestorOrQuit(node, rt.Func { id: 1, env: 0 }).is_nil()
+    return !ast.FindAncestorOrQuit_with1(node, rt.Func.of(1, 0)).is_nil()
 }
 
 // Go: line 172
@@ -1362,7 +1363,7 @@ pub fn isNonNullAccess(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:1144
 @overflow(wrap)
 pub fn getContainingClassExcludingClassDecorators(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let decorator = ast.FindAncestorOrQuit(node.Parent(), rt.Func { id: 3, env: 0 })
+    let decorator = ast.FindAncestorOrQuit_with3(node.Parent(), rt.Func.of(3, 0))
     if !decorator.is_nil() && ast.IsClassLike(decorator.Parent()) {
         return ast.GetContainingClass(decorator.Parent())
     }
@@ -1528,7 +1529,7 @@ pub fn isValidBigIntString(s: rt.Str, roundTripOnly: bool) -> bool needs { rt.Go
     let scanner_ = scanner.NewScanner()
     scanner_.SetSkipTrivia(false)
     let success = rt.Ptr.new<bool>(true)
-    scanner_.SetOnError(rt.Func { id: 3, env: success.h })
+    scanner_.SetOnError(rt.Func.of(3, success.h))
     scanner_.SetText(s.concat(lit.s_n))
     let result = scanner_.Scan()
     let negative = result == ast.KindMinusToken
@@ -1647,7 +1648,7 @@ pub fn getSelectedModifierFlags(node: ast.NodePtr, flags: u32) -> u32 needs { rt
 // Go: utilities.go:1208
 @overflow(wrap)
 pub fn isInAmbientOrTypeNode(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return (node.Flags() & ast.NodeFlagsAmbient) != 0 || !ast.FindAncestor(node, rt.Func { id: 123, env: 0 }).is_nil()
+    return (node.Flags() & ast.NodeFlagsAmbient) != 0 || !ast.FindAncestor_with123(node, rt.Func.of(123, 0)).is_nil()
 }
 
 // Go: line 1209
@@ -1712,7 +1713,7 @@ pub fn isThisInitializedDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:1040
 @overflow(wrap)
 pub fn getContainingFunctionOrClassStaticBlock(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 126 })
+    return ast.FindAncestor_with126(node.Parent(), rt.Func.of(126, 0))
 }
 
 // Go: utilities.go:1214
@@ -1775,8 +1776,9 @@ pub fn hasAsyncModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn getDeclarationsOfKind(symbol: ast.SymbolPtr, kind: i16) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return core.Filter_NodePtr(symbol.Declarations(), rt.Func { id: 133, env: { let new_env_ = frame_.at; rt.store<i16>(rt.addr(new_env_), kind); new_env_ } })
+    let ret_: rt.Slice<ast.NodePtr> = core.Filter_NodePtr_with133(symbol.Declarations(), rt.Func.of(133, { let new_env_ = frame_.at; rt.store<i16>(rt.addr(new_env_), kind); new_env_ }))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1412
@@ -2098,4 +2100,28 @@ pub fn allDeclarationsInSameSourceFile(symbol: ast.SymbolPtr) -> bool needs { rt
 @overflow(wrap)
 pub fn rangeOfTypeParameters(sourceFile: ast.SourceFilePtr, typeParameters: ast.NodeListPtr) -> core.TextRange needs { rt.Go } {
     return core.NewTextRange(typeParameters.Pos() - 1, rt.min_i64(sourceFile.Text().len(), scanner.SkipTrivia(sourceFile.Text(), typeParameters.End()) + 1))
+}
+
+// Go: utilities.go:1423
+@overflow(wrap)
+pub fn minAndMax_SignaturePtr_with1(slice: rt.Slice<checker.SignaturePtr>, getValue: rt.Func) -> (i64, i64) needs { rt.Go } {
+    let minValue: i64 = 0i64
+    let maxValue: i64 = 0i64
+    {
+        let t1_ = slice
+        let i: i64 = 0
+        while i < t1_.len() {
+            let element = t1_.at(i)
+            let value = { let t2_: checker.SignaturePtr = element; checker.getNonRestParameterCount(t2_) }
+            if i == 0 {
+                minValue = value
+                maxValue = value
+            } else {
+                minValue = rt.min_i64(minValue, value)
+                maxValue = rt.max_i64(maxValue, value)
+            }
+            i += 1
+        }
+    }
+    return (minValue, maxValue)
 }

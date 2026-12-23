@@ -118,7 +118,6 @@ pub fn log10Pow2(x: i64) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn fixedWidthFloat(m: u64, e: i64, n: i64, prec: i64, fmt: u8) -> (u64, i64) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let d: u64 = 0u64
     let p: i64 = 0i64
     p = (n - 1) - go.int.strconv.log10Pow2(e + 63)
@@ -135,7 +134,9 @@ pub fn fixedWidthFloat(m: u64, e: i64, n: i64, prec: i64, fmt: u8) -> (u64, i64)
             p -= 1
         }
     }
-    return (go.int.strconv.unrounded_round(u), -p)
+    let ret_: (u64, i64) = (go.int.strconv.unrounded_round(u), -p)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: uscale.go:246
@@ -338,14 +339,15 @@ pub fn shortFloat_float32(m: u64, e: i64) -> (u64, i64) needs { rt.Go } {
 @overflow(wrap)
 pub fn parseFloat64(d: u64, p: i64, sign: u64) -> (f64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let b = go.math.bits.Len64(d)
     let lp = go.int.strconv.log2Pow10(p)
     let e = rt.min_i64(1074i64, (53i64 - b) - lp)
     let pre = { let t1_ = go.int.strconv.ScalerPtr { h: frame_.at }; t1_.set_(go.int.strconv.Scaler {}); t1_ }
     go.int.strconv.prescale(pre, e - (64i64 - b), p, lp)
     if pre.s() >= 64 {
-        return (go.int.strconv.float64frombits(sign | 0), rt.Iface {})
+        let ret_: (f64, rt.Iface) = (go.int.strconv.float64frombits(sign | 0), rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     let u = go.int.strconv.uscale(rt.shl<u64>(d, rt.shift_count(64i64 - b)), pre)
     // This block is branch-free code for:
@@ -356,7 +358,9 @@ pub fn parseFloat64(d: u64, p: i64, sign: u64) -> (f64, rt.Iface) needs { rt.Go 
     let s = go.int.strconv.bool2_int(u >= go.int.strconv.unmin(9007199254740992))
     u = rt.shr<u64>(u, rt.shift_count(s)) | (u & 1)
     e = e - s
-    return go.int.strconv.pack64(sign | go.int.strconv.unrounded_round(u), -e)
+    let ret_: (f64, rt.Iface) = go.int.strconv.pack64(sign | go.int.strconv.unrounded_round(u), -e)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: uscale.go:27
@@ -391,14 +395,15 @@ pub fn bool2_uint32(b: bool) -> u32 needs { rt.Go } {
 @overflow(wrap)
 pub fn parseFloat32(d: u64, p: i64, sign: u32) -> (f32, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let b = go.math.bits.Len64(d)
     let lp = go.int.strconv.log2Pow10(p)
     let e = rt.min_i64(149i64, (24i64 - b) - lp)
     let pre = { let t1_ = go.int.strconv.ScalerPtr { h: frame_.at }; t1_.set_(go.int.strconv.Scaler {}); t1_ }
     go.int.strconv.prescale(pre, e - (64i64 - b), p, lp)
     if pre.s() >= 64 {
-        return (go.int.strconv.float32frombits(sign | 0), rt.Iface {})
+        let ret_: (f32, rt.Iface) = (go.int.strconv.float32frombits(sign | 0), rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     let u = go.int.strconv.uscale(rt.shl<u64>(d, rt.shift_count(64i64 - b)), pre)
     // This block is branch-free code for:
@@ -409,7 +414,9 @@ pub fn parseFloat32(d: u64, p: i64, sign: u32) -> (f32, rt.Iface) needs { rt.Go 
     let s = go.int.strconv.bool2_int(u >= go.int.strconv.unmin(16777216))
     u = rt.shr<u64>(u, rt.shift_count(s)) | (u & 1)
     e = e - s
-    return go.int.strconv.pack32(sign | go.int.strconv.unrounded_round(u).to_u32(), -e)
+    let ret_: (f32, rt.Iface) = go.int.strconv.pack32(sign | go.int.strconv.unrounded_round(u).to_u32(), -e)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: uscale.go:40

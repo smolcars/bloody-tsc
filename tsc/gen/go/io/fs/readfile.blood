@@ -13,18 +13,21 @@ namespace go.io.fs
 @overflow(wrap)
 pub fn ReadFile(fsys: rt.Iface, name: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     {
         let (fsys, ok) = { if gen.is_Open_ReadFile(fsys.t) { (fsys, true) } else { (rt.Iface {}, false) } }
         if ok {
-            return gen.m_ReadFile_2(fsys, name)
+            let ret_: (rt.Slice<u8>, rt.Iface) = gen.m_ReadFile_2(fsys, name)
+            rt.defer_end(mark_)
+            return ret_
         }
     }
     let (file, err) = gen.m_Open_2(fsys, name)
     if !err.is_nil() {
-        return (rt.Slice<u8> {}, err)
+        let ret_: (rt.Slice<u8>, rt.Iface) = (rt.Slice<u8> {}, err)
+        rt.defer_end(mark_)
+        return ret_
     }
-    rt.defer_call(rt.Func { id: 424, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(file)); new_env_ } })
+    rt.defer_call(rt.Func.of(424, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(file)); new_env_ }))
     let size: i64 = 0i64
     {
         let (info, err) = gen.m_Stat_4(file)
@@ -47,7 +50,9 @@ pub fn ReadFile(fsys: rt.Iface, name: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs 
             if rt.iface_eq(err, go.io.EOF.get()) {
                 err = rt.Iface {}
             }
-            return (data, err)
+            let ret_: (rt.Slice<u8>, rt.Iface) = (data, err)
+            rt.defer_end(mark_)
+            return ret_
         }
     }
     (rt.Slice<u8> {}, rt.Iface {})

@@ -42,7 +42,7 @@ pub fn Supervise() needs { rt.Go } {
         {
             let (p, err) = go.os.FindProcess(execute.watchmanager.received.parent())
             if err.is_nil() {
-                rt.go(rt.Func { id: 232, env: p.h })
+                rt.go(rt.Func.of(232, p.h))
             }
         }
         return
@@ -51,7 +51,7 @@ pub fn Supervise() needs { rt.Go } {
     if !err.is_nil() {
         return
     }
-    rt.go(rt.Func { id: 233, env: 0 })
+    rt.go(rt.Func.of(233, 0))
     while true {
         let (state, err) = p.Wait()
         if !err.is_nil() {
@@ -229,4 +229,32 @@ t1_ } }
         }
     }
     return h
+}
+
+// Go: restart.go:72
+// NewWatchManager watches what the process before this one did, before any file is read. Otherwise a
+// change during the first build would be missed.
+//
+//overlay:was newWatchManager
+@overflow(wrap)
+pub fn NewWatchManager_with1(warnWriter: rt.Iface, dirExists: rt.Func, caseSensitivity: u8) -> execute.watchmanager.WatchManagerPtr needs { rt.Go } {
+    let wm = execute.watchmanager.newWatchManager(warnWriter, rt.Func.of(1, dirExists.env()), caseSensitivity)
+    execute.watchmanager.current.set(wm)
+    if execute.watchmanager.received.restarted() {
+        {
+            let t1_ = execute.watchmanager.received.dirs()
+            let t2_ = t1_.first()
+            while t2_ >= 0 {
+                let dir = t1_.key_at(t2_)
+                if !({ let t3_: rt.Str = dir; gen.m_DirectoryExists(rt.load<rt.Iface>(rt.addr(dirExists.env())), t3_) }) {
+                    execute.watchmanager.received.dirs().delete(dir)
+                }
+                t2_ = t1_.next(t2_)
+            }
+        }
+        wm.EnsureDefaultBackend()
+        // After an error the first build watches them, and reports it.
+        let _ = wm.ReconcileWatches(execute.watchmanager.received.dirs())
+    }
+    return wm
 }

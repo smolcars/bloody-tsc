@@ -519,7 +519,6 @@ pub fn EncoderStatePtr.reformatValue(e: go.encoding.json.jsontext.EncoderStatePt
 @overflow(wrap)
 pub fn EncoderStatePtr.reset(e: go.encoding.json.jsontext.EncoderStatePtr, b: rt.Slice<u8>, w: rt.Iface, opts: rt.Slice<rt.Iface>) needs { rt.Go } {
     let frame_ = rt.frame(11)
-    defer { rt.unframe(frame_) }
     (go.encoding.json.jsontext.StatePtr { h: e.h + 0 }).reset()
     e.set_encodeBuffer(go.encoding.json.jsontext.EncodeBuffer { Buf: b, wr: w, availBuffer: e.availBuffer(), bufStats: e.bufStats() })
     {
@@ -536,6 +535,7 @@ pub fn EncoderStatePtr.reset(e: go.encoding.json.jsontext.EncoderStatePtr, b: rt
     if e.Flags().Get(go.encoding.json.internal.jsonflags.Multiline) {
         (go.encoding.json.internal.jsonopts.StructPtr { h: e.h + 19 }).InitializeMultiline()
     }
+    rt.unframe(frame_)
 }
 
 // Go: encode.go:716
@@ -547,30 +547,35 @@ pub fn EncoderStatePtr.reformatObject(e: go.encoding.json.jsontext.EncoderStateP
     let dst = dst
     let depth = depth
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Append object begin.
     if src.len() == 0 || src.at(0) != 123 {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_BUG__reformatObject_must_be_called_with_.v })
     } else if depth == 10001 {
-        return (dst, 0i64, go.encoding.json.jsontext.errMaxDepth.get())
+        let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, 0i64, go.encoding.json.jsontext.errMaxDepth.get())
+        rt.defer_end(mark_)
+        return ret_
     }
     dst = dst.push(123)
     let n = 1i64
     // Append (possible) object end.
     n += go.encoding.json.internal.jsonwire.ConsumeWhitespace(src.from(n))
     if src.len().to_u64() <= n.to_u64() {
-        return (dst, n, go.io.ErrUnexpectedEOF.get())
+        let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.io.ErrUnexpectedEOF.get())
+        rt.defer_end(mark_)
+        return ret_
     }
     if src.at(n) == 125 {
         dst = dst.push(125)
         n += 1
-        return (dst, n, rt.Iface {})
+        let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, rt.Iface {})
+        rt.defer_end(mark_)
+        return ret_
     }
     let err: rt.Iface = rt.Iface {}
     let names: go.encoding.json.jsontext.ObjectNamespacePtr = go.encoding.json.jsontext.ObjectNamespacePtr {}
     if !e.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames) {
         go.encoding.json.jsontext.Ptr_objectNamespaceStack_push(rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: e.h + 7 })
-        rt.defer_call(rt.Func { id: 66, env: (rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: e.h + 7 }).h })
+        rt.defer_call(rt.Func.of(66, (rt.Ptr<rt.Slice<go.encoding.json.jsontext.ObjectNamespace>> { h: e.h + 7 }).h))
         names = go.encoding.json.jsontext.objectNamespaceStack_Last(e.Namespaces())
     }
     depth += 1
@@ -582,7 +587,9 @@ pub fn EncoderStatePtr.reformatObject(e: go.encoding.json.jsontext.EncoderStateP
         // Append object name.
         n += go.encoding.json.internal.jsonwire.ConsumeWhitespace(src.from(n))
         if src.len().to_u64() <= n.to_u64() {
-            return (dst, n, go.io.ErrUnexpectedEOF.get())
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.io.ErrUnexpectedEOF.get())
+            rt.defer_end(mark_)
+            return ret_
         }
         let m = go.encoding.json.internal.jsonwire.ConsumeSimpleString(src.from(n))
         let isVerbatim = m > 0
@@ -594,22 +601,30 @@ pub fn EncoderStatePtr.reformatObject(e: go.encoding.json.jsontext.EncoderStateP
             m = t3_
             err = t4_
             if !err.is_nil() {
-                return (dst, n + m, err)
+                let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n + m, err)
+                rt.defer_end(mark_)
+                return ret_
             }
         }
         let quotedName = src.sub(n, n + m)
         if (!e.Flags().Get(go.encoding.json.internal.jsonflags.AllowDuplicateNames)) && (!names.insertQuoted(quotedName, isVerbatim)) {
-            return (dst, n, go.encoding.json.jsontext.wrapWithObjectName(go.encoding.json.jsontext.ErrDuplicateName.get(), quotedName))
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.encoding.json.jsontext.wrapWithObjectName(go.encoding.json.jsontext.ErrDuplicateName.get(), quotedName))
+            rt.defer_end(mark_)
+            return ret_
         }
         n += m
         // Append colon.
         n += go.encoding.json.internal.jsonwire.ConsumeWhitespace(src.from(n))
         if src.len().to_u64() <= n.to_u64() {
-            return (dst, n, go.encoding.json.jsontext.wrapWithObjectName(go.io.ErrUnexpectedEOF.get(), quotedName))
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.encoding.json.jsontext.wrapWithObjectName(go.io.ErrUnexpectedEOF.get(), quotedName))
+            rt.defer_end(mark_)
+            return ret_
         }
         if src.at(n) != 58 {
             err = go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Value(src.from(n), lit.s_after_object_name__expecting_____)
-            return (dst, n, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            rt.defer_end(mark_)
+            return ret_
         }
         dst = dst.push(58)
         n += 1
@@ -619,20 +634,26 @@ pub fn EncoderStatePtr.reformatObject(e: go.encoding.json.jsontext.EncoderStateP
         // Append object value.
         n += go.encoding.json.internal.jsonwire.ConsumeWhitespace(src.from(n))
         if src.len().to_u64() <= n.to_u64() {
-            return (dst, n, go.encoding.json.jsontext.wrapWithObjectName(go.io.ErrUnexpectedEOF.get(), quotedName))
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.encoding.json.jsontext.wrapWithObjectName(go.io.ErrUnexpectedEOF.get(), quotedName))
+            rt.defer_end(mark_)
+            return ret_
         }
         let (t5_, t6_, t7_) = e.reformatValue(dst, src.from(n), depth)
         dst = t5_
         m = t6_
         err = t7_
         if !err.is_nil() {
-            return (dst, n + m, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n + m, go.encoding.json.jsontext.wrapWithObjectName(err, quotedName))
+            rt.defer_end(mark_)
+            return ret_
         }
         n += m
         // Append comma or object end.
         n += go.encoding.json.internal.jsonwire.ConsumeWhitespace(src.from(n))
         if src.len().to_u64() <= n.to_u64() {
-            return (dst, n, go.io.ErrUnexpectedEOF.get())
+            let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.io.ErrUnexpectedEOF.get())
+            rt.defer_end(mark_)
+            return ret_
         }
         match src.at(n) {
             44 => {
@@ -649,10 +670,14 @@ pub fn EncoderStatePtr.reformatObject(e: go.encoding.json.jsontext.EncoderStateP
                 }
                 dst = dst.push(125)
                 n += 1
-                return (dst, n, rt.Iface {})
+                let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, rt.Iface {})
+                rt.defer_end(mark_)
+                return ret_
             }
             _ => {
-                return (dst, n, go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Value(src.from(n), lit.s_after_object_value__expecting_____or____))
+                let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, go.encoding.json.internal.jsonwire.NewInvalidCharacterError_Value(src.from(n), lit.s_after_object_value__expecting_____or____))
+                rt.defer_end(mark_)
+                return ret_
             }
         }
     }

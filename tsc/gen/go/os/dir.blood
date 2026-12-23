@@ -34,17 +34,20 @@ pub fn FilePtr.ReadDir(f: go.os.FilePtr, n: i64) -> (rt.Slice<rt.Iface>, rt.Ifac
 @overflow(wrap)
 pub fn ReadDir(name: rt.Str) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let (f, err) = go.os.openDir(name)
     if !err.is_nil() {
-        return (rt.Slice<rt.Iface> {}, err)
+        let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, err)
+        rt.defer_end(mark_)
+        return ret_
     }
-    rt.defer_call(rt.Func { id: 479, env: f.h })
+    rt.defer_call(rt.Func.of(479, f.h))
     let (t2_, t3_) = f.ReadDir(-1)
     let dirs = t2_
     err = t3_
-    go.slices.SortFunc_Slice_DirEntry_DirEntry(dirs, rt.Func { id: 2, env: 0 })
-    return (dirs, err)
+    go.slices.SortFunc_Slice_DirEntry_DirEntry(dirs, rt.Func.of(2, 0))
+    let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (dirs, err)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)

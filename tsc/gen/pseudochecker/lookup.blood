@@ -5,17 +5,22 @@ namespace pseudochecker
 @overflow(wrap)
 pub fn PseudoCheckerPtr.GetReturnTypeOfSignature(ch: pseudochecker.PseudoCheckerPtr, signatureNode: ast.NodePtr) -> pseudochecker.PseudoTypePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     match signatureNode.Kind() {
         ast.KindGetAccessor => {
-            return ch.GetTypeOfAccessor(signatureNode)
+            let ret_: pseudochecker.PseudoTypePtr = ch.GetTypeOfAccessor(signatureNode)
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindMethodDeclaration | ast.KindFunctionDeclaration | ast.KindConstructor | ast.KindMethodSignature | ast.KindCallSignature | ast.KindConstructSignature | ast.KindSetAccessor | ast.KindIndexSignature | ast.KindFunctionType | ast.KindConstructorType | ast.KindFunctionExpression | ast.KindArrowFunction | ast.KindJSDocSignature => {
-            return ch.createReturnFromSignature(signatureNode)
+            let ret_: pseudochecker.PseudoTypePtr = ch.createReturnFromSignature(signatureNode)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             debug.FailBadSyntaxKind(rt.Iface { t: 80, d: signatureNode.h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Node_needs_to_be_an_inferrable_node.v }]))
-            return pseudochecker.PseudoTypePtr {}
+            let ret_: pseudochecker.PseudoTypePtr = pseudochecker.PseudoTypePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (pseudochecker.PseudoTypePtr {})
@@ -27,7 +32,7 @@ pub fn PseudoCheckerPtr.GetReturnTypeOfSignature(ch: pseudochecker.PseudoChecker
 @overflow(wrap)
 pub fn IsInConstContext(node: ast.NodePtr) -> bool needs { rt.Go } {
     // An expression is in a const context if an ancestor is a const type maybeAssertion expression
-    let maybeAssertion = ast.FindAncestor(node.Parent(), rt.Func { id: 56, env: 0 })
+    let maybeAssertion = ast.FindAncestor_with56(node.Parent(), rt.Func.of(56, 0))
     return ast.IsConstAssertion(maybeAssertion)
 }
 
@@ -61,28 +66,41 @@ pub fn PseudoCheckerPtr.GetTypeOfAccessor(ch: pseudochecker.PseudoCheckerPtr, ac
 @overflow(wrap)
 pub fn PseudoCheckerPtr.GetTypeOfDeclaration(ch: pseudochecker.PseudoCheckerPtr, node: ast.NodePtr) -> pseudochecker.PseudoTypePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     match node.Kind() {
         ast.KindParameter => {
-            return ch.typeFromParameter(node.AsParameterDeclaration())
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromParameter(node.AsParameterDeclaration())
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindVariableDeclaration => {
-            return ch.typeFromVariable(node.AsVariableDeclaration())
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromVariable(node.AsVariableDeclaration())
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindPropertySignature | ast.KindPropertyDeclaration | ast.KindJSDocPropertyTag => {
-            return ch.typeFromProperty(node)
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromProperty(node)
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindBindingElement => {
-            return pseudochecker.NewPseudoTypeNoResult(node)
+            let ret_: pseudochecker.PseudoTypePtr = pseudochecker.NewPseudoTypeNoResult(node)
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindExportAssignment => {
-            return ch.typeFromExpression(node.AsExportAssignment().Expression())
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromExpression(node.AsExportAssignment().Expression())
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindPropertyAccessExpression | ast.KindElementAccessExpression | ast.KindBinaryExpression => {
-            return ch.typeFromExpandoProperty(node)
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromExpandoProperty(node)
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindPropertyAssignment | ast.KindShorthandPropertyAssignment => {
-            return ch.typeFromPropertyAssignment(node)
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromPropertyAssignment(node)
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindCallExpression => {
             match ast.GetAssignmentDeclarationKind(node) {
@@ -99,11 +117,15 @@ pub fn PseudoCheckerPtr.GetTypeOfDeclaration(ch: pseudochecker.PseudoCheckerPtr,
                 }
                 _ => {}
             }
-            return pseudochecker.NewPseudoTypeNoResult(node)
+            let ret_: pseudochecker.PseudoTypePtr = pseudochecker.NewPseudoTypeNoResult(node)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             debug.FailBadSyntaxKind(rt.Iface { t: 80, d: node.h.to_u64() }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_node_needs_to_be_an_inferrable_node.v }]))
-            return pseudochecker.PseudoTypePtr {}
+            let ret_: pseudochecker.PseudoTypePtr = pseudochecker.PseudoTypePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (pseudochecker.PseudoTypePtr {})
@@ -127,7 +149,7 @@ pub fn CouldAlreadyReferToUndefinedType(t: pseudochecker.PseudoTypePtr) -> bool 
         return pseudochecker.typeNodeCouldReferToUndefined(node)
     }
     if t.Kind() == pseudochecker.PseudoTypeKindUnion {
-        return core.Some_PseudoTypePtr(t.AsPseudoTypeUnion().Types(), rt.Func { id: 1 })
+        return core.Some_PseudoTypePtr_with1(t.AsPseudoTypeUnion().Types(), rt.Func.of(1, 0))
     }
     return false
 }
@@ -151,10 +173,10 @@ pub fn typeNodeCouldReferToUndefined(node: ast.NodePtr) -> bool needs { rt.Go } 
             return true
         }
         ast.KindIntersectionType => {
-            return core.Every_NodePtr(node.AsIntersectionTypeNode().Types().Nodes(), rt.Func { id: 65 })
+            return core.Every_NodePtr_with65(node.AsIntersectionTypeNode().Types().Nodes(), rt.Func.of(65, 0))
         }
         ast.KindUnionType => {
-            return core.Some_NodePtr(node.AsUnionTypeNode().Types().Nodes(), rt.Func { id: 65 })
+            return core.Some_NodePtr_with65(node.AsUnionTypeNode().Types().Nodes(), rt.Func.of(65, 0))
         }
         ast.KindConditionalType => {
             // suspect - should be treated as a union of both branches instead, likely a bug persisted from strada
@@ -207,7 +229,7 @@ pub fn PseudoCheckerPtr.typeFromVariable(ch: pseudochecker.PseudoCheckerPtr, dec
         return pseudochecker.NewPseudoTypeDirect(t)
     }
     let init = declaration.Initializer()
-    if !init.is_nil() && !declaration.Symbol().is_nil() && (declaration.Symbol().Declarations().len() == 1 || core.CountWhere_NodePtr(declaration.Symbol().Declarations(), rt.Func { id: 66 }) == 1) {
+    if !init.is_nil() && !declaration.Symbol().is_nil() && (declaration.Symbol().Declarations().len() == 1 || core.CountWhere_NodePtr_with66(declaration.Symbol().Declarations(), rt.Func.of(66, 0)) == 1) {
         if !pseudochecker.isContextuallyTyped((ast.NodePtr { h: declaration.h + 0 }).AsNode()) {
             // TODO: also should bail on expando declarations; reuse syntactic expando check used in declaration emit
             // TODO: Strada forces an inference fallback on `const` variables with template expression initializers, to leave space for template literal freshness in the future
@@ -690,16 +712,17 @@ pub fn isValueSignatureDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn PseudoCheckerPtr.typeFromSingleReturnExpression(ch: pseudochecker.PseudoCheckerPtr, r#fn: ast.NodePtr) -> pseudochecker.PseudoTypePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let candidateExpr = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
     if !r#fn.is_nil() && (!ast.NodeIsMissing(r#fn.Body())) {
         let flags = ast.GetFunctionFlags(r#fn)
         if (flags & ast.FunctionFlagsAsyncGenerator) != 0 {
-            return pseudochecker.NewPseudoTypeInferred(r#fn, true)
+            let ret_: pseudochecker.PseudoTypePtr = pseudochecker.NewPseudoTypeInferred(r#fn, true)
+            rt.unframe(frame_)
+            return ret_
         }
         let body = r#fn.Body()
         if ast.IsBlock(body) {
-            let _ = ast.ForEachReturnStatement(body, rt.Func { id: 67, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), body); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, candidateExpr); new_env_ } })
+            let _ = ast.ForEachReturnStatement(body, rt.Func.of(67, { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), body); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, candidateExpr); new_env_ }))
         } else {
             candidateExpr.set(body)
         }
@@ -713,13 +736,19 @@ pub fn PseudoCheckerPtr.typeFromSingleReturnExpression(ch: pseudochecker.PseudoC
                 t = candidateExpr.get().AsAsExpression().Type()
             }
             if !t.is_nil() && (!ast.IsConstTypeReference(t)) {
-                return pseudochecker.NewPseudoTypeDirect(t)
+                let ret_: pseudochecker.PseudoTypePtr = pseudochecker.NewPseudoTypeDirect(t)
+                rt.unframe(frame_)
+                return ret_
             }
         } else {
-            return ch.typeFromExpression(candidateExpr.get())
+            let ret_: pseudochecker.PseudoTypePtr = ch.typeFromExpression(candidateExpr.get())
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return pseudochecker.NewPseudoTypeInferred(r#fn, true)
+    let ret_: pseudochecker.PseudoTypePtr = pseudochecker.NewPseudoTypeInferred(r#fn, true)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 226
@@ -744,7 +773,7 @@ pub fn PseudoCheckerPtr_typeFromSingleReturnExpression_f1(env: u32, stmt: ast.No
 // Go: lookup.go:713
 @overflow(wrap)
 pub fn isContextuallyTyped(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !ast.FindAncestor(node.Parent(), rt.Func { id: 68, env: 0 }).is_nil()
+    return !ast.FindAncestor_with68(node.Parent(), rt.Func.of(68, 0)).is_nil()
 }
 
 // Go: line 714

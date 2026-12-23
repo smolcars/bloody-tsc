@@ -72,7 +72,6 @@ pub fn VolumeName(path: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Clean(path: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let path = path
     let originalPath = path
     let volLen = go.int.filepathlite.volumeNameLen(path)
@@ -80,9 +79,13 @@ pub fn Clean(path: rt.Str) -> rt.Str needs { rt.Go } {
     if rt.Str.eq(path, rt.Str { v: 0 }) {
         if volLen > 1 && go.int.filepathlite.IsPathSeparator(originalPath.at(0)) && go.int.filepathlite.IsPathSeparator(originalPath.at(1)) {
             // should be UNC
-            return go.int.filepathlite.FromSlash(originalPath)
+            let ret_: rt.Str = go.int.filepathlite.FromSlash(originalPath)
+            rt.unframe(frame_)
+            return ret_
         }
-        return originalPath.concat(lit.s_x2e)
+        let ret_: rt.Str = originalPath.concat(lit.s_x2e)
+        rt.unframe(frame_)
+        return ret_
     }
     let rooted = go.int.filepathlite.IsPathSeparator(path.at(0))
     // Invariants:
@@ -145,7 +148,9 @@ pub fn Clean(path: rt.Str) -> rt.Str needs { rt.Go } {
     }
     go.int.filepathlite.postClean(out)
     // avoid creating absolute paths on Windows
-    return go.int.filepathlite.FromSlash(out.string())
+    let ret_: rt.Str = go.int.filepathlite.FromSlash(out.string())
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: path.go:39

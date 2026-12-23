@@ -60,7 +60,7 @@ pub fn tryGetModuleNameFromAmbientModule(moduleSymbol: ast.SymbolPtr, checker_: 
                 t4_ += 1
                 continue
             }
-            let possibleContainer = ast.FindAncestor(d, rt.Func { id: 3 })
+            let possibleContainer = ast.FindAncestor_with3(d, rt.Func.of(3, 0))
             if possibleContainer.is_nil() || possibleContainer.Parent().is_nil() || (!ast.IsSourceFile(possibleContainer.Parent())) {
                 t4_ += 1
                 continue
@@ -104,7 +104,6 @@ pub fn GetModuleSpecifiersForFileWithInfo(importingSourceFile: rt.Iface, moduleF
 @overflow(wrap)
 pub fn getAllModulePathsWorker(info: modulespecifiers.Info, importedFileName: rt.Str, host: rt.Iface, compilerOptions: core.CompilerOptionsPtr, options: modulespecifiers.ModuleSpecifierOptions) -> rt.Slice<modulespecifiers.ModulePath> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let allFileNames = rt.Map.make<rt.Str, modulespecifiers.ModulePath>(0)
     let paths = modulespecifiers.GetEachFileNameOfModule(info.ImportingSourceFileName, importedFileName, host, true)
     {
@@ -117,7 +116,7 @@ pub fn getAllModulePathsWorker(info: modulespecifiers.Info, importedFileName: rt
         }
     }
     let caseSensitivity = info.CaseSensitivity
-    let comparePaths = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } }
+    let comparePaths = rt.Func.of(1, { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ })
     // Sort by paths closest to importing file Name directory
     let sortedPaths = rt.Slice.make<modulespecifiers.ModulePath>(0, paths.len())
     {
@@ -153,6 +152,7 @@ pub fn getAllModulePathsWorker(info: modulespecifiers.Info, importedFileName: rt
         go.slices.SortFunc_Slice_ModulePath_ModulePath(remainingPaths, comparePaths)
         sortedPaths = sortedPaths.push_all(remainingPaths)
     }
+    rt.unframe(frame_)
     return sortedPaths
 }
 
@@ -221,7 +221,7 @@ pub fn computeModuleSpecifiers(modulePaths: rt.Slice<modulespecifiers.ModulePath
     if !rt.Str.eq(existingSpecifier, rt.Str { v: 0 }) {
         return (rt.slice_of<rt.Str>([existingSpecifier]), modulespecifiers.ResultKindNone)
     }
-    let importedFileIsInNodeModules = core.Some_ModulePath(modulePaths, rt.Func { id: 1, env: 0 })
+    let importedFileIsInNodeModules = core.Some_ModulePath_with1(modulePaths, rt.Func.of(1, 0))
     // Module specifier priority:
     //   1. "Bare package specifiers" (e.g. "@foo/bar") resulting from a path through node_modules to a package.json's "types" entry
     //   2. Specifiers generated using "paths" from tsconfig
@@ -554,34 +554,42 @@ pub fn tryGetModuleNameFromRootDirs(rootDirs: rt.Slice<rt.Str>, moduleFileName: 
 @overflow(wrap)
 pub fn processEnding(specifier: rt.Str, sourceFileName: rt.Str, allowedEndings: rt.Slice<u8>, options: core.CompilerOptionsPtr, host: rt.Iface) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(11)
-    defer { rt.unframe(frame_) }
     let fileName = tspath.ModuleSpecifier_AsString(specifier)
     if tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at, [lit.s__json, lit.s__mjs, lit.s__cjs])) {
+        rt.unframe(frame_)
         return specifier
     }
     let noExtension = tspath.RemoveFileExtension(fileName)
     if rt.Str.eq(fileName, noExtension) {
+        rt.unframe(frame_)
         return specifier
     }
     let jsPriority = go.slices.Index_Slice_ModuleSpecifierEnding_ModuleSpecifierEnding(allowedEndings, modulespecifiers.ModuleSpecifierEndingJsExtension)
     let tsPriority = go.slices.Index_Slice_ModuleSpecifierEnding_ModuleSpecifierEnding(allowedEndings, modulespecifiers.ModuleSpecifierEndingTsExtension)
     if tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 3, [lit.s__mts, lit.s__cts])) && tsPriority != (-1) && tsPriority < jsPriority {
+        rt.unframe(frame_)
         return specifier
     }
     if tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 5, [lit.s__d_mts, lit.s__d_cts])) {
         let inputExt = tspath.GetDeclarationFileExtension(fileName)
         let ext = modulespecifiers.GetJSExtensionForDeclarationFileExtension(inputExt)
-        return tspath.ToModuleSpecifier(tspath.RemoveExtension(fileName, inputExt).concat(ext))
+        let ret_: rt.Str = tspath.ToModuleSpecifier(tspath.RemoveExtension(fileName, inputExt).concat(ext))
+        rt.unframe(frame_)
+        return ret_
     }
     if tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 7, [lit.s__mts, lit.s__cts])) {
-        return tspath.ToModuleSpecifier(noExtension.concat(modulespecifiers.getJSExtensionForFile(fileName, options)))
+        let ret_: rt.Str = tspath.ToModuleSpecifier(noExtension.concat(modulespecifiers.getJSExtensionForFile(fileName, options)))
+        rt.unframe(frame_)
+        return ret_
     }
     if (!tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 10, [lit.s__d_ts]))) && tspath.FileExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 9, [lit.s__ts])) && go.strings.Contains(fileName, lit.s__d_) {
         // `foo.d.json.ts` and the like - remap back to `foo.json`
         {
             let result = modulespecifiers.TryGetRealFileNameForNonJSDeclarationFileName(fileName)
             if !rt.Str.eq(result, rt.Str { v: 0 }) {
-                return tspath.ToModuleSpecifier(result)
+                let ret_: rt.Str = tspath.ToModuleSpecifier(result)
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
@@ -591,15 +599,23 @@ pub fn processEnding(specifier: rt.Str, sourceFileName: rt.Str, allowedEndings: 
             if !host.is_nil() && !rt.Str.eq(withoutIndex, noExtension) && modulespecifiers.tryGetAnyFileFromPath(host, tspath.RootedFilePathFromPath(tspath.RootedDirectoryPath_AsPath(tspath.RootedFilePath_Directory(sourceFileName)))) {
                 // Can't remove index if there's a file by the same name as the directory.
                 // Probably more callers should pass `host` so we can determine this?
-                return tspath.ToModuleSpecifier(noExtension)
+                let ret_: rt.Str = tspath.ToModuleSpecifier(noExtension)
+                rt.unframe(frame_)
+                return ret_
             }
-            return tspath.ToModuleSpecifier(withoutIndex)
+            let ret_: rt.Str = tspath.ToModuleSpecifier(withoutIndex)
+            rt.unframe(frame_)
+            return ret_
         }
         modulespecifiers.ModuleSpecifierEndingIndex => {
-            return tspath.ToModuleSpecifier(noExtension)
+            let ret_: rt.Str = tspath.ToModuleSpecifier(noExtension)
+            rt.unframe(frame_)
+            return ret_
         }
         modulespecifiers.ModuleSpecifierEndingJsExtension => {
-            return tspath.ToModuleSpecifier(noExtension.concat(modulespecifiers.getJSExtensionForFile(fileName, options)))
+            let ret_: rt.Str = tspath.ToModuleSpecifier(noExtension.concat(modulespecifiers.getJSExtensionForFile(fileName, options)))
+            rt.unframe(frame_)
+            return ret_
         }
         modulespecifiers.ModuleSpecifierEndingTsExtension => {
             // For now, we don't know if this import is going to be type-only, which means we don't
@@ -619,15 +635,22 @@ pub fn processEnding(specifier: rt.Str, sourceFileName: rt.Str, allowedEndings: 
                     }
                 }
                 if extensionlessPriority != (-1) && extensionlessPriority < jsPriority {
-                    return tspath.ToModuleSpecifier(noExtension)
+                    let ret_: rt.Str = tspath.ToModuleSpecifier(noExtension)
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return tspath.ToModuleSpecifier(noExtension.concat(modulespecifiers.getJSExtensionForFile(fileName, options)))
+                let ret_: rt.Str = tspath.ToModuleSpecifier(noExtension.concat(modulespecifiers.getJSExtensionForFile(fileName, options)))
+                rt.unframe(frame_)
+                return ret_
             }
+            rt.unframe(frame_)
             return specifier
         }
         _ => {
             debug.AssertNever(rt.Iface { t: 192, d: allowedEndings.at(0).to_u64() }, rt.Slice<rt.Iface> {})
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (rt.Str {})
@@ -662,7 +685,7 @@ pub fn tryGetModuleNameFromPackageJsonImports(moduleFileName: rt.Str, sourceDire
             {
                 let t2_ = entries
                 let t3_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_13(t2_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(68); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_), options); rt.store<rt.Iface>(rt.addr(new_env_) + 8, host); rt.store<rt.Str>(rt.addr(new_env_) + 24, moduleFileName); rt.store<rt.Str>(rt.addr(new_env_) + 32, ancestorDirectoryWithPackageJson); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 40, conditions); rt.store<bool>(rt.addr(new_env_) + 56, preferTsExtension); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 60, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 64, t3_); new_env_ } })
+                gen.call_Func_13(t2_, rt.Func.of(1, { let new_env_ = rt.alloc(68); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_), options); rt.store<rt.Iface>(rt.addr(new_env_) + 8, host); rt.store<rt.Str>(rt.addr(new_env_) + 24, moduleFileName); rt.store<rt.Str>(rt.addr(new_env_) + 32, ancestorDirectoryWithPackageJson); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 40, conditions); rt.store<bool>(rt.addr(new_env_) + 56, preferTsExtension); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 60, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 64, t3_); new_env_ }))
                 if t3_.get() == 1 {
                     return t1__res.get()
                 }
@@ -706,7 +729,7 @@ pub fn tryGetModuleNameFromPackageJsonImports_f1(env: u32, p0_: rt.Str, p1_: pac
         t3_.set(1)
         return false
     }
-    true
+    return true
 }
 
 // Go: specifiers.go:1118
@@ -717,7 +740,7 @@ pub fn tryGetModuleNameFromPaths(relativeToBaseUrl: rt.Str, fileName: rt.Str, pa
     {
         let t2_ = paths.Entries()
         let t3_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_14(t2_, rt.Func { id: 1, env: { let new_env_ = rt.alloc(80); rt.store<rt.Str>(rt.addr(new_env_), baseDirectory); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); rt.store<rt.Slice<u8>>(rt.addr(new_env_) + 16, allowedEndings); rt.store<rt.Str>(rt.addr(new_env_) + 32, relativeToBaseUrl); rt.store<rt.Str>(rt.addr(new_env_) + 40, fileName); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 48, compilerOptions); rt.store<rt.Iface>(rt.addr(new_env_) + 56, host); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 72, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 76, t3_); new_env_ } })
+        gen.call_Func_14(t2_, rt.Func.of(1, { let new_env_ = rt.alloc(80); rt.store<rt.Str>(rt.addr(new_env_), baseDirectory); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); rt.store<rt.Slice<u8>>(rt.addr(new_env_) + 16, allowedEndings); rt.store<rt.Str>(rt.addr(new_env_) + 32, relativeToBaseUrl); rt.store<rt.Str>(rt.addr(new_env_) + 40, fileName); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 48, compilerOptions); rt.store<rt.Iface>(rt.addr(new_env_) + 56, host); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 72, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 76, t3_); new_env_ }))
         if t3_.get() == 1 {
             return t1__res.get()
         }
@@ -747,7 +770,6 @@ pub fn tryGetModuleNameFromPaths_f3(env: u32, c: modulespecifiers.SpecPair) -> b
 @overflow(wrap)
 pub fn tryGetModuleNameFromPaths_f1(env: u32, p0_: rt.Str, p1_: rt.Slice<rt.Str>) -> bool needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let baseDirectory = rt.load<rt.Str>(rt.addr(env))
     let caseSensitivity = rt.load<u8>(rt.addr(env) + 8)
     let allowedEndings = rt.load<rt.Slice<u8>>(rt.addr(env) + 16)
@@ -833,28 +855,30 @@ pub fn tryGetModuleNameFromPaths_f1(env: u32, p0_: rt.Str, p1_: rt.Slice<rt.Str>
                             if !tspath.PathIsRelative(matchedStar) {
                                 t1__res.set(modulespecifiers.replaceFirstStar(key, matchedStar))
                                 t3_.set(1)
+                                rt.unframe(frame_)
                                 return false
                             }
                         }
                         t9_ += 1
                     }
                 }
-            } else if core.Some_SpecPair(candidates, rt.Func { id: 2, env: pattern.h }) || core.Some_SpecPair(candidates, rt.Func { id: 1, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_), pattern); rt.store<rt.Str>(rt.addr(new_env_) + 8, relativeToBaseUrl); rt.store<rt.Str>(rt.addr(new_env_) + 16, fileName); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 24, compilerOptions); rt.store<rt.Iface>(rt.addr(new_env_) + 32, host); new_env_ } }) {
+            } else if core.Some_SpecPair_with2(candidates, rt.Func.of(2, pattern.h)) || core.Some_SpecPair_with1(candidates, rt.Func.of(1, { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_), pattern); rt.store<rt.Str>(rt.addr(new_env_) + 8, relativeToBaseUrl); rt.store<rt.Str>(rt.addr(new_env_) + 16, fileName); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 24, compilerOptions); rt.store<rt.Iface>(rt.addr(new_env_) + 32, host); new_env_ })) {
                 t1__res.set(key)
                 t3_.set(1)
+                rt.unframe(frame_)
                 return false
             }
             t5_ += 1
         }
     }
-    true
+    rt.unframe(frame_)
+    return true
 }
 
 // Go: specifiers.go:1221
 @overflow(wrap)
 pub fn validateEnding(c: modulespecifiers.SpecPair, relativeToBaseUrl: rt.Str, fileName: rt.Str, compilerOptions: core.CompilerOptionsPtr, host: rt.Iface) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     // Optimization: `removeExtensionAndIndexPostFix` can query the file system (a good bit) if `ending` is `Minimal`, the basename
     // is 'index', and a `host` is provided. To avoid that until it's unavoidable, we ran the function with no `host` above. Only
     // here, after we've checked that the minimal ending is indeed a match (via the length and prefix/suffix checks / `some` calls),
@@ -862,19 +886,22 @@ pub fn validateEnding(c: modulespecifiers.SpecPair, relativeToBaseUrl: rt.Str, f
     // `ModuleSpecifierEnding.Index` result, which should already be in the list of candidates if `Minimal` was. (Note: the assumption here is
     // that every module resolution mode that supports dropping extensions also supports dropping `/index`. Like literally
     // everything else in this file, this logic needs to be updated if that's not true in some future module resolution mode.)
-    return c.ending != modulespecifiers.ModuleSpecifierEndingMinimal || rt.Str.eq(c.value, modulespecifiers.processEnding(tspath.ToModuleSpecifier(relativeToBaseUrl), fileName, rt.slice_at<u8>(frame_.at, [c.ending]), compilerOptions, host))
+    let ret_: bool = c.ending != modulespecifiers.ModuleSpecifierEndingMinimal || rt.Str.eq(c.value, modulespecifiers.processEnding(tspath.ToModuleSpecifier(relativeToBaseUrl), fileName, rt.slice_at<u8>(frame_.at, [c.ending]), compilerOptions, host))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: specifiers.go:1232
 @overflow(wrap)
 pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, host: rt.Iface, targetFileName: rt.Str, packageDirectory: rt.Str, packageName: rt.Str, exports: packagejson.ExportsOrImports, conditions: rt.Slice<rt.Str>, mode: u8, isImports: bool, preferTsExtension: bool) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let t1__res = rt.Ptr.new<rt.Str>(rt.Str {})
     let packageSpecifier = tspath.ToModuleSpecifier(packageName)
     match exports.JSONValue.Type {
         packagejson.JSONValueTypeNotPresent => {
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
         packagejson.JSONValueTypeString => {
             let strValue = rt.Str { v: gen.expect(exports.JSONValue.Value, 7).d }
@@ -894,10 +921,13 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
             match mode {
                 modulespecifiers.MatchingModeExact => {
                     if tspath.HasTrailingDirectorySeparator(strValue) {
-                        return rt.Str { v: 0 }
+                        let ret_: rt.Str = rt.Str { v: 0 }
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     let resolvedTarget = tspath.RootedDirectoryPath_ResolveFile(packageDirectory, strValue)
                     if (extensionSwappedTarget.len() > 0 && tspath.CaseSensitivity_CompareFilePaths(caseSensitivity, extensionSwappedTarget, resolvedTarget) == 0) || tspath.CaseSensitivity_CompareFilePaths(caseSensitivity, targetFileName, resolvedTarget) == 0 || (outputFile.len() > 0 && tspath.CaseSensitivity_CompareFilePaths(caseSensitivity, outputFile, resolvedTarget) == 0) || (declarationFile.len() > 0 && tspath.CaseSensitivity_CompareFilePaths(caseSensitivity, declarationFile, resolvedTarget) == 0) {
+                        rt.unframe(frame_)
                         return packageName
                     }
                 }
@@ -905,25 +935,35 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
                     let resolvedTarget = tspath.RootedDirectoryPath_ResolveDirectory(packageDirectory, tspath.RemoveTrailingDirectorySeparator(strValue))
                     if canTryTsExtension && tspath.CaseSensitivity_ContainsPath(caseSensitivity, tspath.RootedDirectoryPathFromPath(targetFileName), resolvedTarget) {
                         let (fragment, _) = tspath.CaseSensitivity_RelativePathFromDirectory(caseSensitivity, resolvedTarget, targetFileName)
-                        return tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_Resolve(packageSpecifier, rt.slice_at<rt.Str>(frame_.at, [strValue, tspath.RelativePath_AsString(fragment)])))
+                        let ret_: rt.Str = tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_Resolve(packageSpecifier, rt.slice_at<rt.Str>(frame_.at, [strValue, tspath.RelativePath_AsString(fragment)])))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     if extensionSwappedTarget.len() > 0 && tspath.CaseSensitivity_ContainsFilePath(caseSensitivity, resolvedTarget, extensionSwappedTarget) {
                         let (fragment, _) = tspath.CaseSensitivity_RelativePathFromDirectory(caseSensitivity, resolvedTarget, extensionSwappedTarget)
-                        return tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_Resolve(packageSpecifier, rt.slice_at<rt.Str>(frame_.at + 2, [strValue, tspath.RelativePath_AsString(fragment)])))
+                        let ret_: rt.Str = tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_Resolve(packageSpecifier, rt.slice_at<rt.Str>(frame_.at + 2, [strValue, tspath.RelativePath_AsString(fragment)])))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     if (!canTryTsExtension) && tspath.CaseSensitivity_ContainsFilePath(caseSensitivity, resolvedTarget, targetFileName) {
                         let (fragment, _) = tspath.CaseSensitivity_RelativePathFromDirectory(caseSensitivity, resolvedTarget, targetFileName)
-                        return tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_Resolve(packageSpecifier, rt.slice_at<rt.Str>(frame_.at + 4, [strValue, tspath.RelativePath_AsString(fragment)])))
+                        let ret_: rt.Str = tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_Resolve(packageSpecifier, rt.slice_at<rt.Str>(frame_.at + 4, [strValue, tspath.RelativePath_AsString(fragment)])))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     if outputFile.len() > 0 && tspath.CaseSensitivity_ContainsFilePath(caseSensitivity, resolvedTarget, outputFile) {
                         let (fragment, _) = tspath.CaseSensitivity_RelativePathFromDirectory(caseSensitivity, resolvedTarget, outputFile)
-                        return tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_CombineRelative(packageSpecifier, fragment))
+                        let ret_: rt.Str = tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_CombineRelative(packageSpecifier, fragment))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     if declarationFile.len() > 0 && tspath.CaseSensitivity_ContainsFilePath(caseSensitivity, resolvedTarget, declarationFile) {
                         let (fragment, _) = tspath.CaseSensitivity_RelativePathFromDirectory(caseSensitivity, resolvedTarget, declarationFile)
                         let jsExtension = modulespecifiers.getJSExtensionForFileName(declarationFile, options)
                         let fragmentWithJsExtension = tspath.RelativePath_ChangeExtension(fragment, jsExtension)
-                        return tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_CombineRelative(packageSpecifier, fragmentWithJsExtension))
+                        let ret_: rt.Str = tspath.ModuleSpecifier_AsString(tspath.ModuleSpecifier_CombineRelative(packageSpecifier, fragmentWithJsExtension))
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 }
                 modulespecifiers.MatchingModePattern => {
@@ -933,24 +973,32 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
                     let targetFilePath = tspath.RootedFilePath_AsString(targetFileName)
                     if canTryTsExtension && stringutil.HasPrefixAndSuffixWithoutOverlap(targetFilePath, leadingSlice, trailingSlice, tspath.CaseSensitivity_IsCaseSensitive(caseSensitivity)) {
                         let starReplacement = targetFilePath.sub(leadingSlice.len(), targetFilePath.len() - trailingSlice.len())
-                        return modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                        let ret_: rt.Str = modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     {
                         let extensionSwappedTargetString = tspath.RootedFilePath_AsString(extensionSwappedTarget)
                         if extensionSwappedTargetString.len() > 0 && stringutil.HasPrefixAndSuffixWithoutOverlap(extensionSwappedTargetString, leadingSlice, trailingSlice, tspath.CaseSensitivity_IsCaseSensitive(caseSensitivity)) {
                             let starReplacement = extensionSwappedTargetString.sub(leadingSlice.len(), extensionSwappedTargetString.len() - trailingSlice.len())
-                            return modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                            let ret_: rt.Str = modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                     if (!canTryTsExtension) && stringutil.HasPrefixAndSuffixWithoutOverlap(targetFilePath, leadingSlice, trailingSlice, tspath.CaseSensitivity_IsCaseSensitive(caseSensitivity)) {
                         let starReplacement = targetFilePath.sub(leadingSlice.len(), targetFilePath.len() - trailingSlice.len())
-                        return modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                        let ret_: rt.Str = modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     {
                         let outputFileString = tspath.RootedFilePath_AsString(outputFile)
                         if outputFileString.len() > 0 && stringutil.HasPrefixAndSuffixWithoutOverlap(outputFileString, leadingSlice, trailingSlice, tspath.CaseSensitivity_IsCaseSensitive(caseSensitivity)) {
                             let starReplacement = outputFileString.sub(leadingSlice.len(), outputFileString.len() - trailingSlice.len())
-                            return modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                            let ret_: rt.Str = modulespecifiers.replaceFirstStar(packageName, starReplacement)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                     {
@@ -960,14 +1008,18 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
                             let substituted = modulespecifiers.replaceFirstStar(packageName, starReplacement)
                             let jsExtension = module.TryGetJSExtensionForFileName(declarationFile, options)
                             if jsExtension.len() > 0 {
-                                return tspath.ChangeFullExtension(substituted, jsExtension)
+                                let ret_: rt.Str = tspath.ChangeFullExtension(substituted, jsExtension)
+                                rt.unframe(frame_)
+                                return ret_
                             }
                         }
                     }
                 }
                 _ => {}
             }
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
         packagejson.JSONValueTypeArray => {
             let arr = exports.AsArray()
@@ -978,6 +1030,7 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
                     let e = t2_.at(t3_)
                     let result = modulespecifiers.tryGetModuleNameFromExportsOrImports(options, host, targetFileName, packageDirectory, packageName, e, conditions, mode, isImports, preferTsExtension)
                     if result.len() > 0 {
+                        rt.unframe(frame_)
                         return result
                     }
                     t3_ += 1
@@ -990,18 +1043,24 @@ pub fn tryGetModuleNameFromExportsOrImports(options: core.CompilerOptionsPtr, ho
             {
                 let t4_ = obj.Entries()
                 let t5_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_13(t4_, rt.Func { id: 2, env: { let new_env_ = rt.alloc(76); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_), conditions); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 16, options); rt.store<rt.Iface>(rt.addr(new_env_) + 24, host); rt.store<rt.Str>(rt.addr(new_env_) + 40, targetFileName); rt.store<rt.Str>(rt.addr(new_env_) + 48, packageDirectory); rt.store<rt.Str>(rt.addr(new_env_) + 56, packageName); rt.store<u8>(rt.addr(new_env_) + 64, mode); rt.store<bool>(rt.addr(new_env_) + 65, isImports); rt.store<bool>(rt.addr(new_env_) + 66, preferTsExtension); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 68, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 72, t5_); new_env_ } })
+                gen.call_Func_13(t4_, rt.Func.of(2, { let new_env_ = rt.alloc(76); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_), conditions); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 16, options); rt.store<rt.Iface>(rt.addr(new_env_) + 24, host); rt.store<rt.Str>(rt.addr(new_env_) + 40, targetFileName); rt.store<rt.Str>(rt.addr(new_env_) + 48, packageDirectory); rt.store<rt.Str>(rt.addr(new_env_) + 56, packageName); rt.store<u8>(rt.addr(new_env_) + 64, mode); rt.store<bool>(rt.addr(new_env_) + 65, isImports); rt.store<bool>(rt.addr(new_env_) + 66, preferTsExtension); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 68, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 72, t5_); new_env_ }))
                 if t5_.get() == 1 {
-                    return t1__res.get()
+                    let ret_: rt.Str = t1__res.get()
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
         packagejson.JSONValueTypeNull => {
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
-    return rt.Str { v: 0 }
+    let ret_: rt.Str = rt.Str { v: 0 }
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1349
@@ -1028,14 +1087,13 @@ pub fn tryGetModuleNameFromExportsOrImports_f1(env: u32, p0_: rt.Str, p1_: packa
             return false
         }
     }
-    true
+    return true
 }
 
 // Go: specifiers.go:848
 @overflow(wrap)
 pub fn tryDirectoryWithPackageJson(packageRootDirectory: rt.Str, packageBaseDirectory: rt.Str, packageName: rt.Str, pathObj: modulespecifiers.ModulePath, importingSourceFile: rt.Iface, host: rt.Iface, overrideMode: i32, options: core.CompilerOptionsPtr, allowedEndings: rt.Slice<u8>) -> modulespecifiers.PkgJsonDirAttemptResult needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let packageJsonPath = tspath.RootedDirectoryPath_ResolveFile(packageRootDirectory, lit.s_package_json)
     let moduleFileToTry = pathObj.FileName
     let maybeBlockedByTypesVersions = false
@@ -1048,9 +1106,13 @@ pub fn tryDirectoryWithPackageJson(packageRootDirectory: rt.Str, packageBaseDire
         }
         let fileName = tspath.RelativePath_AsString(relative)
         if rt.Str.eq(fileName, lit.s_index_d_ts) || rt.Str.eq(fileName, lit.s_index_js) || rt.Str.eq(fileName, lit.s_index_ts) || rt.Str.eq(fileName, lit.s_index_tsx) {
-            return modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry, packageRootDirectory: packageRootDirectory }
+            let ret_: modulespecifiers.PkgJsonDirAttemptResult = modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry, packageRootDirectory: packageRootDirectory }
+            rt.unframe(frame_)
+            return ret_
         } else {
-            return modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry }
+            let ret_: modulespecifiers.PkgJsonDirAttemptResult = modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry }
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let importMode = overrideMode
@@ -1080,10 +1142,14 @@ pub fn tryDirectoryWithPackageJson(packageRootDirectory: rt.Str, packageBaseDire
             fromExports = modulespecifiers.tryGetModuleNameFromExports(options, host, pathObj.FileName, packageRootDirectory, packageName, packageJsonContent.Exports(), conditions)
         }
         if fromExports.len() > 0 {
-            return modulespecifiers.PkgJsonDirAttemptResult { verbatimFromExports: fromExports }
+            let ret_: modulespecifiers.PkgJsonDirAttemptResult = modulespecifiers.PkgJsonDirAttemptResult { verbatimFromExports: fromExports }
+            rt.unframe(frame_)
+            return ret_
         }
         if !packageJsonContent.is_nil() && packageJsonContent.Exports_JSONValue_Type() != packagejson.JSONValueTypeNotPresent {
-            return modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry, blockedByExports: true }
+            let ret_: modulespecifiers.PkgJsonDirAttemptResult = modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry, blockedByExports: true }
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let versionPaths = { let t1_ = packagejson.VersionPathsPtr { h: frame_.at + 6 }; t1_.set_(packagejson.VersionPaths {}); t1_ }
@@ -1126,10 +1192,14 @@ pub fn tryDirectoryWithPackageJson(packageRootDirectory: rt.Str, packageBaseDire
             packageType = packageJsonContent.Type_Value()
         }
         if modulespecifiers.isPackageMainFile(moduleFileToTry, packageRootDirectory, mainFileRelative, packageType, caseSensitivity) {
-            return modulespecifiers.PkgJsonDirAttemptResult { packageRootDirectory: packageRootDirectory, moduleFileToTry: moduleFileToTry }
+            let ret_: modulespecifiers.PkgJsonDirAttemptResult = modulespecifiers.PkgJsonDirAttemptResult { packageRootDirectory: packageRootDirectory, moduleFileToTry: moduleFileToTry }
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry }
+    let ret_: modulespecifiers.PkgJsonDirAttemptResult = modulespecifiers.PkgJsonDirAttemptResult { moduleFileToTry: moduleFileToTry }
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: specifiers.go:1005
@@ -1145,7 +1215,7 @@ pub fn tryGetModuleNameFromExports(options: core.CompilerOptionsPtr, host: rt.If
         {
             let t2_ = exports.AsObject().Entries()
             let t3_ = rt.Ptr.new<i64>(0)
-            gen.call_Func_13(t2_, rt.Func { id: 3, env: { let new_env_ = rt.alloc(72); rt.store<rt.Str>(rt.addr(new_env_), packageName); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 8, options); rt.store<rt.Iface>(rt.addr(new_env_) + 16, host); rt.store<rt.Str>(rt.addr(new_env_) + 32, targetFileName); rt.store<rt.Str>(rt.addr(new_env_) + 40, packageDirectory); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 48, conditions); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 64, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 68, t3_); new_env_ } })
+            gen.call_Func_13(t2_, rt.Func.of(3, { let new_env_ = rt.alloc(72); rt.store<rt.Str>(rt.addr(new_env_), packageName); rt.store<core.CompilerOptionsPtr>(rt.addr(new_env_) + 8, options); rt.store<rt.Iface>(rt.addr(new_env_) + 16, host); rt.store<rt.Str>(rt.addr(new_env_) + 32, targetFileName); rt.store<rt.Str>(rt.addr(new_env_) + 40, packageDirectory); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 48, conditions); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 64, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 68, t3_); new_env_ }))
             if t3_.get() == 1 {
                 return t1__res.get()
             }
@@ -1160,7 +1230,6 @@ pub fn tryGetModuleNameFromExports(options: core.CompilerOptionsPtr, host: rt.If
 @overflow(wrap)
 pub fn tryGetModuleNameFromExports_f1(env: u32, p0_: rt.Str, p1_: packagejson.ExportsOrImports) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let packageName = rt.load<rt.Str>(rt.addr(env))
     let options = rt.load<core.CompilerOptionsPtr>(rt.addr(env) + 8)
     let host = rt.load<rt.Iface>(rt.addr(env) + 16)
@@ -1184,9 +1253,11 @@ pub fn tryGetModuleNameFromExports_f1(env: u32, p0_: rt.Str, p1_: packagejson.Ex
     if result.len() > 0 {
         t1__res.set(tspath.ToModuleSpecifier(result))
         t3_.set(1)
+        rt.unframe(frame_)
         return false
     }
-    true
+    rt.unframe(frame_)
+    return true
 }
 
 // Go: specifiers.go:984
@@ -1208,7 +1279,6 @@ pub fn isPackageMainFile(moduleFileName: rt.Str, packageRootDirectory: rt.Str, m
 @overflow(wrap)
 pub fn GetEachFileNameOfModule(importingFileName: rt.Str, importedFileName: rt.Str, host: rt.Iface, preferSymlinks: bool) -> rt.Slice<modulespecifiers.ModulePath> needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     let caseSensitivity = gen.m_CaseSensitivity_3(host)
     let importedPath = tspath.CaseSensitivity_PathKey(caseSensitivity, importedFileName)
     let referenceRedirect = rt.Ptr.at<rt.Str>(frame_.at, rt.Str {})
@@ -1224,7 +1294,7 @@ pub fn GetEachFileNameOfModule(importingFileName: rt.Str, importedFileName: rt.S
     importedFileNames = importedFileNames.push(importedFileName)
     importedFileNames = importedFileNames.push_all(redirects)
     let targets = importedFileNames
-    let shouldFilterIgnoredPaths = rt.Ptr.at<bool>(frame_.at + 1, !core.Every_RootedFilePath(targets, rt.Func { id: 3 }))
+    let shouldFilterIgnoredPaths = rt.Ptr.at<bool>(frame_.at + 1, !core.Every_RootedFilePath_with3(targets, rt.Func.of(3, 0)))
     let results = rt.Ptr.at<rt.Slice<modulespecifiers.ModulePath>>(frame_.at + 2, rt.Slice.make<modulespecifiers.ModulePath>(0, 2))
     if !preferSymlinks {
         {
@@ -1242,7 +1312,7 @@ pub fn GetEachFileNameOfModule(importingFileName: rt.Str, importedFileName: rt.S
     }
     let symlinkCache = gen.m_GetSymlinkCache(host)
     if !symlinkCache.is_nil() {
-        let _ = tspath.ForEachAncestorDirectoryPathStoppingAtGlobalCache_bool(gen.m_GetGlobalTypingsCacheLocation(host), tspath.RootedFilePath_Directory(importedFileName), rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<symlinks.KnownSymlinksPtr>(rt.addr(new_env_), symlinkCache); rt.store<u8>(rt.addr(new_env_) + 4, caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, importingFileName); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 16, targets); rt.store<rt.Ptr<rt.Slice<modulespecifiers.ModulePath>>>(rt.addr(new_env_) + 32, results); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 36, referenceRedirect); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 40, shouldFilterIgnoredPaths); new_env_ } })
+        let _ = tspath.ForEachAncestorDirectoryPathStoppingAtGlobalCache_bool(gen.m_GetGlobalTypingsCacheLocation(host), tspath.RootedFilePath_Directory(importedFileName), rt.Func.of(1, { let new_env_ = frame_.at + 4; rt.store<symlinks.KnownSymlinksPtr>(rt.addr(new_env_), symlinkCache); rt.store<u8>(rt.addr(new_env_) + 4, caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, importingFileName); rt.store<rt.Slice<rt.Str>>(rt.addr(new_env_) + 16, targets); rt.store<rt.Ptr<rt.Slice<modulespecifiers.ModulePath>>>(rt.addr(new_env_) + 32, results); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 36, referenceRedirect); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 40, shouldFilterIgnoredPaths); new_env_ }))
     }
     if preferSymlinks {
         {
@@ -1258,7 +1328,9 @@ pub fn GetEachFileNameOfModule(importingFileName: rt.Str, importedFileName: rt.S
             }
         }
     }
-    return results.get()
+    let ret_: rt.Slice<modulespecifiers.ModulePath> = results.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 320
@@ -1281,7 +1353,6 @@ pub fn GetEachFileNameOfModule_f2(env: u32, symlinkDirectory: rt.Str) -> bool ne
 @overflow(wrap)
 pub fn GetEachFileNameOfModule_f1(env: u32, realPathDirectory: rt.Str) -> (bool, bool) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let symlinkCache = rt.load<symlinks.KnownSymlinksPtr>(rt.addr(env))
     let caseSensitivity = rt.load<u8>(rt.addr(env) + 4)
     let importingFileName = rt.load<rt.Str>(rt.addr(env) + 8)
@@ -1291,12 +1362,16 @@ pub fn GetEachFileNameOfModule_f1(env: u32, realPathDirectory: rt.Str) -> (bool,
     let shouldFilterIgnoredPaths = rt.load<rt.Ptr<bool>>(rt.addr(env) + 40)
     let (symlinkSet, ok) = symlinkCache.DirectoriesByRealpath().Load(tspath.CaseSensitivity_PathKey(caseSensitivity, tspath.RootedDirectoryPath_AsPath(realPathDirectory)))
     if !ok {
-        return (false, false)
+        let ret_: (bool, bool) = (false, false)
+        rt.unframe(frame_)
+        return ret_
     }
     // Continue to ancestor directory
     // Don't want to a package to globally import from itself (importNameCodeFix_symlink_own_package.ts)
     if tspath.CaseSensitivity_ContainsFilePath(caseSensitivity, realPathDirectory, importingFileName) {
-        return (false, true)
+        let ret_: (bool, bool) = (false, true)
+        rt.unframe(frame_)
+        return ret_
         // Stop search, each ancestor directory will also hit this condition
     }
     {
@@ -1309,11 +1384,13 @@ pub fn GetEachFileNameOfModule_f1(env: u32, realPathDirectory: rt.Str) -> (bool,
                 t5_ += 1
                 continue
             }
-            symlinkSet.Range(rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), relative); rt.store<rt.Ptr<rt.Slice<modulespecifiers.ModulePath>>>(rt.addr(new_env_) + 8, results); rt.store<rt.Str>(rt.addr(new_env_) + 16, target); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 24, referenceRedirect); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 28, shouldFilterIgnoredPaths); new_env_ } })
+            symlinkSet.Range(rt.Func.of(2, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), relative); rt.store<rt.Ptr<rt.Slice<modulespecifiers.ModulePath>>>(rt.addr(new_env_) + 8, results); rt.store<rt.Str>(rt.addr(new_env_) + 16, target); rt.store<rt.Ptr<rt.Str>>(rt.addr(new_env_) + 24, referenceRedirect); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 28, shouldFilterIgnoredPaths); new_env_ }))
             t5_ += 1
         }
     }
-    return (false, false)
+    let ret_: (bool, bool) = (false, false)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: specifiers.go:250

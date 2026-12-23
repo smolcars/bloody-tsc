@@ -226,11 +226,11 @@ pub fn MachinePtr.init(m: go.regexp.MachinePtr, ncap: i64) needs { rt.Go } {
 @overflow(wrap)
 pub fn MachinePtr.r#match(m: go.regexp.MachinePtr, i: rt.Iface, pos: i64) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let pos = pos
     let startCond = m.re().cond()
     if startCond == 255 {
         // impossible
+        rt.unframe(frame_)
         return false
     }
     m.set_matched(false)
@@ -319,7 +319,9 @@ pub fn MachinePtr.r#match(m: go.regexp.MachinePtr, i: rt.Iface, pos: i64) -> boo
         nextq = t15_
     }
     m.clear(nextq)
-    return m.matched()
+    let ret_: bool = m.matched()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: exec.go:73

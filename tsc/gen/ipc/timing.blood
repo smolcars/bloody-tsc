@@ -17,12 +17,12 @@ pub fn serverTimingSnapshot(c: ipc.TimingCollectorPtr) -> ipc.ServerTimingInfo n
 @overflow(wrap)
 pub fn TimingCollectorPtr.reset(c: ipc.TimingCollectorPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 213, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
+    rt.defer_call(rt.Func.of(213, (go.sync.MutexPtr { h: c.h + 0 }).h))
     c.set_totals(ipc.ServerTimingTotals {})
     c.set_ring(rt.Slice<ipc.ServerRequestTiming> {})
     c.set_head(0)
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -36,10 +36,9 @@ pub fn TimingCollectorPtr_reset_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn TimingCollectorPtr.record(c: ipc.TimingCollectorPtr, method: rt.Str, d: i64) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let processingMs = ipc.durationToMillis(d)
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 214, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
+    rt.defer_call(rt.Func.of(214, (go.sync.MutexPtr { h: c.h + 0 }).h))
     c.set_totals_RequestCount(c.totals_RequestCount() + 1)
     c.set_totals_TotalProcessingTimeMs(c.totals_TotalProcessingTimeMs() + processingMs)
     let entry = ipc.ServerRequestTiming { Method: method, ProcessingTimeMs: processingMs, Timestamp: go.time.Now().UnixMilli() }
@@ -49,6 +48,7 @@ pub fn TimingCollectorPtr.record(c: ipc.TimingCollectorPtr, method: rt.Str, d: i
         c.ring().set(c.head(), entry)
         c.set_head((c.head() + 1) % 5)
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -83,9 +83,8 @@ pub fn disabledServerTimingInfo() -> ipc.ServerTimingInfo needs { rt.Go } {
 @overflow(wrap)
 pub fn TimingCollectorPtr.snapshot(c: ipc.TimingCollectorPtr) -> ipc.ServerTimingInfo needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: c.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 215, env: (go.sync.MutexPtr { h: c.h + 0 }).h })
+    rt.defer_call(rt.Func.of(215, (go.sync.MutexPtr { h: c.h + 0 }).h))
     let recent = rt.Slice.make<ipc.ServerRequestTiming>(0, c.ring().len())
     {
         let t2_ = c.ring()
@@ -95,7 +94,9 @@ pub fn TimingCollectorPtr.snapshot(c: ipc.TimingCollectorPtr) -> ipc.ServerTimin
             i += 1
         }
     }
-    return ipc.ServerTimingInfo { Enabled: true, Totals: c.totals(), RecentRequests: recent }
+    let ret_: ipc.ServerTimingInfo = ipc.ServerTimingInfo { Enabled: true, Totals: c.totals(), RecentRequests: recent }
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)

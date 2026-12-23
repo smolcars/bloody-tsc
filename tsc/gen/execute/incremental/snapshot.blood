@@ -241,12 +241,12 @@ pub fn BuildInfoDiagnosticWithFileNamePtr.toDiagnostic(b: execute.incremental.Bu
 @overflow(wrap)
 pub fn ComputeHash(text: rt.Str, hashWithText: bool) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let hashBytes = rt.Ptr.at<[u8; 16]>(frame_.at, go.github_com.zeebo.xxh3.HashString128(text).Bytes())
     let hash = go.encoding.hex.EncodeToString(rt.Slice<u8> { off: rt.addr(hashBytes.h), len: 16, cap: 16 })
     if hashWithText {
         hash = hash.concat(lit.s_x2d.concat(text))
     }
+    rt.unframe(frame_)
     return hash
 }
 
@@ -260,13 +260,16 @@ pub fn FileInfoPtr.Version(f: execute.incremental.FileInfoPtr) -> rt.Str needs {
 @overflow(wrap)
 pub fn DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtr.getDiagnostics(d: execute.incremental.DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtr, p: compiler.ProgramPtr, file: ast.SourceFilePtr) -> rt.Slice<ast.DiagnosticPtr> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if !d.diagnostics().is_nil() {
-        return d.diagnostics()
+        let ret_: rt.Slice<ast.DiagnosticPtr> = d.diagnostics()
+        rt.unframe(frame_)
+        return ret_
     }
     // Convert and cache the diagnostics
-    d.set_diagnostics(core.Map_BuildInfoDiagnosticWithFileNamePtr_DiagnosticPtr(d.buildInfoDiagnostics(), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); new_env_ } }))
-    return d.diagnostics()
+    d.set_diagnostics(core.Map_BuildInfoDiagnosticWithFileNamePtr_DiagnosticPtr_with1(d.buildInfoDiagnostics(), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), p); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 4, file); new_env_ })))
+    let ret_: rt.Slice<ast.DiagnosticPtr> = d.diagnostics()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 300
@@ -281,9 +284,10 @@ pub fn DiagnosticsOrBuildInfoDiagnosticsWithFileNamePtr_getDiagnostics_f1(env: u
 @overflow(wrap)
 pub fn SnapshotPtr.getAllFilesExcludingDefaultLibraryFile(s: execute.incremental.SnapshotPtr, program: compiler.ProgramPtr, firstSourceFile: ast.SourceFilePtr) -> rt.Slice<ast.SourceFilePtr> needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    (go.sync.OncePtr { h: s.h + 28 }).Do(rt.Func { id: 351, env: { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_) + 4, s); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, firstSourceFile); new_env_ } })
-    return s.allFilesExcludingDefaultLibraryFile()
+    (go.sync.OncePtr { h: s.h + 28 }).Do(rt.Func.of(351, { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_) + 4, s); rt.store<ast.SourceFilePtr>(rt.addr(new_env_) + 8, firstSourceFile); new_env_ }))
+    let ret_: rt.Slice<ast.SourceFilePtr> = s.allFilesExcludingDefaultLibraryFile()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 375
@@ -300,13 +304,12 @@ pub fn SnapshotPtr_getAllFilesExcludingDefaultLibraryFile_f2(env: u32, file: ast
 @overflow(wrap)
 pub fn SnapshotPtr_getAllFilesExcludingDefaultLibraryFile_f1(env: u32) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let program = rt.load<compiler.ProgramPtr>(rt.addr(env))
     let s = rt.load<execute.incremental.SnapshotPtr>(rt.addr(env) + 4)
     let firstSourceFile = rt.load<ast.SourceFilePtr>(rt.addr(env) + 8)
     let files = program.GetSourceFiles()
     s.set_allFilesExcludingDefaultLibraryFile(rt.Slice.make<ast.SourceFilePtr>(0, files.len()))
-    let addSourceFile = rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_) + 4, s); new_env_ } }
+    let addSourceFile = rt.Func.of(1, { let new_env_ = frame_.at; rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.incremental.SnapshotPtr>(rt.addr(new_env_) + 4, s); new_env_ })
     if !firstSourceFile.is_nil() {
         gen.call_SourceFilePtr(addSourceFile, firstSourceFile)
     }
@@ -321,13 +324,13 @@ pub fn SnapshotPtr_getAllFilesExcludingDefaultLibraryFile_f1(env: u32) needs { r
             t2_ += 1
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: snapshot.go:399
 @overflow(wrap)
 pub fn SnapshotPtr.computeSignatureWithDiagnostics(s: execute.incremental.SnapshotPtr, file: ast.SourceFilePtr, text: rt.Str, data: compiler.WriteFileDataPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let builder = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let _ = builder.WriteString(execute.incremental.getTextHandlingSourceMapForSignature(text, data))
     {
@@ -339,7 +342,9 @@ pub fn SnapshotPtr.computeSignatureWithDiagnostics(s: execute.incremental.Snapsh
             t3_ += 1
         }
     }
-    return s.computeHash(builder.String())
+    let ret_: rt.Str = s.computeHash(builder.String())
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: snapshot.go:392
@@ -355,8 +360,8 @@ pub fn getTextHandlingSourceMapForSignature(text: rt.Str, data: compiler.WriteFi
 @overflow(wrap)
 pub fn diagnosticToStringBuilder(diagnostic: ast.DiagnosticPtr, file: ast.SourceFilePtr, builder: go.strings.BuilderPtr) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     if diagnostic.is_nil() {
+        rt.unframe(frame_)
         return
     }
     let _ = builder.WriteString(lit.s_x0a)
@@ -406,4 +411,5 @@ pub fn diagnosticToStringBuilder(diagnostic: ast.DiagnosticPtr, file: ast.Source
             t6_ += 1
         }
     }
+    rt.unframe(frame_)
 }

@@ -5,7 +5,7 @@ namespace go.strings
 // Replace returns a copy of s with all replacements performed.
 @overflow(wrap)
 pub fn ReplacerPtr.Replace(r: go.strings.ReplacerPtr, s: rt.Str) -> rt.Str needs { rt.Go } {
-    (go.sync.OncePtr { h: r.h + 0 }).Do(rt.Func { id: 268, env: r.h })
+    (go.sync.OncePtr { h: r.h + 0 }).Do(rt.Func.of(268, r.h))
     return gen.m_Replace(r.r(), s)
 }
 
@@ -227,7 +227,6 @@ pub fn NewReplacer(oldnew: rt.Slice<rt.Str>) -> go.strings.ReplacerPtr needs { r
 @overflow(wrap)
 pub fn SingleStringReplacerPtr.Replace(r: go.strings.SingleStringReplacerPtr, s: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let r#buf = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let i = 0i64
     let matched = false
@@ -243,10 +242,13 @@ pub fn SingleStringReplacerPtr.Replace(r: go.strings.SingleStringReplacerPtr, s:
         i += r#match + r.finder().pattern().len()
     }
     if !matched {
+        rt.unframe(frame_)
         return s
     }
     let _ = r#buf.WriteString(s.from(i))
-    return r#buf.String()
+    let ret_: rt.Str = r#buf.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: replace.go:330

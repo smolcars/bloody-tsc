@@ -491,7 +491,6 @@ pub fn FmtPtr.fmtUnicode(f: go.fmt.FmtPtr, u: u64) needs { rt.Go } {
 @overflow(wrap)
 pub fn FmtPtr.fmtFloat(f: go.fmt.FmtPtr, v: f64, size: i64, verb: i32, prec: i64) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let prec = prec
     // Explicit precision in format specifier overrules default precision.
     if f.precPresent() {
@@ -520,6 +519,7 @@ pub fn FmtPtr.fmtFloat(f: go.fmt.FmtPtr, v: f64, size: i64, verb: i32, prec: i64
         }
         f.pad(num)
         f.set_zero(oldZero)
+        rt.unframe(frame_)
         return
     }
     // The sharp flag forces printing a decimal point for non-binary formats
@@ -605,13 +605,16 @@ pub fn FmtPtr.fmtFloat(f: go.fmt.FmtPtr, v: f64, size: i64, verb: i32, prec: i64
             go.fmt.Ptr_buffer_writeByte(f.r#buf(), num.at(0))
             f.writePadding(f.wid() - num.len())
             go.fmt.Ptr_buffer_write(f.r#buf(), num.from(1))
+            rt.unframe(frame_)
             return
         }
         f.pad(num)
+        rt.unframe(frame_)
         return
     }
     // No sign to show and the number is positive; just print the unsigned number.
     f.pad(num.from(1))
+    rt.unframe(frame_)
 }
 
 // Go: format.go:129

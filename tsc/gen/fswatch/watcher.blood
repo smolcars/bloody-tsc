@@ -131,17 +131,20 @@ pub fn WithIgnore(r#fn: rt.Func) -> rt.Iface needs { rt.Go } {
 @overflow(wrap)
 pub fn Watcher_Ptr.WatchDirectories(w: fswatch.Watcher_Ptr, requests: rt.Slice<fswatch.WatchDirectoryRequest>) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     if !w.Available() {
-        return (rt.Slice<rt.Iface> {}, fswatch.ErrUnavailable.get())
+        let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, fswatch.ErrUnavailable.get())
+        rt.unframe(frame_)
+        return ret_
     }
     if requests.len() == 0 {
-        return (rt.Slice<rt.Iface> {}, rt.Iface {})
+        let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     let prepared = rt.Ptr.at<rt.Slice<fswatch.PreparedWatch>>(frame_.at, rt.Slice.make<fswatch.PreparedWatch>(0, requests.len()))
     let uniqueDirWatches = rt.Slice.make<fswatch.DirWatchPtr>(0, requests.len())
     let seenDirWatches = rt.Map.make<fswatch.DirWatchPtr, anon.S141>(requests.len())
-    let rollback = rt.Func { id: 432, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Slice<fswatch.PreparedWatch>>>(rt.addr(new_env_), prepared); rt.store<fswatch.Watcher_Ptr>(rt.addr(new_env_) + 4, w); new_env_ } }
+    let rollback = rt.Func.of(432, { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<rt.Slice<fswatch.PreparedWatch>>>(rt.addr(new_env_), prepared); rt.store<fswatch.Watcher_Ptr>(rt.addr(new_env_) + 4, w); new_env_ })
     {
         let t3_ = requests
         let t4_: i64 = 0
@@ -151,16 +154,22 @@ pub fn Watcher_Ptr.WatchDirectories(w: fswatch.Watcher_Ptr, requests: rt.Slice<f
             let r#fn = request.Callback
             if r#fn.is_nil() {
                 gen.call(rollback)
-                return (rt.Slice<rt.Iface> {}, fswatch.errNilCallback.get())
+                let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, fswatch.errNilCallback.get())
+                rt.unframe(frame_)
+                return ret_
             }
             if nativepath.IsNetworkPath(dir) {
                 gen.call(rollback)
-                return (rt.Slice<rt.Iface> {}, fswatch.errNetworkPath.get())
+                let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, fswatch.errNetworkPath.get())
+                rt.unframe(frame_)
+                return ret_
             }
             dir = go.path.filepath.Clean(dir)
             if !go.path.filepath.IsAbs(dir) {
                 gen.call(rollback)
-                return (rt.Slice<rt.Iface> {}, fswatch.errNotAbsolute.get())
+                let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, fswatch.errNotAbsolute.get())
+                rt.unframe(frame_)
+                return ret_
             }
             dir = fswatch.canonicalizePath(dir)
             if w.canShareRecursiveDirWatches() {
@@ -168,7 +177,9 @@ pub fn Watcher_Ptr.WatchDirectories(w: fswatch.Watcher_Ptr, requests: rt.Slice<f
                     let err = fswatch.validateWatchDirectory(dir)
                     if !err.is_nil() {
                         gen.call(rollback)
-                        return (rt.Slice<rt.Iface> {}, err)
+                        let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, err)
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 }
             }
@@ -186,14 +197,18 @@ pub fn Watcher_Ptr.WatchDirectories(w: fswatch.Watcher_Ptr, requests: rt.Slice<f
             let (comparer, err) = w.pathComparer(dir)
             if !err.is_nil() {
                 gen.call(rollback)
-                return (rt.Slice<rt.Iface> {}, err)
+                let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, err)
+                rt.unframe(frame_)
+                return ret_
             }
             let (t7_, t8_) = w.getOrCreateDirWatch(dir, physicalDir, sopts.recursive(), comparer)
             let dw = t7_
             err = t8_
             if !err.is_nil() {
                 gen.call(rollback)
-                return (rt.Slice<rt.Iface> {}, err)
+                let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, err)
+                rt.unframe(frame_)
+                return ret_
             }
             let (id, _) = dw.addCallback(dir, physicalDir, sopts.recursive(), r#fn, sopts.ignore(), sopts.file())
             prepared.set(prepared.get().push(fswatch.PreparedWatch { dw: dw, id: id, recursive: sopts.recursive(), dir: dir }))
@@ -210,13 +225,17 @@ pub fn Watcher_Ptr.WatchDirectories(w: fswatch.Watcher_Ptr, requests: rt.Slice<f
     let (r#impl, err) = w.getImpl()
     if !err.is_nil() {
         gen.call(rollback)
-        return (rt.Slice<rt.Iface> {}, err)
+        let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, err)
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let err = gen.m_watchAddMany(r#impl, uniqueDirWatches)
         if !err.is_nil() {
             gen.call(rollback)
-            return (rt.Slice<rt.Iface> {}, err)
+            let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, err)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let watches = { let t9_ = prepared.get().len(); rt.Slice.make<rt.Iface>(t9_, t9_) }
@@ -229,7 +248,9 @@ pub fn Watcher_Ptr.WatchDirectories(w: fswatch.Watcher_Ptr, requests: rt.Slice<f
             i += 1
         }
     }
-    return (watches, rt.Iface {})
+    let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (watches, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 516
@@ -253,15 +274,16 @@ pub fn Watcher_Ptr_WatchDirectories_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn FallbackWatcherPtr.WatchDirectories(w: fswatch.FallbackWatcherPtr, requests: rt.Slice<fswatch.WatchDirectoryRequest>) -> (rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let (t1_, t2_) = gen.m_WatchDirectories_2(w.primary(), requests)
     let watches = rt.Ptr.at<rt.Slice<rt.Iface>>(frame_.at, t1_)
     let err = t2_
     if err.is_nil() || (!go.errors.Is(err, fswatch.ErrFilesystemUnsupported.get())) {
-        return (watches.get(), err)
+        let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (watches.get(), err)
+        rt.unframe(frame_)
+        return ret_
     }
     watches.set(rt.Slice.make<rt.Iface>(0, requests.len()))
-    let rollback = rt.Func { id: 433, env: watches.h }
+    let rollback = rt.Func.of(433, watches.h)
     {
         let t5_ = requests
         let t6_: i64 = 0
@@ -275,13 +297,17 @@ pub fn FallbackWatcherPtr.WatchDirectories(w: fswatch.FallbackWatcherPtr, reques
             }
             if !err.is_nil() {
                 gen.call(rollback)
-                return (rt.Slice<rt.Iface> {}, go.fmt.Errorf(lit.s_fswatch__failed_to_watch_directory__q___, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: request.Dir.v }, err])))
+                let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Iface> {}, go.fmt.Errorf(lit.s_fswatch__failed_to_watch_directory__q___, rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: request.Dir.v }, err])))
+                rt.unframe(frame_)
+                return ret_
             }
             watches.set(watches.get().push(watch))
             t6_ += 1
         }
     }
-    return (watches.get(), rt.Iface {})
+    let ret_: (rt.Slice<rt.Iface>, rt.Iface) = (watches.get(), rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 288
@@ -303,9 +329,8 @@ pub fn FallbackWatcherPtr_WatchDirectories_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn DirWatchPtr.unwatch(dw: fswatch.DirWatchPtr, id: u64) -> bool needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: dw.h + 14 }).Lock()
-    rt.defer_call(rt.Func { id: 480, env: (go.sync.MutexPtr { h: dw.h + 14 }).h })
+    rt.defer_call(rt.Func.of(480, (go.sync.MutexPtr { h: dw.h + 14 }).h))
     {
         let t2_ = dw.callbacks()
         let i: i64 = 0
@@ -313,11 +338,14 @@ pub fn DirWatchPtr.unwatch(dw: fswatch.DirWatchPtr, id: u64) -> bool needs { rt.
             let cb = t2_.at(i)
             if cb.id == id {
                 dw.set_callbacks(dw.callbacks().sub(0, i).push_all(dw.callbacks().from(i + 1)))
-                return dw.callbacks().len() == 0
+                let ret_: bool = dw.callbacks().len() == 0
+                rt.defer_end(mark_)
+                return ret_
             }
             i += 1
         }
     }
+    rt.defer_end(mark_)
     return false
 }
 
@@ -384,9 +412,8 @@ pub fn Watcher_Ptr.getOrCreateDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, phys
     let physicalDir = physicalDir
     let recursive = recursive
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: w.h + 1 }).Lock()
-    rt.defer_call(rt.Func { id: 481, env: (go.sync.MutexPtr { h: w.h + 1 }).h })
+    rt.defer_call(rt.Func.of(481, (go.sync.MutexPtr { h: w.h + 1 }).h))
     if w.dirWatches().is_nil() {
         w.set_dirWatches(rt.Map.make<rt.Str, fswatch.DirWatchPtr>(0))
     }
@@ -397,7 +424,9 @@ pub fn Watcher_Ptr.getOrCreateDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, phys
         {
             let dw = w.findCoveringRecursiveWatchLocked(dir, physicalDir, comparer)
             if !dw.is_nil() {
-                return (dw, rt.Iface {})
+                let ret_: (fswatch.DirWatchPtr, rt.Iface) = (dw, rt.Iface {})
+                rt.defer_end(mark_)
+                return ret_
             }
         }
         {
@@ -405,7 +434,9 @@ pub fn Watcher_Ptr.getOrCreateDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, phys
             if !rt.Str.eq(consolidationDir, rt.Str { v: 0 }) {
                 let (parentComparer, err) = w.pathComparer(consolidationDir)
                 if !err.is_nil() {
-                    return (fswatch.DirWatchPtr {}, err)
+                    let ret_: (fswatch.DirWatchPtr, rt.Iface) = (fswatch.DirWatchPtr {}, err)
+                    rt.defer_end(mark_)
+                    return ret_
                 }
                 if fswatch.PathComparer_.same(parentComparer, comparer) {
                     dir = consolidationDir
@@ -414,7 +445,9 @@ pub fn Watcher_Ptr.getOrCreateDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, phys
                     {
                         let dw = w.findCoveringRecursiveWatchLocked(dir, physicalDir, comparer)
                         if !dw.is_nil() {
-                            return (dw, rt.Iface {})
+                            let ret_: (fswatch.DirWatchPtr, rt.Iface) = (dw, rt.Iface {})
+                            rt.defer_end(mark_)
+                            return ret_
                         }
                     }
                 }
@@ -425,7 +458,9 @@ pub fn Watcher_Ptr.getOrCreateDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, phys
     {
         let (dw, ok) = w.dirWatches().get2(key)
         if ok {
-            return (dw, rt.Iface {})
+            let ret_: (fswatch.DirWatchPtr, rt.Iface) = (dw, rt.Iface {})
+            rt.defer_end(mark_)
+            return ret_
         }
     }
     let dw = fswatch.newDirWatch(dir, physicalDir, w.debounce())
@@ -433,7 +468,9 @@ pub fn Watcher_Ptr.getOrCreateDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, phys
     dw.set_sequence(w.sequence())
     dw.set_recursive(recursive)
     w.dirWatches().set(key, dw)
-    return (dw, rt.Iface {})
+    let ret_: (fswatch.DirWatchPtr, rt.Iface) = (dw, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -446,9 +483,8 @@ pub fn Watcher_Ptr_getOrCreateDirWatch_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn DirWatchPtr.addCallback(dw: fswatch.DirWatchPtr, dir: rt.Str, physicalDir: rt.Str, recursive: bool, r#fn: rt.Func, ignore: rt.Func, file: rt.Str) -> (u64, bool) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: dw.h + 14 }).Lock()
-    rt.defer_call(rt.Func { id: 482, env: (go.sync.MutexPtr { h: dw.h + 14 }).h })
+    rt.defer_call(rt.Func.of(482, (go.sync.MutexPtr { h: dw.h + 14 }).h))
     dw.set_nextCBID(dw.nextCBID() + 1)
     let id = dw.nextCBID()
     let sinceSeq = (fswatch.EventListPtr { h: dw.h + 3 }).sequence()
@@ -459,7 +495,9 @@ pub fn DirWatchPtr.addCallback(dw: fswatch.DirWatchPtr, dir: rt.Str, physicalDir
     let t3_ = dw.comparer().prepare(physicalDir)
     let t4_ = dw.comparer().prepare(file)
     dw.set_callbacks(dw.callbacks().push(fswatch.Callback { id: id, dir: dir, physicalDir: physicalDir, watchDir: dw.dir(), watchPhysicalDir: dw.physicalDir(), recursive: recursive, r#fn: r#fn, ignore: ignore, sinceSeq: sinceSeq, comparer: dw.comparer(), dirComparison: t2_, physicalComparison: t3_, fileComparison: t4_ }))
-    return (id, true)
+    let ret_: (u64, bool) = (id, true)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -577,7 +615,7 @@ pub fn Watcher_Ptr.keyForDirWatch(w: fswatch.Watcher_Ptr, dir: rt.Str, recursive
 pub fn newDirWatch(dir: rt.Str, physicalDir: rt.Str, db: fswatch.DebouncePtr) -> fswatch.DirWatchPtr needs { rt.Go } {
     let dw = fswatch.DirWatchPtr.new_(fswatch.DirWatch { dir: dir, physicalDir: physicalDir })
     dw.set_debounce(db)
-    fswatch.DebouncePtr.add(dw.debounce(), rt.Iface { t: 427, d: dw.h.to_u64() }, rt.Func { id: 485, env: dw.h })
+    fswatch.DebouncePtr.add(dw.debounce(), rt.Iface { t: 427, d: dw.h.to_u64() }, rt.Func.of(485, dw.h))
     return dw
 }
 
@@ -604,7 +642,6 @@ pub fn DirWatchPtr.setComparer(dw: fswatch.DirWatchPtr, comparer: fswatch.PathCo
 @overflow(wrap)
 pub fn DirWatchPtr.triggerCallbacks(dw: fswatch.DirWatchPtr) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     (go.sync.MutexPtr { h: dw.h + 14 }).Lock()
     let hasError = (fswatch.EventListPtr { h: dw.h + 3 }).hasError()
     let hasEvents = (fswatch.EventListPtr { h: dw.h + 3 }).size() > 0
@@ -631,10 +668,12 @@ pub fn DirWatchPtr.triggerCallbacks(dw: fswatch.DirWatchPtr) needs { rt.Go } {
             let (_, _) = (fswatch.EventListPtr { h: dw.h + 3 }).drain()
         }
         (go.sync.MutexPtr { h: dw.h + 14 }).Unlock()
+        rt.unframe(frame_)
         return
     }
     if (!hasEvents) && (!hasError) && (!hasTerminal) {
         (go.sync.MutexPtr { h: dw.h + 14 }).Unlock()
+        rt.unframe(frame_)
         return
     }
     let startSeqs = { let t3_ = cbs.len(); rt.Slice.make<u64>(t3_, t3_) }
@@ -731,13 +770,13 @@ pub fn DirWatchPtr.triggerCallbacks(dw: fswatch.DirWatchPtr) needs { rt.Go } {
             i += 1
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: watcher.go:1056
 @overflow(wrap)
 pub fn Callback.mapEventCached(cb: fswatch.Callback, e: fswatch.Event, cache: rt.Ptr<rt.Map<rt.Str, rt.Str>>) -> fswatch.Event needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let e = e
     if !rt.Str.eq(cb.physicalDir, rt.Str { v: 0 }) && (!rt.Str.eq(cb.physicalDir, cb.dir) || cb.comparer.ignoreCase) {
         let physicalPath = { let t1_ = fswatch.ComparisonPathPtr { h: frame_.at }; t1_.set_(fswatch.ComparisonPath { path: cb.eventPhysicalPath(e.Path), cache: cache }); t1_ }
@@ -752,6 +791,7 @@ pub fn Callback.mapEventCached(cb: fswatch.Callback, e: fswatch.Event, cache: rt
             }
         }
     }
+    rt.unframe(frame_)
     return e
 }
 
@@ -833,9 +873,8 @@ pub fn joinPathSuffix(root: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Watcher_Ptr.removeDirWatch(w: fswatch.Watcher_Ptr, dw: fswatch.DirWatchPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: w.h + 1 }).Lock()
-    rt.defer_call(rt.Func { id: 493, env: (go.sync.MutexPtr { h: w.h + 1 }).h })
+    rt.defer_call(rt.Func.of(493, (go.sync.MutexPtr { h: w.h + 1 }).h))
     let key = w.keyForDirWatch(dw.dir(), dw.recursive())
     {
         let (existing, ok) = w.dirWatches().get2(key)
@@ -844,6 +883,7 @@ pub fn Watcher_Ptr.removeDirWatch(w: fswatch.Watcher_Ptr, dw: fswatch.DirWatchPt
             dw.destroyDebounce()
         }
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -868,11 +908,12 @@ pub fn DirWatchPtr.destroyDebounce(dw: fswatch.DirWatchPtr) needs { rt.Go } {
 @overflow(wrap)
 pub fn Watch_Ptr.Close(s: fswatch.Watch_Ptr) -> rt.Iface needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: s.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 496, env: (go.sync.MutexPtr { h: s.h + 0 }).h })
+    rt.defer_call(rt.Func.of(496, (go.sync.MutexPtr { h: s.h + 0 }).h))
     if s.cancelled() {
-        return rt.Iface {}
+        let ret_: rt.Iface = rt.Iface {}
+        rt.defer_end(mark_)
+        return ret_
     }
     s.set_cancelled(true)
     let last = s.dw().unwatch(s.id())
@@ -880,7 +921,9 @@ pub fn Watch_Ptr.Close(s: fswatch.Watch_Ptr) -> rt.Iface needs { rt.Go } {
         gen.m_watchRemove(s.r#impl(), s.dw())
         s.dw().unref(s.w())
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -893,12 +936,15 @@ pub fn Watch_Ptr_Close_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn Watcher_Ptr.WatchDirectory(w: fswatch.Watcher_Ptr, dir: rt.Str, r#fn: rt.Func, opts: rt.Slice<rt.Iface>) -> (rt.Iface, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let (watches, err) = w.WatchDirectories(rt.slice_at<fswatch.WatchDirectoryRequest>(frame_.at, [fswatch.WatchDirectoryRequest { Dir: dir, Callback: r#fn, Options: opts }]))
     if !err.is_nil() {
-        return (rt.Iface {}, err)
+        let ret_: (rt.Iface, rt.Iface) = (rt.Iface {}, err)
+        rt.unframe(frame_)
+        return ret_
     }
-    return (watches.at(0), rt.Iface {})
+    let ret_: (rt.Iface, rt.Iface) = (watches.at(0), rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: watcher.go:269
@@ -1007,19 +1053,19 @@ pub fn WatcherBasePtr.watchAddMany(b: fswatch.WatcherBasePtr, watches: rt.Slice<
 @overflow(wrap)
 pub fn WatcherBasePtr.run(b: fswatch.WatcherBasePtr) -> rt.Iface needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
-    rt.go(rt.Func { id: 499, env: b.h })
+    rt.go(rt.Func.of(499, b.h))
     let _ = b.started().receive()
     (go.sync.MutexPtr { h: b.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 500, env: (go.sync.MutexPtr { h: b.h + 0 }).h })
-    return b.startErr()
+    rt.defer_call(rt.Func.of(500, (go.sync.MutexPtr { h: b.h + 0 }).h))
+    let ret_: rt.Iface = b.startErr()
+    rt.defer_end(mark_)
+    return ret_
 }
 
 // Go: line 694
 @overflow(wrap)
 pub fn WatcherBasePtr_run_f2(env: u32) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let b = fswatch.WatcherBasePtr { h: env }
     let direct_ = rt.direct()
     {
@@ -1032,6 +1078,7 @@ pub fn WatcherBasePtr_run_f2(env: u32) needs { rt.Go } {
             b.handleStartError(err)
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: line 693
@@ -1047,7 +1094,7 @@ pub fn WatcherBasePtr_run_f1_run(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn WatcherBasePtr_run_f1(env: u32) needs { rt.Go } {
     let catch_ = rt.catch_new()
-    rt.go(rt.Func { id: 498, env: { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); new_env_ } })
+    rt.go(rt.Func.of(498, { let new_env_ = rt.alloc(12); rt.store<u32>(rt.addr(new_env_), catch_); rt.store<u32>(rt.addr(new_env_) + 4, 0u32); rt.store<u32>(rt.addr(new_env_) + 8, env); new_env_ }))
     rt.catch_wait(catch_)
     return 
 }
@@ -1056,14 +1103,14 @@ pub fn WatcherBasePtr_run_f1(env: u32) needs { rt.Go } {
 pub fn WatcherBasePtr_run_f1_body(env: u32) needs { rt.Go } {
     let b = fswatch.WatcherBasePtr { h: env }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
-    rt.defer_call(rt.recovering(rt.Func { id: 497, env: b.h }))
+    rt.defer_call(rt.recovering(rt.Func.of(497, b.h)))
     {
         let err = gen.m_start(b.r#self())
         if !err.is_nil() {
             b.handleStartError(err)
         }
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -1170,18 +1217,18 @@ pub fn DirWatchPtr.displayPath(dw: fswatch.DirWatchPtr, watchPath: rt.Str) -> rt
 @overflow(wrap)
 pub fn WatcherBasePtr.handleWatcherError(b: fswatch.WatcherBasePtr, werr: fswatch.DirWatchErrorPtr) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     b.watchRemove(werr.dirWatch())
     let t1_ = go.fmt.Errorf(lit.s__w___w, rt.slice_at<rt.Iface>(frame_.at, [fswatch.ErrWatchTerminated.get(), rt.Iface { t: 431, d: werr.h.to_u64() }]))
     werr.dirWatch().notifyError(t1_)
+    rt.unframe(frame_)
 }
 
 // Go: watcher.go:939
 @overflow(wrap)
 pub fn DirWatchPtr.notify(dw: fswatch.DirWatchPtr) needs { rt.Go } {
     (go.sync.MutexPtr { h: dw.h + 14 }).Lock()
-    let hasPendingCBs = go.slices.ContainsFunc_Slice_Callback_Callback(dw.callbacks(), rt.Func { id: 1, env: 0 })
-    let hasTerminal = go.slices.ContainsFunc_Slice_Callback_Callback(dw.callbacks(), rt.Func { id: 2, env: 0 })
+    let hasPendingCBs = go.slices.ContainsFunc_Slice_Callback_Callback_with1(dw.callbacks(), rt.Func.of(1, 0))
+    let hasTerminal = go.slices.ContainsFunc_Slice_Callback_Callback_with2(dw.callbacks(), rt.Func.of(2, 0))
     let hasEvents = (fswatch.EventListPtr { h: dw.h + 3 }).size() > 0
     let hasError = (fswatch.EventListPtr { h: dw.h + 3 }).hasError()
     let db = dw.debounce()
@@ -1207,11 +1254,9 @@ pub fn DirWatchPtr_notify_f2(env: u32, cb: fswatch.Callback) -> bool needs { rt.
 @overflow(wrap)
 pub fn DirWatchPtr.terminateCallbacksForDeletedRoot(dw: fswatch.DirWatchPtr, path: rt.Str, seq: u64, err: rt.Iface) -> bool needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: dw.h + 14 }).Lock()
-    rt.defer_call(rt.Func { id: 518, env: (go.sync.MutexPtr { h: dw.h + 14 }).h })
+    rt.defer_call(rt.Func.of(518, (go.sync.MutexPtr { h: dw.h + 14 }).h))
     let changed = false
     let comparisons = rt.Ptr.at<rt.Map<rt.Str, rt.Str>>(frame_.at, rt.Map<rt.Str, rt.Str> {})
     let deleted = fswatch.ComparisonPath { path: path, cache: comparisons }
@@ -1236,6 +1281,8 @@ pub fn DirWatchPtr.terminateCallbacksForDeletedRoot(dw: fswatch.DirWatchPtr, pat
             i += 1
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
     return changed
 }
 

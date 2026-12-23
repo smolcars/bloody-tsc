@@ -5,13 +5,14 @@ namespace parser
 @overflow(wrap)
 pub fn ParseIsolatedEntityName(text: rt.Str) -> ast.NodePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let p = parser.getParser()
-    rt.defer_call(rt.Func { id: 98, env: p.h })
+    rt.defer_call(rt.Func.of(98, p.h))
     p.initializeState(ast.SourceFileParseOptions {}, text, core.ScriptKindJS)
     let _ = p.nextToken()
     let entityName = p.parseEntityName(true, false, diagnostics.MessagePtr {})
-    return core.IfElse_NodePtr(p.token() == ast.KindEndOfFile && p.diagnostics().len() == 0, entityName, ast.NodePtr {})
+    let ret_: ast.NodePtr = core.IfElse_NodePtr(p.token() == ast.KindEndOfFile && p.diagnostics().len() == 0, entityName, ast.NodePtr {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -60,7 +61,7 @@ pub fn ParserPtr.initializeState(p: parser.ParserPtr, opts: ast.SourceFileParseO
         }
     }
     p.scanner().SetText(p.sourceText())
-    p.scanner().SetOnError(rt.Func { id: 1, env: p.h })
+    p.scanner().SetOnError(rt.Func.of(1, p.h))
     p.scanner().SetLanguageVariant(p.languageVariant())
 }
 
@@ -154,7 +155,7 @@ pub fn ParserPtr.parseRightSideOfDot(p: parser.ParserPtr, allowIdentifierNames: 
     // the code would be implicitly: "name.identifierOrKeyword; identifierNameOrKeyword".
     // In the first case though, ASI will not take effect because there is not a
     // line terminator after the identifier or keyword.
-    if p.hasPrecedingLineBreak() && parser.tokenIsIdentifierOrKeyword(p.token()) && p.lookAhead(rt.Func { id: 1 }) {
+    if p.hasPrecedingLineBreak() && parser.tokenIsIdentifierOrKeyword(p.token()) && p.lookAhead_with1(rt.Func.of(1, 0)) {
         // Report that we need an identifier.  However, report it right after the dot,
         // and not on the next token.  This is because the next token might actually
         // be an identifier and the error would be quite confusing.
@@ -260,7 +261,6 @@ pub fn ParserPtr.createIdentifier(p: parser.ParserPtr, isIdentifier: bool) -> as
 @overflow(wrap)
 pub fn ParserPtr.createIdentifierWithDiagnostic(p: parser.ParserPtr, isIdentifier: bool, diagnosticMessage: diagnostics.MessagePtr, privateIdentifierDiagnosticMessage: diagnostics.MessagePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     if isIdentifier {
         let pos: i64 = 0i64
         if p.scanner().HasPrecedingJSDocLeadingAsterisks() {
@@ -270,7 +270,9 @@ pub fn ParserPtr.createIdentifierWithDiagnostic(p: parser.ParserPtr, isIdentifie
         }
         let text = p.scanner().TokenValue()
         let _ = p.nextTokenWithoutCheck()
-        return p.finishNode(p.newIdentifier(text), pos)
+        let ret_: ast.NodePtr = p.finishNode(p.newIdentifier(text), pos)
+        rt.unframe(frame_)
+        return ret_
     }
     if p.token() == ast.KindPrivateIdentifier {
         if !privateIdentifierDiagnosticMessage.is_nil() {
@@ -278,7 +280,9 @@ pub fn ParserPtr.createIdentifierWithDiagnostic(p: parser.ParserPtr, isIdentifie
         } else {
             let _ = p.parseErrorAtCurrentToken(diagnostics.Private_identifiers_are_not_allowed_outside_class_bodies.get(), rt.Slice<rt.Iface> {})
         }
-        return p.createIdentifier(true)
+        let ret_: ast.NodePtr = p.createIdentifier(true)
+        rt.unframe(frame_)
+        return ret_
         // isIdentifier
     }
     // Only for end of file because the error gets reported incorrectly on embedded script tags.
@@ -307,7 +311,9 @@ pub fn ParserPtr.createIdentifierWithDiagnostic(p: parser.ParserPtr, isIdentifie
             let _ = p.parseErrorAtCurrentToken(diagnostics.Identifier_expected.get(), rt.Slice<rt.Iface> {})
         }
     }
-    return p.createMissingIdentifier()
+    let ret_: ast.NodePtr = p.createMissingIdentifier()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:402
@@ -448,7 +454,7 @@ pub fn newParser() -> parser.ParserPtr needs { rt.Go } {
 // Go: parser.go:148
 @overflow(wrap)
 pub fn ParserPtr.initializeClosures(p: parser.ParserPtr) needs { rt.Go } {
-    p.set_setParentFromContext(rt.Func { id: 45, env: p.h })
+    p.set_setParentFromContext(rt.Func.of(45, p.h))
 }
 
 // Go: line 149
@@ -463,15 +469,18 @@ pub fn ParserPtr_initializeClosures_f1(env: u32, n: ast.NodePtr) -> bool needs {
 @overflow(wrap)
 pub fn ParseSourceFile(opts: ast.SourceFileParseOptions, sourceText: rt.Str, scriptKind: i32) -> ast.SourceFilePtr needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let p = parser.getParser()
-    rt.defer_call(rt.Func { id: 182, env: p.h })
+    rt.defer_call(rt.Func.of(182, p.h))
     p.initializeState(opts, sourceText, scriptKind)
     let _ = p.nextToken()
     if p.scriptKind() == core.ScriptKindJSON {
-        return p.parseJSONText()
+        let ret_: ast.SourceFilePtr = p.parseJSONText()
+        rt.defer_end(mark_)
+        return ret_
     }
-    return p.parseSourceFileWorker()
+    let ret_: ast.SourceFilePtr = p.parseSourceFileWorker()
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -503,14 +512,14 @@ pub fn ParserPtr.parseJSONText(p: parser.ParserPtr) -> ast.SourceFilePtr needs {
                         expression = p.parseTokenNode()
                     }
                     ast.KindMinusToken => {
-                        if p.lookAhead(rt.Func { id: 2, env: 0 }) {
+                        if p.lookAhead_with2(rt.Func.of(2, 0)) {
                             expression = p.parsePrefixUnaryExpression()
                         } else {
                             expression = p.parseObjectLiteralExpression()
                         }
                     }
                     ast.KindNumericLiteral | ast.KindStringLiteral => {
-                        if p.lookAhead(rt.Func { id: 3, env: 0 }) {
+                        if p.lookAhead_with3(rt.Func.of(3, 0)) {
                             expression = p.parseLiteralExpression()
                             break
                         }
@@ -581,7 +590,7 @@ pub fn ParserPtr.parseSourceFileWorker(p: parser.ParserPtr) -> ast.SourceFilePtr
         p.set_contextFlags(p.contextFlags() | ast.NodeFlagsAmbient)
     }
     let pos = p.nodePos()
-    let statements = p.parseListIndex(parser.PCSourceElements, rt.Func { id: 1 })
+    let statements = p.parseListIndex(parser.PCSourceElements, rt.Func.of(1, 0))
     let end = p.nodePos()
     let endJSDoc = p.jsdocScannerInfo()
     let eof = p.parseTokenNode()
@@ -620,7 +629,6 @@ pub fn ParserPtr.parseSourceFileWorker(p: parser.ParserPtr) -> ast.SourceFilePtr
 @overflow(wrap)
 pub fn ParserPtr.parseListIndex(p: parser.ParserPtr, kind: i64, parseElement: rt.Func) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let saveParsingContexts = p.parsingContexts()
     p.set_parsingContexts(p.parsingContexts() | rt.shl<i64>(1i64, rt.shift_count(kind)))
     let outerReparseList = p.reparseList()
@@ -661,7 +669,9 @@ pub fn ParserPtr.parseListIndex(p: parser.ParserPtr, kind: i64, parseElement: rt
     }
     p.set_reparseList(outerReparseList)
     p.set_parsingContexts(saveParsingContexts)
-    return (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(list)
+    let ret_: rt.Slice<ast.NodePtr> = (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(list)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:559
@@ -737,7 +747,7 @@ pub fn ParserPtr.finishSourceFile(p: parser.ParserPtr, result: ast.SourceFilePtr
     if !p.isJavaScript() {
         result.SetHasLazyJSDoc(true)
     }
-    go.slices.SortFunc_Slice_NodePtr_NodePtr(p.reparsedClones(), rt.Func { id: 1 })
+    go.slices.SortFunc_Slice_NodePtr_NodePtr(p.reparsedClones(), rt.Func.of(1, 0))
     result.set_ReparsedClones(go.slices.Clone_Slice_NodePtr_NodePtr(p.reparsedClones()))
     ast.SetExternalModuleIndicator(result, p.opts_ExternalModuleIndicatorOptions())
     // CommonJS constructs only make a file a module when it has no ES module syntax.
@@ -771,10 +781,10 @@ pub fn ParserPtr.reparseTopLevelAwait(p: parser.ParserPtr, sourceFile: ast.Sourc
             let nextStatement = sourceFile.Statements().Nodes().at(nextAwaitStatement)
             statements = statements.push_all(sourceFile.Statements().Nodes().sub(afterAwaitStatement, nextAwaitStatement))
             // append all diagnostics associated with the copied range
-            let diagnosticStart = core.FindIndex_DiagnosticPtr(savedParseDiagnostics, rt.Func { id: 3, env: prevStatement.h })
+            let diagnosticStart = core.FindIndex_DiagnosticPtr_with3(savedParseDiagnostics, rt.Func.of(3, prevStatement.h))
             let diagnosticEnd: i64 = 0i64
             if diagnosticStart >= 0 {
-                diagnosticEnd = core.FindIndex_DiagnosticPtr(savedParseDiagnostics.from(diagnosticStart), rt.Func { id: 4, env: nextStatement.h })
+                diagnosticEnd = core.FindIndex_DiagnosticPtr_with4(savedParseDiagnostics.from(diagnosticStart), rt.Func.of(4, nextStatement.h))
             } else {
                 diagnosticEnd = -1
             }
@@ -829,7 +839,7 @@ pub fn ParserPtr.reparseTopLevelAwait(p: parser.ParserPtr, sourceFile: ast.Sourc
         let prevStatement = sourceFile.Statements().Nodes().at(afterAwaitStatement)
         statements = statements.push_all(sourceFile.Statements().Nodes().from(afterAwaitStatement))
         // append all diagnostics associated with the copied range
-        let diagnosticStart = core.FindIndex_DiagnosticPtr(savedParseDiagnostics, rt.Func { id: 5, env: prevStatement.h })
+        let diagnosticStart = core.FindIndex_DiagnosticPtr_with5(savedParseDiagnostics, rt.Func.of(5, prevStatement.h))
         if diagnosticStart >= 0 {
             p.set_diagnostics(p.diagnostics().push_all(savedParseDiagnostics.from(diagnosticStart)))
         }
@@ -875,12 +885,13 @@ pub fn ParserPtr_reparseTopLevelAwait_f3(env: u32, diagnostic: ast.DiagnosticPtr
 @overflow(wrap)
 pub fn findCommonJSModuleIndicator(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let found = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
     let visit = rt.Ptr.at<rt.Func>(frame_.at + 1, rt.Func {})
-    visit.set(rt.Func { id: 178, env: { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), found); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ } })
+    visit.set(rt.Func.of(178, { let new_env_ = frame_.at + 2; rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_), found); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, visit); new_env_ }))
     let _ = gen.call_NodePtr__bool(visit.get(), node)
-    return found.get()
+    let ret_: ast.NodePtr = found.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 529
@@ -1044,7 +1055,7 @@ pub fn ParserPtr.parseBlock(p: parser.ParserPtr, ignoreMissingOpenBrace: bool, d
     let multiline = false
     if openBraceParsed || ignoreMissingOpenBrace {
         multiline = p.hasPrecedingLineBreak()
-        let statements = p.parseList(parser.PCBlockStatements, rt.Func { id: 1 })
+        let statements = p.parseList(parser.PCBlockStatements, rt.Func.of(1, 0))
         p.parseExpectedMatchingBrackets(ast.KindOpenBraceToken, ast.KindCloseBraceToken, openBraceParsed, openBracePosition)
         let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewBlock(statements, multiline), pos)
         let _ = p.withJSDoc(result, jsdoc)
@@ -1076,13 +1087,13 @@ pub fn ParserPtr.parseVariableStatement(p: parser.ParserPtr, pos: i64, jsdoc: u8
 pub fn ParserPtr.isLetDeclaration(p: parser.ParserPtr) -> bool needs { rt.Go } {
     // In ES6 'let' always starts a lexical declaration if followed by an identifier or {
     // or [.
-    return p.lookAhead(rt.Func { id: 4 })
+    return p.lookAhead_with4(rt.Func.of(4, 0))
 }
 
 // Go: parser.go:6550
 @overflow(wrap)
 pub fn ParserPtr.isAwaitUsingDeclaration(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.lookAhead(rt.Func { id: 5 })
+    return p.lookAhead_with5(rt.Func.of(5, 0))
 }
 
 // Go: parser.go:6524
@@ -1091,7 +1102,7 @@ pub fn ParserPtr.isUsingDeclaration(p: parser.ParserPtr) -> bool needs { rt.Go }
     // 'using' always starts a lexical declaration if followed by an identifier. We also eagerly parse
     // |ObjectBindingPattern| so that we can report a grammar error during check. We don't parse out
     // |ArrayBindingPattern| since it potentially conflicts with element access (i.e., `using[x]`).
-    return p.lookAhead(rt.Func { id: 6, env: 0 })
+    return p.lookAhead_with6(rt.Func.of(6, 0))
 }
 
 // Go: line 6528
@@ -1203,17 +1214,17 @@ pub fn ParserPtr.parseForOrForInOrForOfStatement(p: parser.ParserPtr) -> ast.Nod
     let _ = p.parseExpected(ast.KindOpenParenToken)
     let initializer: ast.NodePtr = ast.NodePtr {}
     if p.token() != ast.KindSemicolonToken {
-        if p.token() == ast.KindVarKeyword || p.token() == ast.KindLetKeyword || p.token() == ast.KindConstKeyword || (p.token() == ast.KindUsingKeyword && p.lookAhead(rt.Func { id: 7 })) || (p.token() == ast.KindAwaitKeyword && p.lookAhead(rt.Func { id: 5 })) {
+        if p.token() == ast.KindVarKeyword || p.token() == ast.KindLetKeyword || p.token() == ast.KindConstKeyword || (p.token() == ast.KindUsingKeyword && p.lookAhead_with7(rt.Func.of(7, 0))) || (p.token() == ast.KindAwaitKeyword && p.lookAhead_with5(rt.Func.of(5, 0))) {
             // this one is meant to allow of
             initializer = p.parseVariableDeclarationList(true)
             // inForStatementInitializer
         } else {
-            initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, true, rt.Func { id: 2 })
+            initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, true, rt.Func.of(2, 0))
         }
     }
     let result: ast.NodePtr = ast.NodePtr {}
     if (!awaitToken.is_nil() && p.parseExpected(ast.KindOfKeyword)) || (awaitToken.is_nil() && p.parseOptional(ast.KindOfKeyword)) {
-        let expression = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func { id: 3 })
+        let expression = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func.of(3, 0))
         let _ = p.parseExpected(ast.KindCloseParenToken)
         result = (ast.NodeFactoryPtr { h: p.h + 1 }).NewForInOrOfStatement(ast.KindForOfStatement, awaitToken, initializer, expression, p.parseStatement())
     } else if p.parseOptional(ast.KindInKeyword) {
@@ -1292,7 +1303,7 @@ pub fn ParserPtr.parseWithStatement(p: parser.ParserPtr) -> ast.NodePtr needs { 
     let openParenParsed = p.parseExpected(ast.KindOpenParenToken)
     let expression = p.parseExpressionAllowIn()
     p.parseExpectedMatchingBrackets(ast.KindOpenParenToken, ast.KindCloseParenToken, openParenParsed, openParenPosition)
-    let statement = p.doInContext_NodePtr(ast.NodeFlagsInWithStatement, true, rt.Func { id: 1 })
+    let statement = p.doInContext_NodePtr(ast.NodeFlagsInWithStatement, true, rt.Func.of(1, 0))
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewWithStatement(expression, statement), pos)
     let _ = p.withJSDoc(result, jsdoc)
     return result
@@ -1391,7 +1402,7 @@ pub fn ParserPtr.parseDeclaration(p: parser.ParserPtr) -> ast.NodePtr needs { rt
     // allowDecorators
     // permitConstAsModifier
     // stopOnStartOfClassStaticBlock
-    let isAmbient = !modifiers.is_nil() && core.Some_NodePtr(modifiers.Nodes(), rt.Func { id: 179 })
+    let isAmbient = !modifiers.is_nil() && core.Some_NodePtr_with179(modifiers.Nodes(), rt.Func.of(179, 0))
     if isAmbient {
         // !!! incremental parsing
         // node := p.tryReuseAmbientDeclaration(pos)
@@ -1421,7 +1432,7 @@ pub fn ParserPtr.parseDeclaration(p: parser.ParserPtr) -> ast.NodePtr needs { rt
 // Go: parser.go:6280
 @overflow(wrap)
 pub fn ParserPtr.isStartOfDeclaration(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.lookAhead(rt.Func { id: 8 })
+    return p.lookAhead_with8(rt.Func.of(8, 0))
 }
 
 // Go: parser.go:1578
@@ -1489,12 +1500,12 @@ pub fn ParserPtr.tryParseSemicolon(p: parser.ParserPtr) -> bool needs { rt.Go } 
 @overflow(wrap)
 pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     // Tagged template literals are sometimes used in places where only simple strings are allowed, i.e.:
     //   module `M1` {
     //   ^^^^^^^^^^^ This block is parsed as a template literal like module`M1`.
     if node.Kind() == ast.KindTaggedTemplateExpression {
         let _ = p.parseErrorAtRange(p.skipRangeTrivia(node.AsTaggedTemplateExpression().Template().Loc()), diagnostics.Module_declaration_names_may_only_use_or_quoted_strings.get(), rt.Slice<rt.Iface> {})
+        rt.unframe(frame_)
         return
     }
     // Otherwise, if this isn't a well-known keyword-like identifier, give the generic fallback message.
@@ -1505,6 +1516,7 @@ pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: a
     if rt.Str.eq(expressionText, rt.Str { v: 0 }) {
         let t1_ = scanner.TokenToString(ast.KindSemicolonToken)
         let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
+        rt.unframe(frame_)
         return
     }
     let t2_ = node.Pos()
@@ -1513,21 +1525,27 @@ pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: a
     let t3_ = expressionText
     if rt.Str.eq(t3_, lit.s_const) || rt.Str.eq(t3_, lit.s_let) || rt.Str.eq(t3_, lit.s_var) {
         let _ = p.parseErrorAt(pos, node.End(), diagnostics.Variable_declaration_not_allowed_at_this_location.get(), rt.Slice<rt.Iface> {})
+        rt.unframe(frame_)
         return
     } else if rt.Str.eq(t3_, lit.s_declare) {
         // If a declared node failed to parse, it would have emitted a diagnostic already.
+        rt.unframe(frame_)
         return
     } else if rt.Str.eq(t3_, lit.s_interface) {
         p.parseErrorForInvalidName(diagnostics.Interface_name_cannot_be_0.get(), diagnostics.Interface_must_be_given_a_name.get(), ast.KindOpenBraceToken)
+        rt.unframe(frame_)
         return
     } else if rt.Str.eq(t3_, lit.s_is) {
         let _ = p.parseErrorAt(pos, p.scanner().TokenStart(), diagnostics.A_type_predicate_is_only_allowed_in_return_type_position_for_functions_and_methods.get(), rt.Slice<rt.Iface> {})
+        rt.unframe(frame_)
         return
     } else if rt.Str.eq(t3_, lit.s_module) || rt.Str.eq(t3_, lit.s_namespace) {
         p.parseErrorForInvalidName(diagnostics.Namespace_name_cannot_be_0.get(), diagnostics.Namespace_must_be_given_a_name.get(), ast.KindOpenBraceToken)
+        rt.unframe(frame_)
         return
     } else if rt.Str.eq(t3_, lit.s_type) {
         p.parseErrorForInvalidName(diagnostics.Type_alias_name_cannot_be_0.get(), diagnostics.Type_alias_must_be_given_a_name.get(), ast.KindEqualsToken)
+        rt.unframe(frame_)
         return
     }
     // The user alternatively might have misspelled or forgotten to add a space after a common keyword.
@@ -1537,14 +1555,17 @@ pub fn ParserPtr.parseErrorForMissingSemicolonAfter(p: parser.ParserPtr, node: a
     }
     if !rt.Str.eq(suggestion, rt.Str { v: 0 }) {
         let _ = p.parseErrorAt(pos, node.End(), diagnostics.Unknown_keyword_or_identifier_Did_you_mean_0.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: suggestion.v }]))
+        rt.unframe(frame_)
         return
     }
     // Unknown tokens are handled with their own errors in the scanner
     if p.token() == ast.KindUnknown {
+        rt.unframe(frame_)
         return
     }
     // Otherwise, we know this some kind of unknown word, not just a missing expected semicolon.
     let _ = p.parseErrorAt(pos, node.End(), diagnostics.Unexpected_keyword_or_identifier.get(), rt.Slice<rt.Iface> {})
+    rt.unframe(frame_)
 }
 
 // Go: parser.go:6598
@@ -1558,12 +1579,12 @@ pub fn ParserPtr.skipRangeTrivia(p: parser.ParserPtr, textRange: core.TextRange)
 @overflow(wrap)
 pub fn ParserPtr.parseErrorForInvalidName(p: parser.ParserPtr, nameDiagnostic: diagnostics.MessagePtr, blankDiagnostic: diagnostics.MessagePtr, tokenIfBlankName: i16) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if p.token() == tokenIfBlankName {
         let _ = p.parseErrorAtCurrentToken(blankDiagnostic, rt.Slice<rt.Iface> {})
     } else {
         let _ = p.parseErrorAtCurrentToken(nameDiagnostic, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: p.scanner().TokenValue().v }]))
     }
+    rt.unframe(frame_)
 }
 
 // Go: parser.go:2172
@@ -1727,7 +1748,7 @@ pub fn ParserPtr.isYieldExpression(p: parser.ParserPtr) -> bool needs { rt.Go } 
         // for now we just check if the next token is an identifier.  More heuristics
         // can be added here later as necessary.  We just need to make sure that we
         // don't accidentally consume something legal.
-        return p.lookAhead(rt.Func { id: 9 })
+        return p.lookAhead_with9(rt.Func.of(9, 0))
     }
     return false
 }
@@ -1783,7 +1804,7 @@ pub fn ParserPtr.tryParseParenthesizedArrowFunctionExpression(p: parser.ParserPt
 @overflow(wrap)
 pub fn ParserPtr.tryParseAsyncSimpleArrowFunctionExpression(p: parser.ParserPtr, allowReturnTypeInArrowFunction: bool) -> ast.NodePtr needs { rt.Go } {
     // We do a check here so that we won't be doing unnecessarily call to "lookAhead"
-    if p.token() == ast.KindAsyncKeyword && p.lookAhead(rt.Func { id: 10 }) {
+    if p.token() == ast.KindAsyncKeyword && p.lookAhead_with10(rt.Func.of(10, 0)) {
         let pos = p.nodePos()
         let jsdoc = p.jsdocScannerInfo()
         let asyncModifier = p.parseModifiersForArrowFunction()
@@ -1805,7 +1826,6 @@ pub fn ParserPtr.parseBinaryExpressionOrHigher(p: parser.ParserPtr, precedence: 
 @overflow(wrap)
 pub fn ParserPtr.parseSimpleArrowFunctionExpression(p: parser.ParserPtr, pos: i64, identifier: ast.NodePtr, allowReturnTypeInArrowFunction: bool, jsdoc: u8, asyncModifier: ast.ModifierListPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     debug.Assert(p.token() == ast.KindEqualsGreaterThanToken, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_parseSimpleArrowFunctionExpression_shoul.v }]))
     let parameter = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewParameterDeclaration(ast.ModifierListPtr {}, ast.NodePtr {}, identifier, ast.NodePtr {}, ast.NodePtr {}, ast.NodePtr {}), identifier.Pos())
     // modifiers
@@ -1822,6 +1842,7 @@ pub fn ParserPtr.parseSimpleArrowFunctionExpression(p: parser.ParserPtr, pos: i6
     // returnType
     // fullSignature
     let _ = p.withJSDoc(result, jsdoc)
+    rt.unframe(frame_)
     return result
 }
 
@@ -1871,13 +1892,13 @@ pub fn ParserPtr.setContextFlags(p: parser.ParserPtr, flags: u32, value: bool) n
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedToken(p: parser.ParserPtr, kind: i16) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let token = p.parseOptionalToken(kind)
     if token.is_nil() {
         let t1_ = scanner.TokenToString(kind)
         let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
         token = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewToken(kind), p.nodePos())
     }
+    rt.unframe(frame_)
     return token
 }
 
@@ -1952,7 +1973,7 @@ pub fn ParserPtr.isStartOfStatement(p: parser.ParserPtr) -> bool needs { rt.Go }
         ast.KindAccessorKeyword | ast.KindPublicKeyword | ast.KindPrivateKeyword | ast.KindProtectedKeyword | ast.KindStaticKeyword | ast.KindReadonlyKeyword => {
             // When these don't start a declaration, they may be the start of a class member if an identifier
             // immediately follows. Otherwise they're an identifier in an expression statement.
-            return p.isStartOfDeclaration() || (!p.lookAhead(rt.Func { id: 1 }))
+            return p.isStartOfDeclaration() || (!p.lookAhead_with1(rt.Func.of(1, 0)))
         }
         _ => {
             return p.isStartOfExpression()
@@ -2026,7 +2047,7 @@ pub fn ParserPtr.inDisallowInContext(p: parser.ParserPtr) -> bool needs { rt.Go 
 // Go: parser.go:6439
 @overflow(wrap)
 pub fn ParserPtr.isNextTokenOpenParenOrLessThanOrDot(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.lookAhead(rt.Func { id: 11 })
+    return p.lookAhead_with11(rt.Func.of(11, 0))
 }
 
 // Go: parser.go:6443
@@ -2213,11 +2234,11 @@ pub fn ParserPtr.parseType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
         typeNode = p.parseUnionTypeOrHigher()
         if (!p.inDisallowConditionalTypesContext()) && (!p.hasPrecedingLineBreak()) && p.parseOptional(ast.KindExtendsKeyword) {
             // The type following 'extends' is not permitted to be another conditional type
-            let extendsType = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, true, rt.Func { id: 4 })
+            let extendsType = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, true, rt.Func.of(4, 0))
             let _ = p.parseExpected(ast.KindQuestionToken)
-            let trueType = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func { id: 4 })
+            let trueType = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func.of(4, 0))
             let _ = p.parseExpected(ast.KindColonToken)
-            let falseType = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func { id: 4 })
+            let falseType = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func.of(4, 0))
             let conditionalType = (ast.NodeFactoryPtr { h: p.h + 1 }).NewConditionalTypeNode(typeNode, extendsType, trueType, falseType)
             let _ = p.finishNode(conditionalType, pos)
             typeNode = conditionalType
@@ -2237,7 +2258,6 @@ pub fn ParserPtr.makeAsExpression(p: parser.ParserPtr, left: ast.NodePtr, right:
 @overflow(wrap)
 pub fn ParserPtr.reportInvalidExponentiationLeftOperand(p: parser.ParserPtr, expression: ast.NodePtr, unaryOperator: i16) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let t1_ = expression.Pos()
     let pos = scanner.SkipTrivia(p.sourceText(), t1_)
     let end = expression.End()
@@ -2248,14 +2268,15 @@ pub fn ParserPtr.reportInvalidExponentiationLeftOperand(p: parser.ParserPtr, exp
         let t2_ = scanner.TokenToString(unaryOperator)
         let _ = p.parseErrorAt(pos, end, diagnostics.An_unary_expression_with_the_0_operator_is_not_allowed_in_the_left_hand_side_of_an_exponentiation_expression_Co_960e1688.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t2_.v }]))
     }
+    rt.unframe(frame_)
 }
 
 // Go: parser.go:6926
 @overflow(wrap)
 pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(20)
-    defer { rt.unframe(frame_) }
     if (node.Flags() & ast.NodeFlagsJavaScriptFile) == 0 || (node.Flags() & 4194312) != 0 {
+        rt.unframe(frame_)
         return node
     }
     match node.Kind() {
@@ -2358,7 +2379,7 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
         ast.KindClassDeclaration | ast.KindClassExpression | ast.KindMethodDeclaration | ast.KindConstructor | ast.KindGetAccessor | ast.KindSetAccessor | ast.KindFunctionExpression | ast.KindFunctionDeclaration | ast.KindArrowFunction => {
             {
                 let list = node.TypeParameterList()
-                if !list.is_nil() && core.Some_NodePtr(list.Nodes(), rt.Func { id: 180, env: 0 }) {
+                if !list.is_nil() && core.Some_NodePtr_with180(list.Nodes(), rt.Func.of(180, 0)) {
                     p.jsErrorAtRange(list.Loc(), diagnostics.Type_parameter_declarations_can_only_be_used_in_TypeScript_files.get(), rt.Slice<rt.Iface> {})
                 }
             }
@@ -2390,20 +2411,21 @@ pub fn ParserPtr.checkJSSyntax(p: parser.ParserPtr, node: ast.NodePtr) -> ast.No
             }
         }
         ast.KindParameter => {
-            if core.Some_NodePtr(node.ModifierNodes(), rt.Func { id: 4 }) {
+            if core.Some_NodePtr_with4(node.ModifierNodes(), rt.Func.of(4, 0)) {
                 p.jsErrorAtRange(node.Modifiers().Loc(), diagnostics.Parameter_modifiers_can_only_be_used_in_TypeScript_files.get(), rt.Slice<rt.Iface> {})
             }
         }
         ast.KindCallExpression | ast.KindNewExpression | ast.KindExpressionWithTypeArguments | ast.KindJsxSelfClosingElement | ast.KindJsxOpeningElement | ast.KindTaggedTemplateExpression => {
             {
                 let list = node.TypeArgumentList()
-                if !list.is_nil() && core.Some_NodePtr(list.Nodes(), rt.Func { id: 181, env: 0 }) {
+                if !list.is_nil() && core.Some_NodePtr_with181(list.Nodes(), rt.Func.of(181, 0)) {
                     p.jsErrorAtRange(list.Loc(), diagnostics.Type_arguments_can_only_be_used_in_TypeScript_files.get(), rt.Slice<rt.Iface> {})
                 }
             }
         }
         _ => {}
     }
+    rt.unframe(frame_)
     return node
 }
 
@@ -2451,12 +2473,12 @@ pub fn ParserPtr.checkJSDecoratorSyntax(p: parser.ParserPtr, node: ast.NodePtr) 
             }
         }
     } else if ast.CanHaveDecorators(node) {
-        let decoratorIndex = core.FindIndex_NodePtr(modifiers, rt.Func { id: 5 })
+        let decoratorIndex = core.FindIndex_NodePtr_with5(modifiers, rt.Func.of(5, 0))
         if decoratorIndex >= 0 {
             if ast.IsClassDeclaration(node) {
-                let exportIndex = core.FindIndex_NodePtr(modifiers, rt.Func { id: 182 })
+                let exportIndex = core.FindIndex_NodePtr_with182(modifiers, rt.Func.of(182, 0))
                 if exportIndex >= 0 {
-                    let defaultIndex = core.FindIndex_NodePtr(modifiers, rt.Func { id: 183, env: 0 })
+                    let defaultIndex = core.FindIndex_NodePtr_with183(modifiers, rt.Func.of(183, 0))
                     if decoratorIndex > exportIndex && defaultIndex >= 0 && decoratorIndex < defaultIndex {
                         // Decorator between `export` and `default`
                         p.jsErrorAtRange(modifiers.at(decoratorIndex).Loc(), diagnostics.Decorators_are_not_valid_here.get(), rt.Slice<rt.Iface> {})
@@ -2502,14 +2524,13 @@ pub fn isExportModifier(modifier: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: parser.go:3920
 @overflow(wrap)
 pub fn ParserPtr.isStartOfFunctionTypeOrConstructorType(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.token() == ast.KindLessThanToken || (p.token() == ast.KindOpenParenToken && p.lookAhead(rt.Func { id: 13 })) || p.token() == ast.KindNewKeyword || (p.token() == ast.KindAbstractKeyword && p.lookAhead(rt.Func { id: 12 }))
+    return p.token() == ast.KindLessThanToken || (p.token() == ast.KindOpenParenToken && p.lookAhead_with13(rt.Func.of(13, 0))) || p.token() == ast.KindNewKeyword || (p.token() == ast.KindAbstractKeyword && p.lookAhead_with12(rt.Func.of(12, 0)))
 }
 
 // Go: parser.go:3927
 @overflow(wrap)
 pub fn ParserPtr.parseFunctionOrConstructorType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let jsdoc = p.jsdocScannerInfo()
     let modifiers = p.parseModifiersForConstructorType()
@@ -2527,13 +2548,14 @@ pub fn ParserPtr.parseFunctionOrConstructorType(p: parser.ParserPtr) -> ast.Node
     }
     let _ = p.finishNode(result, pos)
     let _ = p.withJSDoc(result, jsdoc)
+    rt.unframe(frame_)
     return result
 }
 
 // Go: parser.go:2765
 @overflow(wrap)
 pub fn ParserPtr.parseUnionTypeOrHigher(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    return p.parseUnionOrIntersectionType(ast.KindBarToken, rt.Func { id: 5 })
+    return p.parseUnionOrIntersectionType_with5(ast.KindBarToken, rt.Func.of(5, 0))
 }
 
 // Go: parser.go:6586
@@ -2562,11 +2584,11 @@ pub fn ParserPtr.parseExpected(p: parser.ParserPtr, kind: i16) -> bool needs { r
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedWithDiagnostic(p: parser.ParserPtr, kind: i16, message: diagnostics.MessagePtr, shouldAdvance: bool) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if p.token() == kind {
         if shouldAdvance {
             let _ = p.nextToken()
         }
+        rt.unframe(frame_)
         return true
     }
     // Report specific message if provided with one.  Otherwise, report generic fallback message.
@@ -2576,6 +2598,7 @@ pub fn ParserPtr.parseExpectedWithDiagnostic(p: parser.ParserPtr, kind: i16, mes
         let t1_ = scanner.TokenToString(kind)
         let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -2583,7 +2606,6 @@ pub fn ParserPtr.parseExpectedWithDiagnostic(p: parser.ParserPtr, kind: i16, mes
 @overflow(wrap)
 pub fn ParserPtr.parseUnionOrIntersectionType(p: parser.ParserPtr, operator: i16, parseConstituentType: rt.Func) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let isUnionType = operator == ast.KindBarToken
     let hasLeadingOperator = p.parseOptional(operator)
@@ -2602,21 +2624,22 @@ pub fn ParserPtr.parseUnionOrIntersectionType(p: parser.ParserPtr, operator: i16
         typeNode = p.createUnionOrIntersectionTypeNode(operator, p.newNodeList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(types)))
         let _ = p.finishNode(typeNode, pos)
     }
+    rt.unframe(frame_)
     return typeNode
 }
 
 // Go: parser.go:2769
 @overflow(wrap)
 pub fn ParserPtr.parseIntersectionTypeOrHigher(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    return p.parseUnionOrIntersectionType(ast.KindAmpersandToken, rt.Func { id: 6 })
+    return p.parseUnionOrIntersectionType_with6(ast.KindAmpersandToken, rt.Func.of(6, 0))
 }
 
 // Go: parser.go:2814
 @overflow(wrap)
 pub fn ParserPtr.parseTypeOperatorOrHigher(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     // A dot after a contextual type prefix starts a qualified name.
-    if parser.isContextualTypePrefixKeyword(p.token()) && p.lookAhead(rt.Func { id: 14 }) {
-        return p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func { id: 7 })
+    if parser.isContextualTypePrefixKeyword(p.token()) && p.lookAhead_with14(rt.Func.of(14, 0)) {
+        return p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func.of(7, 0))
     }
     let operator = p.token()
     match operator {
@@ -2628,7 +2651,7 @@ pub fn ParserPtr.parseTypeOperatorOrHigher(p: parser.ParserPtr) -> ast.NodePtr n
         }
         _ => {}
     }
-    return p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func { id: 7 })
+    return p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func.of(7, 0))
 }
 
 // Go: parser.go:2806
@@ -2662,7 +2685,7 @@ pub fn ParserPtr.parsePostfixTypeOrHigher(p: parser.ParserPtr) -> ast.NodePtr ne
             }
             ast.KindQuestionToken => {
                 // If next token is start of a type we have a conditional type
-                if p.lookAhead(rt.Func { id: 15 }) {
+                if p.lookAhead_with15(rt.Func.of(15, 0)) {
                     return typeNode
                 }
                 let _ = p.nextToken()
@@ -2721,7 +2744,7 @@ pub fn ParserPtr.parseTypeParameterOfInferType(p: parser.ParserPtr) -> ast.NodeP
 pub fn ParserPtr.tryParseConstraintOfInferType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let state = p.mark()
     if p.parseOptional(ast.KindExtendsKeyword) {
-        let constraint = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, true, rt.Func { id: 4 })
+        let constraint = p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, true, rt.Func.of(4, 0))
         if p.inDisallowConditionalTypesContext() || p.token() != ast.KindQuestionToken {
             return constraint
         }
@@ -2768,7 +2791,7 @@ pub fn ParserPtr.parseNonArrayType(p: parser.ParserPtr) -> ast.NodePtr needs { r
             // negative
         }
         ast.KindMinusToken => {
-            if p.lookAhead(rt.Func { id: 16 }) {
+            if p.lookAhead_with16(rt.Func.of(16, 0)) {
                 return p.parseLiteralTypeNode(true)
                 // negative
             }
@@ -2785,13 +2808,13 @@ pub fn ParserPtr.parseNonArrayType(p: parser.ParserPtr) -> ast.NodePtr needs { r
             return thisKeyword
         }
         ast.KindTypeOfKeyword => {
-            if p.lookAhead(rt.Func { id: 17 }) {
+            if p.lookAhead_with17(rt.Func.of(17, 0)) {
                 return p.parseImportType()
             }
             return p.parseTypeQuery()
         }
         ast.KindOpenBraceToken => {
-            if p.lookAhead(rt.Func { id: 18 }) {
+            if p.lookAhead_with18(rt.Func.of(18, 0)) {
                 return p.parseMappedType()
             }
             return p.parseTypeLiteral()
@@ -2806,7 +2829,7 @@ pub fn ParserPtr.parseNonArrayType(p: parser.ParserPtr) -> ast.NodePtr needs { r
             return p.parseImportType()
         }
         ast.KindAssertsKeyword => {
-            if p.lookAhead(rt.Func { id: 1 }) {
+            if p.lookAhead_with1(rt.Func.of(1, 0)) {
                 return p.parseAssertsTypePredicate()
             }
             return p.parseTypeReference()
@@ -2840,12 +2863,12 @@ pub fn ParserPtr.isStartOfType(p: parser.ParserPtr, inStartOfParameter: bool) ->
             return !inStartOfParameter
         }
         ast.KindMinusToken => {
-            return (!inStartOfParameter) && p.lookAhead(rt.Func { id: 16 })
+            return (!inStartOfParameter) && p.lookAhead_with16(rt.Func.of(16, 0))
         }
         ast.KindOpenParenToken => {
             // Only consider '(' the start of a type if followed by ')', '...', an identifier, a modifier,
             // or something that starts a type. We don't want to consider things like '(1)' a type.
-            return (!inStartOfParameter) && p.lookAhead(rt.Func { id: 19 })
+            return (!inStartOfParameter) && p.lookAhead_with19(rt.Func.of(19, 0))
         }
         _ => {}
     }
@@ -2975,7 +2998,6 @@ pub fn ParserPtr.nextIsStartOfTypeOfImportType(p: parser.ParserPtr) -> bool need
 @overflow(wrap)
 pub fn ParserPtr.parseImportType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     p.set_sourceFlags(p.sourceFlags() | ast.NodeFlagsPossiblyContainsDynamicImport)
     let pos = p.nodePos()
     let isTypeOf = p.parseOptional(ast.KindTypeOfKeyword)
@@ -3016,7 +3038,9 @@ pub fn ParserPtr.parseImportType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
         qualifier = p.parseEntityNameOfTypeReference()
     }
     let typeArguments = p.parseTypeArgumentsOfTypeReference()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewImportTypeNode(isTypeOf, typeNode, attributes, qualifier, typeArguments), pos)
+    let ret_: ast.NodePtr = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewImportTypeNode(isTypeOf, typeNode, attributes, qualifier, typeArguments), pos)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:3262
@@ -3078,7 +3102,7 @@ pub fn ParserPtr.parseMappedType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
     }
     let typeNode = p.parseTypeAnnotation()
     let _ = p.parseSemicolon()
-    let members = p.parseList(parser.PCTypeMembers, rt.Func { id: 8 })
+    let members = p.parseList(parser.PCTypeMembers, rt.Func.of(8, 0))
     let _ = p.parseExpected(ast.KindCloseBraceToken)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewMappedTypeNode(readonlyToken, typeParameter, nameType, questionToken, typeNode, members), pos)
 }
@@ -3095,7 +3119,7 @@ pub fn ParserPtr.parseTypeLiteral(p: parser.ParserPtr) -> ast.NodePtr needs { rt
 @overflow(wrap)
 pub fn ParserPtr.parseTupleType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTupleTypeNode(p.parseBracketedList(parser.PCTupleElementTypes, rt.Func { id: 9 }, ast.KindOpenBracketToken, ast.KindCloseBracketToken)), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTupleTypeNode(p.parseBracketedList(parser.PCTupleElementTypes, rt.Func.of(9, 0), ast.KindOpenBracketToken, ast.KindCloseBracketToken)), pos)
 }
 
 // Go: parser.go:3812
@@ -3175,14 +3199,17 @@ pub fn ParserPtr.parseTemplateTypeSpan(p: parser.ParserPtr) -> ast.NodePtr needs
 @overflow(wrap)
 pub fn ParserPtr.parseLiteralOfTemplateSpan(p: parser.ParserPtr, isTaggedTemplate: bool) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if p.token() == ast.KindCloseBraceToken {
         let _ = p.reScanTemplateToken(isTaggedTemplate)
-        return p.parseTemplateMiddleOrTail()
+        let ret_: ast.NodePtr = p.parseTemplateMiddleOrTail()
+        rt.unframe(frame_)
+        return ret_
     }
     let t1_ = scanner.TokenToString(ast.KindCloseBraceToken)
     let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateTail(rt.Str { v: 0 }, rt.Str { v: 0 }, ast.TokenFlagsNone), p.nodePos())
+    let ret_: ast.NodePtr = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTemplateTail(rt.Str { v: 0 }, rt.Str { v: 0 }, ast.TokenFlagsNone), p.nodePos())
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:3153
@@ -3235,7 +3262,7 @@ pub fn ParserPtr.parseBracketedList(p: parser.ParserPtr, kind: i64, parseElement
 // Go: parser.go:3769
 @overflow(wrap)
 pub fn ParserPtr.parseTupleElementNameOrTupleElementType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    if p.lookAhead(rt.Func { id: 20 }) {
+    if p.lookAhead_with20(rt.Func.of(20, 0)) {
         let pos = p.nodePos()
         let jsdoc = p.jsdocScannerInfo()
         let dotDotDotToken = p.parseOptionalToken(ast.KindDotDotDotToken)
@@ -3288,7 +3315,6 @@ pub fn ParserPtr.nextTokenIsColonOrQuestionColon(p: parser.ParserPtr) -> bool ne
 @overflow(wrap)
 pub fn ParserPtr.parseDelimitedList(p: parser.ParserPtr, kind: i64, parseElement: rt.Func) -> ast.NodeListPtr needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let saveParsingContexts = p.parsingContexts()
     p.set_parsingContexts(p.parsingContexts() | rt.shl<i64>(1i64, rt.shift_count(kind)))
@@ -3301,7 +3327,9 @@ pub fn ParserPtr.parseDelimitedList(p: parser.ParserPtr, kind: i64, parseElement
             if element.is_nil() {
                 p.set_parsingContexts(saveParsingContexts)
                 // Return nil to indicate parseElement failed
-                return ast.NodeListPtr {}
+                let ret_: ast.NodeListPtr = ast.NodeListPtr {}
+                rt.unframe(frame_)
+                return ret_
             }
             list = list.push(element)
             if p.parseOptional(ast.KindCommaToken) {
@@ -3343,7 +3371,9 @@ pub fn ParserPtr.parseDelimitedList(p: parser.ParserPtr, kind: i64, parseElement
         }
     }
     p.set_parsingContexts(saveParsingContexts)
-    return p.newNodeList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(list))
+    let ret_: ast.NodeListPtr = p.newNodeList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(list))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:783
@@ -3377,14 +3407,14 @@ pub fn ParserPtr.isListElement(p: parser.ParserPtr, parsingContext: i64, inError
             return p.token() == ast.KindCaseKeyword || p.token() == ast.KindDefaultKeyword
         }
         parser.PCTypeMembers => {
-            return p.lookAhead(rt.Func { id: 21 })
+            return p.lookAhead_with21(rt.Func.of(21, 0))
         }
         parser.PCClassMembers => {
             // We allow semicolons as class elements (as specified by ES6) as long as we're
             // not in error recovery.  If we're in error recovery, we don't want an errant
             // semicolon to be treated as a class member (since they're almost always used
             // for statements.
-            return p.lookAhead(rt.Func { id: 22 }) || (p.token() == ast.KindSemicolonToken && (!inErrorRecovery))
+            return p.lookAhead_with22(rt.Func.of(22, 0)) || (p.token() == ast.KindSemicolonToken && (!inErrorRecovery))
         }
         parser.PCEnumMembers => {
             // Include open bracket computed properties. This technically also lets in indexers,
@@ -3462,7 +3492,7 @@ pub fn ParserPtr.isListElement(p: parser.ParserPtr, parsingContext: i64, inError
         parser.PCImportOrExportSpecifiers => {
             // bail out if the next token is [FromKeyword StringLiteral].
             // That means we're in something like `import { from "mod"`. Stop here can give better error message.
-            if p.token() == ast.KindFromKeyword && p.lookAhead(rt.Func { id: 23 }) {
+            if p.token() == ast.KindFromKeyword && p.lookAhead_with23(rt.Func.of(23, 0)) {
                 return false
             }
             if p.token() == ast.KindStringLiteral {
@@ -3540,7 +3570,7 @@ pub fn ParserPtr.isListTerminator(p: parser.ParserPtr, kind: i64) -> bool needs 
             return p.token() == ast.KindGreaterThanToken || p.token() == ast.KindSlashToken
         }
         parser.PCJsxChildren => {
-            return p.token() == ast.KindLessThanToken && p.lookAhead(rt.Func { id: 24 })
+            return p.token() == ast.KindLessThanToken && p.lookAhead_with24(rt.Func.of(24, 0))
         }
         _ => {}
     }
@@ -3563,7 +3593,6 @@ pub fn ParserPtr.abortParsingListOrMoveToNextToken(p: parser.ParserPtr, kind: i6
 @overflow(wrap)
 pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     match context {
         parser.PCSourceElements => {
             if p.token() == ast.KindDefaultKeyword {
@@ -3656,6 +3685,7 @@ pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs {
             gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_parsingContextErrors.v })
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: parser.go:800
@@ -3663,7 +3693,6 @@ pub fn ParserPtr.parsingContextErrors(p: parser.ParserPtr, context: i64) needs {
 @overflow(wrap)
 pub fn ParserPtr.isInSomeParsingContext(p: parser.ParserPtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     // We should be in at least one parsing context, be it SourceElements while parsing
     // a SourceFile, or JSDocComment when lazily parsing JSDoc.
     debug.Assert(p.parsingContexts() != 0, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Missing_parsing_context.v }]))
@@ -3673,12 +3702,14 @@ pub fn ParserPtr.isInSomeParsingContext(p: parser.ParserPtr) -> bool needs { rt.
             if (p.parsingContexts() & rt.shl<i64>(1i64, rt.shift_count(kind))) != 0 {
                 if p.isListElement(kind, true) || p.isListTerminator(kind) {
                     // inErrorRecovery
+                    rt.unframe(frame_)
                     return true
                 }
             }
             kind += 1
         }
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -3797,13 +3828,13 @@ pub fn ParserPtr.isImportAttributeName(p: parser.ParserPtr) -> bool needs { rt.G
 // Go: parser.go:6492
 @overflow(wrap)
 pub fn ParserPtr.isValidHeritageClauseObjectLiteral(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.lookAhead(rt.Func { id: 25 })
+    return p.lookAhead_with25(rt.Func.of(25, 0))
 }
 
 // Go: parser.go:6515
 @overflow(wrap)
 pub fn ParserPtr.isHeritageClauseExtendsOrImplementsKeyword(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.isHeritageClause() && p.lookAhead(rt.Func { id: 26 })
+    return p.isHeritageClause() && p.lookAhead_with26(rt.Func.of(26, 0))
 }
 
 // Go: parser.go:6511
@@ -3846,7 +3877,7 @@ pub fn ParserPtr.nextIsValidHeritageClauseObjectLiteral(p: parser.ParserPtr) -> 
 @overflow(wrap)
 pub fn ParserPtr.parseObjectTypeMembers(p: parser.ParserPtr) -> ast.NodeListPtr needs { rt.Go } {
     if p.parseExpected(ast.KindOpenBraceToken) {
-        let members = p.parseList(parser.PCTypeMembers, rt.Func { id: 8 })
+        let members = p.parseList(parser.PCTypeMembers, rt.Func.of(8, 0))
         let _ = p.parseExpected(ast.KindCloseBraceToken)
         return members
     }
@@ -3857,10 +3888,11 @@ pub fn ParserPtr.parseObjectTypeMembers(p: parser.ParserPtr) -> ast.NodeListPtr 
 @overflow(wrap)
 pub fn ParserPtr.parseList(p: parser.ParserPtr, kind: i64, parseElement: rt.Func) -> ast.NodeListPtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
-    let nodes = p.parseListIndex(kind, rt.Func { id: 2, env: { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), parseElement); new_env_ } })
-    return p.newNodeList(core.NewTextRange(pos, p.nodePos()), nodes)
+    let nodes = p.parseListIndex(kind, rt.Func.of(2, { let new_env_ = frame_.at; rt.store<rt.Func>(rt.addr(new_env_), parseElement); new_env_ }))
+    let ret_: ast.NodeListPtr = p.newNodeList(core.NewTextRange(pos, p.nodePos()), nodes)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 706
@@ -3876,7 +3908,7 @@ pub fn ParserPtr.parseTypeMember(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
     if p.token() == ast.KindOpenParenToken || p.token() == ast.KindLessThanToken {
         return p.parseSignatureMember(ast.KindCallSignature)
     }
-    if p.token() == ast.KindNewKeyword && p.lookAhead(rt.Func { id: 27 }) {
+    if p.token() == ast.KindNewKeyword && p.lookAhead_with27(rt.Func.of(27, 0)) {
         return p.parseSignatureMember(ast.KindConstructSignature)
     }
     let pos = p.nodePos()
@@ -3971,13 +4003,13 @@ pub fn ParserPtr.parseAccessorDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: 
 // Go: parser.go:3660
 @overflow(wrap)
 pub fn ParserPtr.isIndexSignature(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.token() == ast.KindOpenBracketToken && p.lookAhead(rt.Func { id: 28 })
+    return p.token() == ast.KindOpenBracketToken && p.lookAhead_with28(rt.Func.of(28, 0))
 }
 
 // Go: parser.go:3713
 @overflow(wrap)
 pub fn ParserPtr.parseIndexSignatureDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: u8, modifiers: ast.ModifierListPtr) -> ast.NodePtr needs { rt.Go } {
-    let parameters = p.parseBracketedList(parser.PCParameters, rt.Func { id: 10 }, ast.KindOpenBracketToken, ast.KindCloseBracketToken)
+    let parameters = p.parseBracketedList(parser.PCParameters, rt.Func.of(10, 0), ast.KindOpenBracketToken, ast.KindCloseBracketToken)
     let typeNode = p.parseTypeAnnotation()
     p.parseTypeMemberSemicolon()
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewIndexSignatureDeclaration(modifiers, parameters, typeNode), pos)
@@ -4029,7 +4061,7 @@ pub fn ParserPtr.parsePropertyName(p: parser.ParserPtr) -> ast.NodePtr needs { r
 @overflow(wrap)
 pub fn ParserPtr.parseTypeParameters(p: parser.ParserPtr) -> ast.NodeListPtr needs { rt.Go } {
     if p.token() == ast.KindLessThanToken {
-        return p.parseBracketedList(parser.PCTypeParameters, rt.Func { id: 11 }, ast.KindLessThanToken, ast.KindGreaterThanToken)
+        return p.parseBracketedList(parser.PCTypeParameters, rt.Func.of(11, 0), ast.KindLessThanToken, ast.KindGreaterThanToken)
     }
     return ast.NodeListPtr {}
 }
@@ -4063,7 +4095,7 @@ pub fn ParserPtr.parseParameters(p: parser.ParserPtr, flags: u32) -> ast.NodeLis
 @overflow(wrap)
 pub fn ParserPtr.parseReturnType(p: parser.ParserPtr, returnToken: i16, isType: bool) -> ast.NodePtr needs { rt.Go } {
     if p.shouldParseReturnType(returnToken, isType) {
-        return p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func { id: 12 })
+        return p.doInContext_NodePtr(ast.NodeFlagsDisallowConditionalTypesContext, false, rt.Func.of(12, 0))
     }
     return ast.NodePtr {}
 }
@@ -4108,19 +4140,22 @@ pub fn ParserPtr.parseSemicolon(p: parser.ParserPtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn ParserPtr.shouldParseReturnType(p: parser.ParserPtr, returnToken: i16, isType: bool) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if returnToken == ast.KindEqualsGreaterThanToken {
         let _ = p.parseExpected(returnToken)
+        rt.unframe(frame_)
         return true
     } else if p.parseOptional(ast.KindColonToken) {
+        rt.unframe(frame_)
         return true
     } else if isType && p.token() == ast.KindEqualsGreaterThanToken {
         // This is easy to get backward, especially in type contexts, so parse the type anyway
         let t1_ = scanner.TokenToString(ast.KindColonToken)
         let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
         let _ = p.nextToken()
+        rt.unframe(frame_)
         return true
     }
+    rt.unframe(frame_)
     return false
 }
 
@@ -4145,7 +4180,6 @@ pub fn ParserPtr.parseTypeOrTypePredicate(p: parser.ParserPtr) -> ast.NodePtr ne
 @overflow(wrap)
 pub fn ParserPtr.parseParametersWorker(p: parser.ParserPtr, flags: u32, allowAmbiguity: bool) -> ast.NodeListPtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     // FormalParameters [Yield,Await]: (modified)
     //      [empty]
     //      FormalParameterList[?Yield,Await]
@@ -4163,8 +4197,9 @@ pub fn ParserPtr.parseParametersWorker(p: parser.ParserPtr, flags: u32, allowAmb
     let saveContextFlags = p.contextFlags()
     p.setContextFlags(ast.NodeFlagsYieldContext, (flags & parser.ParseFlagsYield) != 0)
     p.setContextFlags(ast.NodeFlagsAwaitContext, (flags & parser.ParseFlagsAwait) != 0)
-    let parameters = p.parseDelimitedList(parser.PCParameters, rt.Func { id: 13, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), inAwaitContext); rt.store<bool>(rt.addr(new_env_) + 1, allowAmbiguity); rt.store<u32>(rt.addr(new_env_) + 4, flags); new_env_ } })
+    let parameters = p.parseDelimitedList(parser.PCParameters, rt.Func.of(13, { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), inAwaitContext); rt.store<bool>(rt.addr(new_env_) + 1, allowAmbiguity); rt.store<u32>(rt.addr(new_env_) + 4, flags); new_env_ }))
     p.set_contextFlags(saveContextFlags)
+    rt.unframe(frame_)
     return parameters
 }
 
@@ -4221,7 +4256,6 @@ pub fn ParserPtr.parseParameterEx(p: parser.ParserPtr, inOuterAwaitContext: bool
 @overflow(wrap)
 pub fn ParserPtr.parseModifiersEx(p: parser.ParserPtr, allowDecorators: bool, permitConstAsModifier: bool, stopOnStartOfClassStaticBlock: bool) -> ast.ModifierListPtr needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let hasLeadingModifier: bool = false
     let hasTrailingDecorator: bool = false
     let hasTrailingModifier: bool = false
@@ -4256,9 +4290,13 @@ pub fn ParserPtr.parseModifiersEx(p: parser.ParserPtr, allowDecorators: bool, pe
         }
     }
     if list.len() != 0 {
-        return p.newModifierList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(list))
+        let ret_: ast.ModifierListPtr = p.newModifierList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(list))
+        rt.unframe(frame_)
+        return ret_
     }
-    return ast.ModifierListPtr {}
+    let ret_: ast.ModifierListPtr = ast.ModifierListPtr {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:3507
@@ -4309,7 +4347,7 @@ pub fn ParserPtr.parseArrayBindingPattern(p: parser.ParserPtr) -> ast.NodePtr ne
     let _ = p.parseExpected(ast.KindOpenBracketToken)
     let saveContextFlags = p.contextFlags()
     p.setContextFlags(ast.NodeFlagsDisallowInContext, false)
-    let elements = p.parseDelimitedList(parser.PCArrayBindingElements, rt.Func { id: 14 })
+    let elements = p.parseDelimitedList(parser.PCArrayBindingElements, rt.Func.of(14, 0))
     p.set_contextFlags(saveContextFlags)
     let _ = p.parseExpected(ast.KindCloseBracketToken)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewBindingPattern(ast.KindArrayBindingPattern, elements), pos)
@@ -4322,7 +4360,7 @@ pub fn ParserPtr.parseObjectBindingPattern(p: parser.ParserPtr) -> ast.NodePtr n
     let _ = p.parseExpected(ast.KindOpenBraceToken)
     let saveContextFlags = p.contextFlags()
     p.setContextFlags(ast.NodeFlagsDisallowInContext, false)
-    let elements = p.parseDelimitedList(parser.PCObjectBindingElements, rt.Func { id: 15 })
+    let elements = p.parseDelimitedList(parser.PCObjectBindingElements, rt.Func.of(15, 0))
     p.set_contextFlags(saveContextFlags)
     let _ = p.parseExpected(ast.KindCloseBraceToken)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewBindingPattern(ast.KindObjectBindingPattern, elements), pos)
@@ -4385,7 +4423,7 @@ pub fn ParserPtr.parseArrayBindingElement(p: parser.ParserPtr) -> ast.NodePtr ne
 pub fn ParserPtr.parseDecorator(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
     let _ = p.parseExpected(ast.KindAtToken)
-    let expression = p.doInContext_NodePtr(ast.NodeFlagsDecoratorContext, true, rt.Func { id: 16 })
+    let expression = p.doInContext_NodePtr(ast.NodeFlagsDecoratorContext, true, rt.Func.of(16, 0))
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewDecorator(expression), pos)
 }
 
@@ -4397,12 +4435,12 @@ pub fn ParserPtr.tryParseModifier(p: parser.ParserPtr, hasSeenStaticModifier: bo
     if p.token() == ast.KindConstKeyword && permitConstAsModifier {
         // We need to ensure that any subsequent modifiers appear on the same line
         // so that when 'const' is a standalone declaration, we don't issue an error.
-        if !p.lookAhead(rt.Func { id: 29 }) {
+        if !p.lookAhead_with29(rt.Func.of(29, 0)) {
             return ast.NodePtr {}
         } else {
             let _ = p.nextToken()
         }
-    } else if stopOnStartOfClassStaticBlock && p.token() == ast.KindStaticKeyword && p.lookAhead(rt.Func { id: 30 }) {
+    } else if stopOnStartOfClassStaticBlock && p.token() == ast.KindStaticKeyword && p.lookAhead_with30(rt.Func.of(30, 0)) {
         return ast.NodePtr {}
     } else if hasSeenStaticModifier && p.token() == ast.KindStaticKeyword {
         return ast.NodePtr {}
@@ -4460,10 +4498,10 @@ pub fn ParserPtr.nextTokenCanFollowModifier(p: parser.ParserPtr) -> bool needs {
         ast.KindExportKeyword => {
             let _ = p.nextToken()
             if p.token() == ast.KindDefaultKeyword {
-                return p.lookAhead(rt.Func { id: 31 })
+                return p.lookAhead_with31(rt.Func.of(31, 0))
             }
             if p.token() == ast.KindTypeKeyword {
-                return p.lookAhead(rt.Func { id: 32 })
+                return p.lookAhead_with32(rt.Func.of(32, 0))
             }
             return p.canFollowExportModifier()
         }
@@ -4493,10 +4531,10 @@ pub fn ParserPtr.nextTokenCanFollowDefaultKeyword(p: parser.ParserPtr) -> bool n
             return true
         }
         ast.KindAbstractKeyword => {
-            return p.lookAhead(rt.Func { id: 33 })
+            return p.lookAhead_with33(rt.Func.of(33, 0))
         }
         ast.KindAsyncKeyword => {
-            return p.lookAhead(rt.Func { id: 34 })
+            return p.lookAhead_with34(rt.Func.of(34, 0))
         }
         _ => {}
     }
@@ -4684,7 +4722,7 @@ pub fn ParserPtr.parseLeftHandSideExpressionOrHigher(p: parser.ParserPtr) -> ast
     let pos = p.nodePos()
     let expression: ast.NodePtr = ast.NodePtr {}
     if p.token() == ast.KindImportKeyword {
-        if p.lookAhead(rt.Func { id: 27 }) {
+        if p.lookAhead_with27(rt.Func.of(27, 0)) {
             // We don't want to eagerly consume all import keyword as import call expression so we look ahead to find "("
             // For example:
             //      var foo3 = require("subfolder
@@ -4692,7 +4730,7 @@ pub fn ParserPtr.parseLeftHandSideExpressionOrHigher(p: parser.ParserPtr) -> ast
             // We want this import to be a statement rather than import call expression
             p.set_sourceFlags(p.sourceFlags() | ast.NodeFlagsPossiblyContainsDynamicImport)
             expression = p.parseKeywordExpression()
-        } else if p.lookAhead(rt.Func { id: 14 }) {
+        } else if p.lookAhead_with14(rt.Func.of(14, 0)) {
             // This is an 'import.*' metaproperty (i.e. 'import.meta')
             let _ = p.nextToken()
             // advance past the 'import'
@@ -4852,7 +4890,7 @@ pub fn ParserPtr.tryParseTypeArgumentsInExpression(p: parser.ParserPtr) -> ast.N
     let state = p.mark()
     if p.reScanLessThanToken() == ast.KindLessThanToken {
         let _ = p.nextToken()
-        let typeArguments = p.parseDelimitedList(parser.PCTypeArguments, rt.Func { id: 4 })
+        let typeArguments = p.parseDelimitedList(parser.PCTypeArguments, rt.Func.of(4, 0))
         // If it doesn't have the closing `>` then it's definitely not an type argument list.
         if p.reScanGreaterThanToken() == ast.KindGreaterThanToken {
             let _ = p.nextToken()
@@ -4956,7 +4994,7 @@ pub fn ParserPtr.parseTemplateSpan(p: parser.ParserPtr, isTaggedTemplate: bool) 
 // Go: parser.go:4224
 @overflow(wrap)
 pub fn ParserPtr.parseExpressionAllowIn(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    return p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func { id: 2 })
+    return p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func.of(2, 0))
 }
 
 // Go: parser.go:3138
@@ -5021,7 +5059,7 @@ pub fn ParserPtr.parsePrimaryExpression(p: parser.ParserPtr) -> ast.NodePtr need
                 // Async arrow functions are parsed earlier in parseAssignmentExpressionOrHigher.
                 // If we encounter `async [no LineTerminator here] function` then this is an async
                 // function; otherwise, its an identifier.
-                if !p.lookAhead(rt.Func { id: 34 }) {
+                if !p.lookAhead_with34(rt.Func.of(34, 0)) {
                     break
                 }
                 return p.parseFunctionExpression()
@@ -5077,7 +5115,7 @@ pub fn ParserPtr.parseArrayLiteralExpression(p: parser.ParserPtr) -> ast.NodePtr
     let openBracketPosition = p.scanner().TokenStart()
     let openBracketParsed = p.parseExpected(ast.KindOpenBracketToken)
     let multiLine = p.hasPrecedingLineBreak()
-    let elements = p.parseDelimitedList(parser.PCArrayLiteralMembers, rt.Func { id: 17 })
+    let elements = p.parseDelimitedList(parser.PCArrayLiteralMembers, rt.Func.of(17, 0))
     p.parseExpectedMatchingBrackets(ast.KindOpenBracketToken, ast.KindCloseBracketToken, openBracketParsed, openBracketPosition)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewArrayLiteralExpression(elements, multiLine), pos)
 }
@@ -5089,7 +5127,7 @@ pub fn ParserPtr.parseObjectLiteralExpression(p: parser.ParserPtr) -> ast.NodePt
     let openBracePosition = p.scanner().TokenStart()
     let openBraceParsed = p.parseExpected(ast.KindOpenBraceToken)
     let multiLine = p.hasPrecedingLineBreak()
-    let properties = p.parseDelimitedList(parser.PCObjectLiteralMembers, rt.Func { id: 18 })
+    let properties = p.parseDelimitedList(parser.PCObjectLiteralMembers, rt.Func.of(18, 0))
     p.parseExpectedMatchingBrackets(ast.KindOpenBraceToken, ast.KindCloseBraceToken, openBraceParsed, openBracePosition)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewObjectLiteralExpression(properties, multiLine), pos)
 }
@@ -5114,11 +5152,11 @@ pub fn ParserPtr.parseFunctionExpression(p: parser.ParserPtr) -> ast.NodePtr nee
     let signatureFlags = core.IfElse_ParseFlags(isGenerator, parser.ParseFlagsYield, parser.ParseFlagsNone) | core.IfElse_ParseFlags(isAsync, parser.ParseFlagsAwait, parser.ParseFlagsNone)
     let name: ast.NodePtr = ast.NodePtr {}
     if isGenerator && isAsync {
-        name = p.doInContext_NodePtr(10240, true, rt.Func { id: 19 })
+        name = p.doInContext_NodePtr(10240, true, rt.Func.of(19, 0))
     } else if isGenerator {
-        name = p.doInContext_NodePtr(ast.NodeFlagsYieldContext, true, rt.Func { id: 19 })
+        name = p.doInContext_NodePtr(ast.NodeFlagsYieldContext, true, rt.Func.of(19, 0))
     } else if isAsync {
-        name = p.doInContext_NodePtr(ast.NodeFlagsAwaitContext, true, rt.Func { id: 19 })
+        name = p.doInContext_NodePtr(ast.NodeFlagsAwaitContext, true, rt.Func.of(19, 0))
     } else {
         name = p.parseOptionalBindingIdentifier()
     }
@@ -5164,12 +5202,13 @@ pub fn ParserPtr.parseClassExpression(p: parser.ParserPtr) -> ast.NodePtr needs 
 @overflow(wrap)
 pub fn ParserPtr.parseNewExpressionOrNewDotTarget(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let _ = p.parseExpected(ast.KindNewKeyword)
     if p.parseOptional(ast.KindDotToken) {
         let name = p.parseIdentifierName()
-        return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewMetaProperty(ast.KindNewKeyword, name), pos)
+        let ret_: ast.NodePtr = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewMetaProperty(ast.KindNewKeyword, name), pos)
+        rt.unframe(frame_)
+        return ret_
     }
     let expressionPos = p.nodePos()
     let expression = p.parseMemberExpressionRest(expressionPos, p.parsePrimaryExpression(), false)
@@ -5191,6 +5230,7 @@ pub fn ParserPtr.parseNewExpressionOrNewDotTarget(p: parser.ParserPtr) -> ast.No
     }
     let result = p.checkJSSyntax(p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewNewExpression(expression, typeArguments, argumentList), pos))
     p.unparseExpressionWithTypeArguments(expression, typeArguments, result)
+    rt.unframe(frame_)
     return result
 }
 
@@ -5205,7 +5245,7 @@ pub fn ParserPtr.reScanSlashToken(p: parser.ParserPtr) -> i16 needs { rt.Go } {
 @overflow(wrap)
 pub fn ParserPtr.parseArgumentList(p: parser.ParserPtr) -> ast.NodeListPtr needs { rt.Go } {
     let _ = p.parseExpected(ast.KindOpenParenToken)
-    let result = p.parseDelimitedList(parser.PCArgumentExpressions, rt.Func { id: 20 })
+    let result = p.parseDelimitedList(parser.PCArgumentExpressions, rt.Func.of(20, 0))
     let _ = p.parseExpected(ast.KindCloseParenToken)
     return result
 }
@@ -5233,7 +5273,7 @@ pub fn ParserPtr.unparseExpressionWithTypeArguments(p: parser.ParserPtr, express
 // Go: parser.go:5705
 @overflow(wrap)
 pub fn ParserPtr.parseArgumentExpression(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    return p.doInContext_NodePtr(5120, false, rt.Func { id: 17 })
+    return p.doInContext_NodePtr(5120, false, rt.Func.of(17, 0))
 }
 
 // Go: parser.go:5709
@@ -5269,7 +5309,7 @@ pub fn ParserPtr.parseClassDeclarationOrExpression(p: parser.ParserPtr, pos: i64
     // We don't parse the name here in await context, instead we will report a grammar error in the checker.
     let name = p.parseNameOfClassDeclarationOrExpression()
     let typeParameters = p.parseTypeParameters()
-    if !modifiers.is_nil() && (p.parsingContexts() & 1) != 0 && (p.parsingContexts() & 10) == 0 && core.Some_NodePtr(modifiers.Nodes(), rt.Func { id: 182 }) {
+    if !modifiers.is_nil() && (p.parsingContexts() & 1) != 0 && (p.parsingContexts() & 10) == 0 && core.Some_NodePtr_with182(modifiers.Nodes(), rt.Func.of(182, 0)) {
         p.setContextFlags(ast.NodeFlagsAwaitContext, true)
         // value
     }
@@ -5279,7 +5319,7 @@ pub fn ParserPtr.parseClassDeclarationOrExpression(p: parser.ParserPtr, pos: i64
     if p.parseExpected(ast.KindOpenBraceToken) {
         // ClassTail[Yield,Await] : (Modified) See 14.5
         //      ClassHeritage[?Yield,?Await]opt { ClassBody[?Yield,?Await]opt }
-        members = p.parseList(parser.PCClassMembers, rt.Func { id: 21 })
+        members = p.parseList(parser.PCClassMembers, rt.Func.of(21, 0))
         let _ = p.parseExpected(ast.KindCloseBraceToken)
     } else {
         members = p.createMissingList()
@@ -5344,13 +5384,16 @@ pub fn ParserPtr.parseNameOfClassDeclarationOrExpression(p: parser.ParserPtr) ->
 @overflow(wrap)
 pub fn ParserPtr.parseHeritageClauses(p: parser.ParserPtr, isInterface: bool) -> ast.NodeListPtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     // ClassTail[Yield,Await] : (Modified) See 14.5
     //      ClassHeritage[?Yield,?Await]opt { ClassBody[?Yield,?Await]opt }
     if p.isHeritageClause() {
-        return p.parseList(parser.PCHeritageClauses, rt.Func { id: 22, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), isInterface); new_env_ } })
+        let ret_: ast.NodeListPtr = p.parseList(parser.PCHeritageClauses, rt.Func.of(22, { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), isInterface); new_env_ }))
+        rt.unframe(frame_)
+        return ret_
     }
-    return ast.NodeListPtr {}
+    let ret_: ast.NodeListPtr = ast.NodeListPtr {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1887
@@ -5375,7 +5418,7 @@ pub fn ParserPtr.parseClassElement(p: parser.ParserPtr) -> ast.NodePtr needs { r
     // allowDecorators
     // permitConstAsModifier
     // stopOnStartOfClassStaticBlock
-    if p.token() == ast.KindStaticKeyword && p.lookAhead(rt.Func { id: 30 }) {
+    if p.token() == ast.KindStaticKeyword && p.lookAhead_with30(rt.Func.of(30, 0)) {
         return p.parseClassStaticBlockDeclaration(pos, jsdoc, modifiers)
     }
     if p.parseContextualModifier(ast.KindGetKeyword) {
@@ -5396,7 +5439,7 @@ pub fn ParserPtr.parseClassElement(p: parser.ParserPtr) -> ast.NodePtr needs { r
     // It is very important that we check this *after* checking indexers because
     // the [ token can start an index signature or a computed property name
     if parser.tokenIsIdentifierOrKeyword(p.token()) || p.token() == ast.KindStringLiteral || p.token() == ast.KindNumericLiteral || p.token() == ast.KindBigIntLiteral || p.token() == ast.KindAsteriskToken || p.token() == ast.KindOpenBracketToken {
-        let isAmbient = !modifiers.is_nil() && core.Some_NodePtr(modifiers.Nodes(), rt.Func { id: 179 })
+        let isAmbient = !modifiers.is_nil() && core.Some_NodePtr_with179(modifiers.Nodes(), rt.Func.of(179, 0))
         if isAmbient {
             {
                 let t1_ = modifiers.Nodes()
@@ -5442,7 +5485,7 @@ pub fn ParserPtr.parseClassStaticBlockDeclaration(p: parser.ParserPtr, pos: i64,
 @overflow(wrap)
 pub fn ParserPtr.tryParseConstructorDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: u8, modifiers: ast.ModifierListPtr) -> ast.NodePtr needs { rt.Go } {
     let state = p.mark()
-    if p.token() == ast.KindConstructorKeyword || (p.token() == ast.KindStringLiteral && rt.Str.eq(p.scanner().TokenValue(), lit.s_constructor) && p.lookAhead(rt.Func { id: 35 })) {
+    if p.token() == ast.KindConstructorKeyword || (p.token() == ast.KindStringLiteral && rt.Str.eq(p.scanner().TokenValue(), lit.s_constructor) && p.lookAhead_with35(rt.Func.of(35, 0))) {
         let _ = p.nextToken()
         let typeParameters = p.parseTypeParameters()
         let parameters = p.parseParameters(parser.ParseFlagsNone)
@@ -5487,7 +5530,7 @@ pub fn ParserPtr.parsePropertyDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: 
         postfixToken = p.parseOptionalToken(ast.KindExclamationToken)
     }
     let typeNode = p.parseTypeAnnotation()
-    let initializer = p.doInContext_NodePtr(11264, false, rt.Func { id: 23 })
+    let initializer = p.doInContext_NodePtr(11264, false, rt.Func.of(23, 0))
     p.parseSemicolonAfterPropertyName(name, typeNode, initializer)
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyDeclaration(modifiers, name, postfixToken, typeNode, initializer), pos)
     let _ = p.withJSDoc(result, jsdoc)
@@ -5499,14 +5542,15 @@ pub fn ParserPtr.parsePropertyDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: 
 @overflow(wrap)
 pub fn ParserPtr.parseSemicolonAfterPropertyName(p: parser.ParserPtr, name: ast.NodePtr, typeNode: ast.NodePtr, initializer: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     if p.token() == ast.KindAtToken && (!p.hasPrecedingLineBreak()) {
         let _ = p.parseErrorAtCurrentToken(diagnostics.Decorators_must_precede_the_name_and_all_keywords_of_property_declarations.get(), rt.Slice<rt.Iface> {})
+        rt.unframe(frame_)
         return
     }
     if p.token() == ast.KindOpenParenToken {
         let _ = p.parseErrorAtCurrentToken(diagnostics.Cannot_start_a_function_call_in_a_type_annotation.get(), rt.Slice<rt.Iface> {})
         let _ = p.nextToken()
+        rt.unframe(frame_)
         return
     }
     if !typeNode.is_nil() && (!p.canParseSemicolon()) {
@@ -5516,17 +5560,21 @@ pub fn ParserPtr.parseSemicolonAfterPropertyName(p: parser.ParserPtr, name: ast.
         } else {
             let _ = p.parseErrorAtCurrentToken(diagnostics.Expected_for_property_initializer.get(), rt.Slice<rt.Iface> {})
         }
+        rt.unframe(frame_)
         return
     }
     if p.tryParseSemicolon() {
+        rt.unframe(frame_)
         return
     }
     if !initializer.is_nil() {
         let t2_ = scanner.TokenToString(ast.KindSemicolonToken)
         let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: t2_.v }]))
+        rt.unframe(frame_)
         return
     }
     p.parseErrorForMissingSemicolonAfter(name)
+    rt.unframe(frame_)
 }
 
 // Go: parser.go:2058
@@ -5548,7 +5596,7 @@ pub fn ParserPtr.parseMethodDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: u8
 // Go: parser.go:2070
 @overflow(wrap)
 pub fn modifierListHasAsync(modifiers: ast.ModifierListPtr) -> bool needs { rt.Go } {
-    return !modifiers.is_nil() && core.Some_NodePtr(modifiers.Nodes(), rt.Func { id: 184 })
+    return !modifiers.is_nil() && core.Some_NodePtr_with184(modifiers.Nodes(), rt.Func.of(184, 0))
 }
 
 // Go: parser.go:3632
@@ -5598,9 +5646,9 @@ pub fn ParserPtr.parseHeritageClause(p: parser.ParserPtr, isInterface: bool) -> 
     let pos = p.nodePos()
     let kind = p.token()
     let _ = p.nextToken()
-    let parseElement = rt.Func { id: 24 }
+    let parseElement = rt.Func.of(24, 0)
     if parser.isTypeHeritageClause(isInterface, kind) {
-        parseElement = rt.Func { id: 25 }
+        parseElement = rt.Func.of(25, 0)
     }
     let types = p.parseDelimitedList(parser.PCHeritageClauseElement, parseElement)
     return p.checkJSSyntax(p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewHeritageClause(kind, types), pos))
@@ -5660,7 +5708,7 @@ pub fn ParserPtr.convertEntityNameExpressionToEntityName(p: parser.ParserPtr, no
 @overflow(wrap)
 pub fn ParserPtr.parseTypeArguments(p: parser.ParserPtr) -> ast.NodeListPtr needs { rt.Go } {
     if p.token() == ast.KindLessThanToken {
-        return p.parseBracketedList(parser.PCTypeArguments, rt.Func { id: 4 }, ast.KindLessThanToken, ast.KindGreaterThanToken)
+        return p.parseBracketedList(parser.PCTypeArguments, rt.Func.of(4, 0), ast.KindLessThanToken, ast.KindGreaterThanToken)
     }
     return ast.NodeListPtr {}
 }
@@ -5668,7 +5716,7 @@ pub fn ParserPtr.parseTypeArguments(p: parser.ParserPtr) -> ast.NodeListPtr need
 // Go: parser.go:1871
 @overflow(wrap)
 pub fn ParserPtr.isImplementsClause(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.token() == ast.KindImplementsKeyword && p.lookAhead(rt.Func { id: 36 })
+    return p.token() == ast.KindImplementsKeyword && p.lookAhead_with36(rt.Func.of(36, 0))
 }
 
 // Go: parser.go:5930
@@ -5731,13 +5779,13 @@ pub fn ParserPtr.parseObjectLiteralElement(p: parser.ParserPtr) -> ast.NodePtr n
         let equalsToken = p.parseOptionalToken(ast.KindEqualsToken)
         let initializer: ast.NodePtr = ast.NodePtr {}
         if !equalsToken.is_nil() {
-            initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func { id: 3 })
+            initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func.of(3, 0))
         }
         node = (ast.NodeFactoryPtr { h: p.h + 1 }).NewShorthandPropertyAssignment(modifiers, name, postfixToken, ast.NodePtr {}, equalsToken, initializer)
         // typeNode
     } else {
         let _ = p.parseExpected(ast.KindColonToken)
-        let initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func { id: 3 })
+        let initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func.of(3, 0))
         node = (ast.NodeFactoryPtr { h: p.h + 1 }).NewPropertyAssignment(modifiers, name, postfixToken, ast.NodePtr {}, initializer)
         // typeNode
     }
@@ -5750,14 +5798,15 @@ pub fn ParserPtr.parseObjectLiteralElement(p: parser.ParserPtr) -> ast.NodePtr n
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedMatchingBrackets(p: parser.ParserPtr, openKind: i16, closeKind: i16, openParsed: bool, openPosition: i64) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     if p.token() == closeKind {
         let _ = p.nextToken()
+        rt.unframe(frame_)
         return
     }
     let t1_ = scanner.TokenToString(closeKind)
     let lastError = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
     if !openParsed {
+        rt.unframe(frame_)
         return
     }
     if !lastError.is_nil() {
@@ -5767,6 +5816,7 @@ pub fn ParserPtr.parseExpectedMatchingBrackets(p: parser.ParserPtr, openKind: i1
         let related = ast.NewDiagnostic(ast.SourceFilePtr {}, t2_, diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here.get(), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: t3_.v }, rt.Iface { t: 7, k: 1, d: t4_.v }]))
         let _ = lastError.AddRelatedInfo(related)
     }
+    rt.unframe(frame_)
 }
 
 // Go: parser.go:2401
@@ -5811,7 +5861,7 @@ pub fn ParserPtr.tryReparseOptionalChain(p: parser.ParserPtr, node: ast.NodePtr)
 // Go: parser.go:5602
 @overflow(wrap)
 pub fn ParserPtr.isStartOfOptionalPropertyOrElementAccessChain(p: parser.ParserPtr) -> bool needs { rt.Go } {
-    return p.token() == ast.KindQuestionDotToken && p.lookAhead(rt.Func { id: 37 })
+    return p.token() == ast.KindQuestionDotToken && p.lookAhead_with37(rt.Func.of(37, 0))
 }
 
 // Go: parser.go:5611
@@ -6017,7 +6067,6 @@ pub fn ParserPtr.nextTokenIsIdentifier(p: parser.ParserPtr) -> bool needs { rt.G
 @overflow(wrap)
 pub fn ParserPtr.parseImportAttributes(p: parser.ParserPtr, token: i16, skipKeyword: bool) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     if !skipKeyword {
         let _ = p.parseExpected(token)
@@ -6027,7 +6076,7 @@ pub fn ParserPtr.parseImportAttributes(p: parser.ParserPtr, token: i16, skipKeyw
     let openBracePosition = p.scanner().TokenStart()
     if p.parseExpected(ast.KindOpenBraceToken) {
         multiLine = p.hasPrecedingLineBreak()
-        elements = p.parseDelimitedList(parser.PCImportAttributes, rt.Func { id: 26 })
+        elements = p.parseDelimitedList(parser.PCImportAttributes, rt.Func.of(26, 0))
         if !p.parseExpected(ast.KindCloseBraceToken) {
             if p.diagnostics().len() != 0 {
                 let lastDiagnostic = p.diagnostics().at(p.diagnostics().len() - 1)
@@ -6040,7 +6089,9 @@ pub fn ParserPtr.parseImportAttributes(p: parser.ParserPtr, token: i16, skipKeyw
     } else {
         elements = p.parseEmptyNodeList()
     }
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewImportAttributes(token, elements, multiLine), pos)
+    let ret_: ast.NodePtr = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewImportAttributes(token, elements, multiLine), pos)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:3044
@@ -6207,7 +6258,7 @@ pub fn ParserPtr.parseUpdateExpression(p: parser.ParserPtr) -> ast.NodePtr needs
         let operator = p.token()
         let _ = p.nextToken()
         return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewPrefixUnaryExpression(operator, p.parseLeftHandSideExpressionOrHigher()), pos)
-    } else if p.languageVariant() == core.LanguageVariantJSX && p.token() == ast.KindLessThanToken && p.lookAhead(rt.Func { id: 38 }) {
+    } else if p.languageVariant() == core.LanguageVariantJSX && p.token() == ast.KindLessThanToken && p.lookAhead_with38(rt.Func.of(38, 0)) {
         // JSXElement is part of primaryExpression
         return p.parseJsxElementOrSelfClosingElementOrFragment(true, -1, ast.NodePtr {}, false)
         // inExpressionContext
@@ -6305,7 +6356,6 @@ pub fn ParserPtr.parseVoidExpression(p: parser.ParserPtr) -> ast.NodePtr needs {
 @overflow(wrap)
 pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserPtr, inExpressionContext: bool, topInvalidNodePosition: i64, openingTag: ast.NodePtr, mustBeUnary: bool) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let pos = p.nodePos()
     let opening = p.parseJsxOpeningOrSelfClosingElementOrOpeningFragment(inExpressionContext)
     let result: ast.NodePtr = ast.NodePtr {}
@@ -6400,6 +6450,7 @@ pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserP
         // modifiers
         // typeNode
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -6407,14 +6458,15 @@ pub fn ParserPtr.parseJsxElementOrSelfClosingElementOrFragment(p: parser.ParserP
 @overflow(wrap)
 pub fn ParserPtr.parseTypeAssertion(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     debug.Assert(p.languageVariant() != core.LanguageVariantJSX, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Type_assertions_should_never_be_parsed_i.v }]))
     let pos = p.nodePos()
     let _ = p.parseExpected(ast.KindLessThanToken)
     let typeNode = p.parseType()
     let _ = p.parseExpected(ast.KindGreaterThanToken)
     let expression = p.parseSimpleUnaryExpression()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeAssertion(typeNode, expression), pos)
+    let ret_: ast.NodePtr = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewTypeAssertion(typeNode, expression), pos)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parser.go:5310
@@ -6425,7 +6477,7 @@ pub fn ParserPtr.isAwaitExpression(p: parser.ParserPtr) -> bool needs { rt.Go } 
             return true
         }
         // here we are using similar heuristics as 'isYieldExpression'
-        return p.lookAhead(rt.Func { id: 9 })
+        return p.lookAhead_with9(rt.Func.of(9, 0))
     }
     return false
 }
@@ -6614,7 +6666,6 @@ pub fn ParserPtr.parseJsxIdentifierName(p: parser.ParserPtr) -> ast.NodePtr need
 @overflow(wrap)
 pub fn ParserPtr.parseJsxChild(p: parser.ParserPtr, openingTag: ast.NodePtr, token: i16) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     match token {
         ast.KindEndOfFile => {
             // If we hit EOF, issue the error at the tag that lacks the closing element
@@ -6633,20 +6684,30 @@ pub fn ParserPtr.parseJsxChild(p: parser.ParserPtr, openingTag: ast.NodePtr, tok
                 let _ = p.parseErrorAt(start, t2_, diagnostics.JSX_element_0_has_no_corresponding_closing_tag.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t4_.v }]))
                 // includeTrivia
             }
-            return ast.NodePtr {}
+            let ret_: ast.NodePtr = ast.NodePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindLessThanSlashToken | ast.KindConflictMarkerTrivia => {
-            return ast.NodePtr {}
+            let ret_: ast.NodePtr = ast.NodePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindJsxText | ast.KindJsxTextAllWhiteSpaces => {
-            return p.parseJsxText()
+            let ret_: ast.NodePtr = p.parseJsxText()
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindOpenBraceToken => {
-            return p.parseJsxExpression(false)
+            let ret_: ast.NodePtr = p.parseJsxExpression(false)
+            rt.unframe(frame_)
+            return ret_
             // inExpressionContext
         }
         ast.KindLessThanToken => {
-            return p.parseJsxElementOrSelfClosingElementOrFragment(false, -1, openingTag, false)
+            let ret_: ast.NodePtr = p.parseJsxElementOrSelfClosingElementOrFragment(false, -1, openingTag, false)
+            rt.unframe(frame_)
+            return ret_
             // inExpressionContext
             // topInvalidNodePosition
         }
@@ -6701,7 +6762,7 @@ pub fn ParserPtr.parseExpectedWithoutAdvancing(p: parser.ParserPtr, kind: i16) -
 @overflow(wrap)
 pub fn ParserPtr.parseJsxAttributes(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
     let pos = p.nodePos()
-    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxAttributes(p.parseList(parser.PCJsxAttributes, rt.Func { id: 27 })), pos)
+    return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewJsxAttributes(p.parseList(parser.PCJsxAttributes, rt.Func.of(27, 0))), pos)
 }
 
 // Go: parser.go:5195
@@ -7020,7 +7081,7 @@ pub fn ParserPtr.nextIsParenthesizedArrowFunctionExpression(p: parser.ParserPtr)
         // Check for "(xxx yyy", where xxx is a modifier and yyy is an identifier. This
         // isn't actually allowed, but we want to treat it as a lambda so we can provide
         // a good error message.
-        if ast.IsModifierKind(second) && second != ast.KindAsyncKeyword && p.lookAhead(rt.Func { id: 39 }) {
+        if ast.IsModifierKind(second) && second != ast.KindAsyncKeyword && p.lookAhead_with39(rt.Func.of(39, 0)) {
             if p.nextToken() == ast.KindAsKeyword {
                 // https://github.com/microsoft/TypeScript/issues/44466
                 return core.TSFalse
@@ -7065,7 +7126,7 @@ pub fn ParserPtr.nextIsParenthesizedArrowFunctionExpression(p: parser.ParserPtr)
         }
         // JSX overrides
         if p.languageVariant() == core.LanguageVariantJSX {
-            let isArrowFunctionInJsx = p.lookAhead(rt.Func { id: 40, env: 0 })
+            let isArrowFunctionInJsx = p.lookAhead_with40(rt.Func.of(40, 0))
             if isArrowFunctionInJsx {
                 return core.TSTrue
             }
@@ -7281,7 +7342,7 @@ pub fn ParserPtr.parseTypeAliasDeclaration(p: parser.ParserPtr, pos: i64, jsdoc:
     let typeParameters = p.parseTypeParameters()
     let _ = p.parseExpected(ast.KindEqualsToken)
     let typeNode: ast.NodePtr = ast.NodePtr {}
-    if p.token() == ast.KindIntrinsicKeyword && p.lookAhead(rt.Func { id: 41 }) {
+    if p.token() == ast.KindIntrinsicKeyword && p.lookAhead_with41(rt.Func.of(41, 0)) {
         typeNode = p.parseKeywordTypeNode()
     } else {
         typeNode = p.parseType()
@@ -7303,7 +7364,7 @@ pub fn ParserPtr.parseEnumDeclaration(p: parser.ParserPtr, pos: i64, jsdoc: u8, 
     if p.parseExpected(ast.KindOpenBraceToken) {
         let saveContextFlags = p.contextFlags()
         p.setContextFlags(10240, false)
-        members = p.parseDelimitedList(parser.PCEnumMembers, rt.Func { id: 28 })
+        members = p.parseDelimitedList(parser.PCEnumMembers, rt.Func.of(28, 0))
         p.set_contextFlags(saveContextFlags)
         let _ = p.parseExpected(ast.KindCloseBraceToken)
     } else {
@@ -7348,7 +7409,7 @@ pub fn ParserPtr.parseImportDeclarationOrImportEqualsDeclaration(p: parser.Parse
         identifier = p.parseIdentifier()
     }
     let phaseModifier = ast.KindUnknown
-    if !identifier.is_nil() && rt.Str.eq(identifier.Text(), lit.s_type) && (p.token() != ast.KindFromKeyword || (p.isIdentifier() && p.lookAhead(rt.Func { id: 42 }))) && (p.isIdentifier() || p.tokenAfterImportDefinitelyProducesImportDeclaration()) {
+    if !identifier.is_nil() && rt.Str.eq(identifier.Text(), lit.s_type) && (p.token() != ast.KindFromKeyword || (p.isIdentifier() && p.lookAhead_with42(rt.Func.of(42, 0)))) && (p.isIdentifier() || p.tokenAfterImportDefinitelyProducesImportDeclaration()) {
         phaseModifier = ast.KindTypeKeyword
         identifier = ast.NodePtr {}
         if p.isIdentifier() {
@@ -7489,7 +7550,7 @@ pub fn ParserPtr.parseNamedExports(p: parser.ParserPtr) -> ast.NodePtr needs { r
     //  { }
     //  { ImportsList }
     //  { ImportsList, }
-    let exports = p.parseBracketedList(parser.PCImportOrExportSpecifiers, rt.Func { id: 29 }, ast.KindOpenBraceToken, ast.KindCloseBraceToken)
+    let exports = p.parseBracketedList(parser.PCImportOrExportSpecifiers, rt.Func.of(29, 0), ast.KindOpenBraceToken, ast.KindCloseBraceToken)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewNamedExports(exports), pos)
 }
 
@@ -7632,7 +7693,7 @@ pub fn ParserPtr.shouldParseImportPhaseModifier(p: parser.ParserPtr) -> bool nee
             return false
         }
         ast.KindFromKeyword => {
-            if p.lookAhead(rt.Func { id: 23 }) {
+            if p.lookAhead_with23(rt.Func.of(23, 0)) {
                 return false
             }
         }
@@ -7749,7 +7810,7 @@ pub fn ParserPtr.parseNamedImports(p: parser.ParserPtr) -> ast.NodePtr needs { r
     //  { }
     //  { ImportsList }
     //  { ImportsList, }
-    let imports = p.parseBracketedList(parser.PCImportOrExportSpecifiers, rt.Func { id: 30 }, ast.KindOpenBraceToken, ast.KindCloseBraceToken)
+    let imports = p.parseBracketedList(parser.PCImportOrExportSpecifiers, rt.Func.of(30, 0), ast.KindOpenBraceToken, ast.KindCloseBraceToken)
     return p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewNamedImports(imports), pos)
 }
 
@@ -7773,7 +7834,7 @@ pub fn ParserPtr.parseImportSpecifier(p: parser.ParserPtr) -> ast.NodePtr needs 
 // Go: parser.go:2434
 @overflow(wrap)
 pub fn ParserPtr.parseModuleReference(p: parser.ParserPtr) -> ast.NodePtr needs { rt.Go } {
-    if p.token() == ast.KindRequireKeyword && p.lookAhead(rt.Func { id: 35 }) {
+    if p.token() == ast.KindRequireKeyword && p.lookAhead_with35(rt.Func.of(35, 0)) {
         return p.parseExternalModuleReference()
     }
     return p.parseEntityName(false, false, diagnostics.MessagePtr {})
@@ -7862,7 +7923,7 @@ pub fn ParserPtr.parseModuleBlock(p: parser.ParserPtr) -> ast.NodePtr needs { rt
     let pos = p.nodePos()
     let statements: ast.NodeListPtr = ast.NodeListPtr {}
     if p.parseExpected(ast.KindOpenBraceToken) {
-        statements = p.parseList(parser.PCBlockStatements, rt.Func { id: 1 })
+        statements = p.parseList(parser.PCBlockStatements, rt.Func.of(1, 0))
         let _ = p.parseExpected(ast.KindCloseBraceToken)
     } else {
         statements = p.createMissingList()
@@ -7880,7 +7941,7 @@ pub fn ParserPtr.parseEnumMember(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
     let pos = p.nodePos()
     let jsdoc = p.jsdocScannerInfo()
     let name = p.parsePropertyName()
-    let initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func { id: 23 })
+    let initializer = p.doInContext_NodePtr(ast.NodeFlagsDisallowInContext, false, rt.Func.of(23, 0))
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewEnumMember(name, initializer), pos)
     let _ = p.withJSDoc(result, jsdoc)
     return result
@@ -7942,7 +8003,7 @@ pub fn ParserPtr.parseCaseBlock(p: parser.ParserPtr) -> ast.NodePtr needs { rt.G
     let pos = p.nodePos()
     let jsdoc = p.jsdocScannerInfo()
     let _ = p.parseExpected(ast.KindOpenBraceToken)
-    let clauses = p.parseList(parser.PCSwitchClauses, rt.Func { id: 31 })
+    let clauses = p.parseList(parser.PCSwitchClauses, rt.Func.of(31, 0))
     let _ = p.parseExpected(ast.KindCloseBraceToken)
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewCaseBlock(clauses), pos)
     let _ = p.withJSDoc(result, jsdoc)
@@ -7966,7 +8027,7 @@ pub fn ParserPtr.parseCaseClause(p: parser.ParserPtr) -> ast.NodePtr needs { rt.
     let _ = p.parseExpected(ast.KindCaseKeyword)
     let expression = p.parseExpressionAllowIn()
     let _ = p.parseExpected(ast.KindColonToken)
-    let statements = p.parseList(parser.PCSwitchClauseStatements, rt.Func { id: 1 })
+    let statements = p.parseList(parser.PCSwitchClauseStatements, rt.Func.of(1, 0))
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewCaseClause(expression, statements), pos)
     let _ = p.withJSDoc(result, jsdoc)
     return result
@@ -7979,7 +8040,7 @@ pub fn ParserPtr.parseDefaultClause(p: parser.ParserPtr) -> ast.NodePtr needs { 
     let jsdoc = p.jsdocScannerInfo()
     let _ = p.parseExpected(ast.KindDefaultKeyword)
     let _ = p.parseExpected(ast.KindColonToken)
-    let statements = p.parseList(parser.PCSwitchClauseStatements, rt.Func { id: 1 })
+    let statements = p.parseList(parser.PCSwitchClauseStatements, rt.Func.of(1, 0))
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewDefaultClause(statements), pos)
     let _ = p.withJSDoc(result, jsdoc)
     return result
@@ -8051,12 +8112,12 @@ pub fn ParserPtr.parseVariableDeclarationList(p: parser.ParserPtr, inForStatemen
     // this context.
     // The checker will then give an error that there is an empty declaration list.
     let declarations: ast.NodeListPtr = ast.NodeListPtr {}
-    if p.token() == ast.KindOfKeyword && p.lookAhead(rt.Func { id: 43 }) {
+    if p.token() == ast.KindOfKeyword && p.lookAhead_with43(rt.Func.of(43, 0)) {
         declarations = p.createMissingList()
     } else {
         let saveContextFlags = p.contextFlags()
         p.setContextFlags(ast.NodeFlagsDisallowInContext, inForStatementInitializer)
-        declarations = p.parseDelimitedList(parser.PCVariableDeclarations, core.IfElse_Func_4(inForStatementInitializer, rt.Func { id: 32 }, rt.Func { id: 33 }))
+        declarations = p.parseDelimitedList(parser.PCVariableDeclarations, core.IfElse_Func_4(inForStatementInitializer, rt.Func.of(32, 0), rt.Func.of(33, 0)))
         p.set_contextFlags(saveContextFlags)
     }
     let result = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewVariableDeclarationList(declarations, flags), pos)
@@ -8081,7 +8142,7 @@ pub fn ParserPtr.parseVariableDeclarationAllowExclamation(p: parser.ParserPtr) -
 pub fn ParserPtr.nextTokenIsBindingIdentifierOrStartOfDestructuringOnSameLine(p: parser.ParserPtr, disallowOf: bool) -> bool needs { rt.Go } {
     let _ = p.nextToken()
     if disallowOf && p.token() == ast.KindOfKeyword {
-        return p.lookAhead(rt.Func { id: 44 })
+        return p.lookAhead_with44(rt.Func.of(44, 0))
     }
     return (p.isBindingIdentifier() || p.token() == ast.KindOpenBraceToken) && (!p.hasPrecedingLineBreak())
 }
@@ -8107,7 +8168,7 @@ pub fn getCommentPragmas(f: ast.NodeFactoryPtr, sourceText: rt.Str) -> rt.Slice<
     {
         let t1_ = scanner.GetLeadingCommentRanges(f, sourceText, 0)
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_5(t1_, rt.Func { id: 10, env: { let new_env_ = rt.alloc(12); rt.store<rt.Str>(rt.addr(new_env_), sourceText); rt.store<rt.Ptr<rt.Slice<ast.Pragma>>>(rt.addr(new_env_) + 8, pragmas); new_env_ } })
+        gen.call_Func_5(t1_, rt.Func.of(10, { let new_env_ = rt.alloc(12); rt.store<rt.Str>(rt.addr(new_env_), sourceText); rt.store<rt.Ptr<rt.Slice<ast.Pragma>>>(rt.addr(new_env_) + 8, pragmas); new_env_ }))
     }
     return pragmas.get()
 }
@@ -8121,7 +8182,7 @@ pub fn getCommentPragmas_f1(env: u32, p0_: ast.CommentRange) -> bool needs { rt.
     let comment = sourceText.sub(core.TextRange.Pos(commentRange.TextRange), core.TextRange.End(commentRange.TextRange))
     let t3_ = parser.extractPragmas(commentRange, comment)
     pragmas.set(pragmas.get().push_all(t3_))
-    true
+    return true
 }
 
 // Go: parser.go:6795
@@ -8429,9 +8490,9 @@ pub fn ParserPtr.parseJSDocType(p: parser.ParserPtr) -> ast.NodePtr needs { rt.G
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedJSDoc(p: parser.ParserPtr, kind: i16) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if p.token() == kind {
         let _ = p.nextTokenJSDoc()
+        rt.unframe(frame_)
         return true
     }
     if !parser.isKeywordOrPunctuation(kind) {
@@ -8439,6 +8500,7 @@ pub fn ParserPtr.parseExpectedJSDoc(p: parser.ParserPtr, kind: i16) -> bool need
     }
     let t1_ = scanner.TokenToString(kind)
     let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
+    rt.unframe(frame_)
     return false
 }
 
@@ -8446,7 +8508,6 @@ pub fn ParserPtr.parseExpectedJSDoc(p: parser.ParserPtr, kind: i16) -> bool need
 @overflow(wrap)
 pub fn ParserPtr.parseExpectedTokenJSDoc(p: parser.ParserPtr, kind: i16) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let optional = p.parseOptionalTokenJSDoc(kind)
     if optional.is_nil() {
         if !parser.isKeywordOrPunctuation(kind) {
@@ -8456,6 +8517,7 @@ pub fn ParserPtr.parseExpectedTokenJSDoc(p: parser.ParserPtr, kind: i16) -> ast.
         let _ = p.parseErrorAtCurrentToken(diagnostics.X_0_expected.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
         optional = p.finishNode((ast.NodeFactoryPtr { h: p.h + 1 }).NewToken(kind), p.nodePos())
     }
+    rt.unframe(frame_)
     return optional
 }
 
@@ -8561,4 +8623,510 @@ pub fn ParserPtr.validateJsonObjectLiteral(p: parser.ParserPtr, sourceFile: ast.
             t2_ += 1
         }
     }
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with1(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsIdentifierOrKeywordOnSameLine() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with2(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; parser.ParserPtr_parseJSONText_f1(callback.env(), t1_) }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with3(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; parser.ParserPtr_parseJSONText_f2(callback.env(), t1_) }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with4(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsBindingIdentifierOrStartOfDestructuring() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with5(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsUsingKeywordThenBindingIdentifierOrStartOfObjectDestructu_78c72c4b() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with6(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; parser.ParserPtr_isUsingDeclaration_f1(callback.env(), t1_) }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with7(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsBindingIdentifierOrStartOfDestructuringOnSameLineDisallowOf() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with8(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.scanStartOfDeclaration() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with9(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with10(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsUnParenthesizedAsyncArrowFunction() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with11(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsOpenParenOrLessThanOrDot() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with12(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsNewKeyword() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with13(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsUnambiguouslyStartOfFunctionType() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:2773
+@overflow(wrap)
+pub fn ParserPtr.parseUnionOrIntersectionType_with5(p: parser.ParserPtr, operator: i16, parseConstituentType: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    let pos = p.nodePos()
+    let isUnionType = operator == ast.KindBarToken
+    let hasLeadingOperator = p.parseOptional(operator)
+    let typeNode: ast.NodePtr = ast.NodePtr {}
+    if hasLeadingOperator {
+        typeNode = p.parseFunctionOrConstructorTypeToError_with5(isUnionType, rt.Func.of(5, parseConstituentType.env()))
+    } else {
+        typeNode = { let t1_: parser.ParserPtr = p; t1_.parseIntersectionTypeOrHigher() }
+    }
+    if p.token() == operator || hasLeadingOperator {
+        let types = rt.Slice.make_at<ast.NodePtr>(frame_.at, 1, 8)
+        types.set(0, typeNode)
+        while p.parseOptional(operator) {
+            types = types.push(p.parseFunctionOrConstructorTypeToError_with5(isUnionType, rt.Func.of(5, parseConstituentType.env())))
+        }
+        typeNode = p.createUnionOrIntersectionTypeNode(operator, p.newNodeList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(types)))
+        let _ = p.finishNode(typeNode, pos)
+    }
+    rt.unframe(frame_)
+    return typeNode
+}
+
+// Go: parser.go:2773
+@overflow(wrap)
+pub fn ParserPtr.parseUnionOrIntersectionType_with6(p: parser.ParserPtr, operator: i16, parseConstituentType: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let frame_ = rt.frame(4)
+    let pos = p.nodePos()
+    let isUnionType = operator == ast.KindBarToken
+    let hasLeadingOperator = p.parseOptional(operator)
+    let typeNode: ast.NodePtr = ast.NodePtr {}
+    if hasLeadingOperator {
+        typeNode = p.parseFunctionOrConstructorTypeToError_with6(isUnionType, rt.Func.of(6, parseConstituentType.env()))
+    } else {
+        typeNode = { let t1_: parser.ParserPtr = p; t1_.parseTypeOperatorOrHigher() }
+    }
+    if p.token() == operator || hasLeadingOperator {
+        let types = rt.Slice.make_at<ast.NodePtr>(frame_.at, 1, 8)
+        types.set(0, typeNode)
+        while p.parseOptional(operator) {
+            types = types.push(p.parseFunctionOrConstructorTypeToError_with6(isUnionType, rt.Func.of(6, parseConstituentType.env())))
+        }
+        typeNode = p.createUnionOrIntersectionTypeNode(operator, p.newNodeList(core.NewTextRange(pos, p.nodePos()), (core.Arena_NodePtrPtr { h: p.h + 23 }).Clone(types)))
+        let _ = p.finishNode(typeNode, pos)
+    }
+    rt.unframe(frame_)
+    return typeNode
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with14(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsDot() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with15(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsStartOfType() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with16(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsNumericOrBigIntLiteral() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with17(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsStartOfTypeOfImportType() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with18(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsStartOfMappedType() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with19(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsParenthesizedOrFunctionType() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with20(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.scanStartOfNamedTupleElement() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with21(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.scanTypeMemberStart() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with22(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.scanClassMemberStart() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with23(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsTokenStringLiteral() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with24(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsSlash() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with25(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsValidHeritageClauseObjectLiteral() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with26(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsStartOfExpression() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with27(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsOpenParenOrLessThan() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with28(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsUnambiguouslyIndexSignature() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with29(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsOnSameLineAndCanFollowModifier() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with30(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsOpenBrace() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with31(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenCanFollowDefaultKeyword() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with32(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenCanFollowExportModifier() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with33(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsClassKeywordOnSameLine() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with34(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsFunctionKeywordOnSameLine() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with35(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsOpenParen() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with36(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsIdentifierOrKeyword() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with37(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsIdentifierOrKeywordOrOpenBracketOrTemplate() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with38(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsIdentifierOrKeywordOrGreaterThan() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with39(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsIdentifier() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with40(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; parser.ParserPtr_nextIsParenthesizedArrowFunctionExpression_f1(callback.env(), t1_) }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with41(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsNotDot() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with42(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsFromKeywordOrEqualsToken() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with43(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextIsIdentifierAndCloseParen() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with44(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.nextTokenIsEqualsOrSemicolonOrColonToken() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with45(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; t1_.isNextNonwhitespaceTokenEndOfFile() }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:385
+@overflow(wrap)
+pub fn ParserPtr.lookAhead_with46(p: parser.ParserPtr, callback: rt.Func) -> bool needs { rt.Go } {
+    let state = p.mark()
+    let result = { let t1_: parser.ParserPtr = p; parser.ParserPtr_tryParseTypeExpression_f1(callback.env(), t1_) }
+    p.rewind(state)
+    return result
+}
+
+// Go: parser.go:3898
+@overflow(wrap)
+pub fn ParserPtr.parseFunctionOrConstructorTypeToError_with5(p: parser.ParserPtr, isInUnionType: bool, parseConstituentType: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    // the function type and constructor type shorthand notation
+    // are not allowed directly in unions and intersections, but we'll
+    // try to parse them gracefully and issue a helpful message.
+    if p.isStartOfFunctionTypeOrConstructorType() {
+        let typeNode = p.parseFunctionOrConstructorType()
+        let diagnostic: diagnostics.MessagePtr = diagnostics.MessagePtr {}
+        if typeNode.Kind() == ast.KindFunctionType {
+            diagnostic = core.IfElse_MessagePtr(isInUnionType, diagnostics.Function_type_notation_must_be_parenthesized_when_used_in_a_union_type.get(), diagnostics.Function_type_notation_must_be_parenthesized_when_used_in_an_intersection_type.get())
+        } else {
+            diagnostic = core.IfElse_MessagePtr(isInUnionType, diagnostics.Constructor_type_notation_must_be_parenthesized_when_used_in_a_union_type.get(), diagnostics.Constructor_type_notation_must_be_parenthesized_when_used_in_an_intersection_type.get())
+        }
+        let _ = p.parseErrorAtRange(typeNode.Loc(), diagnostic, rt.Slice<rt.Iface> {})
+        return typeNode
+    }
+    return { let t1_: parser.ParserPtr = p; t1_.parseIntersectionTypeOrHigher() }
+}
+
+// Go: parser.go:3898
+@overflow(wrap)
+pub fn ParserPtr.parseFunctionOrConstructorTypeToError_with6(p: parser.ParserPtr, isInUnionType: bool, parseConstituentType: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    // the function type and constructor type shorthand notation
+    // are not allowed directly in unions and intersections, but we'll
+    // try to parse them gracefully and issue a helpful message.
+    if p.isStartOfFunctionTypeOrConstructorType() {
+        let typeNode = p.parseFunctionOrConstructorType()
+        let diagnostic: diagnostics.MessagePtr = diagnostics.MessagePtr {}
+        if typeNode.Kind() == ast.KindFunctionType {
+            diagnostic = core.IfElse_MessagePtr(isInUnionType, diagnostics.Function_type_notation_must_be_parenthesized_when_used_in_a_union_type.get(), diagnostics.Function_type_notation_must_be_parenthesized_when_used_in_an_intersection_type.get())
+        } else {
+            diagnostic = core.IfElse_MessagePtr(isInUnionType, diagnostics.Constructor_type_notation_must_be_parenthesized_when_used_in_a_union_type.get(), diagnostics.Constructor_type_notation_must_be_parenthesized_when_used_in_an_intersection_type.get())
+        }
+        let _ = p.parseErrorAtRange(typeNode.Loc(), diagnostic, rt.Slice<rt.Iface> {})
+        return typeNode
+    }
+    return { let t1_: parser.ParserPtr = p; t1_.parseTypeOperatorOrHigher() }
 }

@@ -52,7 +52,6 @@ pub fn FloatPtr.Text(x: go.math.big.FloatPtr, format_: u8, prec: i64) -> rt.Str 
 @overflow(wrap)
 pub fn FloatPtr.Append(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, fmt: u8, prec: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let r#buf = r#buf
     let prec = prec
     // sign
@@ -64,18 +63,26 @@ pub fn FloatPtr.Append(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, fmt: u8, pr
         if !x.neg() {
             r#buf = r#buf.push(43)
         }
-        return rt.push_str(r#buf, lit.s_Inf)
+        let ret_: rt.Slice<u8> = rt.push_str(r#buf, lit.s_Inf)
+        rt.unframe(frame_)
+        return ret_
     }
     // pick off easy formats
     match fmt {
         98 => {
-            return x.fmtB(r#buf)
+            let ret_: rt.Slice<u8> = x.fmtB(r#buf)
+            rt.unframe(frame_)
+            return ret_
         }
         112 => {
-            return x.fmtP(r#buf)
+            let ret_: rt.Slice<u8> = x.fmtP(r#buf)
+            rt.unframe(frame_)
+            return ret_
         }
         120 => {
-            return x.fmtX(r#buf, prec)
+            let ret_: rt.Slice<u8> = x.fmtX(r#buf, prec)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
@@ -132,10 +139,14 @@ pub fn FloatPtr.Append(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, fmt: u8, pr
     // 3) read digits out and format
     match fmt {
         101 | 69 => {
-            return go.math.big.fmtE(r#buf, fmt, prec, d.get_())
+            let ret_: rt.Slice<u8> = go.math.big.fmtE(r#buf, fmt, prec, d.get_())
+            rt.unframe(frame_)
+            return ret_
         }
         102 => {
-            return go.math.big.fmtF(r#buf, prec, d.get_())
+            let ret_: rt.Slice<u8> = go.math.big.fmtF(r#buf, prec, d.get_())
+            rt.unframe(frame_)
+            return ret_
         }
         103 | 71 => {
             // trim trailing fractional zeros in %e format
@@ -155,12 +166,16 @@ pub fn FloatPtr.Append(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, fmt: u8, pr
                 if prec > d.mant().len() {
                     prec = d.mant().len()
                 }
-                return go.math.big.fmtE(r#buf, (fmt + 101) - 103, prec - 1, d.get_())
+                let ret_: rt.Slice<u8> = go.math.big.fmtE(r#buf, (fmt + 101) - 103, prec - 1, d.get_())
+                rt.unframe(frame_)
+                return ret_
             }
             if prec > d.exp() {
                 prec = d.mant().len()
             }
-            return go.math.big.fmtF(r#buf, rt.max_i64(prec - d.exp(), 0i64), d.get_())
+            let ret_: rt.Slice<u8> = go.math.big.fmtF(r#buf, rt.max_i64(prec - d.exp(), 0i64), d.get_())
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
@@ -169,7 +184,9 @@ pub fn FloatPtr.Append(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, fmt: u8, pr
         r#buf = r#buf.sub(0, r#buf.len() - 1)
         // sign was added prematurely - remove it again
     }
-    return r#buf.push2(37, fmt)
+    let ret_: rt.Slice<u8> = r#buf.push2(37, fmt)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: ftoa.go:324
@@ -253,7 +270,6 @@ pub fn FloatPtr.fmtP(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>) -> rt.Slice<u
 @overflow(wrap)
 pub fn FloatPtr.fmtX(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, prec: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let x = x
     let r#buf = r#buf
     if x.form() == go.math.big.zero {
@@ -269,7 +285,9 @@ pub fn FloatPtr.fmtX(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, prec: i64) ->
             }
         }
         r#buf = rt.push_str(r#buf, lit.s_p_00)
-        return r#buf
+        let ret_: rt.Slice<u8> = r#buf
+        rt.unframe(frame_)
+        return ret_
     }
     if false && x.form() != go.math.big.finite {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_non_finite_float.v })
@@ -316,16 +334,18 @@ pub fn FloatPtr.fmtX(x: go.math.big.FloatPtr, r#buf: rt.Slice<u8>, prec: i64) ->
     if exp64 < 10 {
         r#buf = r#buf.push(48)
     }
-    return go.strconv.AppendInt(r#buf, exp64, 10)
+    let ret_: rt.Slice<u8> = go.strconv.AppendInt(r#buf, exp64, 10)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: ftoa.go:173
 @overflow(wrap)
 pub fn roundShortest(d: go.math.big.DecimalPtr, x: go.math.big.FloatPtr) needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     // if the mantissa is zero, the number is zero - stop now
     if d.mant().len() == 0 {
+        rt.unframe(frame_)
         return
     }
     // Approach: All numbers in the interval [x - 1/2ulp, x + 1/2ulp]
@@ -383,17 +403,21 @@ pub fn roundShortest(d: go.math.big.DecimalPtr, x: go.math.big.FloatPtr) needs {
             // If it's okay to do only one, do it.
             if okdown && okup {
                 d.round(i + 1)
+                rt.unframe(frame_)
                 return
             } else if okdown {
                 d.roundDown(i + 1)
+                rt.unframe(frame_)
                 return
             } else if okup {
                 d.roundUp(i + 1)
+                rt.unframe(frame_)
                 return
             }
             i += 1
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: ftoa.go:250
@@ -448,7 +472,6 @@ pub fn fmtE(r#buf: rt.Slice<u8>, fmt: u8, prec: i64, d: go.math.big.Decimal) -> 
 @overflow(wrap)
 pub fn fmtF(r#buf: rt.Slice<u8>, prec: i64, d: go.math.big.Decimal) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let r#buf = r#buf
     let d = { let t1_ = go.math.big.DecimalPtr { h: frame_.at }; t1_.set_(d); t1_ }
     // integer, padded with zeros as needed
@@ -473,7 +496,9 @@ pub fn fmtF(r#buf: rt.Slice<u8>, prec: i64, d: go.math.big.Decimal) -> rt.Slice<
             }
         }
     }
-    return r#buf
+    let ret_: rt.Slice<u8> = r#buf
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: ftoa.go:464
@@ -489,7 +514,6 @@ pub fn fmtF(r#buf: rt.Slice<u8>, prec: i64, d: go.math.big.Decimal) -> rt.Slice<
 @overflow(wrap)
 pub fn FloatPtr.Format(x: go.math.big.FloatPtr, s: rt.Iface, format_: i32) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let format_ = format_
     let (prec, hasPrec) = gen.m_Precision(s)
     if !hasPrec {
@@ -519,6 +543,7 @@ pub fn FloatPtr.Format(x: go.math.big.FloatPtr, s: rt.Iface, format_: i32) needs
         }
         _ => {
             let _ = go.fmt.Fprintf(s, lit.s_____c__big_Float__s_, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 23, d: format_.to_u64() }, rt.Iface { t: 7, k: 1, d: x.String().v }]))
+            rt.unframe(frame_)
             return
         }
     }
@@ -568,6 +593,7 @@ pub fn FloatPtr.Format(x: go.math.big.FloatPtr, s: rt.Iface, format_: i32) needs
         go.math.big.writeMultiple(s, sign, 1)
         let _ = gen.m_Write_3(s, r#buf)
     }
+    rt.unframe(frame_)
 }
 
 // Go: ftoa.go:61

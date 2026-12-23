@@ -499,7 +499,7 @@ pub fn parseCompilerOptions(key: rt.Str, value: rt.Iface, allOptions: core.Compi
             {
                 let (plugins, ok) = { if value.t == 43 { (rt.load<rt.Slice<rt.Iface>>(value.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
                 if ok {
-                    allOptions.set_Plugins(core.Map_Iface_PluginImport(plugins, rt.Func { id: 1, env: 0 }))
+                    allOptions.set_Plugins(core.Map_Iface_PluginImport_with1(plugins, rt.Func.of(1, 0)))
                 }
             }
         }
@@ -816,7 +816,7 @@ pub fn CompilerOptionsAffectEmit(oldOptions: core.CompilerOptionsPtr, newOptions
     if !rt.Str.eq(oldOptions.OutDir(), newOptions.OutDir()) {
         return true
     }
-    if !oldOptions.Paths().EqualFunc(newOptions.Paths(), rt.Func { id: 1, env: 0 }) {
+    if !oldOptions.Paths().EqualFunc_with1(newOptions.Paths(), rt.Func.of(1, 0)) {
         return true
     }
     if !rt.Str.eq(oldOptions.GetPathsBasePath(rt.Str { v: 0 }), newOptions.GetPathsBasePath(rt.Str { v: 0 })) {
@@ -1023,7 +1023,7 @@ pub fn CompilerOptionsAffectSemanticDiagnostics(oldOptions: core.CompilerOptions
     if oldOptions.NoUncheckedSideEffectImports() != newOptions.NoUncheckedSideEffectImports() {
         return true
     }
-    if !oldOptions.Paths().EqualFunc(newOptions.Paths(), rt.Func { id: 2, env: 0 }) {
+    if !oldOptions.Paths().EqualFunc_with2(newOptions.Paths(), rt.Func.of(2, 0)) {
         return true
     }
     if !rt.Str.eq(oldOptions.GetPathsBasePath(rt.Str { v: 0 }), newOptions.GetPathsBasePath(rt.Str { v: 0 })) {
@@ -1129,7 +1129,6 @@ pub fn CompilerOptionsAffectDeclarationPath(oldOptions: core.CompilerOptionsPtr,
 @overflow(wrap)
 pub fn serializeCompilerOptions(options: core.CompilerOptionsPtr, configFilePath: rt.Str, caseSensitivity: u8) -> collections.OrderedMap_Str_IfacePtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let result = collections.NewOrderedMapWithSizeHint_Str_Iface(32)
     if options.AllowJs() == core.TSTrue || options.AllowJs() == core.TSFalse {
         result.Set(lit.s_allowJs, rt.Iface { t: 6, d: gen.bool_bits(options.AllowJs() == core.TSTrue) })
@@ -1376,7 +1375,7 @@ pub fn serializeCompilerOptions(options: core.CompilerOptionsPtr, configFilePath
         result.Set(lit.s_rootDir, rt.Iface { t: 7, k: 1, d: tsoptions.serializeCompilerOptionPath(tspath.RootedDirectoryPath_AsPath(options.RootDir()), configFilePath, caseSensitivity).v })
     }
     if !options.RootDirs().is_nil() {
-        result.Set(lit.s_rootDirs, rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_RootedDirectoryPath_Str(options.RootDirs(), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), configFilePath); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ } })).h.to_u64() })
+        result.Set(lit.s_rootDirs, rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_RootedDirectoryPath_Str_with1(options.RootDirs(), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), configFilePath); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ }))).h.to_u64() })
     }
     if options.SkipLibCheck() == core.TSTrue || options.SkipLibCheck() == core.TSFalse {
         result.Set(lit.s_skipLibCheck, rt.Iface { t: 6, d: gen.bool_bits(options.SkipLibCheck() == core.TSTrue) })
@@ -1429,7 +1428,7 @@ pub fn serializeCompilerOptions(options: core.CompilerOptionsPtr, configFilePath
         result.Set(lit.s_tsBuildInfoFile, rt.Iface { t: 7, k: 1, d: tsoptions.serializeCompilerOptionPath(tspath.RootedFilePath_AsPath(options.TsBuildInfoFile()), configFilePath, caseSensitivity).v })
     }
     if !options.TypeRoots().is_nil() {
-        result.Set(lit.s_typeRoots, rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_RootedDirectoryPath_Str(options.TypeRoots(), rt.Func { id: 2, env: { let new_env_ = frame_.at + 2; rt.store<rt.Str>(rt.addr(new_env_), configFilePath); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ } })).h.to_u64() })
+        result.Set(lit.s_typeRoots, rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_RootedDirectoryPath_Str_with2(options.TypeRoots(), rt.Func.of(2, { let new_env_ = frame_.at + 2; rt.store<rt.Str>(rt.addr(new_env_), configFilePath); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ }))).h.to_u64() })
     }
     if !options.Types().is_nil() {
         result.Set(lit.s_types, rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(options.Types()).h.to_u64() })
@@ -1479,6 +1478,7 @@ pub fn serializeCompilerOptions(options: core.CompilerOptionsPtr, configFilePath
     if options.ExplainFiles() == core.TSTrue || options.ExplainFiles() == core.TSFalse {
         result.Set(lit.s_explainFiles, rt.Iface { t: 6, d: gen.bool_bits(options.ExplainFiles() == core.TSTrue) })
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -1664,8 +1664,8 @@ pub fn serializeCompilerOptionEnum(value: rt.Iface) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn handleOptionConfigDirTemplateSubstitution(compilerOptions: tsoptions.ParsedCompilerOptionsPtr, basePath: rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if compilerOptions.is_nil() {
+        rt.unframe(frame_)
         return
     }
     {
@@ -1673,7 +1673,7 @@ pub fn handleOptionConfigDirTemplateSubstitution(compilerOptions: tsoptions.Pars
         {
             let t1_ = compilerOptions.CompilerOptions().Paths().Entries()
             let t2_ = rt.Ptr.new<i64>(0)
-            gen.call_Func_14(t1_, rt.Func { id: 3, env: { let new_env_ = rt.alloc(16); rt.store<rt.Str>(rt.addr(new_env_), basePath); rt.store<rt.Ptr<collections.OrderedMap_Str_Slice_StrPtr>>(rt.addr(new_env_) + 8, paths); rt.store<tsoptions.ParsedCompilerOptionsPtr>(rt.addr(new_env_) + 12, compilerOptions); new_env_ } })
+            gen.call_Func_14(t1_, rt.Func.of(3, { let new_env_ = rt.alloc(16); rt.store<rt.Str>(rt.addr(new_env_), basePath); rt.store<rt.Ptr<collections.OrderedMap_Str_Slice_StrPtr>>(rt.addr(new_env_) + 8, paths); rt.store<tsoptions.ParsedCompilerOptionsPtr>(rt.addr(new_env_) + 12, compilerOptions); new_env_ }))
         }
     }
     {
@@ -1684,7 +1684,7 @@ pub fn handleOptionConfigDirTemplateSubstitution(compilerOptions: tsoptions.Pars
             let value = t3_.value_at(t4_)
             let option = tsoptions.CommandLineOptionNameMap_Get(tsoptions.CommandLineCompilerOptionsMap.get(), key)
             if rt.Str.eq(option.Kind(), lit.s_list) {
-                value = rt.Iface { t: 43, k: 3, d: rt.Ptr.new<rt.Slice<rt.Iface>>(core.Map_Str_Iface(tsoptions.ParseStringArray(value), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), basePath); new_env_ } })).h.to_u64() }
+                value = rt.Iface { t: 43, k: 3, d: rt.Ptr.new<rt.Slice<rt.Iface>>(core.Map_Str_Iface_with1(tsoptions.ParseStringArray(value), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), basePath); new_env_ }))).h.to_u64() }
             } else {
                 value = rt.Iface { t: 7, k: 1, d: tsoptions.getSubstitutedPathWithConfigDirTemplate(tsoptions.ParseString(value), basePath).v }
             }
@@ -1693,6 +1693,7 @@ pub fn handleOptionConfigDirTemplateSubstitution(compilerOptions: tsoptions.Pars
         }
     }
     compilerOptions.unresolvedPaths().clear()
+    rt.unframe(frame_)
 }
 
 // Go: line 1693
@@ -1713,7 +1714,7 @@ pub fn handleOptionConfigDirTemplateSubstitution_f1(env: u32, p0_: rt.Str, p1_: 
             paths.get().Set(k, substitution)
         }
     }
-    true
+    return true
 }
 
 // Go: line 1706
@@ -1727,7 +1728,6 @@ pub fn handleOptionConfigDirTemplateSubstitution_f2(env: u32, path: rt.Str) -> r
 @overflow(wrap)
 pub fn mergeCompilerOptionFields(targetOptions: core.CompilerOptionsPtr, sourceOptions: core.CompilerOptionsPtr, explicitNullFields: collections.Set_Str) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let explicitNullFields = { let t1_ = collections.Set_StrPtr { h: frame_.at }; t1_.set_(explicitNullFields); t1_ }
     if explicitNullFields.Has(lit.s_allowJs) {
         targetOptions.set_AllowJs(core.TSUnknown)
@@ -2394,6 +2394,7 @@ pub fn mergeCompilerOptionFields(targetOptions: core.CompilerOptionsPtr, sourceO
     } else if !sourceOptions.Checkers().is_nil() {
         targetOptions.set_Checkers(sourceOptions.Checkers())
     }
+    rt.unframe(frame_)
 }
 
 // Go: options_generated.go:301

@@ -126,9 +126,9 @@ func (t *Translator) methodValues(typ types.Type, m *types.Func) (value, expr in
 	call := func(self string, args []string) string {
 		return at.callMethod(place{kind: isValue, text: self, typ: typ}, m.Pkg(), m.Name(), nil, func() []string { return args }, m.Pos())
 	}
-	self := fmt.Sprintf("rt.load<%s>(rt.addr(f.env))", t.typ(typ))
+	self := fmt.Sprintf("rt.load<%s>(rt.addr(f.env()))", t.typ(typ))
 	if isPointer(typ) {
-		self = t.typ(typ) + " { h: f.env }"
+		self = t.typ(typ) + " { h: f.env() }"
 	}
 	names := paramNames(exprSig.Params().Len())
 	return t.sigOf(valueSig).target(call(self, names[:len(names)-1])), t.sigOf(exprSig).target(call("a0", names[1:]))

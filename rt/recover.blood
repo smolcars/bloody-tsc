@@ -43,11 +43,11 @@ pub fn defer_call(f: Func) needs { Go } {
 
 /// What to defer for a function that calls `recover` itself.
 @inline(always)
-pub fn recovering(f: Func) -> Func { Func { id: f.id | RECOVERS, env: f.env } }
+pub fn recovering(f: Func) -> Func { Func.of(f.id() | RECOVERS, f.env()) }
 
 /// The body of a loop over a function defers calls for the function around it, while the one that it loops over has
 /// deferred calls too. So a function with such a loop has a list of its own.
-pub fn defer_list(calls: Ptr<Slice<Func>>) needs { Go } { defer_call(Func { id: LIST, env: calls.h }) }
+pub fn defer_list(calls: Ptr<Slice<Func>>) needs { Go } { defer_call(Func.of(LIST, calls.h)) }
 
 /// A function ends.
 @inline(always)
@@ -61,13 +61,13 @@ priv fn run_calls(mark: u32, cause: u32) needs { Go } {
     let panic = cause
     while defer_mark() > mark {
         let f = pop(tb(TB_DEFERS))
-        if f.id == LIST {
-            if load<Slice<Func>>(addr(f.env)).len == 0 { continue }
+        if f.id() == LIST {
+            if load<Slice<Func>>(addr(f.env())).len == 0 { continue }
             defer_call(f)
-            f = pop(addr(f.env))
+            f = pop(addr(f.env()))
         }
-        if f.id & RECOVERS != 0 { store<u32>(tb(TB_DIRECT), panic) }
-        C.call_func0(f.id & ~RECOVERS, f.env, Thread.block())
+        if f.id() & RECOVERS != 0 { store<u32>(tb(TB_DIRECT), panic) }
+        C.call_func0(f.id() & ~RECOVERS, f.env(), Thread.block())
         if panic != 0 && load<u32>(addr(panic) + AT_RECOVERED) != 0 {
             panic = 0
             store<u32>(tb(TB_PANIC), 0)

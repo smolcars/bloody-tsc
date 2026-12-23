@@ -204,7 +204,7 @@ pub fn chmod(name: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
 @overflow(wrap)
 pub fn Chtimes(name: rt.Str, atime: go.time.Time, mtime: go.time.Time) -> rt.Iface needs { rt.Go } {
     // The runtime leaves a time as it is for this number.
-    let ns = rt.Func { id: 1, env: 0 }
+    let ns = rt.Func.of(1, 0)
     return go.os.pathError(lit.s_chtimes, name, rt.native.set_times(name, gen.call_Time__int64(ns, atime), gen.call_Time__int64(ns, mtime)))
 }
 
@@ -331,26 +331,35 @@ pub fn FilePtr.checkValid(f: go.os.FilePtr, op: rt.Str) -> rt.Iface needs { rt.G
 @overflow(wrap)
 pub fn FilePtr.read(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let (fd, err) = f.begin()
     if !err.is_nil() {
-        return (0i64, err)
+        let ret_: (i64, rt.Iface) = (0i64, err)
+        rt.defer_end(mark_)
+        return ret_
     }
-    rt.defer_call(rt.Func { id: 420, env: f.h })
+    rt.defer_call(rt.Func.of(420, f.h))
     if b.len() == 0 {
-        return (0i64, rt.Iface {})
+        let ret_: (i64, rt.Iface) = (0i64, rt.Iface {})
+        rt.defer_end(mark_)
+        return ret_
     }
     let n = rt.native.file_read(fd, b, f.file().waits())
     while n == (-11) && f.file().waits() {
         if (go.sync.atomic.Int64Ptr { h: f.file().h + 0 }).Load() < 0 {
-            return (0i64, go.int.poll.ErrFileClosing.get())
+            let ret_: (i64, rt.Iface) = (0i64, go.int.poll.ErrFileClosing.get())
+            rt.defer_end(mark_)
+            return ret_
         }
         n = rt.native.file_read(fd, b, true)
     }
     if n == 0 {
-        return (0i64, go.io.EOF.get())
+        let ret_: (i64, rt.Iface) = (0i64, go.io.EOF.get())
+        rt.defer_end(mark_)
+        return ret_
     }
-    return (rt.max_i64(n, 0i64), go.os.failed(n))
+    let ret_: (i64, rt.Iface) = (rt.max_i64(n, 0i64), go.os.failed(n))
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -386,31 +395,40 @@ pub fn FilePtr.end(f: go.os.FilePtr) needs { rt.Go } {
 @overflow(wrap)
 pub fn FilePtr.write(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let n: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     let (t1_, t2_) = f.begin()
     let fd = t1_
     err = t2_
     if !err.is_nil() {
-        return (0i64, err)
+        let ret_: (i64, rt.Iface) = (0i64, err)
+        rt.defer_end(mark_)
+        return ret_
     }
-    rt.defer_call(rt.Func { id: 428, env: f.h })
+    rt.defer_call(rt.Func.of(428, f.h))
     if fd == 1 || fd == 2 {
         rt.native.print(fd, b)
-        return (b.len(), rt.Iface {})
+        let ret_: (i64, rt.Iface) = (b.len(), rt.Iface {})
+        rt.defer_end(mark_)
+        return ret_
     }
     if f.file().waits() {
-        return f.writePipe(fd, b)
+        let ret_: (i64, rt.Iface) = f.writePipe(fd, b)
+        rt.defer_end(mark_)
+        return ret_
     }
     while n < b.len() {
         let wrote = rt.native.write_some(fd, b.from(n))
         if wrote <= 0 {
-            return (n, go.os.writeError(wrote))
+            let ret_: (i64, rt.Iface) = (n, go.os.writeError(wrote))
+            rt.defer_end(mark_)
+            return ret_
         }
         n += wrote
     }
-    return (n, rt.Iface {})
+    let ret_: (i64, rt.Iface) = (n, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -428,22 +446,27 @@ pub fn epipecheck(f: go.os.FilePtr, err: rt.Iface) needs { rt.Go } {
 @overflow(wrap)
 pub fn FilePtr.writePipe(f: go.os.FilePtr, fd: i64, b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let n: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     (go.sync.MutexPtr { h: f.file().h + 6 }).Lock()
-    rt.defer_call(rt.Func { id: 429, env: (go.sync.MutexPtr { h: f.file().h + 6 }).h })
+    rt.defer_call(rt.Func.of(429, (go.sync.MutexPtr { h: f.file().h + 6 }).h))
     while n < b.len() {
         if (go.sync.atomic.Int64Ptr { h: f.file().h + 0 }).Load() < 0 {
-            return (n, go.int.poll.ErrFileClosing.get())
+            let ret_: (i64, rt.Iface) = (n, go.int.poll.ErrFileClosing.get())
+            rt.defer_end(mark_)
+            return ret_
         }
         let wrote = rt.native.pipe_write(fd, b.from(n))
         if wrote <= 0 && wrote != (-11) {
-            return (n, go.os.writeError(wrote))
+            let ret_: (i64, rt.Iface) = (n, go.os.writeError(wrote))
+            rt.defer_end(mark_)
+            return ret_
         }
         n += rt.max_i64(wrote, 0i64)
     }
-    return (n, rt.Iface {})
+    let ret_: (i64, rt.Iface) = (n, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -472,4 +495,10 @@ pub fn FilePtr.readFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, bool, rt.Iface) 
 @overflow(wrap)
 pub fn FilePtr.writeTo(f: go.os.FilePtr, w: rt.Iface) -> (i64, bool, rt.Iface) needs { rt.Go } {
     return (0i64, false, rt.Iface {})
+}
+
+// Go: system.go:319
+@overflow(wrap)
+pub fn ignoringEINTR_with1(r#fn: rt.Func) -> rt.Iface needs { rt.Go } {
+    return { go.os.Mkdir_f1(r#fn.env()) }
 }

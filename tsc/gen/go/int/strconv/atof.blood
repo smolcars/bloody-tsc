@@ -52,14 +52,15 @@ pub fn parseFloatPrefix(s: rt.Str, bitSize: i64) -> (f64, i64, rt.Iface) needs {
 @overflow(wrap)
 pub fn atof32(s: rt.Str) -> (f32, i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(103)
-    defer { rt.unframe(frame_) }
     let f: f32 = 0.0f32
     let n: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     {
         let (val, n, ok) = go.int.strconv.special(s)
         if ok {
-            return (val.to_f32(), n, rt.Iface {})
+            let ret_: (f32, i64, rt.Iface) = (val.to_f32(), n, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let (t1_, t2_, t3_, t4_, t5_, t6_, t7_) = go.int.strconv.readFloat(s)
@@ -71,31 +72,43 @@ pub fn atof32(s: rt.Str) -> (f32, i64, rt.Iface) needs { rt.Go } {
     n = t6_
     let ok = t7_
     if !ok {
-        return (0.0f32, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        let ret_: (f32, i64, rt.Iface) = (0.0f32, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        rt.unframe(frame_)
+        return ret_
     }
     if hex {
         let (f, err) = go.int.strconv.atofHex(s.sub(0, n), go.int.strconv.float32info, d, p, neg, trunc)
-        return (f.to_f32(), n, err)
+        let ret_: (f32, i64, rt.Iface) = (f.to_f32(), n, err)
+        rt.unframe(frame_)
+        return ret_
     }
     if go.int.strconv.optimize.get() {
         let sign = go.int.strconv.bool2_uint32(neg) << 31
         if d == 0 {
-            return (go.int.strconv.float32frombits(sign | 0), n, rt.Iface {})
+            let ret_: (f32, i64, rt.Iface) = (go.int.strconv.float32frombits(sign | 0), n, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         if p > 40 {
             // overflow to ±Inf
-            return (go.int.strconv.float32frombits(sign | 2139095040), n, rt.Iface { t: 61, d: 1i64.to_u64() })
+            let ret_: (f32, i64, rt.Iface) = (go.int.strconv.float32frombits(sign | 2139095040), n, rt.Iface { t: 61, d: 1i64.to_u64() })
+            rt.unframe(frame_)
+            return ret_
         }
         if p < (-70) {
             // underflow to ±0
-            return (go.int.strconv.float32frombits(sign | 0), n, rt.Iface {})
+            let ret_: (f32, i64, rt.Iface) = (go.int.strconv.float32frombits(sign | 0), n, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         if !trunc {
             // Exact rounding with single multiplication or division.
             {
                 let (f, ok) = go.int.strconv.atof32exact(d, p, neg)
                 if ok {
-                    return (f, n, rt.Iface {})
+                    let ret_: (f32, i64, rt.Iface) = (f, n, rt.Iface {})
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -103,41 +116,50 @@ pub fn atof32(s: rt.Str) -> (f32, i64, rt.Iface) needs { rt.Go } {
         // The only possible err is ErrRange, when the result overflows to ±Inf.
         let (f, err) = go.int.strconv.parseFloat32(d, p, sign)
         if !trunc {
-            return (f, n, err)
+            let ret_: (f32, i64, rt.Iface) = (f, n, err)
+            rt.unframe(frame_)
+            return ret_
         }
         // If additional digits were truncated from d
         // but d+1 converts to the same value,
         // then the additional digits don't matter.
         let (f1, _) = go.int.strconv.parseFloat32(d + 1, p, sign)
         if f == f1 {
-            return (f, n, err)
+            let ret_: (f32, i64, rt.Iface) = (f, n, err)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // Slow fallback.
     let dec = { let t8_ = go.int.strconv.DecimalPtr { h: frame_.at }; t8_.set_(go.int.strconv.Decimal {}); t8_ }
     if !go.int.strconv.DecimalPtr.set(dec, s.sub(0, n)) {
-        return (0.0f32, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        let ret_: (f32, i64, rt.Iface) = (0.0f32, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        rt.unframe(frame_)
+        return ret_
     }
     let (b, ovf) = dec.floatBits(go.int.strconv.float32info)
     f = go.int.strconv.float32frombits(b.to_u32())
     if ovf {
         err = rt.Iface { t: 61, d: 1i64.to_u64() }
     }
-    return (f, n, err)
+    let ret_: (f32, i64, rt.Iface) = (f, n, err)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: atof.go:634
 @overflow(wrap)
 pub fn atof64(s: rt.Str) -> (f64, i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(103)
-    defer { rt.unframe(frame_) }
     let f: f64 = 0.0f64
     let n: i64 = 0i64
     let err: rt.Iface = rt.Iface {}
     {
         let (val, n, ok) = go.int.strconv.special(s)
         if ok {
-            return (val, n, rt.Iface {})
+            let ret_: (f64, i64, rt.Iface) = (val, n, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
     }
     let (t1_, t2_, t3_, t4_, t5_, t6_, t7_) = go.int.strconv.readFloat(s)
@@ -149,31 +171,43 @@ pub fn atof64(s: rt.Str) -> (f64, i64, rt.Iface) needs { rt.Go } {
     n = t6_
     let ok = t7_
     if !ok {
-        return (0.0f64, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        let ret_: (f64, i64, rt.Iface) = (0.0f64, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        rt.unframe(frame_)
+        return ret_
     }
     if hex {
         let (f, err) = go.int.strconv.atofHex(s.sub(0, n), go.int.strconv.float64info, d, p, neg, trunc)
-        return (f, n, err)
+        let ret_: (f64, i64, rt.Iface) = (f, n, err)
+        rt.unframe(frame_)
+        return ret_
     }
     if go.int.strconv.optimize.get() {
         let sign = go.int.strconv.bool2_uint64(neg) << 63
         if d == 0 {
-            return (go.int.strconv.float64frombits(sign | 0), n, rt.Iface {})
+            let ret_: (f64, i64, rt.Iface) = (go.int.strconv.float64frombits(sign | 0), n, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         if p > 310 {
             // overflow to ±Inf
-            return (go.int.strconv.float64frombits(sign | 9218868437227405312), n, rt.Iface { t: 61, d: 1i64.to_u64() })
+            let ret_: (f64, i64, rt.Iface) = (go.int.strconv.float64frombits(sign | 9218868437227405312), n, rt.Iface { t: 61, d: 1i64.to_u64() })
+            rt.unframe(frame_)
+            return ret_
         }
         if p < (-345) {
             // underflow to ±0
-            return (go.int.strconv.float64frombits(sign | 0), n, rt.Iface {})
+            let ret_: (f64, i64, rt.Iface) = (go.int.strconv.float64frombits(sign | 0), n, rt.Iface {})
+            rt.unframe(frame_)
+            return ret_
         }
         if !trunc {
             // Exact rounding with single multiplication or division.
             {
                 let (f, ok) = go.int.strconv.atof64exact(d, p, neg)
                 if ok {
-                    return (f, n, rt.Iface {})
+                    let ret_: (f64, i64, rt.Iface) = (f, n, rt.Iface {})
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -181,27 +215,35 @@ pub fn atof64(s: rt.Str) -> (f64, i64, rt.Iface) needs { rt.Go } {
         // The only possible err is ErrRange, when the result overflows to ±Inf.
         let (f, err) = go.int.strconv.parseFloat64(d, p, sign)
         if !trunc {
-            return (f, n, err)
+            let ret_: (f64, i64, rt.Iface) = (f, n, err)
+            rt.unframe(frame_)
+            return ret_
         }
         // If additional digits were truncated from d
         // but d+1 converts to the same value,
         // then the additional digits don't matter.
         let (f1, _) = go.int.strconv.parseFloat64(d + 1, p, sign)
         if f == f1 {
-            return (f, n, err)
+            let ret_: (f64, i64, rt.Iface) = (f, n, err)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // Slow fallback.
     let dec = { let t8_ = go.int.strconv.DecimalPtr { h: frame_.at }; t8_.set_(go.int.strconv.Decimal {}); t8_ }
     if !go.int.strconv.DecimalPtr.set(dec, s.sub(0, n)) {
-        return (0.0f64, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        let ret_: (f64, i64, rt.Iface) = (0.0f64, n, rt.Iface { t: 61, d: 2i64.to_u64() })
+        rt.unframe(frame_)
+        return ret_
     }
     let (b, ovf) = dec.floatBits(go.int.strconv.float64info)
     f = go.int.strconv.float64frombits(b)
     if ovf {
         err = rt.Iface { t: 61, d: 1i64.to_u64() }
     }
-    return (f, n, err)
+    let ret_: (f64, i64, rt.Iface) = (f, n, err)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: atof.go:48

@@ -5,7 +5,6 @@ namespace tsoptions
 @overflow(wrap)
 pub fn getWildcardDirectories_PathPattern(include: rt.Slice<rt.Str>, exclude: rt.Slice<rt.Str>, currentDirectory: rt.Str, caseSensitivity: u8) -> rt.Map<rt.Str, bool> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     // We watch a directory recursively if it contains a wildcard anywhere in a directory segment
     // of the pattern:
     //
@@ -19,7 +18,9 @@ pub fn getWildcardDirectories_PathPattern(include: rt.Slice<rt.Str>, exclude: rt
     //  /a/b/*      - Watch /a/b directly to catch any new file
     //  /a/b/a?z    - Watch /a/b directly to catch any new file matching a?z
     if include.len() == 0 {
-        return rt.Map<rt.Str, bool> {}
+        let ret_: rt.Map<rt.Str, bool> = rt.Map<rt.Str, bool> {}
+        rt.unframe(frame_)
+        return ret_
     }
     let excludeMatcher = vfs.vfsmatch.NewSpecMatcher_PathPattern(exclude, currentDirectory, vfs.vfsmatch.UsageExclude, caseSensitivity)
     let wildcardDirectories = rt.Map.make<rt.Str, bool>(0)
@@ -86,6 +87,7 @@ pub fn getWildcardDirectories_PathPattern(include: rt.Slice<rt.Str>, exclude: rt
             t2_ += 1
         }
     }
+    rt.unframe(frame_)
     return wildcardDirectories
 }
 

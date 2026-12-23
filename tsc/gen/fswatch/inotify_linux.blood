@@ -19,13 +19,14 @@ t1_ }, endedSignal: rt.Chan.make<anon.S141>(0), readBuf: rt.Slice.make<u8>(8192,
 @overflow(wrap)
 pub fn InotifyBackendPtr.shutdown(b: fswatch.InotifyBackendPtr) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let fd = (go.sync.atomic.Int32Ptr { h: b.h + 8 }).Load()
     if fd < 0 {
+        rt.unframe(frame_)
         return
     }
     let (_, _) = go.golang_org.x.sys.unix.Write(fd.to_i64(), rt.slice_at<u8>(frame_.at, [88]))
     let _ = b.endedSignal().receive()
+    rt.unframe(frame_)
 }
 
 // Go: inotify_linux.go:136
@@ -33,21 +34,25 @@ pub fn InotifyBackendPtr.shutdown(b: fswatch.InotifyBackendPtr) needs { rt.Go } 
 @overflow(wrap)
 pub fn InotifyBackendPtr.start(b: fswatch.InotifyBackendPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     // Create a pipe so we can wake the poll(2) loop on shutdown.
     {
         let err = go.golang_org.x.sys.unix.Pipe2(rt.Slice<i64> { off: rt.addr(b.h) + 48, len: 2, cap: 2 }, 526336)
         if !err.is_nil() {
-            return go.fmt.Errorf(lit.s_unable_to_open_pipe___w, rt.slice_at<rt.Iface>(frame_.at, [err]))
+            let ret_: rt.Iface = go.fmt.Errorf(lit.s_unable_to_open_pipe___w, rt.slice_at<rt.Iface>(frame_.at, [err]))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (go.sync.atomic.Int32Ptr { h: b.h + 8 }).Store(rt.load<i64>(rt.addr(b.h) + 56).to_i32())
-    rt.defer_call(rt.Func { id: 502, env: b.h })
+    rt.defer_call(rt.Func.of(502, b.h))
     let (fd, err) = go.golang_org.x.sys.unix.InotifyInit1(526336)
     if !err.is_nil() {
-        return go.fmt.Errorf(lit.s_unable_to_initialize_inotify___w, rt.slice_at<rt.Iface>(frame_.at + 2, [err]))
+        let ret_: rt.Iface = go.fmt.Errorf(lit.s_unable_to_initialize_inotify___w, rt.slice_at<rt.Iface>(frame_.at + 2, [err]))
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     b.set_inotify(fd)
     let pollfds = rt.slice_at<go.golang_org.x.sys.unix.PollFd>(frame_.at + 4, [go.golang_org.x.sys.unix.PollFd { Fd: rt.load<i64>(rt.addr(b.h) + 48).to_i32(), Events: 1 }, go.golang_org.x.sys.unix.PollFd { Fd: b.inotify().to_i32(), Events: 1 }])
@@ -58,7 +63,10 @@ pub fn InotifyBackendPtr.start(b: fswatch.InotifyBackendPtr) -> rt.Iface needs {
             if go.errors.Is(err, rt.Iface { t: 12, d: 4u64 }) {
                 continue
             }
-            return go.fmt.Errorf(lit.s_unable_to_poll___w, rt.slice_at<rt.Iface>(frame_.at + 6, [err]))
+            let ret_: rt.Iface = go.fmt.Errorf(lit.s_unable_to_poll___w, rt.slice_at<rt.Iface>(frame_.at + 6, [err]))
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         if rt.load<i16>(pollfds.addr(0) + 6) != 0 {
             break
@@ -67,12 +75,17 @@ pub fn InotifyBackendPtr.start(b: fswatch.InotifyBackendPtr) -> rt.Iface needs {
             {
                 let err = b.handleEvents()
                 if !err.is_nil() {
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
                     return err
                 }
             }
         }
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 142
@@ -89,44 +102,55 @@ pub fn InotifyBackendPtr_start_f1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn InotifyBackendPtr.subscribe(b: fswatch.InotifyBackendPtr, w: fswatch.DirWatchPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     if !w.recursive() {
         {
             let (_, err) = b.watchDir(w, w.dir(), w.physicalDir())
             if !err.is_nil() {
-                return rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_inotify_add_watch_on___s__failed___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: w.dir().v }, err])), dirWatch: w }).h.to_u64() }
+                let ret_: rt.Iface = rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_inotify_add_watch_on___s__failed___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: w.dir().v }, err])), dirWatch: w }).h.to_u64() }
+                rt.unframe(frame_)
+                return ret_
             }
         }
-        return rt.Iface {}
+        let ret_: rt.Iface = rt.Iface {}
+        rt.unframe(frame_)
+        return ret_
     }
     {
-        let err = fswatch.walkDir(w.physicalDir(), true, rt.Func { id: 2, env: { let new_env_ = frame_.at + 4; rt.store<fswatch.DirWatchPtr>(rt.addr(new_env_), w); rt.store<fswatch.InotifyBackendPtr>(rt.addr(new_env_) + 4, b); new_env_ } })
+        let err = fswatch.walkDir_with2(w.physicalDir(), true, rt.Func.of(2, { let new_env_ = frame_.at + 4; rt.store<fswatch.DirWatchPtr>(rt.addr(new_env_), w); rt.store<fswatch.InotifyBackendPtr>(rt.addr(new_env_) + 4, b); new_env_ }))
         if !err.is_nil() {
             let _ = b.closeWatch(w)
+            rt.unframe(frame_)
             return err
         }
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 225
 @overflow(wrap)
 pub fn InotifyBackendPtr_subscribe_f1(env: u32, watchPath: rt.Str, isDir: bool) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let w = rt.load<fswatch.DirWatchPtr>(rt.addr(env))
     let b = rt.load<fswatch.InotifyBackendPtr>(rt.addr(env) + 4)
     if !isDir {
-        return rt.Iface {}
+        let ret_: rt.Iface = rt.Iface {}
+        rt.unframe(frame_)
+        return ret_
     }
     let path = w.displayPath(watchPath)
     {
         let (_, err) = b.watchDir(w, path, watchPath)
         if !err.is_nil() {
-            return rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_inotify_add_watch_on___s__failed___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: path.v }, err])), dirWatch: w }).h.to_u64() }
+            let ret_: rt.Iface = rt.Iface { t: 431, d: fswatch.DirWatchErrorPtr.new_(fswatch.DirWatchError { err: go.fmt.Errorf(lit.s_inotify_add_watch_on___s__failed___w, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: path.v }, err])), dirWatch: w }).h.to_u64() }
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: inotify_linux.go:401
@@ -138,7 +162,6 @@ pub fn InotifyBackendPtr_subscribe_f1(env: u32, watchPath: rt.Str, isDir: bool) 
 @overflow(wrap)
 pub fn InotifyBackendPtr.closeWatch(b: fswatch.InotifyBackendPtr, w: fswatch.DirWatchPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let firstErr: rt.Iface = rt.Iface {}
     {
         let t1_ = b.subscriptions()
@@ -180,6 +203,7 @@ pub fn InotifyBackendPtr.closeWatch(b: fswatch.InotifyBackendPtr, w: fswatch.Dir
             t2_ = t1_.next(t2_)
         }
     }
+    rt.unframe(frame_)
     return firstErr
 }
 
@@ -205,9 +229,8 @@ pub fn InotifyBackendPtr.watchDir(b: fswatch.InotifyBackendPtr, w: fswatch.DirWa
 @overflow(wrap)
 pub fn InotifyBackendPtr.closeFDs(b: fswatch.InotifyBackendPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: b.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 519, env: (go.sync.MutexPtr { h: b.h + 0 }).h })
+    rt.defer_call(rt.Func.of(519, (go.sync.MutexPtr { h: b.h + 0 }).h))
     if rt.load<i64>(rt.addr(b.h) + 48) >= 0 {
         let _ = go.golang_org.x.sys.unix.Close(rt.load<i64>(rt.addr(b.h) + 48))
         rt.store<i64>(rt.addr(b.h) + 48, -1)
@@ -223,6 +246,7 @@ pub fn InotifyBackendPtr.closeFDs(b: fswatch.InotifyBackendPtr) needs { rt.Go } 
         let _ = go.golang_org.x.sys.unix.Close(b.inotify())
         b.set_inotify(-1)
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -236,7 +260,6 @@ pub fn InotifyBackendPtr_closeFDs_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn InotifyBackendPtr.handleEvents(b: fswatch.InotifyBackendPtr) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let r#buf = b.readBuf()
     let watchersTouched = b.watchersTouched()
     while true {
@@ -245,7 +268,9 @@ pub fn InotifyBackendPtr.handleEvents(b: fswatch.InotifyBackendPtr) -> rt.Iface 
             if go.errors.Is(err, rt.Iface { t: 12, d: 11u64 }) || go.errors.Is(err, rt.Iface { t: 12, d: 11u64 }) {
                 break
             }
-            return go.fmt.Errorf(lit.s_Error_reading_from_inotify___w, rt.slice_at<rt.Iface>(frame_.at, [err]))
+            let ret_: rt.Iface = go.fmt.Errorf(lit.s_Error_reading_from_inotify___w, rt.slice_at<rt.Iface>(frame_.at, [err]))
+            rt.unframe(frame_)
+            return ret_
         }
         if n == 0 {
             break
@@ -315,7 +340,9 @@ pub fn InotifyBackendPtr.handleEvents(b: fswatch.InotifyBackendPtr) -> rt.Iface 
         }
     }
     watchersTouched.clear()
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: inotify_linux.go:316
@@ -323,9 +350,8 @@ pub fn InotifyBackendPtr.handleEvents(b: fswatch.InotifyBackendPtr) -> rt.Iface 
 @overflow(wrap)
 pub fn InotifyBackendPtr.handleEvent(b: fswatch.InotifyBackendPtr, ev: go.golang_org.x.sys.unix.InotifyEventPtr, name: rt.Str, touched: rt.Map<fswatch.DirWatchPtr, anon.S141>) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: b.h + 0 }).Lock()
-    rt.defer_call(rt.Func { id: 520, env: (go.sync.MutexPtr { h: b.h + 0 }).h })
+    rt.defer_call(rt.Func.of(520, (go.sync.MutexPtr { h: b.h + 0 }).h))
     // b.subscriptions[wd] holds at most one entry per *inotifySubscription
     // pointer (watchDir always appends a fresh struct), so no dedup is
     // necessary; the upstream C++ used an unordered_set keyed by
@@ -341,6 +367,7 @@ pub fn InotifyBackendPtr.handleEvent(b: fswatch.InotifyBackendPtr, ev: go.golang
             t3_ += 1
         }
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -354,7 +381,6 @@ pub fn InotifyBackendPtr_handleEvent_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn InotifyBackendPtr.handleSubscription(b: fswatch.InotifyBackendPtr, ev: go.golang_org.x.sys.unix.InotifyEventPtr, name: rt.Str, sub: fswatch.InotifySubscriptionPtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let w = sub.dirWatch()
     let path = sub.path()
     let watchPath = sub.watchPath()
@@ -366,7 +392,7 @@ pub fn InotifyBackendPtr.handleSubscription(b: fswatch.InotifyBackendPtr, ev: go
     if (ev.Mask() & 384) != 0 {
         (fswatch.EventListPtr { h: w.h + 3 }).create(path)
         if isDir && w.recursive() {
-            let _ = fswatch.walkDir(watchPath, true, rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<fswatch.InotifyBackendPtr>(rt.addr(new_env_), b); rt.store<fswatch.DirWatchPtr>(rt.addr(new_env_) + 4, w); new_env_ } })
+            let _ = fswatch.walkDir_with3(watchPath, true, rt.Func.of(3, { let new_env_ = frame_.at; rt.store<fswatch.InotifyBackendPtr>(rt.addr(new_env_), b); rt.store<fswatch.DirWatchPtr>(rt.addr(new_env_) + 4, w); new_env_ }))
         }
     } else if (ev.Mask() & 2) != 0 {
         (fswatch.EventListPtr { h: w.h + 3 }).update(path)
@@ -374,6 +400,7 @@ pub fn InotifyBackendPtr.handleSubscription(b: fswatch.InotifyBackendPtr, ev: go
         let isSelfEvent = (ev.Mask() & 3072) != 0
         // Ignore delete/move self events unless this is the watch root.
         if isSelfEvent && !rt.Str.eq(path, w.dir()) {
+            rt.unframe(frame_)
             return false
         }
         // If deleted item is a dir, drop matching subscriptions.
@@ -419,6 +446,7 @@ pub fn InotifyBackendPtr.handleSubscription(b: fswatch.InotifyBackendPtr, ev: go
             (fswatch.EventListPtr { h: w.h + 3 }).setError(go.fmt.Errorf(lit.s__w__watched_directory_removed, rt.slice_at<rt.Iface>(frame_.at + 1, [fswatch.ErrWatchTerminated.get()])))
         }
     }
+    rt.unframe(frame_)
     return true
 }
 

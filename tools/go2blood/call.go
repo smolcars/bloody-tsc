@@ -82,9 +82,14 @@ func (c *fn) invoke(fun ast.Expr, args func() []string) string {
 		return name + "(" + strings.Join(append([]string{env}, args()...), ", ") + ")"
 	}
 	if name, ok := c.staticFunc(fun); ok {
-		return name + "(" + strings.Join(args(), ", ") + ")"
+		list := args()
+		return name + c.knownCopy(c.declared(fun), list) + "(" + strings.Join(list, ", ") + ")"
 	}
-	s := c.t.sigOf(c.typeOf(fun).Underlying().(*types.Signature))
+	sig := c.typeOf(fun).Underlying().(*types.Signature)
+	if v, id := c.knownFunc(fun); id != 0 {
+		return c.callKnown(v, id, sig, args())
+	}
+	s := c.t.sigOf(sig)
 	return "gen." + s.name + "(" + strings.Join(append([]string{c.value(fun, true)}, args()...), ", ") + ")"
 }
 
@@ -111,6 +116,23 @@ func (c *fn) staticFunc(fun ast.Expr) (string, bool) {
 		return "", false
 	}
 	return c.funcRef(obj.Origin(), c.instance(id), nil), true
+}
+
+// declared finds the function for which staticFunc gives the name.
+func (c *fn) declared(fun ast.Expr) *Func {
+	var id *ast.Ident
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.Ident:
+		id = f
+	case *ast.SelectorExpr:
+		id = f.Sel
+	case *ast.IndexExpr:
+		return c.declared(f.X)
+	case *ast.IndexListExpr:
+		return c.declared(f.X)
+	}
+	obj := c.info().Uses[id].(*types.Func).Origin()
+	return c.t.reach.Funcs[c.t.reach.instanceKey(obj, c.instance(id))]
 }
 
 // instance gives the type arguments of a generic function or method where it is used.
@@ -198,12 +220,17 @@ func (c *fn) callMethod(p place, pkg *types.Package, name string, own []types.Ty
 		recvType = types.NewPointer(named)
 	}
 	ns, full := c.t.funcName(origin, own, recvType)
+	list := args()
+	if len(own) == 0 {
+		fn, inst, _ := c.t.reach.methodInstance(recvType, pkg, name)
+		full += c.knownCopy(c.t.reach.Funcs[c.t.reach.instanceKey(fn, inst)], list)
+	}
 	if _, isStruct := named.Underlying().(*types.Struct); isStruct && !ambiguousMethods[name] {
 		if method := full[strings.LastIndexByte(full, '.'):]; !looksLikeType(self, method[1:]) {
-			return paren(self) + method + "(" + strings.Join(args(), ", ") + ")"
+			return paren(self) + method + "(" + strings.Join(list, ", ") + ")"
 		}
 	}
-	return ns + "." + full + "(" + strings.Join(append([]string{self}, args()...), ", ") + ")"
+	return ns + "." + full + "(" + strings.Join(append([]string{self}, list...), ", ") + ")"
 }
 
 func (c *fn) args(sig *types.Signature, list []ast.Expr, ellipsis bool, lparen token.Pos) []string {

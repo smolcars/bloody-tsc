@@ -22,7 +22,6 @@ pub fn CommandLine(ctx: rt.Iface, sys: rt.Iface, commandLineArgs: rt.Slice<rt.St
 @overflow(wrap)
 pub fn tscBuildCompilation(ctx: rt.Iface, sys: rt.Iface, buildCommand: tsoptions.ParsedBuildCommandLinePtr, testing: rt.Iface) -> execute.tsc.CommandLineResult needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let locale_ = buildCommand.Locale()
     let reportDiagnostic = execute.tsc.CreateDiagnosticReporter(sys, gen.m_Writer(sys), locale_, buildCommand.CompilerOptions())
     if buildCommand.Errors().len() > 0 {
@@ -35,23 +34,29 @@ pub fn tscBuildCompilation(ctx: rt.Iface, sys: rt.Iface, buildCommand: tsoptions
                 t2_ += 1
             }
         }
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+        rt.defer_end(mark_)
+        return ret_
     }
     {
         let pprofDir = buildCommand.CompilerOptions().PprofDir()
         if !rt.Str.eq(pprofDir, rt.Str { v: 0 }) {
             // !!! stderr?
             let profileSession = pprof.BeginProfiling(tspath.RootedDirectoryPath_AsString(pprofDir), gen.m_Writer(sys))
-            rt.defer_call(rt.Func { id: 10, env: profileSession.h })
+            rt.defer_call(rt.Func.of(10, profileSession.h))
         }
     }
     if core.Tristate_IsTrue(buildCommand.CompilerOptions().Help()) {
         execute.tsc.PrintVersion(sys, locale_)
         execute.tsc.PrintBuildHelp(sys, locale_, tsoptions.BuildOpts.get())
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        rt.defer_end(mark_)
+        return ret_
     }
     let orchestrator = execute.build.NewOrchestrator(execute.build.Options { Sys: sys, Command: buildCommand, Testing: testing })
-    return orchestrator.Start(ctx)
+    let ret_: execute.tsc.CommandLineResult = orchestrator.Start(ctx)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -64,9 +69,7 @@ pub fn tscBuildCompilation_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.ParsedCommandLinePtr, testing: rt.Iface) -> execute.tsc.CommandLineResult needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let configFileName: rt.Str = rt.Str {}
     let locale_ = commandLine.Locale()
     let reportDiagnostic = execute.tsc.CreateDiagnosticReporter(sys, gen.m_Writer(sys), locale_, commandLine.CompilerOptions())
@@ -80,36 +83,54 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
                 t2_ += 1
             }
         }
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let pprofDir = commandLine.CompilerOptions().PprofDir()
         if !rt.Str.eq(pprofDir, rt.Str { v: 0 }) {
             // !!! stderr?
             let profileSession = pprof.BeginProfiling(tspath.RootedDirectoryPath_AsString(pprofDir), gen.m_Writer(sys))
-            rt.defer_call(rt.Func { id: 11, env: profileSession.h })
+            rt.defer_call(rt.Func.of(11, profileSession.h))
         }
     }
     if core.Tristate_IsTrue(commandLine.CompilerOptions().Init()) {
         execute.tsc.WriteConfigFile(sys, locale_, reportDiagnostic, collections.OrderedMap_Str_IfacePtr { h: gen.expect(commandLine.Raw(), 37).d.to_u32() })
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if core.Tristate_IsTrue(commandLine.CompilerOptions().Version()) {
         execute.tsc.PrintVersion(sys, locale_)
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if core.Tristate_IsTrue(commandLine.CompilerOptions().Help()) || core.Tristate_IsTrue(commandLine.CompilerOptions().All()) {
         execute.tsc.PrintHelp(sys, locale_, commandLine)
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if core.Tristate_IsTrue(commandLine.CompilerOptions().Watch()) && core.Tristate_IsTrue(commandLine.CompilerOptions().ListFilesOnly()) {
         gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Options_0_and_1_cannot_be_combined.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_watch.v }, rt.Iface { t: 7, k: 1, d: lit.s_listFilesOnly.v }])))
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if !rt.Str.eq(commandLine.CompilerOptions().Project(), rt.Str { v: 0 }) {
         if commandLine.FileNames().len() != 0 {
             gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Option_project_cannot_be_mixed_with_source_files_on_a_command_line.get(), rt.Slice<rt.Iface> {}))
-            return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+            let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         let fileOrDirectory = commandLine.CompilerOptions().Project()
         let directory = tspath.RootedDirectoryPathFromPath(fileOrDirectory)
@@ -117,17 +138,23 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
             configFileName = tspath.RootedDirectoryPath_ResolveFile(directory, lit.s_tsconfig_json)
             if !gen.m_FileExists(gen.m_FS(sys), configFileName) {
                 gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.Cannot_find_a_tsconfig_json_file_at_the_current_directory_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 38, k: 1, d: configFileName.v }])))
-                return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+                let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         } else {
             configFileName = tspath.RootedFilePathFromPath(fileOrDirectory)
             if !gen.m_FileExists(gen.m_FS(sys), configFileName) {
                 gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.The_specified_path_does_not_exist_Colon_0.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 39, k: 1, d: fileOrDirectory.v }])))
-                return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+                let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         }
     } else if (!core.Tristate_IsTrue(commandLine.CompilerOptions().IgnoreConfig())) || commandLine.FileNames().len() == 0 {
-        let foundConfigFileName = execute.findConfigFile(gen.m_GetCurrentDirectory(sys), rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(gen.m_FS(sys)).h }, lit.s_tsconfig_json)
+        let foundConfigFileName = execute.findConfigFile(gen.m_GetCurrentDirectory(sys), rt.Func.of(1, rt.Ptr.new<rt.Iface>(gen.m_FS(sys)).h), lit.s_tsconfig_json)
         if !rt.Str.eq(foundConfigFileName, rt.Str { v: 0 }) {
             configFileName = foundConfigFileName
         }
@@ -135,7 +162,10 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
             if !rt.Str.eq(configFileName, rt.Str { v: 0 }) {
                 // Error to not specify config file
                 gen.call_DiagnosticPtr(reportDiagnostic, ast.NewCompilerDiagnostic(diagnostics.X_tsconfig_json_is_present_but_will_not_be_loaded_if_files_are_specified_on_commandline_Use_ignoreConfig_to_ski_ee360c59.get(), rt.Slice<rt.Iface> {}))
-                return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+                let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         } else if rt.Str.eq(configFileName, rt.Str { v: 0 }) {
             if core.Tristate_IsTrue(commandLine.CompilerOptions().ShowConfig()) {
@@ -146,7 +176,10 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
                 execute.tsc.PrintVersion(sys, locale_)
                 execute.tsc.PrintHelp(sys, locale_, commandLine)
             }
-            return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+            let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // !!! convert to options with absolute paths is usually done here, but for ease of implementation, it's done in `tsoptions.ParseCommandLine()`
@@ -180,7 +213,10 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
                     t8_ += 1
                 }
             }
-            return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsGenerated }
+            let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsGenerated }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         configForCompilation = configParseResult
         // Updater to reflect pretty
@@ -198,22 +234,40 @@ pub fn tscCompilation(ctx: rt.Iface, sys: rt.Iface, commandLine: tsoptions.Parse
                     t10_ += 1
                 }
             }
-            return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+            let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusDiagnosticsPresent_OutputsSkipped }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         execute.showConfig(sys, configForCompilation, configFileName)
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
     if core.Tristate_IsTrue(configForCompilation.CompilerOptions().Watch()) {
         let watcher = execute.createWatcher(sys, configForCompilation, compilerOptionsFromCommandLine, commandLineRaw, reportDiagnostic, reportErrorSummary, testing)
         watcher.start(ctx)
         if !gen.m_Err(ctx).is_nil() {
-            return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled, Watcher: rt.Iface { t: 41, d: watcher.h.to_u64() } }
+            let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled, Watcher: rt.Iface { t: 41, d: watcher.h.to_u64() } }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess, Watcher: rt.Iface { t: 41, d: watcher.h.to_u64() } }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusSuccess, Watcher: rt.Iface { t: 41, d: watcher.h.to_u64() } }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     } else if configForCompilation.CompilerOptions().IsIncremental() {
-        return execute.performIncrementalCompilation(ctx, sys, configForCompilation, reportDiagnostic, reportErrorSummary, rt.Iface { t: 40, d: extendedConfigCache.h.to_u64() }, compileTimes, testing)
+        let ret_: execute.tsc.CommandLineResult = execute.performIncrementalCompilation(ctx, sys, configForCompilation, reportDiagnostic, reportErrorSummary, rt.Iface { t: 40, d: extendedConfigCache.h.to_u64() }, compileTimes, testing)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
+        return ret_
     }
-    return execute.performCompilation(ctx, sys, configForCompilation, reportDiagnostic, reportErrorSummary, rt.Iface { t: 40, d: extendedConfigCache.h.to_u64() }, compileTimes, testing)
+    let ret_: execute.tsc.CommandLineResult = execute.performCompilation(ctx, sys, configForCompilation, reportDiagnostic, reportErrorSummary, rt.Iface { t: 40, d: extendedConfigCache.h.to_u64() }, compileTimes, testing)
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -226,11 +280,13 @@ pub fn tscCompilation_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn findConfigFile(searchPath: rt.Str, fileExists: rt.Func, configName: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    let (result, ok) = tspath.RootedDirectoryPath_ForEachAncestorDirectory_RootedFilePath(searchPath, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), configName); rt.store<rt.Func>(rt.addr(new_env_) + 8, fileExists); new_env_ } })
+    let (result, ok) = tspath.RootedDirectoryPath_ForEachAncestorDirectory_RootedFilePath(searchPath, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), configName); rt.store<rt.Func>(rt.addr(new_env_) + 8, fileExists); new_env_ }))
     if !ok {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -257,11 +313,10 @@ pub fn showConfig(sys: rt.Iface, config: tsoptions.ParsedCommandLinePtr, configF
 @overflow(wrap)
 pub fn performIncrementalCompilation(ctx: rt.Iface, sys: rt.Iface, config: tsoptions.ParsedCommandLinePtr, reportDiagnostic: rt.Func, reportErrorSummary: rt.Func, extendedConfigCache: rt.Iface, compileTimes: execute.tsc.CompileTimesPtr, testing: rt.Iface) -> execute.tsc.CommandLineResult needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let contentMapperHost = execute.tsc.NewContentMapperHost(ctx, sys, config.CompilerOptions())
     let contentMapperProject = execute.getContentMapperProject(contentMapperHost, config)
     if !contentMapperProject.is_nil() {
-        rt.defer_call(rt.Func { id: 23, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(contentMapperProject)); new_env_ } })
+        rt.defer_call(rt.Func.of(23, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(contentMapperProject)); new_env_ }))
     }
     let host = compiler.NewCachedFSCompilerHost(gen.m_FS(sys), gen.m_DefaultLibraryPath(sys), extendedConfigCache, execute.getTraceFromSys(sys, config.Locale(), testing), contentMapperProject)
     let buildInfoReadStart = gen.m_Now(sys)
@@ -272,11 +327,13 @@ pub fn performIncrementalCompilation(ctx: rt.Iface, sys: rt.Iface, config: tsopt
     let (program, err) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: config }, ProgramHosts: compiler.ProgramHosts { Host: host, Tracing: tr } })
     if !err.is_nil() {
         execute.stopTracing(sys, tr)
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled }
+        rt.defer_end(mark_)
+        return ret_
     }
     compileTimes.set_ParseTime(gen.m_Now(sys).Sub(parseStart))
     let changesComputeStart = gen.m_Now(sys)
-    let incrementalProgram = execute.incremental.NewProgram(program, oldProgram, execute.incremental.CreateHost(host), rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(sys).h }, !testing.is_nil())
+    let incrementalProgram = execute.incremental.NewProgram(program, oldProgram, execute.incremental.CreateHost(host), rt.Func.of(1, rt.Ptr.new<rt.Iface>(sys).h), !testing.is_nil())
     compileTimes.set_ChangesComputeTime(gen.m_Now(sys).Sub(changesComputeStart))
     if !contentMapperHost.is_nil() {
         compileTimes.set_ContentMapperTimes(gen.m_Timings(contentMapperHost))
@@ -286,7 +343,9 @@ pub fn performIncrementalCompilation(ctx: rt.Iface, sys: rt.Iface, config: tsopt
     if !testing.is_nil() {
         gen.m_OnProgram(testing, incrementalProgram)
     }
-    return execute.tsc.CommandLineResult { Status: result.Status }
+    let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: result.Status }
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -299,11 +358,10 @@ pub fn performIncrementalCompilation_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn performCompilation(ctx: rt.Iface, sys: rt.Iface, config: tsoptions.ParsedCommandLinePtr, reportDiagnostic: rt.Func, reportErrorSummary: rt.Func, extendedConfigCache: rt.Iface, compileTimes: execute.tsc.CompileTimesPtr, testing: rt.Iface) -> execute.tsc.CommandLineResult needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let contentMapperHost = execute.tsc.NewContentMapperHost(ctx, sys, config.CompilerOptions())
     let contentMapperProject = execute.getContentMapperProject(contentMapperHost, config)
     if !contentMapperProject.is_nil() {
-        rt.defer_call(rt.Func { id: 24, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(contentMapperProject)); new_env_ } })
+        rt.defer_call(rt.Func.of(24, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(contentMapperProject)); new_env_ }))
     }
     let host = compiler.NewCachedFSCompilerHost(gen.m_FS(sys), gen.m_DefaultLibraryPath(sys), extendedConfigCache, execute.getTraceFromSys(sys, config.Locale(), testing), contentMapperProject)
     let tr = execute.startTracingIfNeeded(sys, config, testing)
@@ -311,7 +369,9 @@ pub fn performCompilation(ctx: rt.Iface, sys: rt.Iface, config: tsoptions.Parsed
     let (program, err) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: config }, ProgramHosts: compiler.ProgramHosts { Host: host, Tracing: tr } })
     if !err.is_nil() {
         execute.stopTracing(sys, tr)
-        return execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled }
+        let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: execute.tsc.ExitStatusCancelled }
+        rt.defer_end(mark_)
+        return ret_
     }
     compileTimes.set_ParseTime(gen.m_Now(sys).Sub(parseStart))
     if !contentMapperHost.is_nil() {
@@ -319,7 +379,9 @@ pub fn performCompilation(ctx: rt.Iface, sys: rt.Iface, config: tsoptions.Parsed
     }
     let (result, _) = execute.tsc.EmitAndReportStatistics(ctx, execute.tsc.EmitInput { Sys: sys, ProgramLike: rt.Iface { t: 67, d: program.h.to_u64() }, Program: program, Config: config, ReportDiagnostic: reportDiagnostic, ReportErrorSummary: reportErrorSummary, Writer: gen.m_Writer(sys), CompileTimes: compileTimes, Testing: testing, Tracing: tr })
     execute.stopTracing(sys, tr)
-    return execute.tsc.CommandLineResult { Status: result.Status }
+    let ret_: execute.tsc.CommandLineResult = execute.tsc.CommandLineResult { Status: result.Status }
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -347,10 +409,11 @@ pub fn getTraceFromSys(sys: rt.Iface, locale_: locale.Locale, testing: rt.Iface)
 @overflow(wrap)
 pub fn startTracingIfNeeded(sys: rt.Iface, config: tsoptions.ParsedCommandLinePtr, testing: rt.Iface) -> tracing.TracingPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let traceDir = config.CompilerOptions().GenerateTrace()
     if rt.Str.eq(traceDir, rt.Str { v: 0 }) {
-        return tracing.TracingPtr {}
+        let ret_: tracing.TracingPtr = tracing.TracingPtr {}
+        rt.unframe(frame_)
+        return ret_
     }
     let configFilePath = rt.Str { v: 0 }
     if !config.ConfigFile().is_nil() && !config.ConfigFile().SourceFile().is_nil() {
@@ -360,6 +423,7 @@ pub fn startTracingIfNeeded(sys: rt.Iface, config: tsoptions.ParsedCommandLinePt
     if !err.is_nil() {
         let _ = go.fmt.Fprintf(gen.m_Writer(sys), lit.s_Warning__Failed_to_start_tracing___v_, rt.slice_at<rt.Iface>(frame_.at, [err]))
     }
+    rt.unframe(frame_)
     return tr
 }
 
@@ -367,8 +431,8 @@ pub fn startTracingIfNeeded(sys: rt.Iface, config: tsoptions.ParsedCommandLinePt
 @overflow(wrap)
 pub fn stopTracing(sys: rt.Iface, tr: tracing.TracingPtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if tr.is_nil() {
+        rt.unframe(frame_)
         return
     }
     {
@@ -377,4 +441,5 @@ pub fn stopTracing(sys: rt.Iface, tr: tracing.TracingPtr) needs { rt.Go } {
             let _ = go.fmt.Fprintf(gen.m_Writer(sys), lit.s_Warning__Failed_to_stop_tracing___v_, rt.slice_at<rt.Iface>(frame_.at, [err]))
         }
     }
+    rt.unframe(frame_)
 }

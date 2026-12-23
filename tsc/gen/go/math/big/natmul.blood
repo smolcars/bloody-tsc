@@ -9,15 +9,20 @@ pub fn nat_mul(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y:
     let z = z
     let stk = stk
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let m = x.len()
     let n = y.len()
     if m < n {
-        return go.math.big.nat_mul(z, stk, y, x)
+        let ret_: rt.Slice<u64> = go.math.big.nat_mul(z, stk, y, x)
+        rt.defer_end(mark_)
+        return ret_
     } else if m == 0 || n == 0 {
-        return z.sub(0, 0)
+        let ret_: rt.Slice<u64> = z.sub(0, 0)
+        rt.defer_end(mark_)
+        return ret_
     } else if n == 1 {
-        return go.math.big.nat_mulAddWW(z, x, y.at(0), 0)
+        let ret_: rt.Slice<u64> = go.math.big.nat_mulAddWW(z, x, y.at(0), 0)
+        rt.defer_end(mark_)
+        return ret_
     }
     // m >= n > 1
     // determine if z can be reused
@@ -29,11 +34,13 @@ pub fn nat_mul(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y:
     // use basic multiplication if the numbers are small
     if n < go.math.big.karatsubaThreshold.get() {
         go.math.big.basicMul(z, x, y)
-        return go.math.big.nat_norm(z)
+        let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+        rt.defer_end(mark_)
+        return ret_
     }
     if stk.is_nil() {
         stk = go.math.big.getStack()
-        rt.defer_call(rt.Func { id: 45, env: stk.h })
+        rt.defer_call(rt.Func.of(45, stk.h))
     }
     // Let x = x1:x0 where x0 is the same length as y.
     // Compute z = x0*y and then add in x1*y in sections
@@ -41,7 +48,7 @@ pub fn nat_mul(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y:
     go.math.big.karatsuba(stk, z.sub(0, 2i64 * n), x.sub(0, n), y)
     if n < m {
         z.from(2i64 * n).clear()
-        rt.defer_call(rt.Func { id: 46, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
+        rt.defer_call(rt.Func.of(46, { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ }))
         let t = stk.nat(2i64 * n)
         {
             let i = n
@@ -52,7 +59,9 @@ pub fn nat_mul(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>, y:
             }
         }
     }
-    return go.math.big.nat_norm(z)
+    let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -112,9 +121,7 @@ pub fn basicMul(z: rt.Slice<u64>, x: rt.Slice<u64>, y: rt.Slice<u64>) needs { rt
 @overflow(wrap)
 pub fn karatsuba(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>, y: rt.Slice<u64>) needs { rt.Go } {
     let frame_ = rt.frame(27)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let n = y.len()
     if x.len() != n || z.len() != (2i64 * n) {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_bad_karatsuba_length.v })
@@ -122,6 +129,8 @@ pub fn karatsuba(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>, 
     // Fall back to basic algorithm if small enough.
     if n < go.math.big.karatsubaThreshold.get() || n < 2 {
         go.math.big.basicMul(z, x, y)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     // Let the notation x1:x0 denote the nat (x1<<N)+x0 for some N,
@@ -151,7 +160,7 @@ pub fn karatsuba(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>, 
     let z0 = { let t5_ = go.math.big.IntPtr { h: frame_.at + 12 }; t5_.set_(go.math.big.Int { abs: z.sub(0, 2i64 * n2) }); t5_ }
     let z2 = { let t6_ = go.math.big.IntPtr { h: frame_.at + 15 }; t6_.set_(go.math.big.Int { abs: z.from(2i64 * n2) }); t6_ }
     // Allocate temporary storage for z1; repurpose z0 to hold tx and ty.
-    rt.defer_call(rt.Func { id: 47, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
+    rt.defer_call(rt.Func.of(47, { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ }))
     let z1 = { let t9_ = go.math.big.IntPtr { h: frame_.at + 18 }; t9_.set_(go.math.big.Int { abs: stk.nat((2i64 * n2) + 1) }); t9_ }
     let tx = { let t10_ = go.math.big.IntPtr { h: frame_.at + 21 }; t10_.set_(go.math.big.Int { abs: z.sub(0, n2) }); t10_ }
     let ty = { let t11_ = go.math.big.IntPtr { h: frame_.at + 24 }; t11_.set_(go.math.big.Int { abs: z.sub(n2, 2i64 * n2) }); t11_ }
@@ -193,6 +202,8 @@ pub fn karatsuba(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>, 
             gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_karatsuba.v })
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)
@@ -245,17 +256,20 @@ pub fn nat_sqr(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>) ->
     let z = z
     let stk = stk
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let n = x.len()
     if n == 0 {
-        return z.sub(0, 0)
+        let ret_: rt.Slice<u64> = z.sub(0, 0)
+        rt.defer_end(mark_)
+        return ret_
     } else if n == 1 {
         let d = x.at(0)
         z = go.math.big.nat_make(z, 2)
         let (t1_, t2_) = go.math.big.mulWW(d, d)
         z.set(1, t1_)
         z.set(0, t2_)
-        return go.math.big.nat_norm(z)
+        let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+        rt.defer_end(mark_)
+        return ret_
     }
     if go.math.big.alias(z, x) {
         z = rt.Slice<u64> {}
@@ -264,18 +278,24 @@ pub fn nat_sqr(z: rt.Slice<u64>, stk: go.math.big.StackPtr, x: rt.Slice<u64>) ->
     z = go.math.big.nat_make(z, 2i64 * n)
     if n < go.math.big.basicSqrThreshold.get() && n < go.math.big.karatsubaSqrThreshold.get() {
         go.math.big.basicMul(z, x, x)
-        return go.math.big.nat_norm(z)
+        let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+        rt.defer_end(mark_)
+        return ret_
     }
     if stk.is_nil() {
         stk = go.math.big.getStack()
-        rt.defer_call(rt.Func { id: 48, env: stk.h })
+        rt.defer_call(rt.Func.of(48, stk.h))
     }
     if n < go.math.big.karatsubaSqrThreshold.get() {
         go.math.big.basicSqr(stk, z, x)
-        return go.math.big.nat_norm(z)
+        let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+        rt.defer_end(mark_)
+        return ret_
     }
     go.math.big.karatsubaSqr(stk, z, x)
-    return go.math.big.nat_norm(z)
+    let ret_: rt.Slice<u64> = go.math.big.nat_norm(z)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -292,13 +312,13 @@ pub fn nat_sqr_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn basicSqr(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let n = x.len()
     if n < go.math.big.basicSqrThreshold.get() {
         go.math.big.basicMul(z, x, x)
+        rt.defer_end(mark_)
         return
     }
-    rt.defer_call(rt.Func { id: 49, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
+    rt.defer_call(rt.Func.of(49, { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ }))
     let t = stk.nat(2i64 * n)
     t.clear()
     let (t3_, t4_) = go.math.big.mulWW(x.at(0), x.at(0))
@@ -324,6 +344,7 @@ pub fn basicSqr(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>) n
     // double the j < i products
     let _ = go.math.big.addVV(z, z, t)
     // combine the result
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -342,15 +363,15 @@ pub fn basicSqr_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn karatsubaSqr(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64>) needs { rt.Go } {
     let frame_ = rt.frame(18)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let n = x.len()
     if z.len() != (2i64 * n) {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_bad_karatsubaSqr_length.v })
     }
     if n < go.math.big.karatsubaSqrThreshold.get() || n < 2 {
         go.math.big.basicSqr(stk, z, x)
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     // Recall that for karatsuba we want to compute:
@@ -375,7 +396,7 @@ pub fn karatsubaSqr(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64
     let z0 = { let t3_ = go.math.big.IntPtr { h: frame_.at + 6 }; t3_.set_(go.math.big.Int { abs: z.sub(0, 2i64 * n2) }); t3_ }
     let z2 = { let t4_ = go.math.big.IntPtr { h: frame_.at + 9 }; t4_.set_(go.math.big.Int { abs: z.from(2i64 * n2) }); t4_ }
     // Allocate temporary storage for z1; repurpose z0 to hold tx.
-    rt.defer_call(rt.Func { id: 50, env: { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ } })
+    rt.defer_call(rt.Func.of(50, { let new_env_ = rt.alloc(16); rt.store<go.math.big.StackPtr>(rt.addr(new_env_), stk); rt.store<i64>(rt.addr(new_env_) + 8, stk.save()); new_env_ }))
     let z1 = { let t7_ = go.math.big.IntPtr { h: frame_.at + 12 }; t7_.set_(go.math.big.Int { abs: stk.nat((2i64 * n2) + 1) }); t7_ }
     let tx = { let t8_ = go.math.big.IntPtr { h: frame_.at + 15 }; t8_.set_(go.math.big.Int { abs: z.sub(0, n2) }); t8_ }
     let _ = tx.Sub(x0, x1)
@@ -412,6 +433,8 @@ pub fn karatsubaSqr(stk: go.math.big.StackPtr, z: rt.Slice<u64>, x: rt.Slice<u64
             gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_karatsubaSqr.v })
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)

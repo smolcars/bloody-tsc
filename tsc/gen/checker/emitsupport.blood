@@ -22,13 +22,12 @@ pub fn getMeaningOfEntityNameReference(entityName: ast.NodePtr) -> u32 needs { r
 @overflow(wrap)
 pub fn CheckerPtr.hasVisibleDeclarations(c: checker.CheckerPtr, symbol: ast.SymbolPtr, shouldComputeAliasToMakeVisible: bool) -> printer.SymbolAccessibilityResultPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let aliasesToMakeVisibleSet = rt.Ptr.at<rt.Map<u64, ast.NodePtr>>(frame_.at, rt.Map<u64, ast.NodePtr> {})
     let addVisibleAlias: rt.Func = rt.Func {}
     if shouldComputeAliasToMakeVisible {
-        addVisibleAlias = rt.Func { id: 3, env: { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<rt.Map<u64, ast.NodePtr>>>(rt.addr(new_env_) + 4, aliasesToMakeVisibleSet); new_env_ } }
+        addVisibleAlias = rt.Func.of(3, { let new_env_ = frame_.at + 1; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<rt.Ptr<rt.Map<u64, ast.NodePtr>>>(rt.addr(new_env_) + 4, aliasesToMakeVisibleSet); new_env_ })
     } else {
-        addVisibleAlias = rt.Func { id: 4 }
+        addVisibleAlias = rt.Func.of(4, 0)
     }
     {
         let t2_ = symbol.Declarations()
@@ -72,11 +71,15 @@ pub fn CheckerPtr.hasVisibleDeclarations(c: checker.CheckerPtr, symbol: ast.Symb
                     if (symbol.Flags() & ast.SymbolFlagsBlockScopedVariable) != 0 {
                         let rootDeclaration = ast.WalkUpBindingElementsAndPatterns(declaration)
                         if ast.IsParameterDeclaration(rootDeclaration) {
-                            return printer.SymbolAccessibilityResultPtr {}
+                            let ret_: printer.SymbolAccessibilityResultPtr = printer.SymbolAccessibilityResultPtr {}
+                            rt.unframe(frame_)
+                            return ret_
                         }
                         let variableStatement = rootDeclaration.Parent().Parent()
                         if !ast.IsVariableStatement(variableStatement) {
-                            return printer.SymbolAccessibilityResultPtr {}
+                            let ret_: printer.SymbolAccessibilityResultPtr = printer.SymbolAccessibilityResultPtr {}
+                            rt.unframe(frame_)
+                            return ret_
                         }
                         if ast.HasSyntacticModifier(variableStatement, ast.ModifierFlagsExport) {
                             t3_ += 1
@@ -84,7 +87,9 @@ pub fn CheckerPtr.hasVisibleDeclarations(c: checker.CheckerPtr, symbol: ast.Symb
                             // no alias to add, already exported
                         }
                         if !c.isDeclarationVisible(variableStatement.Parent()) {
-                            return printer.SymbolAccessibilityResultPtr {}
+                            let ret_: printer.SymbolAccessibilityResultPtr = printer.SymbolAccessibilityResultPtr {}
+                            rt.unframe(frame_)
+                            return ret_
                             // not visible
                         }
                         gen.call_NodePtr_NodePtr(addVisibleAlias, declaration, variableStatement)
@@ -93,12 +98,16 @@ pub fn CheckerPtr.hasVisibleDeclarations(c: checker.CheckerPtr, symbol: ast.Symb
                     }
                 }
                 // Declaration is not visible
-                return printer.SymbolAccessibilityResultPtr {}
+                let ret_: printer.SymbolAccessibilityResultPtr = printer.SymbolAccessibilityResultPtr {}
+                rt.unframe(frame_)
+                return ret_
             }
             t3_ += 1
         }
     }
-    return printer.SymbolAccessibilityResultPtr.new_(printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityAccessible, AliasesToMakeVisible: go.slices.Collect_NodePtr(go.maps.Values_Map_NodeId_NodePtr_NodeId_NodePtr(aliasesToMakeVisibleSet.get())) })
+    let ret_: printer.SymbolAccessibilityResultPtr = printer.SymbolAccessibilityResultPtr.new_(printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityAccessible, AliasesToMakeVisible: go.slices.Collect_NodePtr(go.maps.Values_Map_NodeId_NodePtr_NodeId_NodePtr(aliasesToMakeVisibleSet.get())) })
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 207
@@ -106,7 +115,7 @@ pub fn CheckerPtr.hasVisibleDeclarations(c: checker.CheckerPtr, symbol: ast.Symb
 pub fn CheckerPtr_hasVisibleDeclarations_f1(env: u32, declaration: ast.NodePtr, aliasingStatement: ast.NodePtr) needs { rt.Go } {
     let c = rt.load<checker.CheckerPtr>(rt.addr(env))
     let aliasesToMakeVisibleSet = rt.load<rt.Ptr<rt.Map<u64, ast.NodePtr>>>(rt.addr(env) + 4)
-    (core.LinkStore_NodePtr_DeclarationLinksPtr { h: c.h + 276 }).Get(declaration).set_isVisible(core.TSTrue)
+    (core.LinkStore_NodePtr_DeclarationLinksPtr { h: c.h + 277 }).Get(declaration).set_isVisible(core.TSTrue)
     if aliasesToMakeVisibleSet.get().is_nil() {
         aliasesToMakeVisibleSet.set(rt.Map.make<u64, ast.NodePtr>(0))
     }
@@ -128,7 +137,7 @@ pub fn CheckerPtr.isDeclarationVisible(c: checker.CheckerPtr, node: ast.NodePtr)
     if node.is_nil() {
         return false
     }
-    let links = (core.LinkStore_NodePtr_DeclarationLinksPtr { h: c.h + 276 }).Get(node)
+    let links = (core.LinkStore_NodePtr_DeclarationLinksPtr { h: c.h + 277 }).Get(node)
     if links.isVisible() == core.TSUnknown {
         if c.determineIfDeclarationIsVisible(node) {
             links.set_isVisible(core.TSTrue)
@@ -230,8 +239,8 @@ pub fn CheckerPtr.requiresAddingImplicitUndefined(c: checker.CheckerPtr, declara
                 symbol = c.getSymbolOfDeclaration(declaration)
             }
             let t = c.getTypeOfSymbol(symbol)
-            let _ = (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 110 }).Has(symbol)
-            return (symbol.Flags() & ast.SymbolFlagsProperty) != 0 && (symbol.Flags() & ast.SymbolFlagsOptional) != 0 && checker.isOptionalDeclaration(declaration) && (core.LinkStore_SymbolPtr_ReverseMappedSymbolLinksPtr { h: c.h + 121 }).Has(symbol) && !(core.LinkStore_SymbolPtr_ReverseMappedSymbolLinksPtr { h: c.h + 121 }).Get(symbol).mappedType().is_nil() && checker.containsNonMissingUndefinedType(c, t)
+            let _ = (core.LinkStore_SymbolPtr_MappedSymbolLinksPtr { h: c.h + 111 }).Has(symbol)
+            return (symbol.Flags() & ast.SymbolFlagsProperty) != 0 && (symbol.Flags() & ast.SymbolFlagsOptional) != 0 && checker.isOptionalDeclaration(declaration) && (core.LinkStore_SymbolPtr_ReverseMappedSymbolLinksPtr { h: c.h + 122 }).Has(symbol) && !(core.LinkStore_SymbolPtr_ReverseMappedSymbolLinksPtr { h: c.h + 122 }).Get(symbol).mappedType().is_nil() && checker.containsNonMissingUndefinedType(c, t)
         }
         ast.KindParameter | ast.KindJSDocParameterTag => {
             return c.requiresAddingImplicitUndefinedWorker(declaration, enclosingDeclaration)

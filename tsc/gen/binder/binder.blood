@@ -134,7 +134,7 @@ pub fn BindSourceFile(file: ast.SourceFilePtr) needs { rt.Go } {
 // Go: binder.go:122
 @overflow(wrap)
 pub fn bindSourceFile(file: ast.SourceFilePtr) needs { rt.Go } {
-    file.BindOnce(rt.Func { id: 162, env: file.h })
+    file.BindOnce(rt.Func.of(162, file.h))
 }
 
 @overflow(wrap)
@@ -148,14 +148,14 @@ pub fn bindSourceFile_go2(env: u32) needs { rt.Go } {
 pub fn bindSourceFile_f1(env: u32) needs { rt.Go } {
     let file = ast.SourceFilePtr { h: env }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let b = binder.getBinder()
-    rt.defer_call(rt.Func { id: 161, env: b.h })
+    rt.defer_call(rt.Func.of(161, b.h))
     b.set_file(file)
     b.set_unreachableFlow(b.newFlowNode(ast.FlowFlagsUnreachable))
     let _ = b.bind((ast.NodePtr { h: file.h + 0 }).AsNode())
     b.bindDeferredExpandoAssignments()
     file.set_SymbolCount(b.symbolCount())
+    rt.defer_end(mark_)
 }
 
 // Go: binder.go:113
@@ -174,7 +174,7 @@ pub fn putBinder(b: binder.BinderPtr) needs { rt.Go } {
 // Go: binder.go:456
 @overflow(wrap)
 pub fn BinderPtr.newFlowNode(b: binder.BinderPtr, flags: u32) -> ast.FlowNodePtr needs { rt.Go } {
-    let result = (core.Arena_FlowNodePtr { h: b.h + 12 }).New()
+    let result = (core.Arena_FlowNodePtr { h: b.h + 13 }).New()
     result.set_Flags(flags)
     return result
 }
@@ -442,7 +442,7 @@ pub fn BinderPtr.bindDeferredExpandoAssignment(b: binder.BinderPtr, node: ast.No
                 b.addLateBoundAssignmentDeclarationToSymbol(node, symbol)
             } else {
                 // We declare expandos only when there are no non-expando declarations for that name.
-                let exports = ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 12 })
+                let exports = ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 13 })
                 {
                     let existing = exports.Get(b.getDeclarationName(node))
                     if existing.is_nil() || (existing.Flags() & ast.SymbolFlagsAssignment) != 0 {
@@ -544,7 +544,7 @@ pub fn BinderPtr.bindAnonymousDeclaration(b: binder.BinderPtr, node: ast.NodePtr
 // Go: binder.go:1023
 @overflow(wrap)
 pub fn BinderPtr.addLateBoundAssignmentDeclarationToSymbol(b: binder.BinderPtr, node: ast.NodePtr, symbol: ast.SymbolPtr) needs { rt.Go } {
-    let exports = ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 12 })
+    let exports = ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 13 })
     let assignmentSymbol = exports.Get(lit.s__assignment)
     if assignmentSymbol.is_nil() {
         assignmentSymbol = b.newSymbol(ast.SymbolFlagsNone, lit.s__assignment)
@@ -559,16 +559,19 @@ pub fn BinderPtr.addLateBoundAssignmentDeclarationToSymbol(b: binder.BinderPtr, 
 @overflow(wrap)
 pub fn BinderPtr.getDeclarationName(b: binder.BinderPtr, node: ast.NodePtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if ast.IsExportAssignment(node) {
-        return core.IfElse_Str(node.AsExportAssignment().IsExportEquals(), lit.s_export_, lit.s_default)
+        let ret_: rt.Str = core.IfElse_Str(node.AsExportAssignment().IsExportEquals(), lit.s_export_, lit.s_default)
+        rt.unframe(frame_)
+        return ret_
     }
     let name = ast.GetNameOfDeclaration(node)
     if !name.is_nil() {
         if ast.IsAmbientModule(node) {
             let moduleName = name.Text()
             if ast.IsGlobalScopeAugmentation(node) {
-                return lit.s__global
+                let ret_: rt.Str = lit.s__global
+                rt.unframe(frame_)
+                return ret_
             }
             {
                 let pattern = { let t1_ = core.PatternPtr { h: frame_.at }; t1_.set_(core.TryParsePattern(moduleName)); t1_ }
@@ -576,61 +579,91 @@ pub fn BinderPtr.getDeclarationName(b: binder.BinderPtr, node: ast.NodePtr) -> r
                     {
                         let attributes = node.AsModuleDeclaration().Attributes()
                         if !attributes.is_nil() {
-                            return lit.s_xfe22.concat(moduleName).concat(lit.s__pattern_).concat(go.strconv.FormatUint(ast.GetNodeId(attributes), 10))
+                            let ret_: rt.Str = lit.s_xfe22.concat(moduleName).concat(lit.s__pattern_).concat(go.strconv.FormatUint(ast.GetNodeId(attributes), 10))
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
                 }
             }
-            return lit.s_x22.concat(moduleName).concat(lit.s_x22)
+            let ret_: rt.Str = lit.s_x22.concat(moduleName).concat(lit.s_x22)
+            rt.unframe(frame_)
+            return ret_
         }
         if ast.IsPrivateIdentifier(name) {
             // containingClass exists because private names only allowed inside classes
             let containingClass = ast.GetContainingClass(node)
             if containingClass.is_nil() {
                 // we can get here in cases where there is already a parse error.
-                return lit.s__missing
+                let ret_: rt.Str = lit.s__missing
+                rt.unframe(frame_)
+                return ret_
             }
-            return binder.GetSymbolNameForPrivateIdentifier(containingClass.Symbol(), name.Text())
+            let ret_: rt.Str = binder.GetSymbolNameForPrivateIdentifier(containingClass.Symbol(), name.Text())
+            rt.unframe(frame_)
+            return ret_
         }
         if ast.IsPropertyNameLiteral(name) || ast.IsJsxNamespacedName(name) {
-            return name.Text()
+            let ret_: rt.Str = name.Text()
+            rt.unframe(frame_)
+            return ret_
         }
         if ast.IsComputedPropertyName(name) {
             let nameExpression = name.Expression()
             // treat computed property names where expression is string/numeric literal as just string/numeric literal
             if ast.IsStringOrNumericLiteralLike(nameExpression) {
-                return nameExpression.Text()
+                let ret_: rt.Str = nameExpression.Text()
+                rt.unframe(frame_)
+                return ret_
             }
             if ast.IsSignedNumericLiteral(nameExpression) {
                 let unaryExpression = nameExpression.AsPrefixUnaryExpression()
-                return scanner.TokenToString(unaryExpression.Operator()).concat(unaryExpression.Operand().Text())
+                let ret_: rt.Str = scanner.TokenToString(unaryExpression.Operator()).concat(unaryExpression.Operand().Text())
+                rt.unframe(frame_)
+                return ret_
             }
             gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Only_computed_properties_with_literal_na.v })
         }
-        return lit.s__missing
+        let ret_: rt.Str = lit.s__missing
+        rt.unframe(frame_)
+        return ret_
     }
     match node.Kind() {
         ast.KindConstructor => {
-            return lit.s__constructor
+            let ret_: rt.Str = lit.s__constructor
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindFunctionType | ast.KindCallSignature => {
-            return lit.s__call
+            let ret_: rt.Str = lit.s__call
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindConstructorType | ast.KindConstructSignature => {
-            return lit.s__new
+            let ret_: rt.Str = lit.s__new
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindIndexSignature => {
-            return lit.s__index
+            let ret_: rt.Str = lit.s__index
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindExportDeclaration => {
-            return lit.s__export
+            let ret_: rt.Str = lit.s__export
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindSourceFile | ast.KindBinaryExpression => {
-            return lit.s_export_
+            let ret_: rt.Str = lit.s_export_
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
-    return lit.s__missing
+    let ret_: rt.Str = lit.s__missing
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: binder.go:150
@@ -653,7 +686,6 @@ pub fn BinderPtr.declareSymbol(b: binder.BinderPtr, symbolTable: ast.SymbolMapPt
 @overflow(wrap)
 pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMapPtr, parent: ast.SymbolPtr, node: ast.NodePtr, includes: u32, excludes: u32, isReplaceableByMethod: bool, isComputedName: bool) -> ast.SymbolPtr needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     debug.Assert(isComputedName || (!ast.HasDynamicName(node)), rt.Slice<rt.Iface> {})
     let isDefaultExport = ast.HasSyntacticModifier(node, ast.ModifierFlagsDefault) || (ast.IsExportSpecifier(node) && ast.ModuleExportNameIsDefault(node.AsExportSpecifier().Name()))
     // The exported symbol for an export default function/class node is always named "default"
@@ -701,6 +733,7 @@ pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMap
             }
         } else if isReplaceableByMethod && (symbol.Flags() & ast.SymbolFlagsReplaceableByMethod) == 0 {
             // A symbol already exists, so don't add this as a declaration.
+            rt.unframe(frame_)
             return symbol
         } else if (symbol.Flags() & excludes) != 0 {
             if (symbol.Flags() & ast.SymbolFlagsReplaceableByMethod) != 0 {
@@ -804,6 +837,7 @@ pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMap
     } else if symbol.Parent() != parent {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Existing_symbol_parent_should_match_new_.v })
     }
+    rt.unframe(frame_)
     return symbol
 }
 
@@ -811,7 +845,7 @@ pub fn BinderPtr.declareSymbolEx(b: binder.BinderPtr, symbolTable: ast.SymbolMap
 @overflow(wrap)
 pub fn BinderPtr.newSymbol(b: binder.BinderPtr, flags: u32, name: rt.Str) -> ast.SymbolPtr needs { rt.Go } {
     b.set_symbolCount(b.symbolCount() + 1)
-    let result = (core.Arena_SymbolWithDataPtr { h: b.h + 12 }).New().Initialize()
+    let result = (core.Arena_SymbolWithDataPtr { h: b.h + 13 }).New().Initialize()
     result.SetFlags(flags)
     result.SetName(name)
     return result
@@ -862,7 +896,7 @@ pub fn BinderPtr.addDeclarationToSymbol(b: binder.BinderPtr, symbol: ast.SymbolP
     // On merge of const enum module with class or function, reset const enum only flag (namespaces will already recalculate)
     if (symbol.Flags() & ast.SymbolFlagsConstEnumOnlyModule) != 0 && (symbol.Flags() & 304) != 0 {
         symbol.SetFlags(symbol.Flags() & ~ast.SymbolFlagsConstEnumOnlyModule)
-        (collections.Set_SymbolPtrPtr { h: b.h + 11 }).Add(symbol)
+        (collections.Set_SymbolPtrPtr { h: b.h + 12 }).Add(symbol)
     }
     if (symbolFlags & ast.SymbolFlagsValue) != 0 {
         binder.SetValueDeclaration(symbol, node)
@@ -872,7 +906,7 @@ pub fn BinderPtr.addDeclarationToSymbol(b: binder.BinderPtr, symbol: ast.SymbolP
 // Go: binder.go:536
 @overflow(wrap)
 pub fn BinderPtr.newSingleDeclaration(b: binder.BinderPtr, declaration: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    return (core.Arena_NodePtrPtr { h: b.h + 12 }).NewSlice1(declaration)
+    return (core.Arena_NodePtrPtr { h: b.h + 13 }).NewSlice1(declaration)
 }
 
 // Go: binder.go:1309
@@ -914,9 +948,9 @@ pub fn BinderPtr.getThisClassAndSymbolTable(b: binder.BinderPtr) -> (ast.SymbolP
             // this.property assignment in class member -- bind to the containing class
             classSymbol = b.thisContainer().Parent().Symbol()
             if ast.IsStatic(b.thisContainer()) {
-                symbolTable = ast.GetExports(classSymbol, ast.SymbolExtraArenaPtr { h: b.h + 12 })
+                symbolTable = ast.GetExports(classSymbol, ast.SymbolExtraArenaPtr { h: b.h + 13 })
             } else {
-                symbolTable = ast.GetMembers(classSymbol, ast.SymbolExtraArenaPtr { h: b.h + 12 })
+                symbolTable = ast.GetMembers(classSymbol, ast.SymbolExtraArenaPtr { h: b.h + 13 })
             }
         }
         _ => {}
@@ -931,12 +965,12 @@ pub fn BinderPtr.getThisClassAndSymbolTable(b: binder.BinderPtr) -> (ast.SymbolP
 @overflow(wrap)
 pub fn BinderPtr.checkContextualIdentifier(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     // Report error only if there are no parse errors in file
     if b.file().Diagnostics().len() == 0 && (node.Flags() & ast.NodeFlagsAmbient) == 0 && (node.Flags() & ast.NodeFlagsJSDoc) == 0 && (!ast.IsIdentifierName(node)) {
         // strict mode identifiers
         let originalKeywordKind = scanner.GetIdentifierToken(node.Text())
         if originalKeywordKind == ast.KindIdentifier {
+            rt.unframe(frame_)
             return
         }
         if originalKeywordKind >= ast.KindFirstFutureReservedWord && originalKeywordKind <= ast.KindLastFutureReservedWord {
@@ -954,13 +988,13 @@ pub fn BinderPtr.checkContextualIdentifier(b: binder.BinderPtr, node: ast.NodePt
             b.errorOnNode(node, diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.get(), rt.slice_at<rt.Iface>(frame_.at + 6, [rt.Iface { t: 7, k: 1, d: t3_.v }]))
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: binder.go:1346
 @overflow(wrap)
 pub fn BinderPtr.checkPrivateIdentifier(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(node.Text(), lit.s__constructor_2) {
         // Report error only if there are no parse errors in file
         if b.file().Diagnostics().len() == 0 {
@@ -968,6 +1002,7 @@ pub fn BinderPtr.checkPrivateIdentifier(b: binder.BinderPtr, node: ast.NodePtr) 
             b.errorOnNode(node, diagnostics.X_constructor_is_a_reserved_word.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t1_.v }]))
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: binder.go:2671
@@ -1008,7 +1043,7 @@ pub fn BinderPtr.bindModuleExportsAssignment(b: binder.BinderPtr, node: ast.Node
     if b.setCommonJSModuleIndicator(node) {
         let container = (ast.NodePtr { h: b.file().h + 0 }).AsNode()
         let flags = core.IfElse_SymbolFlags(ast.ExpressionIsAlias(node.AsBinaryExpression().Right()), ast.SymbolFlagsAlias, ast.SymbolFlagsProperty)
-        let symbol = b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), container.Symbol(), node, flags, 0)
+        let symbol = b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), container.Symbol(), node, flags, 0)
         binder.SetValueDeclaration(symbol, node)
     }
 }
@@ -1019,7 +1054,7 @@ pub fn BinderPtr.bindExportsOrObjectDefineProperty(b: binder.BinderPtr, node: as
     if b.setCommonJSModuleIndicator(node) {
         let container = (ast.NodePtr { h: b.file().h + 0 }).AsNode()
         let flags = core.IfElse_SymbolFlags(ast.IsBinaryExpression(node) && ast.ExpressionIsAlias(node.AsBinaryExpression().Right()), ast.SymbolFlagsAlias, ast.SymbolFlagsFunctionScopedVariable)
-        let _ = b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), container.Symbol(), node, flags, ast.SymbolFlagsFunctionScopedVariableExcludes)
+        let _ = b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), container.Symbol(), node, flags, ast.SymbolFlagsFunctionScopedVariableExcludes)
     }
 }
 
@@ -1166,7 +1201,7 @@ pub fn BinderPtr.bindParameter(b: binder.BinderPtr, node: ast.NodePtr) needs { r
     if ast.IsParameterPropertyDeclaration(node, node.Parent()) {
         let classDeclaration = node.Parent().Parent()
         let flags = ast.SymbolFlagsProperty | core.IfElse_SymbolFlags(!decl.QuestionToken().is_nil(), ast.SymbolFlagsOptional, ast.SymbolFlagsNone)
-        let _ = b.declareSymbol(ast.GetMembers(classDeclaration.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), classDeclaration.Symbol(), node, flags, ast.SymbolFlagsPropertyExcludes)
+        let _ = b.declareSymbol(ast.GetMembers(classDeclaration.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), classDeclaration.Symbol(), node, flags, ast.SymbolFlagsPropertyExcludes)
     }
 }
 
@@ -1238,10 +1273,10 @@ pub fn BinderPtr.declareSymbolAndAddToSymbolTable(b: binder.BinderPtr, node: ast
             return b.declareClassMember(node, symbolFlags, symbolExcludes)
         }
         ast.KindEnumDeclaration => {
-            return b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
+            return b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
         }
         ast.KindTypeLiteral | ast.KindObjectLiteralExpression | ast.KindInterfaceDeclaration | ast.KindJsxAttributes => {
-            return b.declareSymbol(ast.GetMembers(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
+            return b.declareSymbol(ast.GetMembers(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
         }
         ast.KindFunctionType | ast.KindConstructorType | ast.KindCallSignature | ast.KindConstructSignature | ast.KindIndexSignature | ast.KindMethodDeclaration | ast.KindMethodSignature | ast.KindConstructor | ast.KindGetAccessor | ast.KindSetAccessor | ast.KindFunctionDeclaration | ast.KindFunctionExpression | ast.KindArrowFunction | ast.KindClassStaticBlockDeclaration | ast.KindTypeAliasDeclaration | ast.KindJSTypeAliasDeclaration | ast.KindMappedType => {
             return b.declareSymbol(ast.GetLocals(b.container()), ast.SymbolPtr {}, node, symbolFlags, symbolExcludes)
@@ -1283,7 +1318,7 @@ pub fn BinderPtr.bindFunctionOrConstructorType(b: binder.BinderPtr, node: ast.No
     b.addDeclarationToSymbol(symbol, node, ast.SymbolFlagsSignature)
     let typeLiteralSymbol = b.newSymbol(ast.SymbolFlagsTypeLiteral, lit.s__type)
     b.addDeclarationToSymbol(typeLiteralSymbol, node, ast.SymbolFlagsTypeLiteral)
-    typeLiteralSymbol.SetMembers(ast.NewSymbolTable(), ast.SymbolExtraArenaPtr { h: b.h + 12 })
+    typeLiteralSymbol.SetMembers(ast.NewSymbolTable(), ast.SymbolExtraArenaPtr { h: b.h + 13 })
     typeLiteralSymbol.Members().Set(symbol.Name(), symbol)
 }
 
@@ -1306,7 +1341,6 @@ pub fn BinderPtr.bindFunctionExpression(b: binder.BinderPtr, node: ast.NodePtr) 
 @overflow(wrap)
 pub fn BinderPtr.bindClassLikeDeclaration(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let name = node.Name()
     if (node.Flags() & ast.NodeFlagsAmbient) == 0 {
         b.checkStrictModeEvalOrArguments(node, name)
@@ -1335,14 +1369,15 @@ pub fn BinderPtr.bindClassLikeDeclaration(b: binder.BinderPtr, node: ast.NodePtr
     // module might have an exported variable called 'prototype'.  We can't allow that as
     // that would clash with the built-in 'prototype' for the class.
     let prototypeSymbol = b.newSymbol(4194308, lit.s_prototype)
-    let symbolExport = ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 12 }).Get(prototypeSymbol.Name())
+    let symbolExport = ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 13 }).Get(prototypeSymbol.Name())
     if !symbolExport.is_nil() {
         let t1_ = symbolExport.Declarations()
         let t2_ = ast.SymbolName(prototypeSymbol)
         b.errorOnNode(t1_.at(0), diagnostics.Duplicate_identifier_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: t2_.v }]))
     }
-    ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 12 }).Set(prototypeSymbol.Name(), prototypeSymbol)
+    ast.GetExports(symbol, ast.SymbolExtraArenaPtr { h: b.h + 13 }).Set(prototypeSymbol.Name(), prototypeSymbol)
     prototypeSymbol.SetParent(symbol)
+    rt.unframe(frame_)
 }
 
 // Go: binder.go:1261
@@ -1394,7 +1429,6 @@ pub fn BinderPtr.bindEnumDeclaration(b: binder.BinderPtr, node: ast.NodePtr) nee
 @overflow(wrap)
 pub fn BinderPtr.bindModuleDeclaration(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     b.setExportContextFlag(node)
     if ast.IsAmbientModule(node) {
         if ast.HasSyntacticModifier(node, ast.ModifierFlagsExport) {
@@ -1425,17 +1459,18 @@ pub fn BinderPtr.bindModuleDeclaration(b: binder.BinderPtr, node: ast.NodePtr) n
         if state != ast.ModuleInstanceStateNonInstantiated {
             let symbol = node.Symbol()
             // if module was already merged with some function, class or non-const enum, treat it as non-const-enum-only
-            let constEnumOnlyModule = (symbol.Flags() & 304) == 0 && state == ast.ModuleInstanceStateConstEnumOnly && (!(collections.Set_SymbolPtrPtr { h: b.h + 11 }).Has(symbol))
+            let constEnumOnlyModule = (symbol.Flags() & 304) == 0 && state == ast.ModuleInstanceStateConstEnumOnly && (!(collections.Set_SymbolPtrPtr { h: b.h + 12 }).Has(symbol))
             // Current must be `const enum` only
             // Can't have been set to 'false' in a previous merged symbol. ('undefined' OK)
             if constEnumOnlyModule {
                 symbol.SetFlags(symbol.Flags() | ast.SymbolFlagsConstEnumOnlyModule)
             } else {
                 symbol.SetFlags(symbol.Flags() & ~ast.SymbolFlagsConstEnumOnlyModule)
-                (collections.Set_SymbolPtrPtr { h: b.h + 11 }).Add(symbol)
+                (collections.Set_SymbolPtrPtr { h: b.h + 12 }).Add(symbol)
             }
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: binder.go:830
@@ -1472,9 +1507,9 @@ pub fn BinderPtr.bindExportDeclaration(b: binder.BinderPtr, node: ast.NodePtr) n
         b.bindAnonymousDeclaration(node, ast.SymbolFlagsExportStar, b.getDeclarationName(node))
     } else if decl.ExportClause().is_nil() {
         // All export * declarations are collected in an __export symbol
-        let _ = b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), b.container().Symbol(), node, ast.SymbolFlagsExportStar, ast.SymbolFlagsNone)
+        let _ = b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), b.container().Symbol(), node, ast.SymbolFlagsExportStar, ast.SymbolFlagsNone)
     } else if ast.IsNamespaceExport(decl.ExportClause()) {
-        let _ = b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), b.container().Symbol(), decl.ExportClause(), ast.SymbolFlagsAlias, ast.SymbolFlagsAliasExcludes)
+        let _ = b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), b.container().Symbol(), decl.ExportClause(), ast.SymbolFlagsAlias, ast.SymbolFlagsAliasExcludes)
     }
 }
 
@@ -1489,7 +1524,7 @@ pub fn BinderPtr.bindExportAssignment(b: binder.BinderPtr, node: ast.NodePtr) ne
         // If there is an `export default x;` alias declaration, can't `export default` anything else.
         // (In contrast, you can still have `export default function f() {}` and `export default interface I {}`.)
         let flags = core.IfElse_SymbolFlags(ast.ExpressionIsAlias(node.Expression()), ast.SymbolFlagsAlias, ast.SymbolFlagsProperty)
-        let symbol = b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), container.Symbol(), node, flags, ast.SymbolFlagsAll)
+        let symbol = b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), container.Symbol(), node, flags, ast.SymbolFlagsAll)
         if node.AsExportAssignment().IsExportEquals() {
             // Ensure export assignments have a ValueDeclaration set.
             binder.SetValueDeclaration(symbol, node)
@@ -1507,7 +1542,7 @@ pub fn BinderPtr.bindSourceFileIfExternalModule(b: binder.BinderPtr) needs { rt.
         b.bindSourceFileAsExternalModule()
         // Create symbol equivalent for the module.exports = {}
         let originalSymbol = b.file().Symbol()
-        let t1_ = ast.GetExports(b.file().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 })
+        let t1_ = ast.GetExports(b.file().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 })
         let t2_ = (ast.NodePtr { h: b.file().h + 0 }).AsNode()
         let _ = b.declareSymbol(t1_, b.file().Symbol(), t2_, ast.SymbolFlagsProperty, ast.SymbolFlagsAll)
         b.file().set_Symbol(originalSymbol)
@@ -1667,7 +1702,6 @@ pub fn BinderPtr.bindChildren(b: binder.BinderPtr, node: ast.NodePtr) needs { rt
 @overflow(wrap)
 pub fn BinderPtr.bindContainer(b: binder.BinderPtr, node: ast.NodePtr, containerFlags: i32) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     // Before we recurse into a node's children, we first save the existing parent, container
     // and block-container.  Then after we pop out of processing the children, we restore
     // these saved values.
@@ -1818,6 +1852,7 @@ pub fn BinderPtr.bindContainer(b: binder.BinderPtr, node: ast.NodePtr, container
     b.set_container(saveContainer)
     b.set_thisContainer(saveThisContainer)
     b.set_blockScopeContainer(savedBlockScopeContainer)
+    rt.unframe(frame_)
 }
 
 // Go: binder.go:2551
@@ -1906,7 +1941,7 @@ pub fn BinderPtr.declareCommonJSVariable(b: binder.BinderPtr, name: rt.Str) need
             exportsProperty.SetDeclarations(symbol.Declarations())
             exportsProperty.SetValueDeclaration(symbol.ValueDeclaration())
             exportsProperty.SetParent(symbol)
-            symbol.SetMembers(ast.NewSymbolTableWithCapacity(1), ast.SymbolExtraArenaPtr { h: b.h + 12 })
+            symbol.SetMembers(ast.NewSymbolTableWithCapacity(1), ast.SymbolExtraArenaPtr { h: b.h + 13 })
             symbol.Members().Set(lit.s_exports, exportsProperty)
         }
         locals.Set(name, symbol)
@@ -1934,7 +1969,7 @@ pub fn BinderPtr.bindCommonJSTypeExports(b: binder.BinderPtr, moduleSymbol: ast.
             {
                 let t1_ = moduleExports.All()
                 let t2_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_4(t1_, rt.Func { id: 24, env: { let new_env_ = rt.alloc(8); rt.store<ast.SymbolPtr>(rt.addr(new_env_), exportEquals); rt.store<binder.BinderPtr>(rt.addr(new_env_) + 4, b); new_env_ } })
+                gen.call_Func_4(t1_, rt.Func.of(24, { let new_env_ = rt.alloc(8); rt.store<ast.SymbolPtr>(rt.addr(new_env_), exportEquals); rt.store<binder.BinderPtr>(rt.addr(new_env_) + 4, b); new_env_ }))
             }
         }
     }
@@ -1947,16 +1982,16 @@ pub fn BinderPtr_bindCommonJSTypeExports_f1(env: u32, p0_: rt.Str, p1_: ast.Symb
     let b = rt.load<binder.BinderPtr>(rt.addr(env) + 4)
     let symbol = p1_
     if !rt.Str.eq(symbol.Name(), lit.s_export_) && (symbol.Flags() & 790504) != 0 {
-        ast.GetExports(exportEquals, ast.SymbolExtraArenaPtr { h: b.h + 12 }).Set(symbol.Name(), symbol)
+        ast.GetExports(exportEquals, ast.SymbolExtraArenaPtr { h: b.h + 13 }).Set(symbol.Name(), symbol)
         exportEquals.SetFlags(exportEquals.Flags() | ast.SymbolFlagsNamespaceModule)
     }
-    true
+    return true
 }
 
 // Go: binder.go:522
 @overflow(wrap)
 pub fn BinderPtr.newFlowList(b: binder.BinderPtr, head: ast.FlowNodePtr, tail: ast.FlowListPtr) -> ast.FlowListPtr needs { rt.Go } {
-    let result = (core.Arena_FlowListPtr { h: b.h + 12 }).New()
+    let result = (core.Arena_FlowListPtr { h: b.h + 13 }).New()
     result.set_Flow(head)
     result.set_Next(tail)
     return result
@@ -2115,13 +2150,13 @@ pub fn BinderPtr.bindThrowStatement(b: binder.BinderPtr, node: ast.NodePtr) need
 // Go: binder.go:1993
 @overflow(wrap)
 pub fn BinderPtr.bindBreakStatement(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
-    b.bindBreakOrContinueStatement(node.Label(), b.currentBreakTarget(), rt.Func { id: 1 })
+    b.bindBreakOrContinueStatement_with1(node.Label(), b.currentBreakTarget(), rt.Func.of(1, 0))
 }
 
 // Go: binder.go:1997
 @overflow(wrap)
 pub fn BinderPtr.bindContinueStatement(b: binder.BinderPtr, node: ast.NodePtr) needs { rt.Go } {
-    b.bindBreakOrContinueStatement(node.Label(), b.currentContinueTarget(), rt.Func { id: 2 })
+    b.bindBreakOrContinueStatement_with2(node.Label(), b.currentContinueTarget(), rt.Func.of(2, 0))
 }
 
 // Go: binder.go:2031
@@ -2222,7 +2257,7 @@ pub fn BinderPtr.bindSwitchStatement(b: binder.BinderPtr, node: ast.NodePtr) nee
     b.set_preSwitchCaseFlow(b.currentFlow())
     let _ = b.bind(stmt.CaseBlock())
     b.addAntecedent(postSwitchLabel, b.currentFlow())
-    let hasDefault = core.Some_NodePtr(stmt.CaseBlock().AsCaseBlock().Clauses().Nodes(), rt.Func { id: 175, env: 0 })
+    let hasDefault = core.Some_NodePtr_with175(stmt.CaseBlock().AsCaseBlock().Clauses().Nodes(), rt.Func.of(175, 0))
     if !hasDefault {
         b.addAntecedent(postSwitchLabel, b.createFlowSwitchClause(b.preSwitchCaseFlow(), node, 0, 0))
     }
@@ -2656,7 +2691,7 @@ pub fn BinderPtr.bindOptionalChain(b: binder.BinderPtr, node: ast.NodePtr, trueT
     if !preChainLabel.is_nil() {
         b.set_currentFlow(b.finishFlowLabel(preChainLabel))
     }
-    b.doWithConditionalBranches(rt.Func { id: 1 }, node, trueTarget, falseTarget)
+    b.doWithConditionalBranches_with1(rt.Func.of(1, 0), node, trueTarget, falseTarget)
     if ast.IsOutermostOptionalChain(node) {
         b.addAntecedent(trueTarget, b.createFlowCondition(ast.FlowFlagsTrueCondition, b.currentFlow(), node))
         b.addAntecedent(falseTarget, b.createFlowCondition(ast.FlowFlagsFalseCondition, b.currentFlow(), node))
@@ -2666,7 +2701,7 @@ pub fn BinderPtr.bindOptionalChain(b: binder.BinderPtr, node: ast.NodePtr, trueT
 // Go: binder.go:2428
 @overflow(wrap)
 pub fn BinderPtr.bindOptionalExpression(b: binder.BinderPtr, node: ast.NodePtr, trueTarget: ast.FlowNodePtr, falseTarget: ast.FlowNodePtr) needs { rt.Go } {
-    b.doWithConditionalBranches(rt.Func { id: 2 }, node, trueTarget, falseTarget)
+    b.doWithConditionalBranches_with2(rt.Func.of(2, 0), node, trueTarget, falseTarget)
     if (!ast.IsOptionalChain(node)) || ast.IsOutermostOptionalChain(node) {
         b.addAntecedent(trueTarget, b.createFlowCondition(ast.FlowFlagsTrueCondition, b.currentFlow(), node))
         b.addAntecedent(falseTarget, b.createFlowCondition(ast.FlowFlagsFalseCondition, b.currentFlow(), node))
@@ -2938,7 +2973,7 @@ pub fn BinderPtr.bindInitializedVariableFlow(b: binder.BinderPtr, node: ast.Node
 // Go: binder.go:1816
 @overflow(wrap)
 pub fn BinderPtr.bindCondition(b: binder.BinderPtr, node: ast.NodePtr, trueTarget: ast.FlowNodePtr, falseTarget: ast.FlowNodePtr) needs { rt.Go } {
-    b.doWithConditionalBranches(rt.Func { id: 2 }, node, trueTarget, falseTarget)
+    b.doWithConditionalBranches_with2(rt.Func.of(2, 0), node, trueTarget, falseTarget)
     if node.is_nil() || ((!binder.isLogicalAssignmentExpression(node)) && (!ast.IsLogicalExpression(node)) && (!(ast.IsOptionalChain(node) && ast.IsOutermostOptionalChain(node)))) {
         b.addAntecedent(trueTarget, b.createFlowCondition(ast.FlowFlagsTrueCondition, b.currentFlow(), node))
         b.addAntecedent(falseTarget, b.createFlowCondition(ast.FlowFlagsFalseCondition, b.currentFlow(), node))
@@ -3023,7 +3058,7 @@ pub fn BinderPtr.bindLogicalLikeExpression(b: binder.BinderPtr, node: ast.NodePt
     b.set_currentFlow(b.finishFlowLabel(preRightLabel))
     let _ = b.bind(expr.OperatorToken())
     if ast.IsLogicalOrCoalescingAssignmentOperator(expr.OperatorToken().Kind()) {
-        b.doWithConditionalBranches(rt.Func { id: 2 }, expr.Right(), trueTarget, falseTarget)
+        b.doWithConditionalBranches_with2(rt.Func.of(2, 0), expr.Right(), trueTarget, falseTarget)
         b.bindAssignmentTargetFlow(expr.Left())
         b.addAntecedent(trueTarget, b.createFlowCondition(ast.FlowFlagsTrueCondition, b.currentFlow(), node))
         b.addAntecedent(falseTarget, b.createFlowCondition(ast.FlowFlagsFalseCondition, b.currentFlow(), node))
@@ -3184,7 +3219,7 @@ pub fn BinderPtr.hasExportDeclarations(b: binder.BinderPtr, node: ast.NodePtr) -
         }
         _ => {}
     }
-    return core.Some_NodePtr(statements, rt.Func { id: 176, env: 0 })
+    return core.Some_NodePtr_with176(statements, rt.Func.of(176, 0))
 }
 
 // Go: line 911
@@ -3223,9 +3258,9 @@ pub fn BinderPtr.declareModuleSymbol(b: binder.BinderPtr, node: ast.NodePtr) -> 
 @overflow(wrap)
 pub fn BinderPtr.setCommonJSModuleIndicator(b: binder.BinderPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if b.file().CommonJSModuleIndicator().is_nil() {
         debug.Assert(!b.file().ExternalModuleIndicator().is_nil() && { let t1_ = (ast.NodePtr { h: b.file().h + 0 }).AsNode(); b.file().ExternalModuleIndicator() != t1_ }, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_parser_missed_a_CommonJS_module_indicato.v }]))
+        rt.unframe(frame_)
         return false
     }
     if !b.seenCommonJSModuleIndicator() {
@@ -3234,6 +3269,7 @@ pub fn BinderPtr.setCommonJSModuleIndicator(b: binder.BinderPtr, node: ast.NodeP
             b.bindSourceFileAsExternalModule()
         }
     }
+    rt.unframe(frame_)
     return true
 }
 
@@ -3244,7 +3280,7 @@ pub fn BinderPtr.declareModuleMember(b: binder.BinderPtr, node: ast.NodePtr, sym
     let hasExportModifier = (ast.GetCombinedModifierFlags(node) & ast.ModifierFlagsExport) != 0 || ast.IsImplicitlyExportedJSDocDeclaration(node)
     if (symbolFlags & ast.SymbolFlagsAlias) != 0 {
         if node.Kind() == ast.KindExportSpecifier || (node.Kind() == ast.KindImportEqualsDeclaration && hasExportModifier) {
-            return b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), container.Symbol(), node, symbolFlags, symbolExcludes)
+            return b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), container.Symbol(), node, symbolFlags, symbolExcludes)
         }
         return b.declareSymbol(ast.GetLocals(container), ast.SymbolPtr {}, node, symbolFlags, symbolExcludes)
         // parent
@@ -3266,7 +3302,7 @@ pub fn BinderPtr.declareModuleMember(b: binder.BinderPtr, node: ast.NodePtr, sym
     //       and should never be merged directly with other augmentation, and the latter case would be possible if automatic merge is allowed.
     if (!ast.IsAmbientModule(node)) && (hasExportModifier || (container.Flags() & ast.NodeFlagsExportContext) != 0) {
         if (!ast.IsLocalsContainer(container)) || (ast.HasSyntacticModifier(node, ast.ModifierFlagsDefault) && rt.Str.eq(b.getDeclarationName(node), lit.s__missing)) {
-            return b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), container.Symbol(), node, symbolFlags, symbolExcludes)
+            return b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), container.Symbol(), node, symbolFlags, symbolExcludes)
             // No local symbol for an unnamed default!
         }
         let exportKind = ast.SymbolFlagsNone
@@ -3275,7 +3311,7 @@ pub fn BinderPtr.declareModuleMember(b: binder.BinderPtr, node: ast.NodePtr, sym
         }
         let local = b.declareSymbol(ast.GetLocals(container), ast.SymbolPtr {}, node, exportKind, symbolExcludes)
         // parent
-        local.SetExportSymbol(b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), container.Symbol(), node, symbolFlags, symbolExcludes), ast.SymbolExtraArenaPtr { h: b.h + 12 })
+        local.SetExportSymbol(b.declareSymbol(ast.GetExports(container.Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), container.Symbol(), node, symbolFlags, symbolExcludes), ast.SymbolExtraArenaPtr { h: b.h + 13 })
         node.ExportableData().set_LocalSymbol(local)
         return local
     }
@@ -3287,12 +3323,12 @@ pub fn BinderPtr.declareModuleMember(b: binder.BinderPtr, node: ast.NodePtr, sym
 @overflow(wrap)
 pub fn BinderPtr.checkStrictModeEvalOrArguments(b: binder.BinderPtr, contextNode: ast.NodePtr, name: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if !name.is_nil() && binder.isEvalOrArgumentsIdentifier(name) {
         // We check first if the name is inside class declaration or class expression; if so give explicit message
         // otherwise report generic error message.
         b.errorOnNode(name, b.getStrictModeEvalOrArgumentsMessage(contextNode), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: name.Text().v }]))
     }
+    rt.unframe(frame_)
 }
 
 // Go: binder.go:1464
@@ -3341,15 +3377,15 @@ pub fn BinderPtr.declareSourceFileMember(b: binder.BinderPtr, node: ast.NodePtr,
 @overflow(wrap)
 pub fn BinderPtr.declareClassMember(b: binder.BinderPtr, node: ast.NodePtr, symbolFlags: u32, symbolExcludes: u32) -> ast.SymbolPtr needs { rt.Go } {
     if ast.IsStatic(node) {
-        return b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
+        return b.declareSymbol(ast.GetExports(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
     }
-    return b.declareSymbol(ast.GetMembers(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 12 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
+    return b.declareSymbol(ast.GetMembers(b.container().Symbol(), ast.SymbolExtraArenaPtr { h: b.h + 13 }), b.container().Symbol(), node, symbolFlags, symbolExcludes)
 }
 
 // Go: binder.go:1242
 @overflow(wrap)
 pub fn BinderPtr.getInferTypeContainer(b: binder.BinderPtr, node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    let extendsType = ast.FindAncestor(node, rt.Func { id: 177, env: 0 })
+    let extendsType = ast.FindAncestor_with177(node, rt.Func.of(177, 0))
     if !extendsType.is_nil() {
         return extendsType.Parent()
     }
@@ -3375,4 +3411,58 @@ pub fn BinderPtr.getStrictModeIdentifierMessage(b: binder.BinderPtr, node: ast.N
         return diagnostics.Identifier_expected_0_is_a_reserved_word_in_strict_mode_Modules_are_automatically_in_strict_mode.get()
     }
     return diagnostics.Identifier_expected_0_is_a_reserved_word_in_strict_mode.get()
+}
+
+// Go: binder.go:2001
+@overflow(wrap)
+pub fn BinderPtr.bindBreakOrContinueStatement_with1(b: binder.BinderPtr, label: ast.NodePtr, currentTarget: ast.FlowNodePtr, getTarget: rt.Func) needs { rt.Go } {
+    let _ = b.bind(label)
+    if !label.is_nil() {
+        let activeLabel = b.findActiveLabel(label.Text())
+        if !activeLabel.is_nil() {
+            activeLabel.set_referenced(true)
+            b.bindBreakOrContinueFlow({ let t1_: binder.ActiveLabelPtr = activeLabel; t1_.BreakTarget() })
+        }
+    } else {
+        b.bindBreakOrContinueFlow(currentTarget)
+    }
+}
+
+// Go: binder.go:2001
+@overflow(wrap)
+pub fn BinderPtr.bindBreakOrContinueStatement_with2(b: binder.BinderPtr, label: ast.NodePtr, currentTarget: ast.FlowNodePtr, getTarget: rt.Func) needs { rt.Go } {
+    let _ = b.bind(label)
+    if !label.is_nil() {
+        let activeLabel = b.findActiveLabel(label.Text())
+        if !activeLabel.is_nil() {
+            activeLabel.set_referenced(true)
+            b.bindBreakOrContinueFlow({ let t1_: binder.ActiveLabelPtr = activeLabel; t1_.ContinueTarget() })
+        }
+    } else {
+        b.bindBreakOrContinueFlow(currentTarget)
+    }
+}
+
+// Go: binder.go:1806
+@overflow(wrap)
+pub fn BinderPtr.doWithConditionalBranches_with1(b: binder.BinderPtr, action: rt.Func, value: ast.NodePtr, trueTarget: ast.FlowNodePtr, falseTarget: ast.FlowNodePtr) needs { rt.Go } {
+    let savedTrueTarget = b.currentTrueTarget()
+    let savedFalseTarget = b.currentFalseTarget()
+    b.set_currentTrueTarget(trueTarget)
+    b.set_currentFalseTarget(falseTarget)
+    let _ = { let t1_: binder.BinderPtr = b; let t2_: ast.NodePtr = value; t1_.bindOptionalChainRest(t2_) }
+    b.set_currentTrueTarget(savedTrueTarget)
+    b.set_currentFalseTarget(savedFalseTarget)
+}
+
+// Go: binder.go:1806
+@overflow(wrap)
+pub fn BinderPtr.doWithConditionalBranches_with2(b: binder.BinderPtr, action: rt.Func, value: ast.NodePtr, trueTarget: ast.FlowNodePtr, falseTarget: ast.FlowNodePtr) needs { rt.Go } {
+    let savedTrueTarget = b.currentTrueTarget()
+    let savedFalseTarget = b.currentFalseTarget()
+    b.set_currentTrueTarget(trueTarget)
+    b.set_currentFalseTarget(falseTarget)
+    let _ = { let t1_: binder.BinderPtr = b; let t2_: ast.NodePtr = value; t1_.bind(t2_) }
+    b.set_currentTrueTarget(savedTrueTarget)
+    b.set_currentFalseTarget(savedFalseTarget)
 }

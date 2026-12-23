@@ -38,3 +38,47 @@ pub fn computeCommonSourceDirectoryOfFilenames(fileNames: rt.Slice<rt.Str>, curr
 pub fn GetComputedCommonSourceDirectory(emittedFiles: rt.Slice<rt.Str>, currentDirectory: rt.Str, caseSensitivity: u8) -> rt.Str needs { rt.Go } {
     return outputpaths.computeCommonSourceDirectoryOfFilenames(emittedFiles, currentDirectory, caseSensitivity)
 }
+
+// Go: commonsourcedirectory.go:20
+@overflow(wrap)
+pub fn GetCommonSourceDirectory_with2(options: core.CompilerOptionsPtr, files: rt.Func, currentDirectory: rt.Str, caseSensitivity: u8, checkSourceFilesBelongToPath: rt.Func) -> rt.Str needs { rt.Go } {
+    let commonSourceDirectory: rt.Str = rt.Str {}
+    if !rt.Str.eq(options.RootDir(), rt.Str { v: 0 }) {
+        // If a rootDir is specified use it as the commonSourceDirectory
+        commonSourceDirectory = options.RootDir()
+        if !checkSourceFilesBelongToPath.is_nil() {
+            let _ = gen.call_Slice_RootedFilePath_RootedDirectoryPath__bool(checkSourceFilesBelongToPath, { compiler.sourceFileMayBeEmitted_f1(files.env()) }, commonSourceDirectory)
+        }
+    } else if !rt.Str.eq(options.ConfigFilePath(), rt.Str { v: 0 }) {
+        // If the rootDir is not specified, then the common source directory is the directory of the config file.
+        commonSourceDirectory = tspath.RootedFilePath_Directory(options.ConfigFilePath())
+        if !checkSourceFilesBelongToPath.is_nil() {
+            let _ = gen.call_Slice_RootedFilePath_RootedDirectoryPath__bool(checkSourceFilesBelongToPath, { compiler.sourceFileMayBeEmitted_f1(files.env()) }, commonSourceDirectory)
+        }
+    } else {
+        commonSourceDirectory = outputpaths.computeCommonSourceDirectoryOfFilenames({ compiler.sourceFileMayBeEmitted_f1(files.env()) }, currentDirectory, caseSensitivity)
+    }
+    return commonSourceDirectory
+}
+
+// Go: commonsourcedirectory.go:20
+@overflow(wrap)
+pub fn GetCommonSourceDirectory_with1(options: core.CompilerOptionsPtr, files: rt.Func, currentDirectory: rt.Str, caseSensitivity: u8, checkSourceFilesBelongToPath: rt.Func) -> rt.Str needs { rt.Go } {
+    let commonSourceDirectory: rt.Str = rt.Str {}
+    if !rt.Str.eq(options.RootDir(), rt.Str { v: 0 }) {
+        // If a rootDir is specified use it as the commonSourceDirectory
+        commonSourceDirectory = options.RootDir()
+        if !rt.Func.of(1, checkSourceFilesBelongToPath.env()).is_nil() {
+            let _ = { let t1_: rt.Slice<rt.Str> = gen.call__Slice_RootedFilePath(files); let t2_: rt.Str = commonSourceDirectory; (compiler.ProgramPtr { h: checkSourceFilesBelongToPath.env() }).checkSourceFilesBelongToPath(t1_, t2_) }
+        }
+    } else if !rt.Str.eq(options.ConfigFilePath(), rt.Str { v: 0 }) {
+        // If the rootDir is not specified, then the common source directory is the directory of the config file.
+        commonSourceDirectory = tspath.RootedFilePath_Directory(options.ConfigFilePath())
+        if !rt.Func.of(1, checkSourceFilesBelongToPath.env()).is_nil() {
+            let _ = { let t3_: rt.Slice<rt.Str> = gen.call__Slice_RootedFilePath(files); let t4_: rt.Str = commonSourceDirectory; (compiler.ProgramPtr { h: checkSourceFilesBelongToPath.env() }).checkSourceFilesBelongToPath(t3_, t4_) }
+        }
+    } else {
+        commonSourceDirectory = outputpaths.computeCommonSourceDirectoryOfFilenames(gen.call__Slice_RootedFilePath(files), currentDirectory, caseSensitivity)
+    }
+    return commonSourceDirectory
+}

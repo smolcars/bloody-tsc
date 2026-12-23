@@ -133,10 +133,11 @@ pub fn ProjectReferenceDtsFakingVfsPtr.pathKey(fs: compiler.ProjectReferenceDtsF
 @overflow(wrap)
 pub fn ProjectReferenceDtsFakingVfsPtr.fileExistsUsingSource(fs: compiler.ProjectReferenceDtsFakingVfsPtr, file: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let fileOrDirectory = file
     let filePath = fs.pathKey(tspath.RootedFilePath_AsPath(file))
-    return fs.fileOrDirectoryExistsUsingSource(fileOrDirectory, rt.Func { id: 1, env: fs.h }, module.NodeModulePackageRootForFile(file), rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(new_env_), fs); rt.store<rt.Str>(rt.addr(new_env_) + 8, file); rt.store<rt.Str>(rt.addr(new_env_) + 16, filePath); new_env_ } })
+    let ret_: bool = fs.fileOrDirectoryExistsUsingSource_with1_with3(fileOrDirectory, rt.Func.of(1, fs.h), module.NodeModulePackageRootForFile(file), rt.Func.of(3, { let new_env_ = frame_.at; rt.store<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(new_env_), fs); rt.store<rt.Str>(rt.addr(new_env_) + 8, file); rt.store<rt.Str>(rt.addr(new_env_) + 16, filePath); new_env_ }))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 162
@@ -158,15 +159,17 @@ pub fn ProjectReferenceDtsFakingVfsPtr_fileExistsUsingSource_f2(env: u32, realFi
 // Go: projectreferencedtsfakinghost.go:183
 @overflow(wrap)
 pub fn ProjectReferenceDtsFakingVfsPtr.fileOrDirectoryExistsUsingSource(fs: compiler.ProjectReferenceDtsFakingVfsPtr, fileOrDirectory: rt.Str, existsUsingSource: rt.Func, packageRoot: rt.Str, onFileExists: rt.Func) -> bool needs { rt.Go } {
-    let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
+    let frame_ = rt.frame(7)
     // Check current directory or file
     let result = gen.call_RootedPath__Tristate(existsUsingSource, fileOrDirectory)
     if result != core.TSUnknown {
-        return result == core.TSTrue
+        let ret_: bool = result == core.TSTrue
+        rt.unframe(frame_)
+        return ret_
     }
     let fileOrDirectoryPath = fs.pathKey(fileOrDirectory)
     if !tspath.PathKey_ContainsLowercaseDirectorySequence(fileOrDirectoryPath, lit.s__node_modules_) {
+        rt.unframe(frame_)
         return false
     }
     // Check if the directory or file is a symlinked package
@@ -175,18 +178,22 @@ pub fn ProjectReferenceDtsFakingVfsPtr.fileOrDirectoryExistsUsingSource(fs: comp
     }
     let knownDirectoryLinks = (symlinks.KnownSymlinksPtr { h: fs.h + 3 }).Directories()
     if knownDirectoryLinks.Size() == 0 {
+        rt.unframe(frame_)
         return false
     }
     if !onFileExists.is_nil() {
         let (_, ok) = (symlinks.KnownSymlinksPtr { h: fs.h + 3 }).Files().Load(fileOrDirectoryPath)
         if ok {
+            rt.unframe(frame_)
             return true
         }
     }
     // If it contains node_modules check if its one of the symlinked path we know of
     let exists = rt.Ptr.at<bool>(frame_.at, false)
-    knownDirectoryLinks.Range(rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), fileOrDirectoryPath); rt.store<rt.Str>(rt.addr(new_env_) + 8, fileOrDirectory); rt.store<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(new_env_) + 16, fs); rt.store<rt.Func>(rt.addr(new_env_) + 20, existsUsingSource); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 28, exists); rt.store<rt.Func>(rt.addr(new_env_) + 32, onFileExists); new_env_ } })
-    return exists.get()
+    knownDirectoryLinks.Range_with1(rt.Func.of(1, { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), fileOrDirectoryPath); rt.store<rt.Str>(rt.addr(new_env_) + 8, fileOrDirectory); rt.store<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(new_env_) + 16, fs); rt.store<rt.Func>(rt.addr(new_env_) + 24, existsUsingSource); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 32, exists); rt.store<rt.Func>(rt.addr(new_env_) + 40, onFileExists); new_env_ }))
+    let ret_: bool = exists.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 216
@@ -195,9 +202,9 @@ pub fn ProjectReferenceDtsFakingVfsPtr_fileOrDirectoryExistsUsingSource_f1(env: 
     let fileOrDirectoryPath = rt.load<rt.Str>(rt.addr(env))
     let fileOrDirectory = rt.load<rt.Str>(rt.addr(env) + 8)
     let fs = rt.load<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(env) + 16)
-    let existsUsingSource = rt.load<rt.Func>(rt.addr(env) + 20)
-    let exists = rt.load<rt.Ptr<bool>>(rt.addr(env) + 28)
-    let onFileExists = rt.load<rt.Func>(rt.addr(env) + 32)
+    let existsUsingSource = rt.load<rt.Func>(rt.addr(env) + 24)
+    let exists = rt.load<rt.Ptr<bool>>(rt.addr(env) + 32)
+    let onFileExists = rt.load<rt.Func>(rt.addr(env) + 40)
     if rt.Str.eq(directoryPath, fileOrDirectoryPath) || (!tspath.PathKey_ContainsPath(directoryPath, fileOrDirectoryPath)) {
         return true
     }
@@ -262,7 +269,7 @@ pub fn ProjectReferenceDtsFakingVfsPtr.handleDirectoryCouldBeSymlink(fs: compile
 // Go: projectreferencedtsfakinghost.go:172
 @overflow(wrap)
 pub fn ProjectReferenceDtsFakingVfsPtr.directoryExistsUsingSource(fs: compiler.ProjectReferenceDtsFakingVfsPtr, directory: rt.Str) -> bool needs { rt.Go } {
-    return fs.fileOrDirectoryExistsUsingSource(directory, rt.Func { id: 2, env: fs.h }, module.NodeModulePackageRootForDirectory(directory), rt.Func {})
+    return fs.fileOrDirectoryExistsUsingSource_with2(directory, rt.Func.of(2, fs.h), module.NodeModulePackageRootForDirectory(directory), rt.Func {})
 }
 
 // Go: line 175
@@ -288,4 +295,140 @@ pub fn ProjectReferenceDtsFakingVfsPtr.directoryExistsIfProjectReferenceDeclDir(
         }
     }
     return core.TSUnknown
+}
+
+// Go: projectreferencedtsfakinghost.go:183
+@overflow(wrap)
+pub fn ProjectReferenceDtsFakingVfsPtr.fileOrDirectoryExistsUsingSource_with1_with3(fs: compiler.ProjectReferenceDtsFakingVfsPtr, fileOrDirectory: rt.Str, existsUsingSource: rt.Func, packageRoot: rt.Str, onFileExists: rt.Func) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    // Check current directory or file
+    let result = { let t1_: rt.Str = fileOrDirectory; compiler.ProjectReferenceDtsFakingVfsPtr_fileExistsUsingSource_f1(existsUsingSource.env(), t1_) }
+    if result != core.TSUnknown {
+        let ret_: bool = result == core.TSTrue
+        rt.unframe(frame_)
+        return ret_
+    }
+    let fileOrDirectoryPath = fs.pathKey(fileOrDirectory)
+    if !tspath.PathKey_ContainsLowercaseDirectorySequence(fileOrDirectoryPath, lit.s__node_modules_) {
+        rt.unframe(frame_)
+        return false
+    }
+    // Check if the directory or file is a symlinked package
+    if !rt.Str.eq(packageRoot, rt.Str { v: 0 }) {
+        fs.handleDirectoryCouldBeSymlink(packageRoot)
+    }
+    let knownDirectoryLinks = (symlinks.KnownSymlinksPtr { h: fs.h + 3 }).Directories()
+    if knownDirectoryLinks.Size() == 0 {
+        rt.unframe(frame_)
+        return false
+    }
+    if !rt.Func.of(3, onFileExists.env()).is_nil() {
+        let (_, ok) = (symlinks.KnownSymlinksPtr { h: fs.h + 3 }).Files().Load(fileOrDirectoryPath)
+        if ok {
+            rt.unframe(frame_)
+            return true
+        }
+    }
+    // If it contains node_modules check if its one of the symlinked path we know of
+    let exists = rt.Ptr.at<bool>(frame_.at, false)
+    knownDirectoryLinks.Range(rt.Func.of(2, { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), fileOrDirectoryPath); rt.store<rt.Str>(rt.addr(new_env_) + 8, fileOrDirectory); rt.store<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(new_env_) + 16, fs); rt.store<rt.Func>(rt.addr(new_env_) + 24, existsUsingSource); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 32, exists); rt.store<rt.Func>(rt.addr(new_env_) + 40, onFileExists); new_env_ }))
+    let ret_: bool = exists.get()
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 216
+@overflow(wrap)
+pub fn ProjectReferenceDtsFakingVfsPtr_fileOrDirectoryExistsUsingSource_with1_with3_f1(env: u32, directoryPath: rt.Str, knownDirectoryLink: symlinks.KnownDirectoryLinkPtr) -> bool needs { rt.Go } {
+    let fileOrDirectoryPath = rt.load<rt.Str>(rt.addr(env))
+    let fileOrDirectory = rt.load<rt.Str>(rt.addr(env) + 8)
+    let fs = rt.load<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(env) + 16)
+    let existsUsingSource = rt.load<rt.Func>(rt.addr(env) + 24)
+    let exists = rt.load<rt.Ptr<bool>>(rt.addr(env) + 32)
+    let onFileExists = rt.load<rt.Func>(rt.addr(env) + 40)
+    if rt.Str.eq(directoryPath, fileOrDirectoryPath) || (!tspath.PathKey_ContainsPath(directoryPath, fileOrDirectoryPath)) {
+        return true
+    }
+    let (realFileOrDirectory, ok) = knownDirectoryLink.ResolveFilePath(tspath.RootedFilePathFromPath(fileOrDirectory), fs.CaseSensitivity())
+    if !ok {
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_canonical_symlink_path_did_not_match_its.v })
+    }
+    {
+        exists.set(core.Tristate_IsTrue({ let t2_: rt.Str = realFileOrDirectory; compiler.ProjectReferenceDtsFakingVfsPtr_fileExistsUsingSource_f1(existsUsingSource.env(), t2_) }))
+        if exists.get() {
+            if !rt.Func.of(3, onFileExists.env()).is_nil() {
+                { let t3_: rt.Str = realFileOrDirectory; compiler.ProjectReferenceDtsFakingVfsPtr_fileExistsUsingSource_f2(onFileExists.env(), t3_) }
+            }
+            return false
+        }
+    }
+    return true
+}
+
+// Go: projectreferencedtsfakinghost.go:183
+@overflow(wrap)
+pub fn ProjectReferenceDtsFakingVfsPtr.fileOrDirectoryExistsUsingSource_with2(fs: compiler.ProjectReferenceDtsFakingVfsPtr, fileOrDirectory: rt.Str, existsUsingSource: rt.Func, packageRoot: rt.Str, onFileExists: rt.Func) -> bool needs { rt.Go } {
+    let frame_ = rt.frame(7)
+    // Check current directory or file
+    let result = { let t1_: rt.Str = fileOrDirectory; compiler.ProjectReferenceDtsFakingVfsPtr_directoryExistsUsingSource_f1(existsUsingSource.env(), t1_) }
+    if result != core.TSUnknown {
+        let ret_: bool = result == core.TSTrue
+        rt.unframe(frame_)
+        return ret_
+    }
+    let fileOrDirectoryPath = fs.pathKey(fileOrDirectory)
+    if !tspath.PathKey_ContainsLowercaseDirectorySequence(fileOrDirectoryPath, lit.s__node_modules_) {
+        rt.unframe(frame_)
+        return false
+    }
+    // Check if the directory or file is a symlinked package
+    if !rt.Str.eq(packageRoot, rt.Str { v: 0 }) {
+        fs.handleDirectoryCouldBeSymlink(packageRoot)
+    }
+    let knownDirectoryLinks = (symlinks.KnownSymlinksPtr { h: fs.h + 3 }).Directories()
+    if knownDirectoryLinks.Size() == 0 {
+        rt.unframe(frame_)
+        return false
+    }
+    if !onFileExists.is_nil() {
+        let (_, ok) = (symlinks.KnownSymlinksPtr { h: fs.h + 3 }).Files().Load(fileOrDirectoryPath)
+        if ok {
+            rt.unframe(frame_)
+            return true
+        }
+    }
+    // If it contains node_modules check if its one of the symlinked path we know of
+    let exists = rt.Ptr.at<bool>(frame_.at, false)
+    knownDirectoryLinks.Range(rt.Func.of(3, { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), fileOrDirectoryPath); rt.store<rt.Str>(rt.addr(new_env_) + 8, fileOrDirectory); rt.store<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(new_env_) + 16, fs); rt.store<rt.Func>(rt.addr(new_env_) + 24, existsUsingSource); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 32, exists); rt.store<rt.Func>(rt.addr(new_env_) + 40, onFileExists); new_env_ }))
+    let ret_: bool = exists.get()
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: line 216
+@overflow(wrap)
+pub fn ProjectReferenceDtsFakingVfsPtr_fileOrDirectoryExistsUsingSource_with2_f1(env: u32, directoryPath: rt.Str, knownDirectoryLink: symlinks.KnownDirectoryLinkPtr) -> bool needs { rt.Go } {
+    let fileOrDirectoryPath = rt.load<rt.Str>(rt.addr(env))
+    let fileOrDirectory = rt.load<rt.Str>(rt.addr(env) + 8)
+    let fs = rt.load<compiler.ProjectReferenceDtsFakingVfsPtr>(rt.addr(env) + 16)
+    let existsUsingSource = rt.load<rt.Func>(rt.addr(env) + 24)
+    let exists = rt.load<rt.Ptr<bool>>(rt.addr(env) + 32)
+    let onFileExists = rt.load<rt.Func>(rt.addr(env) + 40)
+    if rt.Str.eq(directoryPath, fileOrDirectoryPath) || (!tspath.PathKey_ContainsPath(directoryPath, fileOrDirectoryPath)) {
+        return true
+    }
+    let (realFileOrDirectory, ok) = knownDirectoryLink.ResolveFilePath(tspath.RootedFilePathFromPath(fileOrDirectory), fs.CaseSensitivity())
+    if !ok {
+        gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_canonical_symlink_path_did_not_match_its.v })
+    }
+    {
+        exists.set(core.Tristate_IsTrue({ let t2_: rt.Str = realFileOrDirectory; compiler.ProjectReferenceDtsFakingVfsPtr_directoryExistsUsingSource_f1(existsUsingSource.env(), t2_) }))
+        if exists.get() {
+            if !onFileExists.is_nil() {
+                gen.call_RootedFilePath(onFileExists, realFileOrDirectory)
+            }
+            return false
+        }
+    }
+    return true
 }

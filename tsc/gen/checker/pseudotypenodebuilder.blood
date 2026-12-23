@@ -392,13 +392,14 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNodeWithCheckerFallback(b: checker.NodeBui
 @overflow(wrap)
 pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pseudochecker.PseudoTypePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     debug.Assert(!t.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Attempted_to_serialize_nil_pseudotype.v }]))
     match t.Kind() {
         pseudochecker.PseudoTypeKindDirect => {
-            return b.reuseTypeNode(t.AsPseudoTypeDirect().TypeNode())
+            let ret_: ast.NodePtr = b.reuseTypeNode(t.AsPseudoTypeDirect().TypeNode())
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindInferred => {
             let inferred = t.AsPseudoTypeInferred()
@@ -422,33 +423,57 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
                 }
             }
             if inferred.IsSignatureReturn() {
-                return b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(node), false)
+                let ret_: ast.NodePtr = b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(node), false)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             // use symbol type from parent declaration to automatically handle expression type widening without duplicating logic
             if ast.IsReturnStatement(node.Parent()) {
                 let enclosing = ast.GetContainingFunction(node)
                 if ast.IsAccessor(enclosing) {
-                    return b.serializeTypeForDeclaration(enclosing, checker.TypePtr {}, ast.SymbolPtr {}, false)
+                    let ret_: ast.NodePtr = b.serializeTypeForDeclaration(enclosing, checker.TypePtr {}, ast.SymbolPtr {}, false)
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(enclosing), false)
+                let ret_: ast.NodePtr = b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(enclosing), false)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             if ast.IsArrowFunction(node.Parent()) && node.Parent().AsArrowFunction().Body() == node {
-                return b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(node.Parent()), false)
+                let ret_: ast.NodePtr = b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(node.Parent()), false)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             if ast.IsDeclaration(node.Parent()) {
-                return b.serializeTypeForDeclaration(node.Parent(), checker.TypePtr {}, ast.SymbolPtr {}, false)
+                let ret_: ast.NodePtr = b.serializeTypeForDeclaration(node.Parent(), checker.TypePtr {}, ast.SymbolPtr {}, false)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             // This might be effectively unreachable. If it's not, it may need more widening rules to mirror checker behavior for whatever expressions are serialized here
             let ty = b.ch().getTypeOfExpression(node)
-            return b.typeToTypeNode(ty)
+            let ret_: ast.NodePtr = b.typeToTypeNode(ty)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindNoResult => {
             let node = t.AsPseudoTypeNoResult().Declaration()
             gen.m_ReportInferenceFallback(b.ctx().tracker(), node)
             if ast.IsFunctionLike(node) && (!ast.IsAccessor(node)) {
-                return b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(node), false)
+                let ret_: ast.NodePtr = b.serializeReturnTypeForSignature(b.ch().getSignatureFromDeclaration(node), false)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
-            return b.serializeTypeForDeclaration(node, checker.TypePtr {}, ast.SymbolPtr {}, false)
+            let ret_: ast.NodePtr = b.serializeTypeForDeclaration(node, checker.TypePtr {}, ast.SymbolPtr {}, false)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindMaybeConstLocation => {
             let d = t.AsPseudoTypeMaybeConstLocation()
@@ -467,9 +492,15 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
                 }
             }
             if isInConstContext {
-                return b.pseudoTypeToNode(d.ConstType())
+                let ret_: ast.NodePtr = b.pseudoTypeToNode(d.ConstType())
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             } else {
-                return b.pseudoTypeToNode(d.RegularType())
+                let ret_: ast.NodePtr = b.pseudoTypeToNode(d.RegularType())
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
         }
         pseudochecker.PseudoTypeKindUnion => {
@@ -478,7 +509,7 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             let hasUndefined = rt.Ptr.at<bool>(frame_.at + 4, false)
             let members = t.AsPseudoTypeUnion().Types()
             let appendTypeNode = rt.Ptr.at<rt.Func>(frame_.at + 5, rt.Func {})
-            appendTypeNode.set(rt.Func { id: 2, env: { let new_env_ = frame_.at + 6; rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), appendTypeNode); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, hasUndefined); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, res); new_env_ } })
+            appendTypeNode.set(rt.Func.of(2, { let new_env_ = frame_.at + 6; rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), appendTypeNode); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, hasUndefined); rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_) + 8, res); new_env_ }))
             {
                 let t6_ = members
                 let t7_: i64 = 0
@@ -497,52 +528,97 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
                 }
             }
             if res.get().len() == 1 {
-                return res.get().at(0)
+                let ret_: ast.NodePtr = res.get().at(0)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             if res.get().len() == 0 {
                 if hasElidedType {
-                    return b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+                    let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return b.f().NewKeywordTypeNode(ast.KindNeverKeyword)
+                let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindNeverKeyword)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             let t9_ = b.f().NewNodeList(res.get())
-            return b.f().NewUnionTypeNode(t9_)
+            let ret_: ast.NodePtr = b.f().NewUnionTypeNode(t9_)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindUndefined => {
             if !b.ch().strictNullChecks() {
-                return b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+                let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
-            return b.f().NewKeywordTypeNode(ast.KindUndefinedKeyword)
+            let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindUndefinedKeyword)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindNull => {
             if !b.ch().strictNullChecks() {
-                return b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+                let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             let t10_ = b.f().NewKeywordExpression(ast.KindNullKeyword)
-            return b.f().NewLiteralTypeNode(t10_)
+            let ret_: ast.NodePtr = b.f().NewLiteralTypeNode(t10_)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindAny => {
-            return b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+            let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindAnyKeyword)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindString => {
-            return b.f().NewKeywordTypeNode(ast.KindStringKeyword)
+            let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindStringKeyword)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindNumber => {
-            return b.f().NewKeywordTypeNode(ast.KindNumberKeyword)
+            let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindNumberKeyword)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindBigInt => {
-            return b.f().NewKeywordTypeNode(ast.KindBigIntKeyword)
+            let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindBigIntKeyword)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindBoolean => {
-            return b.f().NewKeywordTypeNode(ast.KindBooleanKeyword)
+            let ret_: ast.NodePtr = b.f().NewKeywordTypeNode(ast.KindBooleanKeyword)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindFalse => {
             let t11_ = b.f().NewKeywordExpression(ast.KindFalseKeyword)
-            return b.f().NewLiteralTypeNode(t11_)
+            let ret_: ast.NodePtr = b.f().NewLiteralTypeNode(t11_)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindTrue => {
             let t12_ = b.f().NewKeywordExpression(ast.KindTrueKeyword)
-            return b.f().NewLiteralTypeNode(t12_)
+            let ret_: ast.NodePtr = b.f().NewLiteralTypeNode(t12_)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindSingleCallSignature => {
             let d = t.AsPseudoTypeSingleCallSignature()
@@ -551,7 +627,7 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             // skipUnionExpanding
             let t13_ = signature.TypeParameters()
             let cleanup = b.enterNewScope(d.Signature(), expandedParams, t13_, signature.parameters(), signature.mapper())
-            rt.defer_call(rt.Func { id: 106, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cleanup); new_env_ } })
+            rt.defer_call(rt.Func.of(106, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cleanup); new_env_ }))
             let typeParams: ast.NodeListPtr = ast.NodeListPtr {}
             if d.TypeParameters().len() > 0 {
                 let res = rt.Slice.make<ast.NodePtr>(0, d.TypeParameters().len())
@@ -568,7 +644,10 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             }
             let params = b.pseudoParametersToNodeList(d.Parameters())
             let returnType = b.pseudoTypeToNode(d.ReturnType())
-            return b.f().NewFunctionTypeNode(typeParams, params, returnType)
+            let ret_: ast.NodePtr = b.f().NewFunctionTypeNode(typeParams, params, returnType)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindTuple => {
             let res: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
@@ -587,7 +666,10 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             let t19_ = b.f().NewNodeList(res)
             let result = b.f().NewTupleTypeNode(t19_)
             b.e().AddEmitFlags(result, printer.EFSingleLine)
-            return b.f().NewTypeOperatorNode(ast.KindReadonlyKeyword, result)
+            let ret_: ast.NodePtr = b.f().NewTypeOperatorNode(ast.KindReadonlyKeyword, result)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindObjectLiteral => {
             let elements = t.AsPseudoTypeObjectLiteral().Elements()
@@ -595,6 +677,8 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
                 let t20_ = b.f().NewNodeList(rt.Slice<ast.NodePtr> {})
                 let result = b.f().NewTypeLiteralNode(t20_)
                 b.e().AddEmitFlags(result, printer.EFSingleLine)
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
                 return result
             }
             // NOTE: using the checker's `isConstContext` instead of the pseudochecker's `isInConstContext`
@@ -706,16 +790,24 @@ pub fn NodeBuilderImplPtr.pseudoTypeToNode(b: checker.NodeBuilderImplPtr, t: pse
             if (b.ctx().flags() & nodebuilder.FlagsMultilineObjectLiterals) == 0 {
                 b.e().AddEmitFlags(result, printer.EFSingleLine)
             }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return result
         }
         pseudochecker.PseudoTypeKindStringLiteral | pseudochecker.PseudoTypeKindNumericLiteral | pseudochecker.PseudoTypeKindBigIntLiteral => {
             let source = t.AsPseudoTypeLiteral().Node()
             let t44_ = b.reuseNode(source)
-            return b.f().NewLiteralTypeNode(t44_)
+            let ret_: ast.NodePtr = b.f().NewLiteralTypeNode(t44_)
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             debug.AssertNever(rt.Iface { t: 167, d: t.Kind().to_u64() }, rt.slice_at<rt.Iface>(frame_.at + 8, [rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_pseudotype_kind_in_pseudotype_.v }]))
-            return ast.NodePtr {}
+            let ret_: ast.NodePtr = ast.NodePtr {}
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (ast.NodePtr {})
@@ -758,35 +850,45 @@ pub fn NodeBuilderImplPtr_pseudoTypeToNode_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn NodeBuilderImplPtr.pseudoTypeToType(b: checker.NodeBuilderImplPtr, t: pseudochecker.PseudoTypePtr) -> checker.TypePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     // !!! TODO: only literal types currently mapped because this is only used to determine if literal contextual typing need apply to the pseudotype
     // If this is used more broadly, the implementation needs to be filled out more to handle the structural pseudotypes - signatures, objects, tuples, etc
     debug.Assert(!t.is_nil(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: lit.s_Attempted_to_realize_nil_pseudotype.v }]))
     match t.Kind() {
         pseudochecker.PseudoTypeKindDirect => {
             let t1_ = t.AsPseudoTypeDirect()
-            return b.ch().getTypeFromTypeNode(t1_.TypeNode())
+            let ret_: checker.TypePtr = b.ch().getTypeFromTypeNode(t1_.TypeNode())
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindInferred => {
             let node = t.AsPseudoTypeInferred().Expression()
             if t.AsPseudoTypeInferred().IsSignatureReturn() {
                 let t2_ = b.ch().getSignatureFromDeclaration(node)
-                return b.ch().getReturnTypeOfSignature(t2_)
+                let ret_: checker.TypePtr = b.ch().getReturnTypeOfSignature(t2_)
+                rt.unframe(frame_)
+                return ret_
             }
             let t3_ = b.ch().getRegularTypeOfExpression(node)
             let ty = b.ch().getWidenedType(t3_)
+            rt.unframe(frame_)
             return ty
         }
         pseudochecker.PseudoTypeKindNoResult => {
-            return checker.TypePtr {}
+            let ret_: checker.TypePtr = checker.TypePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
         // TODO: extract type selection logic from `serializeTypeForDeclaration`, not needed for current usecases but needed if completeness becomes required
         pseudochecker.PseudoTypeKindMaybeConstLocation => {
             let d = t.AsPseudoTypeMaybeConstLocation()
             if b.ch().isConstContext(d.Node()) {
-                return b.pseudoTypeToType(d.ConstType())
+                let ret_: checker.TypePtr = b.pseudoTypeToType(d.ConstType())
+                rt.unframe(frame_)
+                return ret_
             }
-            return b.pseudoTypeToType(d.RegularType())
+            let ret_: checker.TypePtr = b.pseudoTypeToType(d.RegularType())
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindUnion => {
             let res: rt.Slice<checker.TypePtr> = rt.Slice<checker.TypePtr> {}
@@ -806,7 +908,9 @@ pub fn NodeBuilderImplPtr.pseudoTypeToType(b: checker.NodeBuilderImplPtr, t: pse
                     }
                     let t = b.pseudoTypeToType(m)
                     if t.is_nil() {
-                        return checker.TypePtr {}
+                        let ret_: checker.TypePtr = checker.TypePtr {}
+                        rt.unframe(frame_)
+                        return ret_
                         // propagate failure
                     }
                     res = res.push(t)
@@ -814,55 +918,87 @@ pub fn NodeBuilderImplPtr.pseudoTypeToType(b: checker.NodeBuilderImplPtr, t: pse
                 }
             }
             if res.len() == 1 {
-                return res.at(0)
+                let ret_: checker.TypePtr = res.at(0)
+                rt.unframe(frame_)
+                return ret_
             }
             if res.len() == 0 {
                 if hasElidedType {
-                    return b.ch().anyType()
+                    let ret_: checker.TypePtr = b.ch().anyType()
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return b.ch().neverType()
+                let ret_: checker.TypePtr = b.ch().neverType()
+                rt.unframe(frame_)
+                return ret_
             }
-            return b.ch().getUnionType(res)
+            let ret_: checker.TypePtr = b.ch().getUnionType(res)
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindUndefined => {
-            return b.ch().undefinedWideningType()
+            let ret_: checker.TypePtr = b.ch().undefinedWideningType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindNull => {
-            return b.ch().nullWideningType()
+            let ret_: checker.TypePtr = b.ch().nullWideningType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindAny => {
-            return b.ch().anyType()
+            let ret_: checker.TypePtr = b.ch().anyType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindString => {
-            return b.ch().stringType()
+            let ret_: checker.TypePtr = b.ch().stringType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindNumber => {
-            return b.ch().numberType()
+            let ret_: checker.TypePtr = b.ch().numberType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindBigInt => {
-            return b.ch().bigintType()
+            let ret_: checker.TypePtr = b.ch().bigintType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindBoolean => {
-            return b.ch().booleanType()
+            let ret_: checker.TypePtr = b.ch().booleanType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindFalse => {
-            return b.ch().falseType()
+            let ret_: checker.TypePtr = b.ch().falseType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindTrue => {
-            return b.ch().trueType()
+            let ret_: checker.TypePtr = b.ch().trueType()
+            rt.unframe(frame_)
+            return ret_
         }
         pseudochecker.PseudoTypeKindStringLiteral | pseudochecker.PseudoTypeKindNumericLiteral | pseudochecker.PseudoTypeKindBigIntLiteral => {
             let source = t.AsPseudoTypeLiteral().Node()
-            return b.ch().getRegularTypeOfExpression(source)
+            let ret_: checker.TypePtr = b.ch().getRegularTypeOfExpression(source)
+            rt.unframe(frame_)
+            return ret_
         }
         // big shortcut, uses cached expression types where possible
         pseudochecker.PseudoTypeKindObjectLiteral | pseudochecker.PseudoTypeKindSingleCallSignature | pseudochecker.PseudoTypeKindTuple => {
-            return checker.TypePtr {}
+            let ret_: checker.TypePtr = checker.TypePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             // no simple mapping to a type, since these are structural types
             debug.Fail(lit.s_Unhandled_pseudochecker_PseudoTypeKind_i)
-            return checker.TypePtr {}
+            let ret_: checker.TypePtr = checker.TypePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (checker.TypePtr {})

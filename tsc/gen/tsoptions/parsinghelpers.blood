@@ -12,7 +12,7 @@ pub fn convertToOptionsWithAbsolutePaths(optionsBase: collections.OrderedMap_Str
     {
         let t1_ = optionsBase.Entries()
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t1_, rt.Func { id: 2, env: { let new_env_ = rt.alloc(20); rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionMap); rt.store<rt.Str>(rt.addr(new_env_) + 8, cwd); rt.store<collections.OrderedMap_Str_IfacePtr>(rt.addr(new_env_) + 16, optionsBase); new_env_ } })
+        gen.call_Func(t1_, rt.Func.of(2, { let new_env_ = rt.alloc(20); rt.store<rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>>(rt.addr(new_env_), optionMap); rt.store<rt.Str>(rt.addr(new_env_) + 8, cwd); rt.store<collections.OrderedMap_Str_IfacePtr>(rt.addr(new_env_) + 16, optionsBase); new_env_ }))
     }
     return optionsBase
 }
@@ -29,7 +29,7 @@ pub fn convertToOptionsWithAbsolutePaths_f1(env: u32, p0_: rt.Str, p1_: rt.Iface
     if ok {
         optionsBase.Set(o, result)
     }
-    true
+    return true
 }
 
 // Go: parsinghelpers.go:276
@@ -61,7 +61,7 @@ pub fn compilerOptionContainsConfigDirTemplate(key: rt.Str, value: rt.Iface) -> 
         return false
     }
     if rt.Str.eq(option.Kind(), lit.s_list) {
-        return core.Some_Str(tsoptions.ParseStringArray(value), rt.Func { id: 2 })
+        return core.Some_Str_with2(tsoptions.ParseStringArray(value), rt.Func.of(2, 0))
     }
     let (path, ok) = { if value.t == 7 { (rt.Str { v: value.d }, true) } else { (rt.Str {}, false) } }
     return ok && tsoptions.startsWithConfigDirTemplate(path)
@@ -243,7 +243,7 @@ pub fn parseStringMap(value: rt.Iface) -> collections.OrderedMap_Str_Slice_StrPt
             {
                 let t1_ = m.Entries()
                 let t2_ = rt.Ptr.new<i64>(0)
-                gen.call_Func(t1_, rt.Func { id: 4, env: result.h })
+                gen.call_Func(t1_, rt.Func.of(4, result.h))
             }
             return result
         }
@@ -258,7 +258,7 @@ pub fn parseStringMap_f1(env: u32, p0_: rt.Str, p1_: rt.Iface) -> bool needs { r
     let k = p0_
     let v = p1_
     result.Set(k, tsoptions.ParseStringArray(v))
-    true
+    return true
 }
 
 // Go: parsinghelpers.go:85
@@ -274,7 +274,7 @@ pub fn parseFileOrDirectoryName(value: rt.Iface) -> rt.Str needs { rt.Go } {
 // Go: parsinghelpers.go:93
 @overflow(wrap)
 pub fn parseDirectoryNames(value: rt.Iface) -> rt.Slice<rt.Str> needs { rt.Go } {
-    return core.Map_Str_RootedDirectoryPath(tsoptions.ParseStringArray(value), rt.Func { id: 1, env: 0 })
+    return core.Map_Str_RootedDirectoryPath_with1(tsoptions.ParseStringArray(value), rt.Func.of(1, 0))
 }
 
 // Go: line 94
@@ -335,23 +335,28 @@ pub fn parseNumber(value: rt.Iface) -> rt.Ptr<i64> needs { rt.Go } {
 @overflow(wrap)
 pub fn ConvertOptionToAbsolutePath(o: rt.Str, v: rt.Iface, optionMap: rt.Map<rt.Str, tsoptions.CommandLineOptionPtr>, cwd: rt.Str) -> (rt.Iface, bool) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let option = tsoptions.CommandLineOptionNameMap_Get(optionMap, o)
     if option.is_nil() {
-        return (rt.Iface {}, false)
+        let ret_: (rt.Iface, bool) = (rt.Iface {}, false)
+        rt.unframe(frame_)
+        return ret_
     }
     if rt.Str.eq(option.Kind(), lit.s_list) {
         if option.Elements().IsFilePath() {
             {
                 let (arr, ok) = { if v.t == 42 { (rt.load<rt.Slice<rt.Str>>(v.d * 8), true) } else { (rt.Slice<rt.Str> {}, false) } }
                 if ok {
-                    return (rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_Str_Str(arr, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), cwd); new_env_ } })).h.to_u64() }, true)
+                    let ret_: (rt.Iface, bool) = (rt.Iface { t: 42, k: 3, d: rt.Ptr.new<rt.Slice<rt.Str>>(core.Map_Str_Str_with1(arr, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), cwd); new_env_ }))).h.to_u64() }, true)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             {
                 let (arr, ok) = { if v.t == 43 { (rt.load<rt.Slice<rt.Iface>>(v.d * 8), true) } else { (rt.Slice<rt.Iface> {}, false) } }
                 if ok {
-                    return (rt.Iface { t: 43, k: 3, d: rt.Ptr.new<rt.Slice<rt.Iface>>(core.Map_Iface_Iface(arr, rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), cwd); new_env_ } })).h.to_u64() }, true)
+                    let ret_: (rt.Iface, bool) = (rt.Iface { t: 43, k: 3, d: rt.Ptr.new<rt.Slice<rt.Iface>>(core.Map_Iface_Iface_with1(arr, rt.Func.of(1, { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), cwd); new_env_ }))).h.to_u64() }, true)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         }
@@ -359,11 +364,15 @@ pub fn ConvertOptionToAbsolutePath(o: rt.Str, v: rt.Iface, optionMap: rt.Map<rt.
         {
             let (value, ok) = { if v.t == 7 { (rt.Str { v: v.d }, true) } else { (rt.Str {}, false) } }
             if ok {
-                return (rt.Iface { t: 7, k: 1, d: tspath.GetNormalizedAbsolutePath(value, cwd).v }, true)
+                let ret_: (rt.Iface, bool) = (rt.Iface { t: 7, k: 1, d: tspath.GetNormalizedAbsolutePath(value, cwd).v }, true)
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
-    return (rt.Iface {}, false)
+    let ret_: (rt.Iface, bool) = (rt.Iface {}, false)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 443
@@ -409,7 +418,7 @@ pub fn mergeParsedCompilerOptions(targetOptions: tsoptions.ParsedCompilerOptions
                             {
                                 let t1_ = compilerOptionsMap.Keys()
                                 let t2_ = rt.Ptr.new<i64>(0)
-                                gen.call_Func_3(t1_, rt.Func { id: 16, env: targetOptions.h })
+                                gen.call_Func_3(t1_, rt.Func.of(16, targetOptions.h))
                             }
                         }
                     }
@@ -427,7 +436,7 @@ pub fn mergeParsedCompilerOptions_f1(env: u32, p0_: rt.Str) -> bool needs { rt.G
     let targetOptions = rt.Ptr<tsoptions.ParsedCompilerOptionsPtr> { h: env }
     let key = p0_
     targetOptions.get().unresolvedPaths().delete(key)
-    true
+    return true
 }
 
 // Go: parsinghelpers.go:228
@@ -506,10 +515,11 @@ pub fn parseJsonToStringKey(json_: rt.Iface) -> collections.OrderedMap_Str_Iface
 @overflow(wrap)
 pub fn parseContentMapper(value: rt.Iface) -> (contentmapper.MapperPtr, rt.Slice<ast.DiagnosticPtr>) needs { rt.Go } {
     let frame_ = rt.frame(24)
-    defer { rt.unframe(frame_) }
     let (v, ok) = { if value.t == 37 { (collections.OrderedMap_Str_IfacePtr { h: value.d.to_u32() }, true) } else { (collections.OrderedMap_Str_IfacePtr {}, false) } }
     if !ok {
-        return (contentmapper.MapperPtr {}, rt.Slice<ast.DiagnosticPtr> {})
+        let ret_: (contentmapper.MapperPtr, rt.Slice<ast.DiagnosticPtr>) = (contentmapper.MapperPtr {}, rt.Slice<ast.DiagnosticPtr> {})
+        rt.unframe(frame_)
+        return ret_
     }
     let errors: rt.Slice<ast.DiagnosticPtr> = rt.Slice<ast.DiagnosticPtr> {}
     let mapper = contentmapper.MapperPtr.new_(contentmapper.Mapper {})
@@ -582,9 +592,13 @@ pub fn parseContentMapper(value: rt.Iface) -> (contentmapper.MapperPtr, rt.Slice
         }
     }
     if errors.len() != 0 {
-        return (contentmapper.MapperPtr {}, errors)
+        let ret_: (contentmapper.MapperPtr, rt.Slice<ast.DiagnosticPtr>) = (contentmapper.MapperPtr {}, errors)
+        rt.unframe(frame_)
+        return ret_
     }
-    return (mapper, errors)
+    let ret_: (contentmapper.MapperPtr, rt.Slice<ast.DiagnosticPtr>) = (mapper, errors)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: parsinghelpers.go:122
@@ -665,7 +679,7 @@ pub fn parseStringStringMapStrict(value: rt.Iface) -> (rt.Map<rt.Str, rt.Str>, b
     {
         let t3_ = object.Entries()
         let t4_ = rt.Ptr.new<i64>(0)
-        gen.call_Func(t3_, rt.Func { id: 7, env: { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_), t1__res); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, t2__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 8, t4_); rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(new_env_) + 12, result); new_env_ } })
+        gen.call_Func(t3_, rt.Func.of(7, { let new_env_ = rt.alloc(16); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_), t1__res); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 4, t2__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 8, t4_); rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(new_env_) + 12, result); new_env_ }))
         if t4_.get() == 1 {
             return (t1__res.get(), t2__res.get())
         }
@@ -692,7 +706,7 @@ pub fn parseStringStringMapStrict_f1(env: u32, p0_: rt.Str, p1_: rt.Iface) -> bo
         return false
     }
     result.set(key, str)
-    true
+    return true
 }
 
 // Go: parsinghelpers.go:370
@@ -721,7 +735,7 @@ pub fn mergeCompilerOptions(targetOptions: core.CompilerOptionsPtr, sourceOption
                                 {
                                     let t1_ = compilerOptionsMap.Entries()
                                     let t2_ = rt.Ptr.new<i64>(0)
-                                    gen.call_Func(t1_, rt.Func { id: 8, env: explicitNullFields.h })
+                                    gen.call_Func(t1_, rt.Func.of(8, explicitNullFields.h))
                                 }
                             }
                         }
@@ -743,7 +757,7 @@ pub fn mergeCompilerOptions_f1(env: u32, p0_: rt.Str, p1_: rt.Iface) -> bool nee
     if value.is_nil() {
         explicitNullFields.Add(key)
     }
-    true
+    return true
 }
 
 // Go: parsinghelpers.go:329

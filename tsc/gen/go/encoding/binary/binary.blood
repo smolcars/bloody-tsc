@@ -88,7 +88,6 @@ pub fn LittleEndian_.String(recv_: go.encoding.binary.LittleEndian_) -> rt.Str n
 @overflow(wrap)
 pub fn Read(r: rt.Iface, order: rt.Iface, data: rt.Iface) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     // Fast path for basic types and slices.
     {
         let (n, _) = go.encoding.binary.intDataSize(data)
@@ -97,11 +96,14 @@ pub fn Read(r: rt.Iface, order: rt.Iface, data: rt.Iface) -> rt.Iface needs { rt
             {
                 let (_, err) = go.io.ReadFull(r, bs)
                 if !err.is_nil() {
+                    rt.unframe(frame_)
                     return err
                 }
             }
             if go.encoding.binary.decodeFast(bs, order, data) {
-                return rt.Iface {}
+                let ret_: rt.Iface = rt.Iface {}
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
@@ -119,17 +121,22 @@ pub fn Read(r: rt.Iface, order: rt.Iface, data: rt.Iface) -> rt.Iface needs { rt
         _ => {}
     }
     if size < 0 {
-        return go.errors.New(lit.s_binary_Read__invalid_type_.concat(gen.m_String(go.reflect.TypeOf(data))))
+        let ret_: rt.Iface = go.errors.New(lit.s_binary_Read__invalid_type_.concat(gen.m_String(go.reflect.TypeOf(data))))
+        rt.unframe(frame_)
+        return ret_
     }
     let d = { let t1_ = go.encoding.binary.DecoderPtr { h: frame_.at }; t1_.set_(go.encoding.binary.Decoder { order: order, r#buf: rt.Slice.make<u8>(size, size) }); t1_ }
     {
         let (_, err) = go.io.ReadFull(r, d.r#buf())
         if !err.is_nil() {
+            rt.unframe(frame_)
             return err
         }
     }
     d.value(v)
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: binary.go:990

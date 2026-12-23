@@ -5,7 +5,7 @@ namespace execute
 @overflow(wrap)
 pub fn createWatcher(sys: rt.Iface, configParseResult: tsoptions.ParsedCommandLinePtr, compilerOptionsFromCommandLine: core.CompilerOptionsPtr, commandLineRaw: collections.OrderedMap_Str_IfacePtr, reportDiagnostic: rt.Func, reportErrorSummary: rt.Func, testing: rt.Iface) -> execute.WatcherPtr needs { rt.Go } {
     let caseSensitivity = gen.m_CaseSensitivity(gen.m_FS(sys))
-    let wm = execute.watchmanager.NewWatchManager(gen.m_Writer(sys), rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(gen.m_FS(sys)).h }, caseSensitivity)
+    let wm = execute.watchmanager.NewWatchManager_with1(gen.m_Writer(sys), rt.Func.of(1, rt.Ptr.new<rt.Iface>(gen.m_FS(sys)).h), caseSensitivity)
     {
         let (t, ok) = { if gen.is_WatchBackend(testing.t) { (testing, true) } else { (rt.Iface {}, false) } }
         if ok {
@@ -23,11 +23,10 @@ pub fn createWatcher(sys: rt.Iface, configParseResult: tsoptions.ParsedCommandLi
 @overflow(wrap)
 pub fn WatcherPtr.start(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let t1_ = w.config().CompilerOptions()
     w.set_contentMapperHost(execute.tsc.NewContentMapperHost(ctx, w.sys(), t1_))
     if !w.contentMapperHost().is_nil() && w.testing().is_nil() {
-        rt.defer_call(rt.Func { id: 22, env: { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(w.contentMapperHost())); new_env_ } })
+        rt.defer_call(rt.Func.of(22, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(w.contentMapperHost())); new_env_ }))
     }
     w.replaceContentMapperProject(w.config())
     w.wm().Lock()
@@ -65,8 +64,9 @@ pub fn WatcherPtr.start(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
     w.wm().Unlock()
     if w.testing().is_nil() {
         // The content mapper host closes itself when ctx is cancelled (see contentmapper.New).
-        w.wm().RunLoop(ctx, rt.Func { id: 1, env: w.h })
+        w.wm().RunLoop_with1(ctx, rt.Func.of(1, w.h))
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -95,10 +95,10 @@ pub fn WatcherPtr.replaceContentMapperProject(w: execute.WatcherPtr, config: tso
 @overflow(wrap)
 pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     {
         let err = gen.m_Err(ctx)
         if !err.is_nil() {
+            rt.unframe(frame_)
             return err
         }
     }
@@ -136,6 +136,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
             {
                 let err = gen.m_Err(ctx)
                 if !err.is_nil() {
+                    rt.unframe(frame_)
                     return err
                 }
             }
@@ -167,7 +168,9 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
             if !w.testing().is_nil() {
                 gen.m_OnProgram(w.testing(), w.program())
             }
-            return rt.Iface {}
+            let ret_: rt.Iface = rt.Iface {}
+            rt.unframe(frame_)
+            return ret_
         }
         cached.DisableAndClearCache()
     }
@@ -214,11 +217,12 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
     let (program, err) = compiler.NewProgram(ctx, compiler.ProgramOptions { ProgramConfig: compiler.ProgramConfig { Config: w.config() }, ProgramHosts: compiler.ProgramHosts { Host: rt.Iface { t: 271, d: host.h.to_u64() } } })
     if !err.is_nil() {
         cached.DisableAndClearCache()
+        rt.unframe(frame_)
         return err
     }
-    w.set_program(execute.incremental.NewProgram(program, w.program(), rt.Iface {}, rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(w.sys()).h }, !w.testing().is_nil()))
+    w.set_program(execute.incremental.NewProgram(program, w.program(), rt.Iface {}, rt.Func.of(1, rt.Ptr.new<rt.Iface>(w.sys()).h), !w.testing().is_nil()))
     if !w.programReady() {
-        w.program().ForEachEmittedDeclarationFile(rt.Func { id: 1, env: w.h })
+        w.program().ForEachEmittedDeclarationFile(rt.Func.of(1, w.h))
     }
     w.set_programReady(true)
     w.set_fullBuilds(w.fullBuilds() + 1)
@@ -227,6 +231,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
     {
         let err = gen.m_Err(ctx)
         if !err.is_nil() {
+            rt.unframe(frame_)
             return err
         }
     }
@@ -273,6 +278,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
         let err = w.reconcileWatches(seenSlice)
         if !err.is_nil() {
             let _ = go.fmt.Fprintf(gen.m_Writer(w.sys()), lit.s__v_, rt.slice_at<rt.Iface>(frame_.at + 2, [err]))
+            rt.unframe(frame_)
             return err
         }
     }
@@ -280,7 +286,7 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
     w.set_configModified(false)
     w.set_forceFullRebuild(false)
     let programFiles = w.program().GetProgram().FilesByPath()
-    w.sourceFileCache().Range(rt.Func { id: 1, env: { let new_env_ = frame_.at + 4; rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_), programFiles); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); new_env_ } })
+    w.sourceFileCache().Range_with1(rt.Func.of(1, { let new_env_ = frame_.at + 4; rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_), programFiles); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); new_env_ }))
     let errorCount = result.Diagnostics.len()
     if errorCount == 1 {
         let t25_ = ast.NewCompilerDiagnostic(diagnostics.Found_1_error_Watching_for_file_changes.get(), rt.Slice<rt.Iface> {})
@@ -292,7 +298,9 @@ pub fn WatcherPtr.doBuild(w: execute.WatcherPtr, ctx: rt.Iface) -> rt.Iface need
     if !w.testing().is_nil() {
         gen.m_OnProgram(w.testing(), w.program())
     }
-    return rt.Iface {}
+    let ret_: rt.Iface = rt.Iface {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 547
@@ -324,17 +332,19 @@ pub fn WatcherPtr_doBuild_f2(env: u32, path: rt.Str, p1_: execute.CachedSourceFi
 @overflow(wrap)
 pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     w.wm().Lock()
-    rt.defer_call(rt.Func { id: 224, env: w.wm().h })
+    rt.defer_call(rt.Func.of(224, w.wm().h))
     if !gen.m_Err(ctx).is_nil() {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let (changedPaths, overflow) = w.wm().DrainEvents()
     let hasEvents = changedPaths.len() > 0 || overflow
     if w.recheckTsConfig(w.contentMapperManifestChanged(changedPaths)) {
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     if hasEvents && (!overflow) && (!w.configModified()) {
@@ -345,7 +355,7 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
             w.evictChangedSourceFiles(changedPaths)
             let caseSensitivity = gen.m_CaseSensitivity(gen.m_FS(w.sys()))
             let programFiles = w.program().GetProgram().FilesByPath()
-            let contentMapperWatchedFiles = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey(w.contentMapperWatchedFiles(), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } }))
+            let contentMapperWatchedFiles = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey_with1(w.contentMapperWatchedFiles(), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ })))
             let contentMapperConfigChanged = false
             {
                 let t2_ = changedPaths
@@ -409,6 +419,8 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
                     if !err.is_nil() {
                         let t5_ = ast.NewCompilerDiagnostic(diagnostics.The_content_mapper_process_could_not_be_started_or_initialized.get(), rt.Slice<rt.Iface> {})
                         gen.call_DiagnosticPtr(w.reportDiagnostic(), t5_)
+                        rt.defer_end(mark_)
+                        rt.unframe(frame_)
                         return
                     }
                 }
@@ -420,6 +432,8 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
             if !w.testing().is_nil() {
                 gen.m_OnProgram(w.testing(), w.program())
             }
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
             return
         }
     } else if overflow {
@@ -439,6 +453,8 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
         if !w.testing().is_nil() {
             gen.m_OnProgram(w.testing(), w.program())
         }
+        rt.defer_end(mark_)
+        rt.unframe(frame_)
         return
     }
     let t6_ = ast.NewCompilerDiagnostic(diagnostics.File_change_detected_Starting_incremental_compilation.get(), rt.Slice<rt.Iface> {})
@@ -450,6 +466,8 @@ pub fn WatcherPtr.DoCycle(w: execute.WatcherPtr, ctx: rt.Iface) needs { rt.Go } 
             w.wm().ForceOverflow()
         }
     }
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }
 
 @overflow(wrap)
@@ -557,13 +575,12 @@ pub fn WatcherPtr.contentMapperManifestChanged(w: execute.WatcherPtr, changedPat
 @overflow(wrap)
 pub fn WatcherPtr.filterRelevantChanges(w: execute.WatcherPtr, changedPaths: rt.Map<rt.Str, i64>) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let caseSensitivity = gen.m_CaseSensitivity(gen.m_FS(w.sys()))
     let supportedExtensions = tsoptions.GetSupportedExtensionsWithJsonIfResolveJsonModule(w.config().CompilerOptions(), tsoptions.GetSupportedExtensions(w.config().CompilerOptions(), w.config().ContentMapperExtensions()))
     if !tspath.CaseSensitivity_IsCaseSensitive(caseSensitivity) {
-        supportedExtensions = core.Map_Slice_Str_Slice_Str(supportedExtensions, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } })
+        supportedExtensions = core.Map_Slice_Str_Slice_Str_with1(supportedExtensions, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ }))
     }
-    let contentMapperWatchedFiles = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey(w.contentMapperWatchedFiles(), rt.Func { id: 2, env: { let new_env_ = frame_.at + 1; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } }))
+    let contentMapperWatchedFiles = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey_with2(w.contentMapperWatchedFiles(), rt.Func.of(2, { let new_env_ = frame_.at + 1; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ })))
     {
         let t1_ = changedPaths
         let t2_ = t1_.first()
@@ -582,7 +599,7 @@ pub fn WatcherPtr.filterRelevantChanges(w: execute.WatcherPtr, changedPaths: rt.
             } else {
                 {
                     let (_, emitted) = (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Load(p)
-                    if ((!emitted) && go.slices.ContainsFunc_Slice_Slice_Str_Slice_Str(supportedExtensions, rt.Func { id: 1, env: rt.Ptr.new<rt.Str>(p).h }) && !w.config().ConfigFile().is_nil() && { let t4_ = tspath.RootedFilePathFromPath(eventPath); w.config().PossiblyMatchesFileName(t4_) }) {
+                    if ((!emitted) && go.slices.ContainsFunc_Slice_Slice_Str_Slice_Str_with1(supportedExtensions, rt.Func.of(1, rt.Ptr.new<rt.Str>(p).h)) && !w.config().ConfigFile().is_nil() && { let t4_ = tspath.RootedFilePathFromPath(eventPath); w.config().PossiblyMatchesFileName(t4_) }) {
                         t2_ = t1_.next(t2_)
                         continue
                     }
@@ -592,13 +609,14 @@ pub fn WatcherPtr.filterRelevantChanges(w: execute.WatcherPtr, changedPaths: rt.
             t2_ = t1_.next(t2_)
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: line 408
 @overflow(wrap)
 pub fn WatcherPtr_filterRelevantChanges_f1(env: u32, extensions: rt.Slice<rt.Str>) -> rt.Slice<rt.Str> needs { rt.Go } {
     let caseSensitivity = rt.load<u8>(rt.addr(env))
-    return core.Map_Str_Str(extensions, rt.Func { id: 9, env: rt.Ptr.new<u8>(caseSensitivity).h })
+    return core.Map_Str_Str_with9(extensions, rt.Func.of(9, rt.Ptr.new<u8>(caseSensitivity).h))
 }
 
 // Go: line 412
@@ -612,7 +630,6 @@ pub fn WatcherPtr_filterRelevantChanges_f2(env: u32, fileName: rt.Str) -> rt.Str
 @overflow(wrap)
 pub fn WatcherPtr.evictChangedSourceFiles(w: execute.WatcherPtr, changedPaths: rt.Map<rt.Str, i64>) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let caseSensitivity = gen.m_CaseSensitivity(gen.m_FS(w.sys()))
     let changedDirectories = { let t1_ = collections.Set_PathKeyPtr { h: frame_.at }; t1_.set_(collections.Set_PathKey {}); t1_ }
     {
@@ -637,9 +654,11 @@ pub fn WatcherPtr.evictChangedSourceFiles(w: execute.WatcherPtr, changedPaths: r
         }
     }
     if changedDirectories.Len() == 0 {
+        rt.unframe(frame_)
         return
     }
-    w.sourceFileCache().Range(rt.Func { id: 2, env: { let new_env_ = frame_.at + 3; rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_), changedDirectories); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); new_env_ } })
+    w.sourceFileCache().Range_with2(rt.Func.of(2, { let new_env_ = frame_.at + 3; rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_), changedDirectories); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); new_env_ }))
+    rt.unframe(frame_)
 }
 
 // Go: line 689
@@ -714,7 +733,6 @@ pub fn WatcherPtr.caseSensitivity(w: execute.WatcherPtr) -> u8 needs { rt.Go } {
 @overflow(wrap)
 pub fn WatcherPtr.parseConfigFile(w: execute.WatcherPtr) -> tsoptions.ParsedCommandLinePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let extendedConfigCache = execute.tsc.ExtendedConfigCachePtr.new_(execute.tsc.ExtendedConfigCache {})
     let t1_ = gen.m_FS(w.sys())
     let t2_ = tsoptions.NewDefaultParseConfigHost(t1_)
@@ -738,9 +756,12 @@ pub fn WatcherPtr.parseConfigFile(w: execute.WatcherPtr) -> tsoptions.ParsedComm
             let t6_ = ast.NewCompilerDiagnostic(diagnostics.Found_0_errors_Watching_for_file_changes.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 20, d: errorCount.to_u64() }]))
             gen.call_DiagnosticPtr(w.reportWatchStatus(), t6_)
         }
-        return tsoptions.ParsedCommandLinePtr {}
+        let ret_: tsoptions.ParsedCommandLinePtr = tsoptions.ParsedCommandLinePtr {}
+        rt.unframe(frame_)
+        return ret_
     }
     w.set_extendedConfigCache(extendedConfigCache)
+    rt.unframe(frame_)
     return configParseResult
 }
 
@@ -791,7 +812,7 @@ pub fn WatcherPtr.tryUpdateProgram(w: execute.WatcherPtr, host: execute.WatchCom
     }
     let (newProgram, _, reused) = oldProgram.ReuseProgram(changedPath, rt.Iface { t: 271, d: host.h.to_u64() }, rt.Func {}, rt.Func {})
     if reused {
-        w.set_program(execute.incremental.NewProgram(newProgram, w.program(), rt.Iface {}, rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(w.sys()).h }, !w.testing().is_nil()))
+        w.set_program(execute.incremental.NewProgram(newProgram, w.program(), rt.Iface {}, rt.Func.of(1, rt.Ptr.new<rt.Iface>(w.sys()).h), !w.testing().is_nil()))
     }
     return reused
 }
@@ -803,7 +824,7 @@ pub fn WatcherPtr.compileAndEmit(w: execute.WatcherPtr, ctx: rt.Iface) -> execut
     w.pruneEmittedFiles(program)
     let caseSensitivity = w.caseSensitivity()
     let t1_ = gen.m_Writer(w.sys())
-    return execute.tsc.EmitFilesAndReportErrors(ctx, execute.tsc.EmitInput { Sys: w.sys(), ProgramLike: rt.Iface { t: 66, d: w.program().h.to_u64() }, Program: program, Config: w.config(), ReportDiagnostic: w.reportDiagnostic(), ReportErrorSummary: w.reportErrorSummary(), Writer: t1_, CompileTimes: execute.tsc.CompileTimesPtr.new_(execute.tsc.CompileTimes {}), Testing: w.testing(), WriteFile: rt.Func { id: 1, env: { let new_env_ = rt.alloc(9); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ } } })
+    return execute.tsc.EmitFilesAndReportErrors(ctx, execute.tsc.EmitInput { Sys: w.sys(), ProgramLike: rt.Iface { t: 66, d: w.program().h.to_u64() }, Program: program, Config: w.config(), ReportDiagnostic: w.reportDiagnostic(), ReportErrorSummary: w.reportErrorSummary(), Writer: t1_, CompileTimes: execute.tsc.CompileTimesPtr.new_(execute.tsc.CompileTimes {}), Testing: w.testing(), WriteFile: rt.Func.of(1, { let new_env_ = rt.alloc(9); rt.store<compiler.ProgramPtr>(rt.addr(new_env_), program); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 4, w); rt.store<u8>(rt.addr(new_env_) + 8, caseSensitivity); new_env_ }) })
 }
 
 // Go: line 748
@@ -837,7 +858,6 @@ pub fn WatcherPtr.reconcileWatches(w: execute.WatcherPtr, seenFilePaths: rt.Slic
 @overflow(wrap)
 pub fn WatcherPtr.computeDesiredWatches(w: execute.WatcherPtr, seenFilePaths: rt.Slice<rt.Str>) -> rt.Map<rt.Str, bool> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let desiredDirs = rt.Map.make<rt.Str, bool>(0)
     // dir → recursive
     // Wildcard directories from tsconfig (recursive or non-recursive)
@@ -911,7 +931,7 @@ pub fn WatcherPtr.computeDesiredWatches(w: execute.WatcherPtr, seenFilePaths: rt
     }
     let programFiles = w.program().GetProgram().FilesByPath()
     let caseSensitivity = w.caseSensitivity()
-    let rootFiles = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey(w.config().FileNames(), rt.Func { id: 3, env: { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ } }))
+    let rootFiles = collections.NewSetFromItems_PathKey(core.Map_RootedFilePath_PathKey_with3(w.config().FileNames(), rt.Func.of(3, { let new_env_ = frame_.at; rt.store<u8>(rt.addr(new_env_), caseSensitivity); new_env_ })))
     {
         let t9_ = seenFilePaths
         let t10_: i64 = 0
@@ -935,7 +955,9 @@ pub fn WatcherPtr.computeDesiredWatches(w: execute.WatcherPtr, seenFilePaths: rt
     }
     // Re-resolve in case newly added dirs don't exist
     let t11_ = coverage.Dirs()
-    return w.wm().ResolveDesiredDirs(t11_)
+    let ret_: rt.Map<rt.Str, bool> = w.wm().ResolveDesiredDirs(t11_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 263
@@ -949,10 +971,10 @@ pub fn WatcherPtr_computeDesiredWatches_f1(env: u32, fileName: rt.Str) -> rt.Str
 @overflow(wrap)
 pub fn WatcherPtr.pruneEmittedFiles(w: execute.WatcherPtr, program: compiler.ProgramPtr) needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let caseSensitivity = w.caseSensitivity()
     let buildInfoPath = tspath.CaseSensitivity_PathKey(caseSensitivity, tspath.RootedFilePath_AsPath(w.config().GetBuildInfoFileName()))
-    (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Range(rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), buildInfoPath); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 8, w); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 12, program); rt.store<u8>(rt.addr(new_env_) + 16, caseSensitivity); new_env_ } })
+    (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Range_with1(rt.Func.of(1, { let new_env_ = frame_.at; rt.store<rt.Str>(rt.addr(new_env_), buildInfoPath); rt.store<execute.WatcherPtr>(rt.addr(new_env_) + 8, w); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 12, program); rt.store<u8>(rt.addr(new_env_) + 16, caseSensitivity); new_env_ }))
+    rt.unframe(frame_)
 }
 
 // Go: line 725
@@ -967,7 +989,6 @@ pub fn WatcherPtr_pruneEmittedFiles_f2(env: u32, path: rt.Str) -> bool needs { r
 @overflow(wrap)
 pub fn WatcherPtr_pruneEmittedFiles_f1(env: u32, outputPath: rt.Str, sourcePath: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let buildInfoPath = rt.load<rt.Str>(rt.addr(env))
     let w = rt.load<execute.WatcherPtr>(rt.addr(env) + 8)
     let program = rt.load<compiler.ProgramPtr>(rt.addr(env) + 12)
@@ -976,17 +997,20 @@ pub fn WatcherPtr_pruneEmittedFiles_f1(env: u32, outputPath: rt.Str, sourcePath:
         if !rt.Str.eq(outputPath, buildInfoPath) {
             (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Delete(outputPath)
         }
+        rt.unframe(frame_)
         return true
     }
     let sourceFile = program.GetSourceFileByPath(sourcePath)
     if sourceFile.is_nil() || core.Tristate_IsTrue(program.Options().NoEmit()) || (!program.SourceFileMayBeEmitted(sourceFile, false)) {
         (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Delete(outputPath)
+        rt.unframe(frame_)
         return true
     }
     let paths = outputpaths.GetOutputPathsFor(sourceFile, program.Options(), rt.Iface { t: 67, d: program.h.to_u64() }, outputpaths.ForceEmitPaths {})
-    if !go.slices.ContainsFunc_Slice_RootedFilePath_RootedFilePath(rt.slice_at<rt.Str>(frame_.at, [paths.JsFilePath(), paths.SourceMapFilePath(), paths.DeclarationFilePath(), paths.DeclarationMapPath(), paths.ExternalOutputFilePath()]), rt.Func { id: 4, env: { let new_env_ = frame_.at + 5; rt.store<u8>(rt.addr(new_env_), caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, outputPath); new_env_ } }) {
+    if !go.slices.ContainsFunc_Slice_RootedFilePath_RootedFilePath_with4(rt.slice_at<rt.Str>(frame_.at, [paths.JsFilePath(), paths.SourceMapFilePath(), paths.DeclarationFilePath(), paths.DeclarationMapPath(), paths.ExternalOutputFilePath()]), rt.Func.of(4, { let new_env_ = frame_.at + 5; rt.store<u8>(rt.addr(new_env_), caseSensitivity); rt.store<rt.Str>(rt.addr(new_env_) + 8, outputPath); new_env_ })) {
         (collections.SyncMap_PathKey_PathKeyPtr { h: w.h + 21 }).Delete(outputPath)
     }
+    rt.unframe(frame_)
     return true
 }
 
@@ -1017,7 +1041,7 @@ pub fn WatchCompilerHostPtr.GetSourceFile(h: execute.WatchCompilerHostPtr, opts:
 // Go: watcher.go:659
 @overflow(wrap)
 pub fn equalJSXImplicitImport(options: core.CompilerOptionsPtr, oldFile: ast.SourceFilePtr, newFile: ast.SourceFilePtr) -> bool needs { rt.Go } {
-    let isJSX = rt.Func { id: 4, env: 0 }
+    let isJSX = rt.Func.of(4, 0)
     if (!gen.call_SourceFilePtr__bool(isJSX, oldFile)) && (!gen.call_SourceFilePtr__bool(isJSX, newFile)) {
         return true
     }

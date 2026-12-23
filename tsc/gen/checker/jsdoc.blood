@@ -5,8 +5,8 @@ namespace checker
 @overflow(wrap)
 pub fn CheckerPtr.checkJSDocAugmentsTagMatchesExtends(c: checker.CheckerPtr, node: ast.NodePtr, baseTypeNode: ast.NodePtr, baseType: checker.TypePtr) needs { rt.Go } {
     let frame_ = rt.frame(12)
-    defer { rt.unframe(frame_) }
     if !ast.IsInJSFile(node) {
+        rt.unframe(frame_)
         return
     }
     let file = ast.GetSourceFileOfNode(node)
@@ -58,13 +58,13 @@ pub fn CheckerPtr.checkJSDocAugmentsTagMatchesExtends(c: checker.CheckerPtr, nod
             t2_ += 1
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: jsdoc.go:10
 @overflow(wrap)
 pub fn CheckerPtr.checkUnmatchedJSDocParameters(c: checker.CheckerPtr, node: ast.NodePtr) needs { rt.Go } {
     let frame_ = rt.frame(10)
-    defer { rt.unframe(frame_) }
     let jsdocParameters: rt.Slice<ast.NodePtr> = rt.Slice<ast.NodePtr> {}
     {
         let t1_ = checker.getAllJSDocTags(node)
@@ -83,6 +83,7 @@ pub fn CheckerPtr.checkUnmatchedJSDocParameters(c: checker.CheckerPtr, node: ast
         }
     }
     if jsdocParameters.len() == 0 {
+        rt.unframe(frame_)
         return
     }
     let isJs = ast.IsInJSFile(node)
@@ -108,15 +109,19 @@ pub fn CheckerPtr.checkUnmatchedJSDocParameters(c: checker.CheckerPtr, node: ast
             let lastJSDocParamIndex = jsdocParameters.len() - 1
             let lastJSDocParam = jsdocParameters.at(lastJSDocParamIndex).AsJSDocParameterOrPropertyTag()
             if lastJSDocParam.is_nil() || (!ast.IsIdentifier(lastJSDocParam.Name())) {
+                rt.unframe(frame_)
                 return
             }
             if excludedParameters.Has(lastJSDocParamIndex) || parameters.Has(lastJSDocParam.Name().Text()) {
+                rt.unframe(frame_)
                 return
             }
             if lastJSDocParam.TypeExpression().is_nil() || lastJSDocParam.TypeExpression().Type().is_nil() {
+                rt.unframe(frame_)
                 return
             }
             if c.isArrayType(c.getTypeFromTypeNode(lastJSDocParam.TypeExpression().Type())) {
+                rt.unframe(frame_)
                 return
             }
             let t6_ = lastJSDocParam.Name()
@@ -153,6 +158,7 @@ pub fn CheckerPtr.checkUnmatchedJSDocParameters(c: checker.CheckerPtr, node: ast
             }
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: jsdoc.go:87

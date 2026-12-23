@@ -99,7 +99,7 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 		in.flush()
 		in.stmts(body.List)
 		in.writeComments(body.Rbrace)
-		in.line("true")
+		in.ret("true")
 	}
 	environment := newEnv(c.t)
 	for _, v := range in.captured {
@@ -117,7 +117,7 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 	fmt.Fprintf(&b, "@overflow(wrap)\npub fn %s(%s)%s needs { rt.Go } {\n", bodyName, strings.Join(params, ", ")+results, in.resultText())
 	b.WriteString(in.openFrame())
 	b.WriteString(environment.loads())
-	b.WriteString(in.body.String())
+	b.WriteString(in.withEnds())
 	b.WriteString("}\n")
 	c.top.lifted = append(c.top.lifted, b.String())
 	room := ""
@@ -135,8 +135,8 @@ func (c *fn) funcLit(e *ast.FuncLit) string {
 func (c *fn) litValue(e *ast.FuncLit) string {
 	name, environment := c.lift(e)
 	sig := c.typeOf(e).Underlying().(*types.Signature)
-	id := c.t.sigOf(sig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env"}, paramNames(sig.Params().Len())...), ", ") + ")")
-	return fmt.Sprintf("rt.Func { id: %d, env: %s }", id, environment)
+	id := c.t.sigOf(sig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env()"}, paramNames(sig.Params().Len())...), ", ") + ")")
+	return fmt.Sprintf("rt.Func.of(%d, %s)", id, environment)
 }
 
 func paramNames(n int) []string {
@@ -164,7 +164,7 @@ func (c *fn) funcValue(e ast.Expr) string {
 		panic(c.where(e) + ": not a function")
 	}
 	id := c.t.sigOf(sig).target(name + "(" + strings.Join(paramNames(sig.Params().Len()), ", ") + ")")
-	return fmt.Sprintf("rt.Func { id: %d }", id)
+	return fmt.Sprintf("rt.Func.of(%d, 0)", id)
 }
 
 // methodValue writes x.M without a call: a function with x as its environment.
@@ -187,14 +187,14 @@ func (c *fn) methodValue(e *ast.SelectorExpr) string {
 	at.top, at.vars = at, &varUse{}
 	self, environment := "", ""
 	if c.t.boxing(p.typ) == boxHandle && isPointer(p.typ) {
-		self = c.t.typ(p.typ) + " { h: f.env }"
+		self = c.t.typ(p.typ) + " { h: f.env() }"
 		environment = paren(c.load(p)) + ".h"
 	} else {
-		self = fmt.Sprintf("rt.load<%s>(rt.addr(f.env))", c.t.typ(p.typ))
+		self = fmt.Sprintf("rt.load<%s>(rt.addr(f.env()))", c.t.typ(p.typ))
 		environment = fmt.Sprintf("rt.Ptr.new<%s>(%s).h", c.t.typ(p.typ), c.load(p))
 	}
 	call := at.callMethod(place{kind: isValue, text: self, typ: p.typ}, sel.Obj().Pkg(), sel.Obj().Name(), c.instance(e.Sel), func() []string { return paramNames(sig.Params().Len()) }, e.Pos())
-	return fmt.Sprintf("rt.Func { id: %d, env: %s }", c.t.sigOf(sig).target(call), environment)
+	return fmt.Sprintf("rt.Func.of(%d, %s)", c.t.sigOf(sig).target(call), environment)
 }
 
 // methodExpr writes T.M: a function whose first parameter is the receiver.
@@ -206,7 +206,7 @@ func (c *fn) methodExpr(e *ast.SelectorExpr) string {
 	at.top, at.vars = at, &varUse{}
 	names := paramNames(sig.Params().Len())
 	call := at.callMethod(place{kind: isValue, text: "a0", typ: sig.Params().At(0).Type()}, sel.Obj().Pkg(), sel.Obj().Name(), c.instance(e.Sel), func() []string { return names[1:] }, e.Pos())
-	return fmt.Sprintf("rt.Func { id: %d }", c.t.sigOf(sig).target(call))
+	return fmt.Sprintf("rt.Func.of(%d, 0)", c.t.sigOf(sig).target(call))
 }
 
 // yield is the body of a loop over a function. It becomes a literal that says if the loop goes on.
@@ -236,8 +236,8 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 	c.locals[y.stateVar] = &local{name: y.state, typ: y.stateVar.Type(), boxed: true, stays: c.staysAt(s.Pos())}
 	c.line("let %s = %s", y.state, c.variable(c.locals[y.stateVar], "0"))
 	name, environment := c.liftBody(s, nil, s.Body, types.NewSignatureType(nil, nil, nil, yieldSig.Params(), types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.Bool])), false), y)
-	id := c.t.sigOf(yieldSig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env"}, paramNames(len(y.params))...), ", ") + ")")
-	c.emit("gen.%s(%s, rt.Func { id: %d, env: %s })", c.t.sigOf(sig).name, seq, id, environment)
+	id := c.t.sigOf(yieldSig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env()"}, paramNames(len(y.params))...), ", ") + ")")
+	c.emit("gen.%s(%s, rt.Func.of(%d, %s))", c.t.sigOf(sig).name, seq, id, environment)
 	if y.returns {
 		c.line("if %s.get() == 1 {", y.state)
 		c.depth++
@@ -271,14 +271,14 @@ func (c *fn) yieldBranch(s *ast.BranchStmt) {
 	y := c.yields
 	own := s.Label == nil || s.Label.Name == y.label
 	if own && s.Tok == token.CONTINUE {
-		c.line("return true")
+		c.ret("true")
 		return
 	}
 	if !own {
 		y.branches = append(y.branches, s)
 		c.line("%s", c.store(c.varPlace(y.stateVar), fmt.Sprint(len(y.branches)+1)))
 	}
-	c.line("return false")
+	c.ret("false")
 }
 
 // owner is the function that a return leaves: the body of a loop over a function is a literal of its own.

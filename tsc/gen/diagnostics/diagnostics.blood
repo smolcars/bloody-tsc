@@ -23,9 +23,10 @@ pub fn MessagePtr.Key(m: diagnostics.MessagePtr) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn StringifyArgs(args: rt.Slice<rt.Iface>) -> rt.Slice<rt.Str> needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     if args.len() == 0 {
-        return rt.Slice<rt.Str> {}
+        let ret_: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
+        rt.unframe(frame_)
+        return ret_
     }
     let result = { let t1_ = args.len(); rt.Slice.make<rt.Str>(t1_, t1_) }
     {
@@ -44,6 +45,7 @@ pub fn StringifyArgs(args: rt.Slice<rt.Iface>) -> rt.Slice<rt.Str> needs { rt.Go
             i += 1
         }
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -132,14 +134,16 @@ pub fn getLocalizedMessages(loc: go.golang_org.x.text.language.Tag) -> rt.Map<rt
 @overflow(wrap)
 pub fn Format(text: rt.Str, args: rt.Slice<rt.Str>) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let args = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, args)
     if args.get().len() == 0 {
+        rt.unframe(frame_)
         return text
     }
     // Replace invalid UTF-8 with Unicode replacement character
-    args.set(core.SameMap_Str(args.get(), rt.Func { id: 7, env: 0 }))
-    return diagnostics.placeholderRegexp.get().ReplaceAllStringFunc(text, rt.Func { id: 8, env: args.h })
+    args.set(core.SameMap_Str_with7(args.get(), rt.Func.of(7, 0)))
+    let ret_: rt.Str = diagnostics.placeholderRegexp.get().ReplaceAllStringFunc(text, rt.Func.of(8, args.h))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 135

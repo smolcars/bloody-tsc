@@ -75,8 +75,9 @@ pub fn HostPtr.loadOrStoreMTime(h: execute.build.HostPtr, file: rt.Str, oldCache
 @overflow(wrap)
 pub fn HostPtr.GetResolvedProjectReference(h: execute.build.HostPtr, fileName: rt.Str, path: rt.Str) -> tsoptions.ParsedCommandLinePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    return (execute.build.ParseCache_PathKey_ParsedCommandLinePtrPtr { h: h.h + 9 }).loadOrStore(path, rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<execute.build.HostPtr>(rt.addr(new_env_), h); rt.store<rt.Str>(rt.addr(new_env_) + 8, fileName); new_env_ } }, true)
+    let ret_: tsoptions.ParsedCommandLinePtr = (execute.build.ParseCache_PathKey_ParsedCommandLinePtrPtr { h: h.h + 9 }).loadOrStore(path, rt.Func.of(1, { let new_env_ = frame_.at; rt.store<execute.build.HostPtr>(rt.addr(new_env_), h); rt.store<rt.Str>(rt.addr(new_env_) + 8, fileName); new_env_ }), true)
+    rt.unframe(frame_)
+    return ret_
     // allowZero
 }
 
@@ -84,7 +85,6 @@ pub fn HostPtr.GetResolvedProjectReference(h: execute.build.HostPtr, fileName: r
 @overflow(wrap)
 pub fn HostPtr_GetResolvedProjectReference_f1(env: u32, path: rt.Str) -> tsoptions.ParsedCommandLinePtr needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let h = rt.load<execute.build.HostPtr>(rt.addr(env))
     let fileName = rt.load<rt.Str>(rt.addr(env) + 8)
     let configStart = gen.m_Now(h.orchestrator().opts_Sys())
@@ -103,6 +103,7 @@ pub fn HostPtr_GetResolvedProjectReference_f1(env: u32, path: rt.Str) -> tsoptio
     let (commandLine, _) = tsoptions.GetParsedCommandLineOfConfigFilePath(fileName, path, h.orchestrator().opts_Command().CompilerOptions(), commandLineRaw, t4_, rt.Iface { t: 40, d: (execute.tsc.ExtendedConfigCachePtr { h: h.h + 3 }).h.to_u64() })
     let configTime = gen.m_Now(h.orchestrator().opts_Sys()).Sub(configStart)
     (collections.SyncMap_PathKey_DurationPtr { h: h.h + 7 }).Store(path, configTime)
+    rt.unframe(frame_)
     return commandLine
 }
 
@@ -124,7 +125,7 @@ pub fn HostPtr.Trace(h: execute.build.HostPtr, msg: diagnostics.MessagePtr, args
 pub fn HostPtr.GetSourceFile(h: execute.build.HostPtr, opts: ast.SourceFileParseOptions) -> ast.SourceFilePtr needs { rt.Go } {
     if tspath.RootedFilePath_IsDeclarationFile(opts.FileName) || tspath.RootedFilePath_ExtensionIs(opts.FileName, lit.s__json) {
         // Cache dts and json files as they will be reused
-        return (execute.build.ParseCache_SourceFileParseOptions_SourceFilePtrPtr { h: h.h + 5 }).loadOrStore(opts, rt.Func { id: 1, env: rt.Ptr.new<rt.Iface>(h.host()).h }, false)
+        return (execute.build.ParseCache_SourceFileParseOptions_SourceFilePtrPtr { h: h.h + 5 }).loadOrStore(opts, rt.Func.of(1, rt.Ptr.new<rt.Iface>(h.host()).h), false)
         // allowZero
     }
     return gen.m_GetSourceFile(h.host(), opts)

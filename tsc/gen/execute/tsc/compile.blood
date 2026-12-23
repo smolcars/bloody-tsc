@@ -26,7 +26,7 @@ pub fn newContentMapperLogger(sys: rt.Iface) -> rt.Func needs { rt.Go } {
     }
     let writer = gen.m_ErrorWriter(sys)
     let mu = go.sync.MutexPtr.new_(go.sync.Mutex {})
-    return rt.Func { id: 4, env: { let new_env_ = rt.alloc(24); rt.store<go.sync.MutexPtr>(rt.addr(new_env_), mu); rt.store<rt.Iface>(rt.addr(new_env_) + 8, writer); new_env_ } }
+    return rt.Func.of(4, { let new_env_ = rt.alloc(24); rt.store<go.sync.MutexPtr>(rt.addr(new_env_), mu); rt.store<rt.Iface>(rt.addr(new_env_) + 8, writer); new_env_ })
 }
 
 @overflow(wrap)
@@ -39,12 +39,12 @@ pub fn newContentMapperLogger_go2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn newContentMapperLogger_f1(env: u32, message: rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let mu = rt.load<go.sync.MutexPtr>(rt.addr(env))
     let writer = rt.load<rt.Iface>(rt.addr(env) + 8)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     mu.Lock()
-    rt.defer_call(rt.Func { id: 192, env: mu.h })
+    rt.defer_call(rt.Func.of(192, mu.h))
     let _ = go.fmt.Fprintln(writer, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: message.v }]))
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
 }

@@ -10,7 +10,6 @@ namespace go.math.big
 @overflow(wrap)
 pub fn FloatPtr.Float64(x: go.math.big.FloatPtr) -> (f64, i8) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     if false {
         x.validate()
     }
@@ -49,18 +48,26 @@ pub fn FloatPtr.Float64(x: go.math.big.FloatPtr) -> (f64, i8) needs { rt.Go } {
                     // underflow to ±0
                     if x.neg() {
                         let z: f64 = 0.0f64
-                        return (-z, go.math.big.Above)
+                        let ret_: (f64, i8) = (-z, go.math.big.Above)
+                        rt.unframe(frame_)
+                        return ret_
                     }
-                    return (0.0f64, go.math.big.Below)
+                    let ret_: (f64, i8) = (0.0f64, go.math.big.Below)
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 // otherwise, round up
                 // We handle p == 0 explicitly because it's easy and because
                 // Float.round doesn't support rounding to 0 bits of precision.
                 if p == 0 {
                     if x.neg() {
-                        return (-5.0e-324f64, go.math.big.Below)
+                        let ret_: (f64, i8) = (-5.0e-324f64, go.math.big.Below)
+                        rt.unframe(frame_)
+                        return ret_
                     }
-                    return (5.0e-324f64, go.math.big.Above)
+                    let ret_: (f64, i8) = (5.0e-324f64, go.math.big.Above)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             // p > 0
@@ -75,9 +82,13 @@ pub fn FloatPtr.Float64(x: go.math.big.FloatPtr) -> (f64, i8) needs { rt.Go } {
             if r.form() == go.math.big.inf || e > 1023 {
                 // overflow
                 if x.neg() {
-                    return (go.math.Inf(-1), go.math.big.Below)
+                    let ret_: (f64, i8) = (go.math.Inf(-1), go.math.big.Below)
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return (go.math.Inf(1), go.math.big.Above)
+                let ret_: (f64, i8) = (go.math.Inf(1), go.math.big.Above)
+                rt.unframe(frame_)
+                return ret_
             }
             // e <= emax
             // Determine sign, biased exponent, and mantissa.
@@ -102,20 +113,30 @@ pub fn FloatPtr.Float64(x: go.math.big.FloatPtr) -> (f64, i8) needs { rt.Go } {
                 mant = (go.math.big.msb64(r.mant()) >> 11) & 4503599627370495
                 // cut off msb (implicit 1 bit)
             }
-            return (go.math.Float64frombits((sign | bexp) | mant), r.acc())
+            let ret_: (f64, i8) = (go.math.Float64frombits((sign | bexp) | mant), r.acc())
+            rt.unframe(frame_)
+            return ret_
         }
         go.math.big.zero => {
             if x.neg() {
                 let z: f64 = 0.0f64
-                return (-z, go.math.big.Exact)
+                let ret_: (f64, i8) = (-z, go.math.big.Exact)
+                rt.unframe(frame_)
+                return ret_
             }
-            return (0.0f64, go.math.big.Exact)
+            let ret_: (f64, i8) = (0.0f64, go.math.big.Exact)
+            rt.unframe(frame_)
+            return ret_
         }
         go.math.big.inf => {
             if x.neg() {
-                return (go.math.Inf(-1), go.math.big.Exact)
+                let ret_: (f64, i8) = (go.math.Inf(-1), go.math.big.Exact)
+                rt.unframe(frame_)
+                return ret_
             }
-            return (go.math.Inf(1), go.math.big.Exact)
+            let ret_: (f64, i8) = (go.math.Inf(1), go.math.big.Exact)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
@@ -343,22 +364,31 @@ pub fn FloatPtr.validate(x: go.math.big.FloatPtr) needs { rt.Go } {
 @overflow(wrap)
 pub fn FloatPtr.validate0(x: go.math.big.FloatPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     if x.form() != go.math.big.finite {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     let m = x.mant().len()
     if m == 0 {
-        return lit.s_nonzero_finite_number_with_empty_mantiss
+        let ret_: rt.Str = lit.s_nonzero_finite_number_with_empty_mantiss
+        rt.unframe(frame_)
+        return ret_
     }
     if (x.mant().at(m - 1) & 9223372036854775808) == 0 {
         let t1_ = x.Text(112, 0)
-        return go.fmt.Sprintf(lit.s_msb_not_set_in_last_word___x_of__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 95, d: x.mant().at(m - 1) }, rt.Iface { t: 7, k: 1, d: t1_.v }]))
+        let ret_: rt.Str = go.fmt.Sprintf(lit.s_msb_not_set_in_last_word___x_of__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 95, d: x.mant().at(m - 1) }, rt.Iface { t: 7, k: 1, d: t1_.v }]))
+        rt.unframe(frame_)
+        return ret_
     }
     if x.prec() == 0 {
-        return lit.s_zero_precision_finite_number
+        let ret_: rt.Str = lit.s_zero_precision_finite_number
+        rt.unframe(frame_)
+        return ret_
     }
-    return rt.Str { v: 0 }
+    let ret_: rt.Str = rt.Str { v: 0 }
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: float.go:217
@@ -652,7 +682,6 @@ pub fn FloatPtr.setBits64(z: go.math.big.FloatPtr, neg: bool, x: u64) -> go.math
 @overflow(wrap)
 pub fn FloatPtr.uquo(z: go.math.big.FloatPtr, x: go.math.big.FloatPtr, y: go.math.big.FloatPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if false {
         go.math.big.validateBinaryOperands(x, y)
     }
@@ -678,7 +707,7 @@ pub fn FloatPtr.uquo(z: go.math.big.FloatPtr, x: go.math.big.FloatPtr, y: go.mat
     let d = xadj.len() - y.mant().len()
     // divide
     let stk = go.math.big.getStack()
-    rt.defer_call(rt.Func { id: 418, env: stk.h })
+    rt.defer_call(rt.Func.of(418, stk.h))
     let r: rt.Slice<u64> = rt.Slice<u64> {}
     let (t3_, t4_) = go.math.big.nat_div(z.mant(), stk, rt.Slice<u64> {}, xadj, y.mant())
     z.set_mant(t3_)
@@ -693,6 +722,7 @@ pub fn FloatPtr.uquo(z: go.math.big.FloatPtr, x: go.math.big.FloatPtr, y: go.mat
         sbit = 1
     }
     z.setExpAndRound(e - go.math.big.fnorm(z.mant()), sbit)
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)

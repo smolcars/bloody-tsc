@@ -35,22 +35,24 @@ pub fn WorkGroupConcurrency(singleThreaded: bool) -> i64 needs { rt.Go } {
 pub fn ParallelWorkGroupPtr.Queue(w: core.ParallelWorkGroupPtr, r#fn: rt.Func) needs { rt.Go } {
     let r#fn = rt.Ptr.new<rt.Func>(r#fn)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if (go.sync.atomic.BoolPtr { h: w.h + 0 }).Load() {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Queue_called_after_RunAndWait_returned.v })
     }
     if w.limit() == 0 {
         (go.sync.WaitGroupPtr { h: w.h + 1 }).Go(r#fn.get())
+        rt.defer_end(mark_)
         return
     }
     (go.sync.MutexPtr { h: w.h + 3 }).Lock()
-    rt.defer_call(rt.Func { id: 284, env: (go.sync.MutexPtr { h: w.h + 3 }).h })
+    rt.defer_call(rt.Func.of(284, (go.sync.MutexPtr { h: w.h + 3 }).h))
     if w.running() == w.limit() {
         w.set_waiting(w.waiting().push(r#fn.get()))
+        rt.defer_end(mark_)
         return
     }
     w.set_running(w.running() + 1)
-    (go.sync.WaitGroupPtr { h: w.h + 1 }).Go(rt.Func { id: 285, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), r#fn); rt.store<core.ParallelWorkGroupPtr>(rt.addr(new_env_) + 4, w); new_env_ } })
+    (go.sync.WaitGroupPtr { h: w.h + 1 }).Go(rt.Func.of(285, { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_), r#fn); rt.store<core.ParallelWorkGroupPtr>(rt.addr(new_env_) + 4, w); new_env_ }))
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -74,13 +76,13 @@ pub fn ParallelWorkGroupPtr_Queue_f2(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.Queue(w: core.SingleThreadedWorkGroupPtr, r#fn: rt.Func) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if (go.sync.atomic.BoolPtr { h: w.h + 0 }).Load() {
         gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Queue_called_after_RunAndWait_returned.v })
     }
     (go.sync.MutexPtr { h: w.h + 1 }).Lock()
-    rt.defer_call(rt.Func { id: 286, env: (go.sync.MutexPtr { h: w.h + 1 }).h })
+    rt.defer_call(rt.Func.of(286, (go.sync.MutexPtr { h: w.h + 1 }).h))
     w.set_fns(w.fns().push(r#fn))
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -93,9 +95,9 @@ pub fn SingleThreadedWorkGroupPtr_Queue_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.RunAndWait(w: core.ParallelWorkGroupPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
-    rt.defer_call(rt.Func { id: 287, env: (go.sync.atomic.BoolPtr { h: w.h + 0 }).h })
+    rt.defer_call(rt.Func.of(287, (go.sync.atomic.BoolPtr { h: w.h + 0 }).h))
     (go.sync.WaitGroupPtr { h: w.h + 1 }).Wait()
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -108,15 +110,16 @@ pub fn ParallelWorkGroupPtr_RunAndWait_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.RunAndWait(w: core.SingleThreadedWorkGroupPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
-    rt.defer_call(rt.Func { id: 288, env: (go.sync.atomic.BoolPtr { h: w.h + 0 }).h })
+    rt.defer_call(rt.Func.of(288, (go.sync.atomic.BoolPtr { h: w.h + 0 }).h))
     while true {
         let r#fn = core.SingleThreadedWorkGroupPtr.pop(w)
         if r#fn.is_nil() {
+            rt.defer_end(mark_)
             return
         }
         gen.call(r#fn)
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -129,18 +132,21 @@ pub fn SingleThreadedWorkGroupPtr_RunAndWait_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn SingleThreadedWorkGroupPtr.pop(w: core.SingleThreadedWorkGroupPtr) -> rt.Func needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: w.h + 1 }).Lock()
-    rt.defer_call(rt.Func { id: 421, env: (go.sync.MutexPtr { h: w.h + 1 }).h })
+    rt.defer_call(rt.Func.of(421, (go.sync.MutexPtr { h: w.h + 1 }).h))
     if w.fns().len() == 0 {
-        return rt.Func {}
+        let ret_: rt.Func = rt.Func {}
+        rt.defer_end(mark_)
+        return ret_
     }
     let end = w.fns().len() - 1
     let r#fn = w.fns().at(end)
     w.fns().set(end, rt.Func {})
     // Allow GC
     w.set_fns(w.fns().sub(0, end))
-    return r#fn
+    let ret_: rt.Func = r#fn
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -153,16 +159,19 @@ pub fn SingleThreadedWorkGroupPtr_pop_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ParallelWorkGroupPtr.next(w: core.ParallelWorkGroupPtr) -> rt.Func needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: w.h + 3 }).Lock()
-    rt.defer_call(rt.Func { id: 422, env: (go.sync.MutexPtr { h: w.h + 3 }).h })
+    rt.defer_call(rt.Func.of(422, (go.sync.MutexPtr { h: w.h + 3 }).h))
     if w.waiting().len() == 0 {
         w.set_running(w.running() - 1)
-        return rt.Func {}
+        let ret_: rt.Func = rt.Func {}
+        rt.defer_end(mark_)
+        return ret_
     }
     let r#fn = w.waiting().at(0)
     w.set_waiting(w.waiting().from(1))
-    return r#fn
+    let ret_: rt.Func = r#fn
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)

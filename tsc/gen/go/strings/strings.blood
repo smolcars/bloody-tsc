@@ -144,10 +144,11 @@ pub fn Cut(s: rt.Str, sep: rt.Str) -> (rt.Str, rt.Str, bool) needs { rt.Go } {
 @overflow(wrap)
 pub fn IndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(chars, rt.Str { v: 0 }) {
         // Avoid scanning all of s.
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     if chars.len() == 1 {
         // Avoid scanning all of s.
@@ -155,7 +156,9 @@ pub fn IndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
         if r >= 128 {
             r = 65533
         }
-        return rt.native.index_rune(s, r)
+        let ret_: i64 = rt.native.index_rune(s, r)
+        rt.unframe(frame_)
+        return ret_
     }
     if go.strings.shouldUseASCIISet(s.len()) {
         {
@@ -167,12 +170,15 @@ pub fn IndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
                     let i = 0i64
                     while i < s.len() {
                         if go.strings.Ptr_asciiSet_contains(r#as, s.at(i)) {
+                            rt.unframe(frame_)
                             return i
                         }
                         i += 1
                     }
                 }
-                return -1i64
+                let ret_: i64 = -1i64
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
@@ -183,12 +189,15 @@ pub fn IndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
             let (t5_, t4_) = t3_.rune_at(i)
             let c = t5_
             if rt.native.index_rune(chars, c) >= 0 {
+                rt.unframe(frame_)
                 return i
             }
             i += t4_
         }
     }
-    return -1i64
+    let ret_: i64 = -1i64
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:974
@@ -281,9 +290,9 @@ pub fn TrimPrefix(s: rt.Str, prefix: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Replace(s: rt.Str, old: rt.Str, new: rt.Str, n: i64) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let n = n
     if rt.Str.eq(old, new) || n == 0 {
+        rt.unframe(frame_)
         return s
         // avoid allocation
     }
@@ -291,6 +300,7 @@ pub fn Replace(s: rt.Str, old: rt.Str, new: rt.Str, n: i64) -> rt.Str needs { rt
     {
         let m = go.strings.Count(s, old)
         if m == 0 {
+            rt.unframe(frame_)
             return s
             // avoid allocation
         } else if n < 0 || m < n {
@@ -330,7 +340,9 @@ pub fn Replace(s: rt.Str, old: rt.Str, new: rt.Str, n: i64) -> rt.Str needs { rt
         }
     }
     let _ = b.WriteString(s.from(start))
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:42
@@ -363,7 +375,6 @@ pub fn Count(s: rt.Str, substr: rt.Str) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let isASCII = true
     let hasUpper = false
     {
@@ -381,6 +392,7 @@ pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
     if isASCII {
         // optimize for ASCII-only strings.
         if !hasUpper {
+            rt.unframe(frame_)
             return s
         }
         let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
@@ -404,9 +416,13 @@ pub fn ToLower(s: rt.Str) -> rt.Str needs { rt.Go } {
         if pos < s.len() {
             let _ = b.WriteString(s.from(pos))
         }
-        return b.String()
+        let ret_: rt.Str = b.String()
+        rt.unframe(frame_)
+        return ret_
     }
-    return go.strings.Map(rt.Func { id: 1 }, s)
+    let ret_: rt.Str = go.strings.Map(rt.Func.of(1, 0), s)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:67
@@ -507,7 +523,7 @@ pub fn TrimSpace(s: rt.Str) -> rt.Str needs { rt.Go } {
             if c >= 128 {
                 // If we run into a non-ASCII byte, fall back to the
                 // slower unicode-aware method on the remaining bytes.
-                return go.strings.TrimFunc(s.from(lo), rt.Func { id: 2 })
+                return go.strings.TrimFunc_with2(s.from(lo), rt.Func.of(2, 0))
             }
             if rt.load<u8>(rt.addr(go.strings.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) != 0 {
                 lo += 1
@@ -520,7 +536,7 @@ pub fn TrimSpace(s: rt.Str) -> rt.Str needs { rt.Go } {
                 while hi >= 0 {
                     let c = s.at(hi)
                     if c >= 128 {
-                        return go.strings.TrimRightFunc(s.sub(0, hi + 1), rt.Func { id: 2 })
+                        return go.strings.TrimRightFunc_with2(s.sub(0, hi + 1), rt.Func.of(2, 0))
                     }
                     if rt.load<u8>(rt.addr(go.strings.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) == 0 {
                         // At this point, s[:hi+1] starts and ends with ASCII
@@ -629,13 +645,16 @@ pub fn explode(s: rt.Str, n: i64) -> rt.Slice<rt.Str> needs { rt.Go } {
 @overflow(wrap)
 pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     match elems.len() {
         0 => {
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
         1 => {
-            return elems.at(0)
+            let ret_: rt.Str = elems.at(0)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
@@ -671,7 +690,9 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
             t5_ += 1
         }
     }
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:513
@@ -681,7 +702,6 @@ pub fn Join(elems: rt.Slice<rt.Str>, sep: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let s = s
     // In the worst case, the string can grow when mapped, making
     // things unpleasant. But it's so rare we barge in assuming it's
@@ -724,6 +744,7 @@ pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
     // Fast path for unchanged input
     if b.Cap() == 0 {
         // didn't call b.Grow above
+        rt.unframe(frame_)
         return s
     }
     {
@@ -747,7 +768,9 @@ pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
             t8_ += t9_
         }
     }
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:597
@@ -758,12 +781,14 @@ pub fn Map(mapping: rt.Func, s: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     match count {
         0 => {
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
         1 => {
+            rt.unframe(frame_)
             return s
         }
         _ => {}
@@ -781,21 +806,33 @@ pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
     let n = lo.to_i64()
     // lo = len(s) * count
     if s.len() == 0 {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     // Optimize for commonly repeated strings of relatively short length.
     match s.at(0) {
         32 | 45 | 48 | 61 | 9 => {
             if n <= 128 && go.strings.HasPrefix(lit.s_x2020202020202020, s) {
-                return lit.s_x2020202020202020.sub(0, n)
+                let ret_: rt.Str = lit.s_x2020202020202020.sub(0, n)
+                rt.unframe(frame_)
+                return ret_
             } else if n <= 128 && go.strings.HasPrefix(lit.s_x2d2d2d2d2d2d2d2d, s) {
-                return lit.s_x2d2d2d2d2d2d2d2d.sub(0, n)
+                let ret_: rt.Str = lit.s_x2d2d2d2d2d2d2d2d.sub(0, n)
+                rt.unframe(frame_)
+                return ret_
             } else if n <= 64 && go.strings.HasPrefix(lit.s_0000000000000000000000000000000000000000, s) {
-                return lit.s_0000000000000000000000000000000000000000.sub(0, n)
+                let ret_: rt.Str = lit.s_0000000000000000000000000000000000000000.sub(0, n)
+                rt.unframe(frame_)
+                return ret_
             } else if n <= 128 && go.strings.HasPrefix(lit.s_x3d3d3d3d3d3d3d3d, s) {
-                return lit.s_x3d3d3d3d3d3d3d3d.sub(0, n)
+                let ret_: rt.Str = lit.s_x3d3d3d3d3d3d3d3d.sub(0, n)
+                rt.unframe(frame_)
+                return ret_
             } else if n <= 64 && go.strings.HasPrefix(lit.s_x0909090909090909, s) {
-                return lit.s_x0909090909090909.sub(0, n)
+                let ret_: rt.Str = lit.s_x0909090909090909.sub(0, n)
+                rt.unframe(frame_)
+                return ret_
             }
         }
         _ => {}
@@ -824,7 +861,9 @@ pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
         let chunk = rt.min_i64(rt.min_i64(n - b.Len(), b.Len()), chunkMax)
         let _ = b.WriteString(b.String().sub(0, chunk))
     }
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:668
@@ -832,7 +871,6 @@ pub fn Repeat(s: rt.Str, count: i64) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn ToUpper(s: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let isASCII = true
     let hasLower = false
     {
@@ -850,6 +888,7 @@ pub fn ToUpper(s: rt.Str) -> rt.Str needs { rt.Go } {
     if isASCII {
         // optimize for ASCII-only strings.
         if !hasLower {
+            rt.unframe(frame_)
             return s
         }
         let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
@@ -873,9 +912,13 @@ pub fn ToUpper(s: rt.Str) -> rt.Str needs { rt.Go } {
         if pos < s.len() {
             let _ = b.WriteString(s.from(pos))
         }
-        return b.String()
+        let ret_: rt.Str = b.String()
+        rt.unframe(frame_)
+        return ret_
     }
-    return go.strings.Map(rt.Func { id: 3 }, s)
+    let ret_: rt.Str = go.strings.Map(rt.Func.of(3, 0), s)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:83
@@ -934,22 +977,28 @@ pub fn CutPrefix(s: rt.Str, prefix: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
 @overflow(wrap)
 pub fn TrimRight(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(s, rt.Str { v: 0 }) || rt.Str.eq(cutset, rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return s
     }
     if cutset.len() == 1 && cutset.at(0) < 128 {
-        return go.strings.trimRightByte(s, cutset.at(0))
+        let ret_: rt.Str = go.strings.trimRightByte(s, cutset.at(0))
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let (t1_, t2_) = go.strings.makeASCIISet(cutset)
         let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
-            return go.strings.trimRightASCII(s, r#as)
+            let ret_: rt.Str = go.strings.trimRightASCII(s, r#as)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return go.strings.trimRightUnicode(s, cutset)
+    let ret_: rt.Str = go.strings.trimRightUnicode(s, cutset)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:1055
@@ -1003,22 +1052,28 @@ pub fn trimRightUnicode(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn TrimLeft(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(s, rt.Str { v: 0 }) || rt.Str.eq(cutset, rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return s
     }
     if cutset.len() == 1 && cutset.at(0) < 128 {
-        return go.strings.trimLeftByte(s, cutset.at(0))
+        let ret_: rt.Str = go.strings.trimLeftByte(s, cutset.at(0))
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let (t1_, t2_) = go.strings.makeASCIISet(cutset)
         let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
-            return go.strings.trimLeftASCII(s, r#as)
+            let ret_: rt.Str = go.strings.trimLeftASCII(s, r#as)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return go.strings.trimLeftUnicode(s, cutset)
+    let ret_: rt.Str = go.strings.trimLeftUnicode(s, cutset)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:1010
@@ -1072,7 +1127,6 @@ pub fn TrimSuffix(s: rt.Str, suffix: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let s = s
     let b = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     {
@@ -1098,6 +1152,7 @@ pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
     // Fast path for unchanged input
     if b.Cap() == 0 {
         // didn't call b.Grow above
+        rt.unframe(frame_)
         return s
     }
     let invalid = false
@@ -1126,7 +1181,9 @@ pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
             i += wid
         }
     }
-    return b.String()
+    let ret_: rt.Str = b.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:980
@@ -1135,22 +1192,28 @@ pub fn ToValidUTF8(s: rt.Str, replacement: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Trim(s: rt.Str, cutset: rt.Str) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(s, rt.Str { v: 0 }) || rt.Str.eq(cutset, rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return s
     }
     if cutset.len() == 1 && cutset.at(0) < 128 {
-        return go.strings.trimLeftByte(go.strings.trimRightByte(s, cutset.at(0)), cutset.at(0))
+        let ret_: rt.Str = go.strings.trimLeftByte(go.strings.trimRightByte(s, cutset.at(0)), cutset.at(0))
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let (t1_, t2_) = go.strings.makeASCIISet(cutset)
         let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
-            return go.strings.trimLeftASCII(go.strings.trimRightASCII(s, r#as), r#as)
+            let ret_: rt.Str = go.strings.trimLeftASCII(go.strings.trimRightASCII(s, r#as), r#as)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return go.strings.trimLeftUnicode(go.strings.trimRightUnicode(s, cutset), cutset)
+    let ret_: rt.Str = go.strings.trimLeftUnicode(go.strings.trimRightUnicode(s, cutset), cutset)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: strings.go:1295
@@ -1191,10 +1254,11 @@ pub fn CutSuffix(s: rt.Str, suffix: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
 @overflow(wrap)
 pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(chars, rt.Str { v: 0 }) {
         // Avoid scanning all of s.
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     if s.len() == 1 {
         let rc = s.at(0).to_i32()
@@ -1202,9 +1266,12 @@ pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
             rc = 65533
         }
         if rt.native.index_rune(chars, rc) >= 0 {
+            rt.unframe(frame_)
             return 0i64
         }
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     if go.strings.shouldUseASCIISet(s.len()) {
         {
@@ -1216,12 +1283,15 @@ pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
                     let i = s.len() - 1
                     while i >= 0 {
                         if go.strings.Ptr_asciiSet_contains(r#as, s.at(i)) {
+                            rt.unframe(frame_)
                             return i
                         }
                         i -= 1
                     }
                 }
-                return -1i64
+                let ret_: i64 = -1i64
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
@@ -1236,11 +1306,14 @@ pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
                 let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
                 i -= size
                 if rc == r {
+                    rt.unframe(frame_)
                     return i
                 }
             }
         }
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let i = s.len()
@@ -1248,8 +1321,514 @@ pub fn LastIndexAny(s: rt.Str, chars: rt.Str) -> i64 needs { rt.Go } {
             let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
             i -= size
             if rt.native.index_rune(chars, r) >= 0 {
+                rt.unframe(frame_)
                 return i
             }
+        }
+    }
+    let ret_: i64 = -1i64
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: strings.go:891
+// TrimFunc returns a slice of the string s with all leading
+// and trailing Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimFunc_with1(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    return go.strings.TrimRightFunc_with1(go.strings.TrimLeftFunc_with1(s, rt.Func.of(1, f.env())), rt.Func.of(1, f.env()))
+}
+
+// Go: strings.go:891
+// TrimFunc returns a slice of the string s with all leading
+// and trailing Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimFunc_with2(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    return go.strings.TrimRightFunc_with2(go.strings.TrimLeftFunc_with2(s, rt.Func.of(2, f.env())), rt.Func.of(2, f.env()))
+}
+
+// Go: strings.go:878
+// TrimRightFunc returns a slice of the string s with all trailing
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimRightFunc_with2(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.lastIndexFunc_with2(s, rt.Func.of(2, f.env()), false)
+    if i >= 0 {
+        let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: strings.go:878
+// TrimRightFunc returns a slice of the string s with all trailing
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimRightFunc_with3(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.lastIndexFunc_with3(s, rt.Func.of(3, f.env()), false)
+    if i >= 0 {
+        let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: strings.go:868
+// TrimLeftFunc returns a slice of the string s with all leading
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimLeftFunc_with1(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.indexFunc_with1(s, rt.Func.of(1, f.env()), false)
+    if i == (-1) {
+        return rt.Str { v: 0 }
+    }
+    return s.from(i)
+}
+
+// Go: strings.go:78
+// ContainsFunc reports whether any Unicode code points r within s satisfy f(r).
+// It stops as soon as a call to f returns true.
+@overflow(wrap)
+pub fn ContainsFunc_with3(s: rt.Str, f: rt.Func) -> bool needs { rt.Go } {
+    return go.strings.IndexFunc_with3(s, rt.Func.of(3, f.env())) >= 0
+}
+
+// Go: strings.go:891
+// TrimFunc returns a slice of the string s with all leading
+// and trailing Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimFunc_with4(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    return go.strings.TrimRightFunc_with4(go.strings.TrimLeftFunc_with4(s, rt.Func.of(4, f.env())), rt.Func.of(4, f.env()))
+}
+
+// Go: strings.go:891
+// TrimFunc returns a slice of the string s with all leading
+// and trailing Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimFunc_with5(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    return go.strings.TrimRightFunc_with5(go.strings.TrimLeftFunc_with5(s, rt.Func.of(5, f.env())), rt.Func.of(5, f.env()))
+}
+
+// Go: strings.go:868
+// TrimLeftFunc returns a slice of the string s with all leading
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimLeftFunc_with7(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.indexFunc_with7(s, rt.Func.of(7, f.env()), false)
+    if i == (-1) {
+        return rt.Str { v: 0 }
+    }
+    return s.from(i)
+}
+
+// Go: strings.go:868
+// TrimLeftFunc returns a slice of the string s with all leading
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimLeftFunc_with5(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.indexFunc_with5(s, rt.Func.of(5, f.env()), false)
+    if i == (-1) {
+        return rt.Str { v: 0 }
+    }
+    return s.from(i)
+}
+
+// Go: strings.go:868
+// TrimLeftFunc returns a slice of the string s with all leading
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimLeftFunc_with10(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.indexFunc_with10(s, rt.Func.of(10, f.env()), false)
+    if i == (-1) {
+        return rt.Str { v: 0 }
+    }
+    return s.from(i)
+}
+
+// Go: strings.go:878
+// TrimRightFunc returns a slice of the string s with all trailing
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimRightFunc_with1(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.lastIndexFunc_with1(s, rt.Func.of(1, f.env()), false)
+    if i >= 0 {
+        let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: strings.go:78
+// ContainsFunc reports whether any Unicode code points r within s satisfy f(r).
+// It stops as soon as a call to f returns true.
+@overflow(wrap)
+pub fn ContainsFunc_with11(s: rt.Str, f: rt.Func) -> bool needs { rt.Go } {
+    return go.strings.IndexFunc_with11(s, rt.Func.of(11, f.env())) >= 0
+}
+
+// Go: strings.go:897
+// IndexFunc returns the index into s of the first Unicode
+// code point satisfying f(c), or -1 if none do.
+@overflow(wrap)
+pub fn IndexFunc_with12(s: rt.Str, f: rt.Func) -> i64 needs { rt.Go } {
+    return go.strings.indexFunc_with12(s, rt.Func.of(12, f.env()), true)
+}
+
+// Go: strings.go:868
+// TrimLeftFunc returns a slice of the string s with all leading
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimLeftFunc_with2(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.indexFunc_with2(s, rt.Func.of(2, f.env()), false)
+    if i == (-1) {
+        return rt.Str { v: 0 }
+    }
+    return s.from(i)
+}
+
+// Go: strings.go:922
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc_with2(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
+            i -= size
+            if ({ let t1_: i32 = r; go.unicode.IsSpace(t1_) }) == truth {
+                return i
+            }
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:922
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc_with3(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
+            i -= size
+            if ({ let t1_: i32 = r; stringutil.IsLineBreak(t1_) }) == truth {
+                return i
+            }
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with1(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; stringutil.IsWhiteSpaceLike(t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:897
+// IndexFunc returns the index into s of the first Unicode
+// code point satisfying f(c), or -1 if none do.
+@overflow(wrap)
+pub fn IndexFunc_with3(s: rt.Str, f: rt.Func) -> i64 needs { rt.Go } {
+    return go.strings.indexFunc_with3(s, rt.Func.of(3, f.env()), true)
+}
+
+// Go: strings.go:868
+// TrimLeftFunc returns a slice of the string s with all leading
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimLeftFunc_with4(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.indexFunc_with4(s, rt.Func.of(4, f.env()), false)
+    if i == (-1) {
+        return rt.Str { v: 0 }
+    }
+    return s.from(i)
+}
+
+// Go: strings.go:878
+// TrimRightFunc returns a slice of the string s with all trailing
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimRightFunc_with4(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.lastIndexFunc_with4(s, rt.Func.of(4, f.env()), false)
+    if i >= 0 {
+        let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: strings.go:878
+// TrimRightFunc returns a slice of the string s with all trailing
+// Unicode code points c satisfying f(c) removed.
+@overflow(wrap)
+pub fn TrimRightFunc_with5(s: rt.Str, f: rt.Func) -> rt.Str needs { rt.Go } {
+    let i = go.strings.lastIndexFunc_with5(s, rt.Func.of(5, f.env()), false)
+    if i >= 0 {
+        let (_, wid) = go.unicode.utf8.DecodeRuneInString(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with7(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; go.encoding.json.v2.parseFieldOptions_f1(f.env(), t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with5(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; go.encoding.json.v2.isLetterOrDigit(t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with10(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; stringutil.IsDigit(t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:922
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc_with1(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
+            i -= size
+            if ({ let t1_: i32 = r; stringutil.IsWhiteSpaceLike(t1_) }) == truth {
+                return i
+            }
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:897
+// IndexFunc returns the index into s of the first Unicode
+// code point satisfying f(c), or -1 if none do.
+@overflow(wrap)
+pub fn IndexFunc_with11(s: rt.Str, f: rt.Func) -> i64 needs { rt.Go } {
+    return go.strings.indexFunc_with11(s, rt.Func.of(11, f.env()), true)
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with12(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; core.init1__f4(f.env(), t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with2(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; go.unicode.IsSpace(t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with3(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; stringutil.IsLineBreak(t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with4(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; jsnum.isStrWhiteSpace(t4_) }) == truth {
+                return i
+            }
+            i += t2_
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:922
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc_with4(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
+            i -= size
+            if ({ let t1_: i32 = r; jsnum.isStrWhiteSpace(t1_) }) == truth {
+                return i
+            }
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:922
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc_with5(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let (r, size) = go.unicode.utf8.DecodeLastRuneInString(s.sub(0, i))
+            i -= size
+            if ({ let t1_: i32 = r; go.encoding.json.v2.isLetterOrDigit(t1_) }) == truth {
+                return i
+            }
+        }
+    }
+    return -1i64
+}
+
+// Go: strings.go:910
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with11(s: rt.Str, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            let (t3_, t2_) = t1_.rune_at(i)
+            let r = t3_
+            if ({ let t4_: i32 = r; go.encoding.json.internal.jsonwire.InvalidTextErrorPtr_Error_f1(f.env(), t4_) }) == truth {
+                return i
+            }
+            i += t2_
         }
     }
     return -1i64

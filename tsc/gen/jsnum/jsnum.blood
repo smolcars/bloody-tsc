@@ -103,11 +103,14 @@ pub fn Number_BitwiseXOR(x: f64, y: f64) -> f64 needs { rt.Go } {
 @overflow(wrap)
 pub fn Number_Exponentiate(base: f64, exponent: f64) -> f64 needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     if (base == 1.0 || base == (-1.0)) && jsnum.Number_IsInf(exponent) {
-        return jsnum.NaN()
+        let ret_: f64 = jsnum.NaN()
+        rt.unframe(frame_)
+        return ret_
     } else if base == 1.0 && jsnum.Number_IsNaN(exponent) {
-        return jsnum.NaN()
+        let ret_: f64 = jsnum.NaN()
+        rt.unframe(frame_)
+        return ret_
     }
     let b = base
     let e = exponent
@@ -125,10 +128,13 @@ pub fn Number_Exponentiate(base: f64, exponent: f64) -> f64 needs { rt.Go } {
         if magnitude > 53.0 && magnitude <= go.math.Log2(1.7976931348623157e308) {
             let ri = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }).Exp(go.math.big.NewInt(b.to_i64()), go.math.big.NewInt(e.to_i64()), go.math.big.IntPtr {})
             let (result, _) = ({ let t2_ = go.math.big.FloatPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Float {}); t2_ }).SetPrec(256).SetInt(ri).Float64()
+            rt.unframe(frame_)
             return result
         }
     }
-    return go.math.Pow(b, e)
+    let ret_: f64 = go.math.Pow(b, e)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: jsnum.go:51

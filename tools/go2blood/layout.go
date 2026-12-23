@@ -130,7 +130,7 @@ func (t *Translator) sizeof(typ types.Type) (size, align int64) {
 	case *types.Pointer, *types.Map, *types.Chan:
 		return 4, 4
 	case *types.Signature:
-		return 8, 4
+		return 8, 8
 	case *types.Slice, *types.Interface:
 		return 16, 8
 	case *types.Array:

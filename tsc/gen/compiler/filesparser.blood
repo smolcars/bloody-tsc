@@ -12,7 +12,6 @@ pub fn FilesParserPtr.parse(w: compiler.FilesParserPtr, ctx: rt.Iface, loader: c
 @overflow(wrap)
 pub fn FilesParserPtr.getProcessedFiles(w: compiler.FilesParserPtr, ctx: rt.Iface, loader: compiler.FileLoaderPtr) -> compiler.ProcessedFiles needs { rt.Go } {
     let frame_ = rt.frame(35)
-    defer { rt.unframe(frame_) }
     let totalFileCount = (go.sync.atomic.Int32Ptr { h: loader.h + 19 }).Load().to_i64()
     let libFileCount = (go.sync.atomic.Int32Ptr { h: loader.h + 20 }).Load().to_i64()
     let missingFiles = { let t1_ = collections.Set_PathKeyPtr { h: frame_.at }; t1_.set_(collections.Set_PathKey {}); t1_ }
@@ -55,10 +54,12 @@ pub fn FilesParserPtr.getProcessedFiles(w: compiler.FilesParserPtr, ctx: rt.Ifac
     // was acquired when the snapshot is disposed, leaving a dangling cache entry that
     // panics the next time it is referenced.
     let recordedDuplicates = rt.Ptr.at<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>(frame_.at + 19, rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr> {})
-    collectFiles.set(rt.Func { id: 1, env: { let new_env_ = frame_.at + 20; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 16, w); rt.store<compiler.FileIncludeDataPtr>(rt.addr(new_env_) + 20, includeData); rt.store<rt.Ptr<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>>(rt.addr(new_env_) + 24, recordedDuplicates); rt.store<rt.Ptr<rt.Slice<compiler.DuplicateSourceFilePtr>>>(rt.addr(new_env_) + 28, duplicateSourceFiles); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 32, loader); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.ParseTaskPtr>>>(rt.addr(new_env_) + 36, tasksSeenByNameIgnoreCase); rt.store<rt.Ptr<rt.Map<module.PackageId, ast.SourceFilePtr>>>(rt.addr(new_env_) + 40, packageIdToSourceFile); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Slice<rt.Str>>>>(rt.addr(new_env_) + 44, redirectTargetsMap); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.RedirectsFilePtr>>>(rt.addr(new_env_) + 48, redirectFilesByPath); rt.store<i64>(rt.addr(new_env_) + 56, totalFileCount); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 64, files); rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_) + 68, filesByPath); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 72, sourceFilesFoundSearchingNodeModules); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 76, collectFiles); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_) + 80, outputFileToProjectReferenceSource); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>>>(rt.addr(new_env_) + 84, typeResolutionsInFile); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 88, missingFiles); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 92, libFiles); rt.store<rt.Map<rt.Str, compiler.LibFilePtr>>(rt.addr(new_env_) + 96, libFilesMap); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>>(rt.addr(new_env_) + 100, resolvedModules); rt.store<rt.Map<rt.Str, ast.SourceFileMetaData>>(rt.addr(new_env_) + 104, sourceFileMetaDatas); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>>(rt.addr(new_env_) + 108, jsxRuntimeImportSpecifiers); rt.store<rt.Ptr<rt.Map<rt.Str, ast.NodePtr>>>(rt.addr(new_env_) + 112, importHelpersImportSpecifiers); new_env_ } })
+    collectFiles.set(rt.Func.of(1, { let new_env_ = frame_.at + 20; rt.store<rt.Iface>(rt.addr(new_env_), ctx); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 16, w); rt.store<compiler.FileIncludeDataPtr>(rt.addr(new_env_) + 20, includeData); rt.store<rt.Ptr<rt.Map<compiler.ParseTaskDataPtr, collections.Set_RootedFilePathPtr>>>(rt.addr(new_env_) + 24, recordedDuplicates); rt.store<rt.Ptr<rt.Slice<compiler.DuplicateSourceFilePtr>>>(rt.addr(new_env_) + 28, duplicateSourceFiles); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 32, loader); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.ParseTaskPtr>>>(rt.addr(new_env_) + 36, tasksSeenByNameIgnoreCase); rt.store<rt.Ptr<rt.Map<module.PackageId, ast.SourceFilePtr>>>(rt.addr(new_env_) + 40, packageIdToSourceFile); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Slice<rt.Str>>>>(rt.addr(new_env_) + 44, redirectTargetsMap); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.RedirectsFilePtr>>>(rt.addr(new_env_) + 48, redirectFilesByPath); rt.store<i64>(rt.addr(new_env_) + 56, totalFileCount); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 64, files); rt.store<rt.Map<rt.Str, ast.SourceFilePtr>>(rt.addr(new_env_) + 68, filesByPath); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 72, sourceFilesFoundSearchingNodeModules); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 76, collectFiles); rt.store<rt.Ptr<rt.Map<rt.Str, rt.Str>>>(rt.addr(new_env_) + 80, outputFileToProjectReferenceSource); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedTypeReferenceDirectivePtr>>>(rt.addr(new_env_) + 84, typeResolutionsInFile); rt.store<collections.Set_PathKeyPtr>(rt.addr(new_env_) + 88, missingFiles); rt.store<rt.Ptr<rt.Slice<ast.SourceFilePtr>>>(rt.addr(new_env_) + 92, libFiles); rt.store<rt.Map<rt.Str, compiler.LibFilePtr>>(rt.addr(new_env_) + 96, libFilesMap); rt.store<rt.Map<rt.Str, rt.Map<module.ModeAwareCacheKey, module.ResolvedModulePtr>>>(rt.addr(new_env_) + 100, resolvedModules); rt.store<rt.Map<rt.Str, ast.SourceFileMetaData>>(rt.addr(new_env_) + 104, sourceFileMetaDatas); rt.store<rt.Ptr<rt.Map<rt.Str, compiler.JsxRuntimeImportSpecifierPtr>>>(rt.addr(new_env_) + 108, jsxRuntimeImportSpecifiers); rt.store<rt.Ptr<rt.Map<rt.Str, ast.NodePtr>>>(rt.addr(new_env_) + 112, importHelpersImportSpecifiers); new_env_ }))
     gen.call_Slice_ParseTaskPtr_Map_ParseTaskDataPtr_RootedFilePath(collectFiles.get(), loader.rootTasks(), rt.Map.make<compiler.ParseTaskDataPtr, rt.Str>(totalFileCount))
     if !gen.m_Err(ctx).is_nil() {
-        return compiler.ProcessedFiles {}
+        let ret_: compiler.ProcessedFiles = compiler.ProcessedFiles {}
+        rt.unframe(frame_)
+        return ret_
     }
     loader.sortLibs(libFiles.get())
     let allFiles = libFiles.get().push_all(files.get())
@@ -94,7 +95,9 @@ t33_ })
             t32_ += 1
         }
     }
-    return compiler.ProcessedFiles { finishedProcessing: true, files: allFiles, duplicateSourceFiles: duplicateSourceFiles.get(), filesByPath: filesByPath, projectReferenceFileMapper: loader.projectReferences().projectReferenceFileMapper(), resolvedModules: resolvedModules, typeResolutionsInFile: typeResolutionsInFile, sourceFileMetaDatas: sourceFileMetaDatas, jsxRuntimeImportSpecifiers: jsxRuntimeImportSpecifiers.get(), importHelpersImportSpecifiers: importHelpersImportSpecifiers.get(), sourceFilesFoundSearchingNodeModules: sourceFilesFoundSearchingNodeModules.get_(), libFiles: libFilesMap, missingFiles: missingFiles.get_(), fileIncludeData: includeData.get_(), outputFileToProjectReferenceSource: outputFileToProjectReferenceSource.get(), redirectTargetsMap: redirectTargetsMap.get(), redirectFilesByPath: redirectFilesByPath.get(), contentMapperDiagnostics: loader.contentMapperDiagnostics() }
+    let ret_: compiler.ProcessedFiles = compiler.ProcessedFiles { finishedProcessing: true, files: allFiles, duplicateSourceFiles: duplicateSourceFiles.get(), filesByPath: filesByPath, projectReferenceFileMapper: loader.projectReferences().projectReferenceFileMapper(), resolvedModules: resolvedModules, typeResolutionsInFile: typeResolutionsInFile, sourceFileMetaDatas: sourceFileMetaDatas, jsxRuntimeImportSpecifiers: jsxRuntimeImportSpecifiers.get(), importHelpersImportSpecifiers: importHelpersImportSpecifiers.get(), sourceFilesFoundSearchingNodeModules: sourceFilesFoundSearchingNodeModules.get_(), libFiles: libFilesMap, missingFiles: missingFiles.get_(), fileIncludeData: includeData.get_(), outputFileToProjectReferenceSource: outputFileToProjectReferenceSource.get(), redirectTargetsMap: redirectTargetsMap.get(), redirectFilesByPath: redirectFilesByPath.get(), contentMapperDiagnostics: loader.contentMapperDiagnostics() }
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 426
@@ -359,7 +362,7 @@ pub fn FilesParserPtr.start(w: compiler.FilesParserPtr, ctx: rt.Iface, loader: c
             if loaded {
                 compiler.putParseTaskData(candidate)
             }
-            gen.m_Queue(w.wg(), rt.Func { id: 170, env: { let new_env_ = rt.alloc(72); rt.store<compiler.ParseTaskDataPtr>(rt.addr(new_env_), data); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<bool>(rt.addr(new_env_) + 24, loaded); rt.store<compiler.ParseTaskPtr>(rt.addr(new_env_) + 28, task); rt.store<rt.Slice<compiler.ParseTaskPtr>>(rt.addr(new_env_) + 32, tasks); rt.store<i64>(rt.addr(new_env_) + 48, i); rt.store<i64>(rt.addr(new_env_) + 56, depth); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 64, w); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 68, loader); new_env_ } })
+            gen.m_Queue(w.wg(), rt.Func.of(170, { let new_env_ = rt.alloc(72); rt.store<compiler.ParseTaskDataPtr>(rt.addr(new_env_), data); rt.store<rt.Iface>(rt.addr(new_env_) + 8, ctx); rt.store<bool>(rt.addr(new_env_) + 24, loaded); rt.store<compiler.ParseTaskPtr>(rt.addr(new_env_) + 28, task); rt.store<rt.Slice<compiler.ParseTaskPtr>>(rt.addr(new_env_) + 32, tasks); rt.store<i64>(rt.addr(new_env_) + 48, i); rt.store<i64>(rt.addr(new_env_) + 56, depth); rt.store<compiler.FilesParserPtr>(rt.addr(new_env_) + 64, w); rt.store<compiler.FileLoaderPtr>(rt.addr(new_env_) + 68, loader); new_env_ }))
             i += 1
         }
     }
@@ -384,10 +387,10 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
     let w = rt.load<compiler.FilesParserPtr>(rt.addr(env) + 64)
     let loader = rt.load<compiler.FileLoaderPtr>(rt.addr(env) + 68)
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     (go.sync.MutexPtr { h: data.h + 1 }).Lock()
-    rt.defer_call(rt.Func { id: 169, env: (go.sync.MutexPtr { h: data.h + 1 }).h })
+    rt.defer_call(rt.Func.of(169, (go.sync.MutexPtr { h: data.h + 1 }).h))
     if !gen.m_Err(ctx).is_nil() {
+        rt.defer_end(mark_)
         return
     }
     let startSubtasks = false
@@ -417,6 +420,7 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
         data.set_startedSubTasks(true)
     }
     if task.elideOnDepth() && currentDepth > w.maxDepth() {
+        rt.defer_end(mark_)
         return
     }
     {
@@ -425,6 +429,7 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
         while t4_ >= 0 {
             let taskByFileName = t3_.value_at(t4_)
             if !gen.m_Err(ctx).is_nil() {
+                rt.defer_end(mark_)
                 return
             }
             let loadSubTasks = startSubtasks
@@ -443,6 +448,7 @@ pub fn FilesParserPtr_start_f1(env: u32) needs { rt.Go } {
             t4_ = t3_.next(t4_)
         }
     }
+    rt.defer_end(mark_)
 }
 
 // Go: filesparser.go:278
@@ -465,29 +471,31 @@ pub fn putParseTaskData(td: compiler.ParseTaskDataPtr) needs { rt.Go } {
 @overflow(wrap)
 pub fn ParseTaskPtr.load(t: compiler.ParseTaskPtr, ctx: rt.Iface, loader: compiler.FileLoaderPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     t.set_loaded(true)
     if t.parseTaskResult().is_nil() {
         t.set_parseTaskResult(compiler.ParseTaskResultPtr.new_(compiler.ParseTaskResult {}))
     }
     if t.isForAutomaticTypeDirective() {
         t.loadAutomaticTypeDirectives(ctx, loader)
+        rt.defer_end(mark_)
         return
     }
     if t.failedLookup() {
         // The root file name did not resolve to a supported extension; the task
         // exists only to carry its processing diagnostic, so nothing is parsed.
+        rt.defer_end(mark_)
         return
     }
     if !loader.tracing().is_nil() {
         let t2_ = { let t1_ = rt.Map.make<rt.Str, rt.Iface>(1)
 t1_.set(lit.s_fileName, rt.Iface { t: 7, k: 1, d: tspath.RootedFilePath_AsString(t.normalizedFilePath()).v })
 t1_ }
-        rt.defer_call(rt.Func { id: 171, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), loader.tracing().Push(lit.s_program, lit.s_findSourceFile, t2_, false)); new_env_ } })
+        rt.defer_call(rt.Func.of(171, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), loader.tracing().Push(lit.s_program, lit.s_findSourceFile, t2_, false)); new_env_ }))
     }
     let (redirect, redirectPath) = loader.projectReferences().getParseFileRedirect(rt.Iface { t: 220, d: t.h.to_u64() })
     if !rt.Str.eq(redirect, rt.Str { v: 0 }) {
         t.redirect(loader, redirect, redirectPath)
+        rt.defer_end(mark_)
         return
     }
     if (!t.isContentMapperSupplemental()) && tspath.RootedFilePath_HasExtension(t.normalizedFilePath()) {
@@ -496,6 +504,7 @@ t1_ }
             let t4_ = tspath.RootedFilePath_AsString(t.normalizedFilePath())
             let t5_ = t.parseTaskResult().processingDiagnostics().push(compiler.ProcessingDiagnosticPtr.new_(compiler.ProcessingDiagnostic { kind: compiler.processingDiagnosticKindExplainingFileInclude, explanation: compiler.IncludeExplainingDiagnosticPtr.new_(compiler.IncludeExplainingDiagnostic { diagnosticReason: t.includeReason(), message: diagnostics.File_0_has_a_registered_content_mapper_extension_but_does_not_match_any_content_mapper_s_include.get(), args: rt.slice_of<rt.Str>([t4_]) }) }))
             t.parseTaskResult().set_processingDiagnostics(t5_)
+            rt.defer_end(mark_)
             return
         }
         let compilerOptions = loader.opts_Config().CompilerOptions()
@@ -514,6 +523,7 @@ t1_ }
                     let t11_ = t.parseTaskResult().processingDiagnostics().push(compiler.ProcessingDiagnosticPtr.new_(compiler.ProcessingDiagnostic { kind: compiler.processingDiagnosticKindExplainingFileInclude, explanation: compiler.IncludeExplainingDiagnosticPtr.new_(compiler.IncludeExplainingDiagnostic { diagnosticReason: t.includeReason(), message: diagnostics.File_0_has_an_unsupported_extension_The_only_supported_extensions_are_1.get(), args: rt.slice_of<rt.Str>([t8_, lit.s_x27.concat(t10_).concat(lit.s_x27)]) }) }))
                     t.parseTaskResult().set_processingDiagnostics(t11_)
                 }
+                rt.defer_end(mark_)
                 return
             }
         }
@@ -533,10 +543,12 @@ t1_ }
         file = loader.parseSourceFile(ctx, t)
     }
     if file.is_nil() {
+        rt.defer_end(mark_)
         return
     }
     t.set_file(file)
     if !gen.m_Err(ctx).is_nil() {
+        rt.defer_end(mark_)
         return
     }
     {
@@ -555,6 +567,7 @@ t1_ }
             while index < t14_.len() {
                 let ref = t14_.at(index)
                 if !gen.m_Err(ctx).is_nil() {
+                    rt.defer_end(mark_)
                     return
                 }
                 let t15_ = file.FileName()
@@ -578,6 +591,7 @@ t1_ }
             while index < t17_.len() {
                 let lib = t17_.at(index)
                 if !gen.m_Err(ctx).is_nil() {
+                    rt.defer_end(mark_)
                     return
                 }
                 let includeReason = compiler.newReferencedFileIncludeReason(3, t.path(), index, compiler.syntheticImportNone)
@@ -608,6 +622,7 @@ t1_ }
             t20_ += 1
         }
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -620,9 +635,8 @@ pub fn ParseTaskPtr_load_go1(env: u32) needs { rt.Go } {
 @overflow(wrap)
 pub fn ParseTaskPtr.loadAutomaticTypeDirectives(t: compiler.ParseTaskPtr, ctx: rt.Iface, loader: compiler.FileLoaderPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if !loader.tracing().is_nil() {
-        rt.defer_call(rt.Func { id: 172, env: { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), loader.tracing().Push(lit.s_program, lit.s_processTypeReferences, rt.Map<rt.Str, rt.Iface> {}, false)); new_env_ } })
+        rt.defer_call(rt.Func.of(172, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), loader.tracing().Push(lit.s_program, lit.s_processTypeReferences, rt.Map<rt.Str, rt.Iface> {}, false)); new_env_ }))
     }
     let (toParseTypeRefs, typeResolutionsInFile, typeResolutionsTrace, pDiagnostics) = loader.resolveAutomaticTypeDirectives(ctx, t.normalizedFilePath())
     t.parseTaskResult().set_typeResolutionsInFile(typeResolutionsInFile)
@@ -638,6 +652,7 @@ pub fn ParseTaskPtr.loadAutomaticTypeDirectives(t: compiler.ParseTaskPtr, ctx: r
             t4_ += 1
         }
     }
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)

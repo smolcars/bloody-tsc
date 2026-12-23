@@ -34,7 +34,7 @@ pub fn MatchPatternOrExact(patterns: module.ParsedPatternsPtr, candidate: rt.Str
     if patterns.patterns().len() == 0 {
         return core.Pattern {}
     }
-    return core.FindBestPatternMatch_Pattern(patterns.patterns(), rt.Func { id: 1 }, candidate)
+    return core.FindBestPatternMatch_Pattern_with1(patterns.patterns(), rt.Func.of(1, 0), candidate)
 }
 
 // Go: resolver.go:2351
@@ -46,7 +46,7 @@ pub fn TryParsePatterns(pathMappings: collections.OrderedMap_Str_Slice_StrPtr) -
     {
         let t1_ = paths
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_3(t1_, rt.Func { id: 10, env: { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), numMatchables); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, numPatterns); new_env_ } })
+        gen.call_Func_3(t1_, rt.Func.of(10, { let new_env_ = rt.alloc(8); rt.store<rt.Ptr<i64>>(rt.addr(new_env_), numMatchables); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, numPatterns); new_env_ }))
     }
     let patterns = rt.Ptr.new<rt.Slice<core.Pattern>>(rt.Slice<core.Pattern> {})
     let matchableStringSet = collections.Set_StrPtr.new_(collections.Set_Str {})
@@ -59,7 +59,7 @@ pub fn TryParsePatterns(pathMappings: collections.OrderedMap_Str_Slice_StrPtr) -
     {
         let t4_ = paths
         let t5_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_3(t4_, rt.Func { id: 11, env: { let new_env_ = rt.alloc(8); rt.store<collections.Set_StrPtr>(rt.addr(new_env_), matchableStringSet); rt.store<rt.Ptr<rt.Slice<core.Pattern>>>(rt.addr(new_env_) + 4, patterns); new_env_ } })
+        gen.call_Func_3(t4_, rt.Func.of(11, { let new_env_ = rt.alloc(8); rt.store<collections.Set_StrPtr>(rt.addr(new_env_), matchableStringSet); rt.store<rt.Ptr<rt.Slice<core.Pattern>>>(rt.addr(new_env_) + 4, patterns); new_env_ }))
     }
     return module.ParsedPatternsPtr.new_(module.ParsedPatterns { matchableStringSet: matchableStringSet.get_(), patterns: patterns.get() })
 }
@@ -68,7 +68,6 @@ pub fn TryParsePatterns(pathMappings: collections.OrderedMap_Str_Slice_StrPtr) -
 @overflow(wrap)
 pub fn TryParsePatterns_f1(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let numMatchables = rt.load<rt.Ptr<i64>>(rt.addr(env))
     let numPatterns = rt.load<rt.Ptr<i64>>(rt.addr(env) + 4)
     let path = p0_
@@ -82,14 +81,14 @@ pub fn TryParsePatterns_f1(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
             }
         }
     }
-    true
+    rt.unframe(frame_)
+    return true
 }
 
 // Go: line 2375
 @overflow(wrap)
 pub fn TryParsePatterns_f2(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let matchableStringSet = rt.load<collections.Set_StrPtr>(rt.addr(env))
     let patterns = rt.load<rt.Ptr<rt.Slice<core.Pattern>>>(rt.addr(env) + 4)
     let path = p0_
@@ -103,7 +102,8 @@ pub fn TryParsePatterns_f2(env: u32, p0_: rt.Str) -> bool needs { rt.Go } {
             }
         }
     }
-    true
+    rt.unframe(frame_)
+    return true
 }
 
 // Go: resolver.go:344
@@ -131,8 +131,9 @@ pub fn NewResolver(opts: module.ResolverOptions) -> module.DefaultResolverPtr ne
 @overflow(wrap)
 pub fn DefaultResolverPtr.GetPackageScopeForPath(r: module.DefaultResolverPtr, directory: rt.Str) -> packagejson.InfoCacheEntryPtr needs { rt.Go } {
     let frame_ = rt.frame(14)
-    defer { rt.unframe(frame_) }
-    return ({ let t1_ = module.ResolutionStatePtr { h: frame_.at }; t1_.set_(module.ResolutionState { compilerOptions: r.ResolutionData().compilerOptions(), resolver: r }); t1_ }).getPackageScopeForPath(directory)
+    let ret_: packagejson.InfoCacheEntryPtr = ({ let t1_ = module.ResolutionStatePtr { h: frame_.at }; t1_.set_(module.ResolutionState { compilerOptions: r.ResolutionData().compilerOptions(), resolver: r }); t1_ }).getPackageScopeForPath(directory)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: resolver.go:404
@@ -153,7 +154,7 @@ pub fn ResolutionDataPtr.NewResolver(d: module.ResolutionDataPtr, host: rt.Iface
 @overflow(wrap)
 pub fn ResolutionStatePtr.getPackageScopeForPath(r: module.ResolutionStatePtr, directory: rt.Str) -> packagejson.InfoCacheEntryPtr needs { rt.Go } {
     let packageDirectory = r.resolver().ResolutionData().packageJsonInfoCache().PackageDirectory(directory)
-    return packagejson.ForEachAncestorDirectoryStoppingAtGlobalCache_InfoCacheEntryPtr(r.resolver().ResolutionData().typingsLocation(), packageDirectory, rt.Func { id: 1, env: r.h })
+    return packagejson.ForEachAncestorDirectoryStoppingAtGlobalCache_InfoCacheEntryPtr_with1(r.resolver().ResolutionData().typingsLocation(), packageDirectory, rt.Func.of(1, r.h))
 }
 
 // Go: line 756
@@ -284,7 +285,6 @@ pub fn GetAutomaticTypeDirectiveNames(options: core.CompilerOptionsPtr, baseDire
 @overflow(wrap)
 pub fn DefaultResolverPtr.ResolvePackageDirectory(r: module.DefaultResolverPtr, moduleName: rt.Str, containingFile: rt.Str, resolutionMode: i32, redirectedReference: rt.Iface) -> module.ResolvedModulePtr needs { rt.Go } {
     let frame_ = rt.frame(8)
-    defer { rt.unframe(frame_) }
     let compilerOptions = module.GetCompilerOptionsWithRedirect(r.ResolutionData().compilerOptions(), redirectedReference)
     let containingDirectory = tspath.RootedFilePath_Directory(containingFile)
     let state = module.newResolutionState(moduleName, containingDirectory, false, resolutionMode, compilerOptions, redirectedReference, r, module.TracerPtr {})
@@ -293,19 +293,27 @@ pub fn DefaultResolverPtr.ResolvePackageDirectory(r: module.DefaultResolverPtr, 
         let packageDirectory = tspath.RootedDirectoryPath_ResolveDirectory(containingDirectory, moduleName)
         if gen.m_DirectoryExists(r.fs(), packageDirectory) {
             let (originalPath, resolvedPath) = state.getOriginalAndResolvedFileName(tspath.RootedFilePathFromPath(tspath.RootedDirectoryPath_AsPath(packageDirectory)))
-            return state.createResolvedModuleHandlingSymlink({ let t1_ = module.ResolvedPtr { h: frame_.at }; t1_.set_(module.Resolved { path: resolvedPath, originalPath: originalPath }); t1_ })
+            let ret_: module.ResolvedModulePtr = state.createResolvedModuleHandlingSymlink({ let t1_ = module.ResolvedPtr { h: frame_.at }; t1_.set_(module.Resolved { path: resolvedPath, originalPath: originalPath }); t1_ })
+            rt.unframe(frame_)
+            return ret_
         }
-        return module.ResolvedModulePtr {}
+        let ret_: module.ResolvedModulePtr = module.ResolvedModulePtr {}
+        rt.unframe(frame_)
+        return ret_
     }
     state.set_resolvePackageDirectoryOnly(true)
     {
         let result = state.loadModuleFromNearestNodeModulesDirectory(false)
         if !result.is_nil() && !rt.Str.eq(result.path(), rt.Str { v: 0 }) {
             // typesScopeOnly
-            return state.createResolvedModuleHandlingSymlink(result)
+            let ret_: module.ResolvedModulePtr = state.createResolvedModuleHandlingSymlink(result)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return module.ResolvedModulePtr {}
+    let ret_: module.ResolvedModulePtr = module.ResolvedModulePtr {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: resolver.go:286
@@ -429,8 +437,8 @@ pub fn ResolutionStatePtr.conditionMatches(r: module.ResolutionStatePtr, conditi
 @overflow(wrap)
 pub fn ResolutionStatePtr.loadModuleFromNearestNodeModulesDirectoryWorker(r: module.ResolutionStatePtr, ext: i32, mode: i32, typesScopeOnly: bool) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
-    let (result, _) = tspath.RootedDirectoryPath_ForEachAncestorDirectory_ResolvedPtr(r.containingDirectory(), rt.Func { id: 1, env: { let new_env_ = frame_.at; rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<i32>(rt.addr(new_env_) + 4, ext); rt.store<bool>(rt.addr(new_env_) + 8, typesScopeOnly); new_env_ } })
+    let (result, _) = tspath.RootedDirectoryPath_ForEachAncestorDirectory_ResolvedPtr(r.containingDirectory(), rt.Func.of(1, { let new_env_ = frame_.at; rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<i32>(rt.addr(new_env_) + 4, ext); rt.store<bool>(rt.addr(new_env_) + 8, typesScopeOnly); new_env_ }))
+    rt.unframe(frame_)
     return result
 }
 
@@ -497,7 +505,6 @@ pub fn ResolutionStatePtr.loadModuleFromImmediateNodeModulesDirectory(r: module.
 @overflow(wrap)
 pub fn ResolutionStatePtr.loadModuleFromSpecificNodeModulesDirectory(r: module.ResolutionStatePtr, ext: i32, moduleName: rt.Str, nodeModulesDirectory: rt.Str) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     // Strip any trailing directory separator so that imports like `pkg/` and `pkg`
     // produce identical `candidate` and `packageDirectory` strings. Otherwise the
     // `package.json` info cache (which is keyed by normalized path but stores the
@@ -517,9 +524,13 @@ pub fn ResolutionStatePtr.loadModuleFromSpecificNodeModulesDirectory(r: module.R
     }
     if r.resolvePackageDirectoryOnly() {
         if gen.m_DirectoryExists(r.resolver().fs(), packageDirectory) {
-            return module.ResolvedPtr.new_(module.Resolved { path: tspath.RootedFilePathFromPath(tspath.RootedDirectoryPath_AsPath(packageDirectory)) })
+            let ret_: module.ResolvedPtr = module.ResolvedPtr.new_(module.Resolved { path: tspath.RootedFilePathFromPath(tspath.RootedDirectoryPath_AsPath(packageDirectory)) })
+            rt.unframe(frame_)
+            return ret_
         }
-        return module.continueSearching()
+        let ret_: module.ResolvedPtr = module.continueSearching()
+        rt.unframe(frame_)
+        return ret_
     }
     let rootPackageInfo: packagejson.InfoCacheEntryPtr = packagejson.InfoCacheEntryPtr {}
     // First look for a nested package.json, as in `node_modules/foo/bar/package.json`
@@ -533,6 +544,7 @@ pub fn ResolutionStatePtr.loadModuleFromSpecificNodeModulesDirectory(r: module.R
             {
                 let fromFile = r.loadModuleFromFile(ext, candidate)
                 if !fromFile.shouldContinueSearching() {
+                    rt.unframe(frame_)
                     return fromFile
                 }
             }
@@ -540,12 +552,13 @@ pub fn ResolutionStatePtr.loadModuleFromSpecificNodeModulesDirectory(r: module.R
                 let fromDirectory = r.loadNodeModuleFromDirectoryWorker(ext, candidateDirectory, packageInfo.get())
                 if !fromDirectory.shouldContinueSearching() {
                     fromDirectory.set_packageId(r.getPackageId(fromDirectory.path(), packageInfo.get()))
+                    rt.unframe(frame_)
                     return fromDirectory
                 }
             }
         }
     }
-    let loader = rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), rest); rt.store<module.ResolutionStatePtr>(rt.addr(new_env_) + 8, r); rt.store<rt.Ptr<packagejson.InfoCacheEntryPtr>>(rt.addr(new_env_) + 12, packageInfo); new_env_ } }
+    let loader = rt.Func.of(1, { let new_env_ = frame_.at + 1; rt.store<rt.Str>(rt.addr(new_env_), rest); rt.store<module.ResolutionStatePtr>(rt.addr(new_env_) + 8, r); rt.store<rt.Ptr<packagejson.InfoCacheEntryPtr>>(rt.addr(new_env_) + 12, packageInfo); new_env_ })
     if !rt.Str.eq(rest, rt.Str { v: 0 }) {
         packageInfo.set(rootPackageInfo)
         if packageInfo.get().is_nil() {
@@ -560,7 +573,9 @@ pub fn ResolutionStatePtr.loadModuleFromSpecificNodeModulesDirectory(r: module.R
             // *Well, weirdly enough a top-level `"exports": null` does NOT block fallback resolution.
             // https://github.com/microsoft/TypeScript/pull/49327
             let t1_ = tspath.CombinePaths(lit.s_x2e, rt.slice_at<rt.Str>(frame_.at + 3, [rest]))
-            return r.loadModuleFromExports(packageInfo.get(), ext, t1_)
+            let ret_: module.ResolvedPtr = r.loadModuleFromExports(packageInfo.get(), ext, t1_)
+            rt.unframe(frame_)
+            return ret_
         }
         if !rt.Str.eq(rest, rt.Str { v: 0 }) && packageInfo.get().Exists() {
             let t2_ = r.getTraceFunc()
@@ -574,13 +589,16 @@ pub fn ResolutionStatePtr.loadModuleFromSpecificNodeModulesDirectory(r: module.R
                 {
                     let fromPaths = r.tryLoadModuleUsingPaths(ext, rest, packageDirectory, versionPaths.GetPaths(), pathPatterns, loader)
                     if !fromPaths.shouldContinueSearching() {
+                        rt.unframe(frame_)
                         return fromPaths
                     }
                 }
             }
         }
     }
-    return gen.call_extensions_ResolutionCandidate__ResolvedPtr(loader, ext, candidate)
+    let ret_: module.ResolvedPtr = gen.call_extensions_ResolutionCandidate__ResolvedPtr(loader, ext, candidate)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1341
@@ -684,7 +702,6 @@ pub fn ResolutionStatePtr.loadModuleFromFile(r: module.ResolutionStatePtr, exten
 @overflow(wrap)
 pub fn ResolutionStatePtr.loadNodeModuleFromDirectoryWorker(r: module.ResolutionStatePtr, ext: i32, candidate: rt.Str, packageInfo: packagejson.InfoCacheEntryPtr) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     let packageFile = { let t1_ = module.ResolutionCandidatePtr { h: frame_.at }; t1_.set_(module.ResolutionCandidate {}); t1_ }
     let versionPaths = { let t2_ = packagejson.VersionPathsPtr { h: frame_.at + 3 }; t2_.set_(packagejson.VersionPaths {}); t2_ }
     if packageInfo.Exists() {
@@ -700,7 +717,7 @@ pub fn ResolutionStatePtr.loadNodeModuleFromDirectoryWorker(r: module.Resolution
             }
         }
     }
-    let loader = rt.Func { id: 2, env: { let new_env_ = frame_.at + 5; rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<module.ResolutionCandidatePtr>(rt.addr(new_env_) + 4, packageFile); rt.store<packagejson.InfoCacheEntryPtr>(rt.addr(new_env_) + 8, packageInfo); new_env_ } }
+    let loader = rt.Func.of(2, { let new_env_ = frame_.at + 5; rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<module.ResolutionCandidatePtr>(rt.addr(new_env_) + 4, packageFile); rt.store<packagejson.InfoCacheEntryPtr>(rt.addr(new_env_) + 8, packageInfo); new_env_ })
     let indexPath: module.ResolutionCandidate = module.ResolutionCandidate {}
     if r.isConfigLookup() {
         indexPath = module.resolutionCandidateFromFileName(tspath.RootedDirectoryPath_ResolveFile(candidate, lit.s_tsconfig))
@@ -732,6 +749,7 @@ pub fn ResolutionStatePtr.loadNodeModuleFromDirectoryWorker(r: module.Resolution
                     // !!! are these asserts really necessary?
                     gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_expected_packageId_to_be_empty.v })
                 }
+                rt.unframe(frame_)
                 return result
             }
         }
@@ -744,6 +762,7 @@ pub fn ResolutionStatePtr.loadNodeModuleFromDirectoryWorker(r: module.Resolution
                     // !!! are these asserts really necessary?
                     gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_expected_packageId_to_be_empty.v })
                 }
+                rt.unframe(frame_)
                 return packageFileResult
             }
         }
@@ -751,11 +770,17 @@ pub fn ResolutionStatePtr.loadNodeModuleFromDirectoryWorker(r: module.Resolution
     // ESM mode resolutions don't do package 'index' lookups
     if !r.esmMode() {
         if !gen.m_DirectoryExists(r.resolver().fs(), candidate) {
-            return module.continueSearching()
+            let ret_: module.ResolvedPtr = module.continueSearching()
+            rt.unframe(frame_)
+            return ret_
         }
-        return r.loadModuleFromFile(ext, indexPath)
+        let ret_: module.ResolvedPtr = r.loadModuleFromFile(ext, indexPath)
+        rt.unframe(frame_)
+        return ret_
     }
-    return module.continueSearching()
+    let ret_: module.ResolvedPtr = module.continueSearching()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1980
@@ -868,7 +893,7 @@ pub fn ResolutionStatePtr.loadModuleFromExports(r: module.ResolutionStatePtr, pa
 @overflow(wrap)
 pub fn ResolutionStatePtr.getTraceFunc(r: module.ResolutionStatePtr) -> rt.Func needs { rt.Go } {
     if !r.tracer().is_nil() {
-        return rt.Func { id: 4, env: r.tracer().h }
+        return rt.Func.of(4, r.tracer().h)
     }
     return rt.Func {}
 }
@@ -877,7 +902,6 @@ pub fn ResolutionStatePtr.getTraceFunc(r: module.ResolutionStatePtr) -> rt.Func 
 @overflow(wrap)
 pub fn ResolutionStatePtr.tryLoadModuleUsingPaths(r: module.ResolutionStatePtr, extensions: i32, moduleName: rt.Str, containingDirectory: rt.Str, paths: collections.OrderedMap_Str_Slice_StrPtr, pathPatterns: module.ParsedPatternsPtr, loader: rt.Func) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     {
         let matchedPattern = { let t1_ = core.PatternPtr { h: frame_.at }; t1_.set_(module.MatchPatternOrExact(pathPatterns, moduleName)); t1_ }
         if matchedPattern.IsValid() {
@@ -901,7 +925,9 @@ pub fn ResolutionStatePtr.tryLoadModuleUsingPaths(r: module.ResolutionStatePtr, 
                         {
                             let (path, ok) = r.tryFile(candidate, extensionFromSubst)
                             if ok {
-                                return module.ResolvedPtr.new_(module.Resolved { path: path, extension: extensionFromSubst })
+                                let ret_: module.ResolvedPtr = module.ResolvedPtr.new_(module.Resolved { path: path, extension: extensionFromSubst })
+                                rt.unframe(frame_)
+                                return ret_
                             }
                         }
                     }
@@ -914,6 +940,7 @@ pub fn ResolutionStatePtr.tryLoadModuleUsingPaths(r: module.ResolutionStatePtr, 
                     let resolved = gen.call_extensions_ResolutionCandidate__ResolvedPtr(loader, extensions, candidate)
                     r.set_candidateEndingIsFromConfig(saveCandidateEndingIsFromConfig)
                     if !resolved.shouldContinueSearching() {
+                        rt.unframe(frame_)
                         return resolved
                     }
                     t3_ += 1
@@ -921,7 +948,9 @@ pub fn ResolutionStatePtr.tryLoadModuleUsingPaths(r: module.ResolutionStatePtr, 
             }
         }
     }
-    return module.continueSearching()
+    let ret_: module.ResolvedPtr = module.continueSearching()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: resolver.go:1850
@@ -1052,9 +1081,7 @@ pub fn ResolutionStatePtr.realPath(r: module.ResolutionStatePtr, path: rt.Str) -
 @overflow(wrap)
 pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.ResolutionStatePtr, extensions: i32, moduleName: rt.Str, r#scope: packagejson.InfoCacheEntryPtr, isImports: bool, target: packagejson.ExportsOrImports, subpath: rt.Str, isPattern: bool, key: rt.Str) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let t1__res = rt.Ptr.new<module.ResolvedPtr>(module.ResolvedPtr {})
     match target.JSONValue.Type {
         packagejson.JSONValueTypeString => {
@@ -1063,7 +1090,10 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                 if !r.tracer().is_nil() {
                     module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_has_invalid_type_for_target_of_specifier_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
                 }
-                return module.continueSearching()
+                let ret_: module.ResolvedPtr = module.continueSearching()
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             if !go.strings.HasPrefix(targetString, lit.s_x2e2f) {
                 if isImports && (!go.strings.HasPrefix(targetString, lit.s_x2e2e2f)) && (!go.strings.HasPrefix(targetString, lit.s_x2f)) && (!tspath.IsRootedDiskPath(targetString)) {
@@ -1085,19 +1115,28 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                     r.set_name(combinedLookup)
                     r.set_containingDirectory(r#scope.PackageDirectory().AsDirectoryPath())
                     r.set_containingDirectoryHasTrailingSeparator(true)
-                    rt.defer_call(rt.Func { id: 239, env: { let new_env_ = frame_.at; rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); rt.store<rt.Str>(rt.addr(new_env_) + 16, containingDirectory); rt.store<bool>(rt.addr(new_env_) + 24, containingDirectoryHasTrailingSeparator); new_env_ } })
+                    rt.defer_call(rt.Func.of(239, { let new_env_ = frame_.at; rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<rt.Str>(rt.addr(new_env_) + 8, name); rt.store<rt.Str>(rt.addr(new_env_) + 16, containingDirectory); rt.store<bool>(rt.addr(new_env_) + 24, containingDirectoryHasTrailingSeparator); new_env_ }))
                     {
                         let result = r.resolveNodeLike()
                         if result.IsResolved() {
-                            return module.ResolvedPtr.new_(module.Resolved { path: result.ResolvedFileName(), extension: result.Extension(), packageId: result.PackageId(), originalPath: result.OriginalPath(), resolvedUsingTsExtension: result.ResolvedUsingTsExtension() })
+                            let ret_: module.ResolvedPtr = module.ResolvedPtr.new_(module.Resolved { path: result.ResolvedFileName(), extension: result.Extension(), packageId: result.PackageId(), originalPath: result.OriginalPath(), resolvedUsingTsExtension: result.ResolvedUsingTsExtension() })
+                            rt.defer_end(mark_)
+                            rt.unframe(frame_)
+                            return ret_
                         }
                     }
-                    return module.continueSearching()
+                    let ret_: module.ResolvedPtr = module.continueSearching()
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 if !r.tracer().is_nil() {
                     module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_has_invalid_type_for_target_of_specifier_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
                 }
-                return module.continueSearching()
+                let ret_: module.ResolvedPtr = module.continueSearching()
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             let parts: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
             if tspath.PathIsRelative(targetString) {
@@ -1110,7 +1149,10 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                 if !r.tracer().is_nil() {
                     module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_has_invalid_type_for_target_of_specifier_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
                 }
-                return module.continueSearching()
+                let ret_: module.ResolvedPtr = module.continueSearching()
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             // TODO: Assert that `resolvedTarget` is actually within the package directory? That's what the spec says.... but I'm not sure we need
             // to be in the business of validating everyone's import and export map correctness.
@@ -1119,7 +1161,10 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                 if !r.tracer().is_nil() {
                     module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_has_invalid_type_for_target_of_specifier_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
                 }
-                return module.continueSearching()
+                let ret_: module.ResolvedPtr = module.continueSearching()
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             let targetPath: rt.Str = rt.Str {}
             if isPattern {
@@ -1136,6 +1181,8 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                 let inputLink = r.tryLoadInputFileForPath(finalPath, subpath, r#scope.PackageDirectory().ResolveFile(lit.s_package_json), isImports)
                 if !inputLink.shouldContinueSearching() {
                     inputLink.set_packageId(r.getPackageId(inputLink.path(), r#scope))
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
                     return inputLink
                 }
             }
@@ -1143,10 +1190,15 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                 let result = r.loadFileNameFromPackageJSONField(extensions, finalPath, targetString)
                 if !result.shouldContinueSearching() {
                     result.set_packageId(r.getPackageId(result.path(), r#scope))
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
                     return result
                 }
             }
-            return module.continueSearching()
+            let ret_: module.ResolvedPtr = module.continueSearching()
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         packagejson.JSONValueTypeObject => {
             if !r.tracer().is_nil() {
@@ -1155,22 +1207,31 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
             {
                 let t9_ = target.AsObject().Keys()
                 let t10_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_3(t9_, rt.Func { id: 17, env: { let new_env_ = rt.alloc(96); rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<bool>(rt.addr(new_env_) + 4, isImports); rt.store<packagejson.ExportsOrImports>(rt.addr(new_env_) + 8, target); rt.store<i32>(rt.addr(new_env_) + 40, extensions); rt.store<rt.Str>(rt.addr(new_env_) + 48, moduleName); rt.store<packagejson.InfoCacheEntryPtr>(rt.addr(new_env_) + 56, r#scope); rt.store<rt.Str>(rt.addr(new_env_) + 64, subpath); rt.store<bool>(rt.addr(new_env_) + 72, isPattern); rt.store<rt.Str>(rt.addr(new_env_) + 80, key); rt.store<rt.Ptr<module.ResolvedPtr>>(rt.addr(new_env_) + 88, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 92, t10_); new_env_ } })
+                gen.call_Func_3(t9_, rt.Func.of(17, { let new_env_ = rt.alloc(96); rt.store<module.ResolutionStatePtr>(rt.addr(new_env_), r); rt.store<bool>(rt.addr(new_env_) + 4, isImports); rt.store<packagejson.ExportsOrImports>(rt.addr(new_env_) + 8, target); rt.store<i32>(rt.addr(new_env_) + 40, extensions); rt.store<rt.Str>(rt.addr(new_env_) + 48, moduleName); rt.store<packagejson.InfoCacheEntryPtr>(rt.addr(new_env_) + 56, r#scope); rt.store<rt.Str>(rt.addr(new_env_) + 64, subpath); rt.store<bool>(rt.addr(new_env_) + 72, isPattern); rt.store<rt.Str>(rt.addr(new_env_) + 80, key); rt.store<rt.Ptr<module.ResolvedPtr>>(rt.addr(new_env_) + 88, t1__res); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 92, t10_); new_env_ }))
                 if t10_.get() == 1 {
-                    return t1__res.get()
+                    let ret_: module.ResolvedPtr = t1__res.get()
+                    rt.defer_end(mark_)
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
             if !r.tracer().is_nil() {
                 module.TracerPtr.write(r.tracer(), diagnostics.Exiting_conditional_exports.get(), rt.Slice<rt.Iface> {})
             }
-            return module.continueSearching()
+            let ret_: module.ResolvedPtr = module.continueSearching()
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         packagejson.JSONValueTypeArray => {
             if target.AsArray().len() == 0 {
                 if !r.tracer().is_nil() {
                     module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_has_invalid_type_for_target_of_specifier_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
                 }
-                return module.continueSearching()
+                let ret_: module.ResolvedPtr = module.continueSearching()
+                rt.defer_end(mark_)
+                rt.unframe(frame_)
+                return ret_
             }
             {
                 let t12_ = target.AsArray()
@@ -1180,6 +1241,8 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
                     {
                         let result = r.loadModuleFromTargetExportOrImport(extensions, moduleName, r#scope, isImports, elem, subpath, isPattern, key)
                         if !result.shouldContinueSearching() {
+                            rt.defer_end(mark_)
+                            rt.unframe(frame_)
                             return result
                         }
                     }
@@ -1191,14 +1254,20 @@ pub fn ResolutionStatePtr.loadModuleFromTargetExportOrImport(r: module.Resolutio
             if !r.tracer().is_nil() {
                 module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_explicitly_maps_specifier_1_to_null.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
             }
-            return module.unresolved()
+            let ret_: module.ResolvedPtr = module.unresolved()
+            rt.defer_end(mark_)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
     if !r.tracer().is_nil() {
         module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_scope_0_has_invalid_type_for_target_of_specifier_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 286, k: 3, d: rt.Ptr.new<packagejson.PackageDirectory>(r#scope.PackageDirectory()).h.to_u64() }, rt.Iface { t: 7, k: 1, d: moduleName.v }]))
     }
-    return module.continueSearching()
+    let ret_: module.ResolvedPtr = module.continueSearching()
+    rt.defer_end(mark_)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1019
@@ -1258,7 +1327,7 @@ pub fn ResolutionStatePtr_loadModuleFromTargetExportOrImport_f2(env: u32, p0_: r
             module.TracerPtr.write(r.tracer(), diagnostics.Saw_non_matching_condition_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: condition.v }]))
         }
     }
-    true
+    return true
 }
 
 // Go: resolver.go:953
@@ -1277,9 +1346,9 @@ pub fn ResolutionStatePtr.loadModuleFromExportsOrImports(r: module.ResolutionSta
     {
         let t1_ = lookupTable.Keys()
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_3(t1_, rt.Func { id: 18, env: expandingKeys.h })
+        gen.call_Func_3(t1_, rt.Func.of(18, expandingKeys.h))
     }
-    go.slices.SortFunc_Slice_Str_Str(expandingKeys.get(), rt.Func { id: 5 })
+    go.slices.SortFunc_Slice_Str_Str(expandingKeys.get(), rt.Func.of(5, 0))
     {
         let t3_ = expandingKeys.get()
         let t4_: i64 = 0
@@ -1313,7 +1382,7 @@ pub fn ResolutionStatePtr_loadModuleFromExportsOrImports_f1(env: u32, p0_: rt.St
     if go.strings.Count(key, lit.s_x2a) == 1 || go.strings.HasSuffix(key, lit.s_x2f) {
         expandingKeys.set(expandingKeys.get().push(key))
     }
-    true
+    return true
 }
 
 // Go: resolver.go:2421
@@ -1333,7 +1402,7 @@ pub fn matchesPatternWithTrailer(target: rt.Str, name: rt.Str) -> bool needs { r
 @overflow(wrap)
 pub fn ResolutionStatePtr.resolveNodeLike(r: module.ResolutionStatePtr) -> module.ResolvedModulePtr needs { rt.Go } {
     if !r.tracer().is_nil() {
-        let conditions = go.strings.Join(core.Map_Str_Str(r.conditions(), rt.Func { id: 11, env: 0 }), lit.s_x2c20)
+        let conditions = go.strings.Join(core.Map_Str_Str_with11(r.conditions(), rt.Func.of(11, 0)), lit.s_x2c20)
         if r.esmMode() {
             module.TracerPtr.write(r.tracer(), diagnostics.Resolving_in_0_mode_with_conditions_1.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: lit.s_ESM.v }, rt.Iface { t: 7, k: 1, d: conditions.v }]))
         } else {
@@ -1369,9 +1438,10 @@ pub fn ResolutionStatePtr_resolveNodeLike_f1(env: u32, c: rt.Str) -> rt.Str need
 @overflow(wrap)
 pub fn ResolutionStatePtr.tryLoadInputFileForPath(r: module.ResolutionStatePtr, finalCandidate: module.ResolutionCandidate, entry: rt.Str, packagePath: rt.Str, isImports: bool) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(11)
-    defer { rt.unframe(frame_) }
     if finalCandidate.directoryOnly {
-        return module.continueSearching()
+        let ret_: module.ResolvedPtr = module.continueSearching()
+        rt.unframe(frame_)
+        return ret_
     }
     let finalPath = finalCandidate.path
     let finalFileName = tspath.RootedFilePathFromPath(finalPath)
@@ -1391,7 +1461,9 @@ pub fn ResolutionStatePtr.tryLoadInputFileForPath(r: module.ResolutionStatePtr, 
             let diagnostic = ast.NewDiagnostic(ast.SourceFilePtr {}, core.TextRange {}, core.IfElse_MessagePtr(isImports, diagnostics.The_project_root_is_ambiguous_but_is_required_to_resolve_import_map_entry_0_in_file_1_Supply_the_rootDir_compil_4ea5dc09.get(), diagnostics.The_project_root_is_ambiguous_but_is_required_to_resolve_export_map_entry_0_in_file_1_Supply_the_rootDir_compil_120fea7c.get()), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: core.IfElse_Str(rt.Str.eq(entry, rt.Str { v: 0 }), lit.s_x2e, entry).v }, rt.Iface { t: 7, k: 1, d: tspath.RootedFilePath_AsString(packagePath).v }]))
             // replace empty string with `.` - the reverse of the operation done when entries are built - so main entrypoint errors don't look weird
             r.set_diagnostics(r.diagnostics().push(diagnostic))
-            return module.unresolved()
+            let ret_: module.ResolvedPtr = module.unresolved()
+            rt.unframe(frame_)
+            return ret_
         }
         let candidateDirectories = r.getOutputDirectories()
         {
@@ -1426,6 +1498,7 @@ pub fn ResolutionStatePtr.tryLoadInputFileForPath(r: module.ResolutionStatePtr, 
                                                 let t7_ = module.resolutionCandidateFromFileName(possibleInputWithInputExtension)
                                                 let resolved = r.loadFileNameFromPackageJSONField(r.extensions(), t7_, rt.Str { v: 0 })
                                                 if !resolved.shouldContinueSearching() {
+                                                    rt.unframe(frame_)
                                                     return resolved
                                                 }
                                             }
@@ -1442,7 +1515,9 @@ pub fn ResolutionStatePtr.tryLoadInputFileForPath(r: module.ResolutionStatePtr, 
             }
         }
     }
-    return module.continueSearching()
+    let ret_: module.ResolvedPtr = module.continueSearching()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: resolver.go:2061
@@ -1546,7 +1621,6 @@ pub fn ResolutionCandidate.SplitExtension(c: module.ResolutionCandidate, extraEx
 @overflow(wrap)
 pub fn ResolutionStatePtr.tryMappedProjectReferenceSource(r: module.ResolutionStatePtr, extensionless: rt.Str, extension: rt.Str) -> module.ResolvedPtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let suffixes = r.compilerOptions().ModuleSuffixes()
     if suffixes.len() == 0 {
         suffixes = rt.slice_at<rt.Str>(frame_.at, [rt.Str { v: 0 }])
@@ -1571,10 +1645,14 @@ pub fn ResolutionStatePtr.tryMappedProjectReferenceSource(r: module.ResolutionSt
             if !r.tracer().is_nil() {
                 module.TracerPtr.write(r.tracer(), diagnostics.File_0_exists_use_it_as_a_name_resolution_result.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 38, k: 1, d: path.v }]))
             }
-            return module.ResolvedPtr.new_(module.Resolved { path: path, extension: extension, resolvedUsingExtraExtensions: true })
+            let ret_: module.ResolvedPtr = module.ResolvedPtr.new_(module.Resolved { path: path, extension: extension, resolvedUsingExtraExtensions: true })
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return module.continueSearching()
+    let ret_: module.ResolvedPtr = module.continueSearching()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: resolver.go:1710
@@ -2185,7 +2263,7 @@ pub fn ResolutionStatePtr.tryLoadModuleUsingPathsIfEligible(r: module.Resolution
     }
     let baseDirectory = r.compilerOptions().GetPathsBasePath(r.resolver().baseDirectory())
     let pathPatterns = r.getParsedPatternsForPaths()
-    return r.tryLoadModuleUsingPaths(r.extensions(), r.name(), baseDirectory, r.compilerOptions().Paths(), pathPatterns, rt.Func { id: 3, env: r.h })
+    return r.tryLoadModuleUsingPaths(r.extensions(), r.name(), baseDirectory, r.compilerOptions().Paths(), pathPatterns, rt.Func.of(3, r.h))
 }
 
 // Go: line 1508
@@ -2239,7 +2317,7 @@ pub fn ResolutionStatePtr.tryLoadModuleUsingRootDirs(r: module.ResolutionStatePt
             let t9_ = tspath.EnsureTrailingDirectorySeparator(t8_)
             module.TracerPtr.write(r.tracer(), diagnostics.Loading_0_from_the_root_dir_1_candidate_location_2.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: t7_.v }, rt.Iface { t: 7, k: 1, d: t9_.v }, rt.Iface { t: 287, k: 3, d: rt.Ptr.new<module.ResolutionCandidate>(candidate).h.to_u64() }]))
         }
-        let loader = rt.Func { id: 4, env: r.h }
+        let loader = rt.Func.of(4, r.h)
         {
             let resolvedFileName = gen.call_extensions_ResolutionCandidate__ResolvedPtr(loader, r.extensions(), candidate)
             if !resolvedFileName.shouldContinueSearching() {
@@ -2406,11 +2484,12 @@ pub fn DefaultResolverPtr.getParsedPatternsForPaths(r: module.DefaultResolverPtr
 @overflow(wrap)
 pub fn ResolutionStatePtr.readPackageJsonPeerDependencies(r: module.ResolutionStatePtr, packageJsonInfo: packagejson.InfoCacheEntryPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let peerDependencies = packagejson.Expected_Map_Str_StrPtr.new_(packageJsonInfo.Contents().PeerDependencies())
     let ok = r.validatePackageJSONField(lit.s_peerDependencies, rt.Iface { t: 288, d: peerDependencies.h.to_u64() })
     if (!ok) || peerDependencies.Value().len() == 0 {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     if !r.tracer().is_nil() {
         module.TracerPtr.write(r.tracer(), diagnostics.X_package_json_has_a_peerDependencies_field.get(), rt.Slice<rt.Iface> {})
@@ -2420,7 +2499,9 @@ pub fn ResolutionStatePtr.readPackageJsonPeerDependencies(r: module.ResolutionSt
     let nodeModules = t1_
     ok = t2_
     if !ok {
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     let names = go.slices.AppendSeq_Slice_Str_Str(rt.Slice.make<rt.Str>(0, peerDependencies.Value().len()), go.maps.Keys_Map_Str_Str_Str_Str(peerDependencies.Value()))
     go.slices.Sort_Slice_Str_Str(names)
@@ -2446,7 +2527,9 @@ pub fn ResolutionStatePtr.readPackageJsonPeerDependencies(r: module.ResolutionSt
             t5_ += 1
         }
     }
-    return builder.String()
+    let ret_: rt.Str = builder.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: resolver.go:2232
@@ -2620,7 +2703,7 @@ pub fn DefaultResolverPtr.ResolveTypeReferenceDirective(r: module.DefaultResolve
     let (typeRoots, fromConfig) = compilerOptions.GetEffectiveTypeRoots(r.baseDirectory())
     if !traceBuilder.is_nil() {
         let t1_ = tspath.RootedFilePath_AsString(containingFile)
-        let t2_ = core.Map_RootedDirectoryPath_Str(typeRoots, rt.Func { id: 3, env: 0 })
+        let t2_ = core.Map_RootedDirectoryPath_Str_with3(typeRoots, rt.Func.of(3, 0))
         let t3_ = go.strings.Join(t2_, lit.s_x2c)
         module.TracerPtr.write(traceBuilder, diagnostics.Resolving_type_reference_directive_0_containing_file_1_root_directory_2.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: typeReferenceDirectiveName.v }, rt.Iface { t: 7, k: 1, d: t1_.v }, rt.Iface { t: 7, k: 1, d: t3_.v }]))
         traceBuilder.traceResolutionUsingProjectReference(redirectedReference)
@@ -2671,7 +2754,7 @@ pub fn ResolutionStatePtr.resolveTypeReferenceDirective(r: module.ResolutionStat
     // Primary lookup
     if typeRoots.len() > 0 {
         if !r.tracer().is_nil() {
-            let t1_ = core.Map_RootedDirectoryPath_Str(typeRoots, rt.Func { id: 4, env: 0 })
+            let t1_ = core.Map_RootedDirectoryPath_Str_with4(typeRoots, rt.Func.of(4, 0))
             let t2_ = go.strings.Join(t1_, lit.s_x2c20)
             module.TracerPtr.write(r.tracer(), diagnostics.Resolving_with_primary_search_path_0.get(), rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: t2_.v }]))
         }

@@ -180,23 +180,30 @@ pub fn FileStatPtr.ModTime(fs: go.os.FileStatPtr) -> go.time.Time needs { rt.Go 
 @overflow(wrap)
 pub fn FilePtr.Stat(f: go.os.FilePtr) -> (rt.Iface, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     if f.is_nil() {
-        return (rt.Iface {}, go.os.ErrInvalid.get())
+        let ret_: (rt.Iface, rt.Iface) = (rt.Iface {}, go.os.ErrInvalid.get())
+        rt.defer_end(mark_)
+        return ret_
     }
     let (fd, err) = f.begin()
     if !err.is_nil() {
-        return (rt.Iface {}, f.wrapErr(lit.s_stat, err))
+        let ret_: (rt.Iface, rt.Iface) = (rt.Iface {}, f.wrapErr(lit.s_stat, err))
+        rt.defer_end(mark_)
+        return ret_
     }
-    rt.defer_call(rt.Func { id: 434, env: f.h })
+    rt.defer_call(rt.Func.of(434, f.h))
     let out = rt.Ptr.new<[i64; 8]>([0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64])
     {
         let e = rt.native.fd_stat(fd, out)
         if e < 0 {
-            return (rt.Iface {}, go.os.pathError(lit.s_stat, f.file().name(), e))
+            let ret_: (rt.Iface, rt.Iface) = (rt.Iface {}, go.os.pathError(lit.s_stat, f.file().name(), e))
+            rt.defer_end(mark_)
+            return ret_
         }
     }
-    return (rt.Iface { t: 11, d: go.os.newStat(f.file().name(), out).h.to_u64() }, rt.Iface {})
+    let ret_: (rt.Iface, rt.Iface) = (rt.Iface { t: 11, d: go.os.newStat(f.file().name(), out).h.to_u64() }, rt.Iface {})
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)
@@ -215,13 +222,12 @@ pub fn FileStatPtr.Size(fs: go.os.FileStatPtr) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn FilePtr.readdir(f: go.os.FilePtr, n: i64, mode: i64) -> (rt.Slice<rt.Str>, rt.Slice<rt.Iface>, rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let names: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
     let dirents: rt.Slice<rt.Iface> = rt.Slice<rt.Iface> {}
     let infos: rt.Slice<rt.Iface> = rt.Slice<rt.Iface> {}
     let err: rt.Iface = rt.Iface {}
     (go.sync.MutexPtr { h: f.file().h + 5 }).Lock()
-    rt.defer_call(rt.Func { id: 477, env: (go.sync.MutexPtr { h: f.file().h + 5 }).h })
+    rt.defer_call(rt.Func.of(477, (go.sync.MutexPtr { h: f.file().h + 5 }).h))
     let d = (go.sync.atomic.Pointer_DirInfoPtr { h: f.file().h + 4 }).Load()
     if (go.sync.atomic.Int64Ptr { h: f.file().h + 0 }).Load() == (-1) {
         d = go.os.DirInfoPtr {}
@@ -229,14 +235,18 @@ pub fn FilePtr.readdir(f: go.os.FilePtr, n: i64, mode: i64) -> (rt.Slice<rt.Str>
     if d.is_nil() {
         let (fd, err) = f.begin()
         if !err.is_nil() {
-            return (rt.Slice<rt.Str> {}, rt.Slice<rt.Iface> {}, rt.Slice<rt.Iface> {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdirent, Path: f.file().name(), Err: err }).h.to_u64() })
+            let ret_: (rt.Slice<rt.Str>, rt.Slice<rt.Iface>, rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Str> {}, rt.Slice<rt.Iface> {}, rt.Slice<rt.Iface> {}, rt.Iface { t: 13, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: lit.s_readdirent, Path: f.file().name(), Err: err }).h.to_u64() })
+            rt.defer_end(mark_)
+            return ret_
             // not wrapped, as in Go
         }
-        rt.defer_call(rt.Func { id: 478, env: f.h })
+        rt.defer_call(rt.Func.of(478, f.h))
         {
             let e = f.list(fd)
             if e < 0 {
-                return (rt.Slice<rt.Str> {}, rt.Slice<rt.Iface> {}, rt.Slice<rt.Iface> {}, go.os.pathError(lit.s_readdirent, f.file().name(), e))
+                let ret_: (rt.Slice<rt.Str>, rt.Slice<rt.Iface>, rt.Slice<rt.Iface>, rt.Iface) = (rt.Slice<rt.Str> {}, rt.Slice<rt.Iface> {}, rt.Slice<rt.Iface> {}, go.os.pathError(lit.s_readdirent, f.file().name(), e))
+                rt.defer_end(mark_)
+                return ret_
             }
         }
         d = (go.sync.atomic.Pointer_DirInfoPtr { h: f.file().h + 4 }).Load()
@@ -251,7 +261,9 @@ pub fn FilePtr.readdir(f: go.os.FilePtr, n: i64, mode: i64) -> (rt.Slice<rt.Str>
                 let t5_ = d.kinds().from(i)
                 d.set_names(t4_)
                 d.set_kinds(t5_)
-                return (names, dirents, infos, err)
+                let ret_: (rt.Slice<rt.Str>, rt.Slice<rt.Iface>, rt.Slice<rt.Iface>, rt.Iface) = (names, dirents, infos, err)
+                rt.defer_end(mark_)
+                return ret_
             }
             if mode == go.os.readdirName {
                 names = names.push(name)
@@ -276,7 +288,9 @@ pub fn FilePtr.readdir(f: go.os.FilePtr, n: i64, mode: i64) -> (rt.Slice<rt.Str>
                     let t7_ = d.kinds().from(i + 1)
                     d.set_names(t6_)
                     d.set_kinds(t7_)
-                    return (names, dirents, infos, err)
+                    let ret_: (rt.Slice<rt.Str>, rt.Slice<rt.Iface>, rt.Slice<rt.Iface>, rt.Iface) = (names, dirents, infos, err)
+                    rt.defer_end(mark_)
+                    return ret_
                 }
                 let t8_ = go.io.fs.FileMode_Type(gen.m_Mode(info))
                 let t9_ = info
@@ -299,7 +313,9 @@ pub fn FilePtr.readdir(f: go.os.FilePtr, n: i64, mode: i64) -> (rt.Slice<rt.Str>
     if n > 0 && ((names.len() + dirents.len()) + infos.len()) == 0 {
         err = go.io.EOF.get()
     }
-    return (names, dirents, infos, err)
+    let ret_: (rt.Slice<rt.Str>, rt.Slice<rt.Iface>, rt.Slice<rt.Iface>, rt.Iface) = (names, dirents, infos, err)
+    rt.defer_end(mark_)
+    return ret_
 }
 
 @overflow(wrap)

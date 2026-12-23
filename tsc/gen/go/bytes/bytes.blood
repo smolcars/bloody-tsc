@@ -79,22 +79,28 @@ pub fn Equal(a: rt.Slice<u8>, b: rt.Slice<u8>) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn TrimRight(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if s.len() == 0 || rt.Str.eq(cutset, rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return s
     }
     if cutset.len() == 1 && cutset.at(0) < 128 {
-        return go.bytes.trimRightByte(s, cutset.at(0))
+        let ret_: rt.Slice<u8> = go.bytes.trimRightByte(s, cutset.at(0))
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let (t1_, t2_) = go.bytes.makeASCIISet(cutset)
         let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
-            return go.bytes.trimRightASCII(s, r#as)
+            let ret_: rt.Slice<u8> = go.bytes.trimRightASCII(s, r#as)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return go.bytes.trimRightUnicode(s, cutset)
+    let ret_: rt.Slice<u8> = go.bytes.trimRightUnicode(s, cutset)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: bytes.go:1078
@@ -207,26 +213,34 @@ pub fn Clone(b: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
 @overflow(wrap)
 pub fn Trim(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if s.len() == 0 {
         // This is what we've historically done.
-        return rt.Slice<u8> {}
+        let ret_: rt.Slice<u8> = rt.Slice<u8> {}
+        rt.unframe(frame_)
+        return ret_
     }
     if rt.Str.eq(cutset, rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return s
     }
     if cutset.len() == 1 && cutset.at(0) < 128 {
-        return go.bytes.trimLeftByte(go.bytes.trimRightByte(s, cutset.at(0)), cutset.at(0))
+        let ret_: rt.Slice<u8> = go.bytes.trimLeftByte(go.bytes.trimRightByte(s, cutset.at(0)), cutset.at(0))
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let (t1_, t2_) = go.bytes.makeASCIISet(cutset)
         let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
-            return go.bytes.trimLeftASCII(go.bytes.trimRightASCII(s, r#as), r#as)
+            let ret_: rt.Slice<u8> = go.bytes.trimLeftASCII(go.bytes.trimRightASCII(s, r#as), r#as)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return go.bytes.trimLeftUnicode(go.bytes.trimRightUnicode(s, cutset), cutset)
+    let ret_: rt.Slice<u8> = go.bytes.trimLeftUnicode(go.bytes.trimRightUnicode(s, cutset), cutset)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: bytes.go:1023
@@ -291,26 +305,34 @@ pub fn LastIndexByte(s: rt.Slice<u8>, c: u8) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn TrimLeft(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if s.len() == 0 {
         // This is what we've historically done.
-        return rt.Slice<u8> {}
+        let ret_: rt.Slice<u8> = rt.Slice<u8> {}
+        rt.unframe(frame_)
+        return ret_
     }
     if rt.Str.eq(cutset, rt.Str { v: 0 }) {
+        rt.unframe(frame_)
         return s
     }
     if cutset.len() == 1 && cutset.at(0) < 128 {
-        return go.bytes.trimLeftByte(s, cutset.at(0))
+        let ret_: rt.Slice<u8> = go.bytes.trimLeftByte(s, cutset.at(0))
+        rt.unframe(frame_)
+        return ret_
     }
     {
         let (t1_, t2_) = go.bytes.makeASCIISet(cutset)
         let r#as = rt.Ptr.at<[bool; 256]>(frame_.at, t1_)
         let ok = t2_
         if ok {
-            return go.bytes.trimLeftASCII(s, r#as)
+            let ret_: rt.Slice<u8> = go.bytes.trimLeftASCII(s, r#as)
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return go.bytes.trimLeftUnicode(s, cutset)
+    let ret_: rt.Slice<u8> = go.bytes.trimLeftUnicode(s, cutset)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: bytes.go:213
@@ -321,10 +343,11 @@ pub fn TrimLeft(s: rt.Slice<u8>, cutset: rt.Str) -> rt.Slice<u8> needs { rt.Go }
 @overflow(wrap)
 pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(32)
-    defer { rt.unframe(frame_) }
     if rt.Str.eq(chars, rt.Str { v: 0 }) {
         // Avoid scanning all of s.
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     if s.len() == 1 {
         let r = s.at(0).to_i32()
@@ -337,24 +360,32 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
                     let (t4_, t3_) = t1_.rune_at(t2_)
                     r = t4_
                     if r == 65533 {
+                        rt.unframe(frame_)
                         return 0i64
                     }
                     t2_ += t3_
                 }
             }
-            return -1i64
+            let ret_: i64 = -1i64
+            rt.unframe(frame_)
+            return ret_
         }
         if rt.native.index_byte_str(chars, s.at(0)) >= 0 {
+            rt.unframe(frame_)
             return 0i64
         }
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     if chars.len() == 1 {
         let r = chars.at(0).to_i32()
         if r >= 128 {
             r = 65533
         }
-        return go.bytes.IndexRune(s, r)
+        let ret_: i64 = go.bytes.IndexRune(s, r)
+        rt.unframe(frame_)
+        return ret_
     }
     if go.bytes.shouldUseASCIISet(s.len()) {
         {
@@ -368,12 +399,15 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
                     while i < t7_.len() {
                         let c = t7_.at(i)
                         if go.bytes.Ptr_asciiSet_contains(r#as, c) {
+                            rt.unframe(frame_)
                             return i
                         }
                         i += 1
                     }
                 }
-                return -1i64
+                let ret_: i64 = -1i64
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
@@ -384,6 +418,7 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
             let r = s.at(i).to_i32()
             if r < 128 {
                 if rt.native.index_byte_str(chars, s.at(i)) >= 0 {
+                    rt.unframe(frame_)
                     return i
                 }
                 width = 1
@@ -397,6 +432,7 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
                 // r is 2 to 4 bytes
                 if chars.len() == width {
                     if rt.Str.eq(chars, rt.Str.from_rune(r)) {
+                        rt.unframe(frame_)
                         return i
                     }
                     i += width
@@ -405,6 +441,7 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
                 // Use bytealg.IndexString for performance if available.
                 if 1099511627776i64 >= width {
                     if rt.native.index_str(chars, rt.Str.from_rune(r)) >= 0 {
+                        rt.unframe(frame_)
                         return i
                     }
                     i += width
@@ -418,6 +455,7 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
                     let (t13_, t12_) = t10_.rune_at(t11_)
                     let ch = t13_
                     if r == ch {
+                        rt.unframe(frame_)
                         return i
                     }
                     t11_ += t12_
@@ -426,7 +464,9 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
             i += width
         }
     }
-    return -1i64
+    let ret_: i64 = -1i64
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: bytes.go:131
@@ -438,23 +478,29 @@ pub fn IndexAny(s: rt.Slice<u8>, chars: rt.Str) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if 0i32 <= r && r < 128 {
-        return go.bytes.IndexByte(s, r.to_u8())
+        let ret_: i64 = go.bytes.IndexByte(s, r.to_u8())
+        rt.unframe(frame_)
+        return ret_
     } else if r == 65533 {
         {
             let i = 0i64
             while i < s.len() {
                 let (r1, n) = go.unicode.utf8.DecodeRune(s.from(i))
                 if r1 == 65533 {
+                    rt.unframe(frame_)
                     return i
                 }
                 i += n
             }
         }
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     } else if !go.unicode.utf8.ValidRune(r) {
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     } else {
         // Search for rune r using the last byte of its UTF-8 encoded form.
         // The distribution of the last byte is more uniform compared to the
@@ -471,7 +517,9 @@ pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
                 if s.at(i) != rt.load<u8>(rt.addr(b.h) + rt.index(last, 4) * 1) {
                     let o = go.bytes.IndexByte(s.from(i + 1), rt.load<u8>(rt.addr(b.h) + rt.index(last, 4) * 1))
                     if o < 0 {
-                        return -1i64
+                        let ret_: i64 = -1i64
+                        rt.unframe(frame_)
+                        return ret_
                     }
                     i += o + 1
                 }
@@ -492,7 +540,9 @@ pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
                             break
                         }
                     }
-                    return i - last
+                    let ret_: i64 = i - last
+                    rt.unframe(frame_)
+                    return ret_
                     break
                 }
                 r#fails += 1
@@ -505,7 +555,9 @@ pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
             if t2_ == 3 {
                 break
             }
-            return -1i64
+            let ret_: i64 = -1i64
+            rt.unframe(frame_)
+            return ret_
             break
         }
         // Switch to bytealg.Index, if available, or a brute force search when
@@ -514,7 +566,9 @@ pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
             {
                 let j = rt.native.index_bytes(s.from(i - last), rt.Slice<u8> { off: rt.addr(b.h), len: 4, cap: 4 }.sub(0, n))
                 if j >= 0 {
-                    return (i + j) - last
+                    let ret_: i64 = (i + j) - last
+                    rt.unframe(frame_)
+                    return ret_
                 }
             }
         } else {
@@ -540,12 +594,16 @@ pub fn IndexRune(s: rt.Slice<u8>, r: i32) -> i64 needs { rt.Go } {
                             continue
                         }
                     }
-                    return i - last
+                    let ret_: i64 = i - last
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 i += 1
             }
         }
-        return -1i64
+        let ret_: i64 = -1i64
+        rt.unframe(frame_)
+        return ret_
     }
     (0i64)
 }
@@ -598,7 +656,7 @@ pub fn TrimSpace(s: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
             if c >= 128 {
                 // If we run into a non-ASCII byte, fall back to the
                 // slower unicode-aware method on the remaining bytes.
-                return go.bytes.TrimFunc(s.from(lo), rt.Func { id: 2 })
+                return go.bytes.TrimFunc_with2(s.from(lo), rt.Func.of(2, 0))
             }
             if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) != 0 {
                 lo += 1
@@ -611,7 +669,7 @@ pub fn TrimSpace(s: rt.Slice<u8>) -> rt.Slice<u8> needs { rt.Go } {
                 while hi >= 0 {
                     let c = s.at(hi)
                     if c >= 128 {
-                        return go.bytes.TrimFunc(s.sub(0, hi + 1), rt.Func { id: 2 })
+                        return go.bytes.TrimFunc_with2(s.sub(0, hi + 1), rt.Func.of(2, 0))
                     }
                     if rt.load<u8>(rt.addr(go.bytes.asciiSpace.h) + rt.index(c.to_i64(), 256) * 1) == 0 {
                         // At this point, s[:hi+1] starts and ends with ASCII
@@ -801,4 +859,81 @@ pub fn Index(s: rt.Slice<u8>, sep: rt.Slice<u8>) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn HasPrefix(s: rt.Slice<u8>, prefix: rt.Slice<u8>) -> bool needs { rt.Go } {
     return s.len() >= prefix.len() && go.bytes.Equal(s.sub(0, prefix.len()), prefix)
+}
+
+// Go: bytes.go:860
+// TrimFunc returns a subslice of s by slicing off all leading and trailing
+// UTF-8-encoded code points c that satisfy f(c).
+@overflow(wrap)
+pub fn TrimFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    return go.bytes.TrimRightFunc_with2(go.bytes.TrimLeftFunc_with2(s, rt.Func.of(2, f.env())), rt.Func.of(2, f.env()))
+}
+
+// Go: bytes.go:837
+// TrimLeftFunc treats s as UTF-8-encoded bytes and returns a subslice of s by slicing off
+// all leading UTF-8-encoded code points c that satisfy f(c).
+@overflow(wrap)
+pub fn TrimLeftFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    let i = go.bytes.indexFunc_with2(s, rt.Func.of(2, f.env()), false)
+    if i == (-1) {
+        return rt.Slice<u8> {}
+    }
+    return s.from(i)
+}
+
+// Go: bytes.go:847
+// TrimRightFunc returns a subslice of s by slicing off all trailing
+// UTF-8-encoded code points c that satisfy f(c).
+@overflow(wrap)
+pub fn TrimRightFunc_with2(s: rt.Slice<u8>, f: rt.Func) -> rt.Slice<u8> needs { rt.Go } {
+    let i = go.bytes.lastIndexFunc_with2(s, rt.Func.of(2, f.env()), false)
+    if i >= 0 && s.at(i) >= 128 {
+        let (_, wid) = go.unicode.utf8.DecodeRune(s.from(i))
+        i += wid
+    } else {
+        i += 1
+    }
+    return s.sub(0, i)
+}
+
+// Go: bytes.go:899
+// indexFunc is the same as IndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn indexFunc_with2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    let start = 0i64
+    while start < s.len() {
+        let (r, wid) = go.unicode.utf8.DecodeRune(s.from(start))
+        if ({ let t1_: i32 = r; go.unicode.IsSpace(t1_) }) == truth {
+            return start
+        }
+        start += wid
+    }
+    return -1i64
+}
+
+// Go: bytes.go:914
+// lastIndexFunc is the same as LastIndexFunc except that if
+// truth==false, the sense of the predicate function is
+// inverted.
+@overflow(wrap)
+pub fn lastIndexFunc_with2(s: rt.Slice<u8>, f: rt.Func, truth: bool) -> i64 needs { rt.Go } {
+    {
+        let i = s.len()
+        while i > 0 {
+            let r = s.at(i - 1).to_i32()
+            let size = 1i64
+            if r >= 128 {
+                let (t1_, t2_) = go.unicode.utf8.DecodeLastRune(s.sub(0, i))
+                r = t1_
+                size = t2_
+            }
+            i -= size
+            if ({ let t3_: i32 = r; go.unicode.IsSpace(t3_) }) == truth {
+                return i
+            }
+        }
+    }
+    return -1i64
 }

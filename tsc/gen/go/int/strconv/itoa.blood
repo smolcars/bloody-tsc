@@ -90,19 +90,23 @@ pub fn formatBase10(a: rt.Slice<u8>, u: u64) needs { rt.Go } {
 @overflow(wrap)
 pub fn AppendUint(dst: rt.Slice<u8>, i: u64, base: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let dst = dst
     if base == 10 {
         if i < 100 {
-            return rt.push_str(dst, go.int.strconv.small(i.to_i64()))
+            let ret_: rt.Slice<u8> = rt.push_str(dst, go.int.strconv.small(i.to_i64()))
+            rt.unframe(frame_)
+            return ret_
         }
         let a = rt.Ptr.at<[u8; 24]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         let nd = go.int.strconv.numDigits(i)
         go.int.strconv.formatBase10(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, nd), i)
-        return dst.push_all(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, nd))
+        let ret_: rt.Slice<u8> = dst.push_all(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, nd))
+        rt.unframe(frame_)
+        return ret_
     }
     let (t1_, _) = go.int.strconv.formatBits(dst, i, base, false, true)
     dst = t1_
+    rt.unframe(frame_)
     return dst
 }
 
@@ -140,7 +144,6 @@ pub fn small(i: i64) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn formatBits(dst: rt.Slice<u8>, u: u64, base: i64, neg: bool, append_: bool) -> (rt.Slice<u8>, rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(9)
-    defer { rt.unframe(frame_) }
     let u = u
     let d: rt.Slice<u8> = rt.Slice<u8> {}
     let s: rt.Str = rt.Str {}
@@ -194,10 +197,14 @@ pub fn formatBits(dst: rt.Slice<u8>, u: u64, base: i64, neg: bool, append_: bool
     }
     if append_ {
         d = dst.push_all(rt.Slice<u8> { off: rt.addr(a.h), len: 65, cap: 65 }.from(i))
-        return (d, s)
+        let ret_: (rt.Slice<u8>, rt.Str) = (d, s)
+        rt.unframe(frame_)
+        return ret_
     }
     s = rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 65, cap: 65 }.from(i))
-    return (d, s)
+    let ret_: (rt.Slice<u8>, rt.Str) = (d, s)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: itoa.go:150
@@ -220,10 +227,11 @@ pub fn Itoa(i: i64) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn FormatInt(i: i64, base: i64) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     if base == 10 {
         if 0i64 <= i && i < 100 {
-            return go.int.strconv.small(i)
+            let ret_: rt.Str = go.int.strconv.small(i)
+            rt.unframe(frame_)
+            return ret_
         }
         let a = rt.Ptr.at<[u8; 24]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         let u = i.to_u64()
@@ -234,11 +242,16 @@ pub fn FormatInt(i: i64, base: i64) -> rt.Str needs { rt.Go } {
         go.int.strconv.formatBase10(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(1, 1i64 + nd), u)
         if i < 0 {
             rt.store<u8>(rt.addr(a.h), 45)
-            return rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, 1i64 + nd))
+            let ret_: rt.Str = rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, 1i64 + nd))
+            rt.unframe(frame_)
+            return ret_
         }
-        return rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(1, 1i64 + nd))
+        let ret_: rt.Str = rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(1, 1i64 + nd))
+        rt.unframe(frame_)
+        return ret_
     }
     let (_, s) = go.int.strconv.formatBits(rt.Slice<u8> {}, i.to_u64(), base, i < 0, false)
+    rt.unframe(frame_)
     return s
 }
 
@@ -249,16 +262,20 @@ pub fn FormatInt(i: i64, base: i64) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn FormatUint(i: u64, base: i64) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     if base == 10 {
         if i < 100 {
-            return go.int.strconv.small(i.to_i64())
+            let ret_: rt.Str = go.int.strconv.small(i.to_i64())
+            rt.unframe(frame_)
+            return ret_
         }
         let a = rt.Ptr.at<[u8; 24]>(frame_.at, [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8])
         let nd = go.int.strconv.numDigits(i)
         go.int.strconv.formatBase10(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, nd), i)
-        return rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, nd))
+        let ret_: rt.Str = rt.Str.from_bytes(rt.Slice<u8> { off: rt.addr(a.h), len: 24, cap: 24 }.sub(0, nd))
+        rt.unframe(frame_)
+        return ret_
     }
     let (_, s) = go.int.strconv.formatBits(rt.Slice<u8> {}, i, base, false, false)
+    rt.unframe(frame_)
     return s
 }

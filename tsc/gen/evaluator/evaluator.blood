@@ -5,7 +5,7 @@ namespace evaluator
 @overflow(wrap)
 pub fn NewEvaluator(evaluateEntity: rt.Func, outerExpressionsToSkip: u16) -> rt.Func needs { rt.Go } {
     let evaluate = rt.Ptr.new<rt.Func>(rt.Func {})
-    evaluate.set(rt.Func { id: 2, env: { let new_env_ = rt.alloc(16); rt.store<u16>(rt.addr(new_env_), outerExpressionsToSkip); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, evaluate); rt.store<rt.Func>(rt.addr(new_env_) + 8, evaluateEntity); new_env_ } })
+    evaluate.set(rt.Func.of(2, { let new_env_ = rt.alloc(16); rt.store<u16>(rt.addr(new_env_), outerExpressionsToSkip); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 4, evaluate); rt.store<rt.Func>(rt.addr(new_env_) + 8, evaluateEntity); new_env_ }))
     return evaluate.get()
 }
 
@@ -211,7 +211,6 @@ pub fn IsTruthy(v: rt.Iface) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn evaluateTemplateExpression(expr: ast.NodePtr, location: ast.NodePtr, evaluate: rt.Func) -> evaluator.Result needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let sb = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let _ = sb.WriteString(expr.AsTemplateExpression().Head().Text())
     let resolvedOtherFiles = false
@@ -223,7 +222,9 @@ pub fn evaluateTemplateExpression(expr: ast.NodePtr, location: ast.NodePtr, eval
             let span = t2_.at(t3_)
             let spanResult = gen.call_NodePtr_NodePtr__Result(evaluate, span.Expression(), location)
             if spanResult.Value.is_nil() {
-                return evaluator.Result { Value: rt.Iface {}, IsSyntacticallyString: true, ResolvedOtherFiles: false, HasExternalReferences: false }
+                let ret_: evaluator.Result = evaluator.Result { Value: rt.Iface {}, IsSyntacticallyString: true, ResolvedOtherFiles: false, HasExternalReferences: false }
+                rt.unframe(frame_)
+                return ret_
                 // isSyntacticallyString
             }
             let _ = sb.WriteString(evaluator.AnyToString(spanResult.Value))
@@ -233,5 +234,7 @@ pub fn evaluateTemplateExpression(expr: ast.NodePtr, location: ast.NodePtr, eval
             t3_ += 1
         }
     }
-    return evaluator.Result { Value: rt.Iface { t: 7, k: 1, d: sb.String().v }, IsSyntacticallyString: true, ResolvedOtherFiles: resolvedOtherFiles, HasExternalReferences: hasExternalReferences }
+    let ret_: evaluator.Result = evaluator.Result { Value: rt.Iface { t: 7, k: 1, d: sb.String().v }, IsSyntacticallyString: true, ResolvedOtherFiles: resolvedOtherFiles, HasExternalReferences: hasExternalReferences }
+    rt.unframe(frame_)
+    return ret_
 }

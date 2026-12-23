@@ -20,7 +20,6 @@ pub fn AppendFloat(dst: rt.Slice<u8>, f: f64, fmt: u8, prec: i64, bitSize: i64) 
 @overflow(wrap)
 pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(110)
-    defer { rt.unframe(frame_) }
     let prec = prec
     let b: u64 = 0u64
     let expBits: i64 = 0i64
@@ -44,12 +43,18 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
     let mant = b & (rt.shl<u64>(1u64, rt.shift_count(mantBits)) - 1)
     if exp == (rt.shl<i64>(1i64, rt.shift_count(expBits)) - 1) {
         if mant != 0 {
-            return rt.push_str(dst, lit.s_NaN)
+            let ret_: rt.Slice<u8> = rt.push_str(dst, lit.s_NaN)
+            rt.unframe(frame_)
+            return ret_
         }
         if neg {
-            return rt.push_str(dst, lit.s__Inf)
+            let ret_: rt.Slice<u8> = rt.push_str(dst, lit.s__Inf)
+            rt.unframe(frame_)
+            return ret_
         }
-        return rt.push_str(dst, lit.s__Inf_2)
+        let ret_: rt.Slice<u8> = rt.push_str(dst, lit.s__Inf_2)
+        rt.unframe(frame_)
+        return ret_
     }
     if exp == 0 {
         exp += 1
@@ -59,14 +64,20 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
     exp += bias
     // Pick off easy binary, hex formats.
     if fmt == 98 {
-        return go.int.strconv.fmtB(dst, neg, mant, exp - mantBits)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtB(dst, neg, mant, exp - mantBits)
+        rt.unframe(frame_)
+        return ret_
     }
     if fmt == 120 || fmt == 88 {
-        return go.int.strconv.fmtX(dst, prec, fmt, neg, mant, exp, mantBits)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtX(dst, prec, fmt, neg, mant, exp, mantBits)
+        rt.unframe(frame_)
+        return ret_
     }
     // Pick off zero.
     if mant == 0 {
-        return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> {}, 0, 0, prec, fmt, prec < 0)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> {}, 0, 0, prec, fmt, prec < 0)
+        rt.unframe(frame_)
+        return ret_
     }
     // Negative precision means "only as much as needed to be exact."
     if prec < 0 {
@@ -90,7 +101,9 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
             }
             _ => {}
         }
-        return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 32, cap: 32 }, dp, nd, prec, fmt, true)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 32, cap: 32 }, dp, nd, prec, fmt, true)
+        rt.unframe(frame_)
+        return ret_
     }
     if go.int.strconv.optimize.get() {
         // Fixed number of digits.
@@ -137,7 +150,9 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
                     nd = t3_
                 }
             }
-            return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 24, cap: 24 }, dp, nd, prec, fmt, false)
+            let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 24, cap: 24 }, dp, nd, prec, fmt, false)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // Slow bignum case. Only for non-shortest results.
@@ -159,14 +174,15 @@ pub fn ftoa32(dst: rt.Slice<u8>, val: f32, fmt: u8, prec: i64) -> rt.Slice<u8> n
         }
         _ => {}
     }
-    return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(d.h), len: 800, cap: 800 }, d.dp(), d.nd(), prec, fmt, false)
+    let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(d.h), len: 800, cap: 800 }, d.dp(), d.nd(), prec, fmt, false)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: ftoa.go:217
 @overflow(wrap)
 pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(110)
-    defer { rt.unframe(frame_) }
     let prec = prec
     let b: u64 = 0u64
     let expBits: i64 = 0i64
@@ -190,12 +206,18 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
     let mant = b & (rt.shl<u64>(1u64, rt.shift_count(mantBits)) - 1)
     if exp == (rt.shl<i64>(1i64, rt.shift_count(expBits)) - 1) {
         if mant != 0 {
-            return rt.push_str(dst, lit.s_NaN)
+            let ret_: rt.Slice<u8> = rt.push_str(dst, lit.s_NaN)
+            rt.unframe(frame_)
+            return ret_
         }
         if neg {
-            return rt.push_str(dst, lit.s__Inf)
+            let ret_: rt.Slice<u8> = rt.push_str(dst, lit.s__Inf)
+            rt.unframe(frame_)
+            return ret_
         }
-        return rt.push_str(dst, lit.s__Inf_2)
+        let ret_: rt.Slice<u8> = rt.push_str(dst, lit.s__Inf_2)
+        rt.unframe(frame_)
+        return ret_
     }
     if exp == 0 {
         exp += 1
@@ -205,14 +227,20 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
     exp += bias
     // Pick off easy binary, hex formats.
     if fmt == 98 {
-        return go.int.strconv.fmtB(dst, neg, mant, exp - mantBits)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtB(dst, neg, mant, exp - mantBits)
+        rt.unframe(frame_)
+        return ret_
     }
     if fmt == 120 || fmt == 88 {
-        return go.int.strconv.fmtX(dst, prec, fmt, neg, mant, exp, mantBits)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtX(dst, prec, fmt, neg, mant, exp, mantBits)
+        rt.unframe(frame_)
+        return ret_
     }
     // Pick off zero.
     if mant == 0 {
-        return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> {}, 0, 0, prec, fmt, prec < 0)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> {}, 0, 0, prec, fmt, prec < 0)
+        rt.unframe(frame_)
+        return ret_
     }
     // Negative precision means "only as much as needed to be exact."
     if prec < 0 {
@@ -236,7 +264,9 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
             }
             _ => {}
         }
-        return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 32, cap: 32 }, dp, nd, prec, fmt, true)
+        let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 32, cap: 32 }, dp, nd, prec, fmt, true)
+        rt.unframe(frame_)
+        return ret_
     }
     if go.int.strconv.optimize.get() {
         // Fixed number of digits.
@@ -283,7 +313,9 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
                     nd = t3_
                 }
             }
-            return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 24, cap: 24 }, dp, nd, prec, fmt, false)
+            let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(r#buf.h), len: 24, cap: 24 }, dp, nd, prec, fmt, false)
+            rt.unframe(frame_)
+            return ret_
         }
     }
     // Slow bignum case. Only for non-shortest results.
@@ -305,7 +337,9 @@ pub fn ftoa64(dst: rt.Slice<u8>, val: f64, fmt: u8, prec: i64) -> rt.Slice<u8> n
         }
         _ => {}
     }
-    return go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(d.h), len: 800, cap: 800 }, d.dp(), d.nd(), prec, fmt, false)
+    let ret_: rt.Slice<u8> = go.int.strconv.fmtEFG(dst, neg, rt.Slice<u8> { off: rt.addr(d.h), len: 800, cap: 800 }, d.dp(), d.nd(), prec, fmt, false)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: ftoa.go:473
@@ -330,7 +364,6 @@ pub fn fmtB(dst: rt.Slice<u8>, neg: bool, mant: u64, exp: i64) -> rt.Slice<u8> n
 @overflow(wrap)
 pub fn fmtX(dst: rt.Slice<u8>, prec: i64, fmt: u8, neg: bool, mant: u64, exp: i64, mantBits: i64) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let dst = dst
     let mant = mant
     let exp = exp
@@ -409,6 +442,7 @@ pub fn fmtX(dst: rt.Slice<u8>, prec: i64, fmt: u8, neg: bool, mant: u64, exp: i6
     } else {
         dst = dst.push_all(rt.slice_at<u8>(frame_.at, [(exp / 1000).to_u8() + 48, ((exp / 100).to_u8() % 10) + 48, ((exp / 10) % 10).to_u8() + 48, (exp % 10).to_u8() + 48]))
     }
+    rt.unframe(frame_)
     return dst
 }
 

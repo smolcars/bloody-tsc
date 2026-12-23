@@ -246,11 +246,12 @@ pub fn CompilerOptionsPtr.GetEmitModuleDetectionKind(options: core.CompilerOptio
 @overflow(wrap)
 pub fn CompilerOptionsPtr.GetEffectiveTypeRoots(options: core.CompilerOptionsPtr, currentDirectory: rt.Str) -> (rt.Slice<rt.Str>, bool) needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let result: rt.Slice<rt.Str> = rt.Slice<rt.Str> {}
     let fromConfig: bool = false
     if !options.TypeRoots().is_nil() {
-        return (options.TypeRoots(), true)
+        let ret_: (rt.Slice<rt.Str>, bool) = (options.TypeRoots(), true)
+        rt.unframe(frame_)
+        return ret_
     }
     let baseDir: rt.Str = rt.Str {}
     if !rt.Str.eq(options.ConfigFilePath(), rt.Str { v: 0 }) {
@@ -264,8 +265,10 @@ pub fn CompilerOptionsPtr.GetEffectiveTypeRoots(options: core.CompilerOptionsPtr
         }
     }
     let typeRoots = rt.Ptr.at<rt.Slice<rt.Str>>(frame_.at, rt.Slice.make<rt.Str>(0, go.strings.Count(tspath.RootedDirectoryPath_AsString(baseDir), lit.s_x2f)))
-    let _ = tspath.RootedDirectoryPath_ForEachAncestorDirectory_Iface(baseDir, rt.Func { id: 1, env: typeRoots.h })
-    return (typeRoots.get(), false)
+    let _ = tspath.RootedDirectoryPath_ForEachAncestorDirectory_Iface(baseDir, rt.Func.of(1, typeRoots.h))
+    let ret_: (rt.Slice<rt.Str>, bool) = (typeRoots.get(), false)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 146

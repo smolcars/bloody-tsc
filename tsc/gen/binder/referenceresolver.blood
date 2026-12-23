@@ -55,7 +55,6 @@ pub fn ReferenceResolver_Ptr.GetElementAccessExpressionName(r: binder.ReferenceR
 @overflow(wrap)
 pub fn ReferenceResolver_Ptr.GetReferencedExportContainer(r: binder.ReferenceResolver_Ptr, node: ast.NodePtr, prefixLocals: bool) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     // SourceFile|ModuleDeclaration|EnumDeclaration
     // When resolving the export for the name of a module or enum
     // declaration, we need to start resolution at the declaration's container.
@@ -71,7 +70,9 @@ pub fn ReferenceResolver_Ptr.GetReferencedExportContainer(r: binder.ReferenceRes
                 // kinds that we do NOT prefix.
                 let exportSymbol = r.getMergedSymbol(symbol.ExportSymbol())
                 if (!prefixLocals) && (exportSymbol.Flags() & ast.SymbolFlagsExportHasLocal) != 0 && (exportSymbol.Flags() & ast.SymbolFlagsVariable) == 0 {
-                    return ast.NodePtr {}
+                    let ret_: ast.NodePtr = ast.NodePtr {}
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 symbol = exportSymbol
             }
@@ -83,16 +84,24 @@ pub fn ReferenceResolver_Ptr.GetReferencedExportContainer(r: binder.ReferenceRes
                     // If `node` accesses an export and that export isn't in the same file, then symbol is a namespace export, so return nil.
                     let symbolIsUmdExport = symbolFile != referenceFile
                     if symbolIsUmdExport {
-                        return ast.NodePtr {}
+                        let ret_: ast.NodePtr = ast.NodePtr {}
+                        rt.unframe(frame_)
+                        return ret_
                     }
-                    return (ast.NodePtr { h: symbolFile.h + 0 }).AsNode()
+                    let ret_: ast.NodePtr = (ast.NodePtr { h: symbolFile.h + 0 }).AsNode()
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                let isMatchingContainer = rt.Func { id: 253, env: { let new_env_ = frame_.at; rt.store<binder.ReferenceResolver_Ptr>(rt.addr(new_env_), r); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, parentSymbol); new_env_ } }
-                return ast.FindAncestor(node.Parent(), isMatchingContainer)
+                let isMatchingContainer = rt.Func.of(253, { let new_env_ = frame_.at; rt.store<binder.ReferenceResolver_Ptr>(rt.addr(new_env_), r); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, parentSymbol); new_env_ })
+                let ret_: ast.NodePtr = ast.FindAncestor(node.Parent(), isMatchingContainer)
+                rt.unframe(frame_)
+                return ret_
             }
         }
     }
-    return ast.NodePtr {}
+    let ret_: ast.NodePtr = ast.NodePtr {}
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 180
@@ -251,7 +260,7 @@ pub fn ReferenceResolver_Ptr.isTypeOnlyAliasDeclaration(r: binder.ReferenceResol
 // Go: referenceresolver.go:134
 @overflow(wrap)
 pub fn ReferenceResolver_Ptr.getDeclarationOfAliasSymbol(r: binder.ReferenceResolver_Ptr, symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.FindLast_NodePtr(symbol.Declarations(), rt.Func { id: 8 })
+    return core.FindLast_NodePtr_with8(symbol.Declarations(), rt.Func.of(8, 0))
 }
 
 // Go: referenceresolver.go:63

@@ -48,11 +48,10 @@ pub fn RootLength(p: rt.Str) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn CommonPtr.GetAccessibleEntries(vfs_: vfs.internal.CommonPtr, path: rt.Str) -> vfs.Entries needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     let result = { let t1_ = vfs.EntriesPtr { h: frame_.at }; t1_.set_(vfs.Entries {}); t1_ }
     result.set_Symlinks({ let t2_ = rt.Map.make<rt.Str, anon.S141>(0)
 t2_ })
-    let addToResult = rt.Func { id: 1, env: result.h }
+    let addToResult = rt.Func.of(1, result.h)
     {
         let t3_ = vfs_.getEntries(path)
         let t4_: i64 = 0
@@ -93,7 +92,9 @@ t2_ })
             t4_ += 1
         }
     }
-    return result.get_()
+    let ret_: vfs.Entries = result.get_()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 72
@@ -195,13 +196,16 @@ pub fn decodeBytes(s: rt.Str) -> (rt.Str, bool) needs { rt.Go } {
 @overflow(wrap)
 pub fn decodeUtf16(s: rt.Str, order: rt.Iface) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let ints = rt.Ptr.at<rt.Slice<u16>>(frame_.at, { let t1_ = s.len() / 2; rt.Slice.make<u16>(t1_, t1_) })
     {
         let err = go.encoding.binary.Read(rt.Iface { t: 94, d: go.strings.NewReader(s).h.to_u64() }, order, rt.Iface { t: 398, d: ints.h.to_u64() })
         if !err.is_nil() {
-            return rt.Str { v: 0 }
+            let ret_: rt.Str = rt.Str { v: 0 }
+            rt.unframe(frame_)
+            return ret_
         }
     }
-    return rt.Str.from_runes(go.unicode.utf16.Decode(ints.get()))
+    let ret_: rt.Str = rt.Str.from_runes(go.unicode.utf16.Decode(ints.get()))
+    rt.unframe(frame_)
+    return ret_
 }

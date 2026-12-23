@@ -144,8 +144,9 @@ pub fn appendEscapedUnicode(dst: rt.Slice<u8>, r: i32) -> rt.Slice<u8> needs { r
 @overflow(wrap)
 pub fn appendEscapedUTF16(dst: rt.Slice<u8>, x: u16) -> rt.Slice<u8> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return dst.push_all(rt.slice_at<u8>(frame_.at, [92, 117, lit.s_0123456789abcdef.at(((x >> 12) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 8) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 4) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 0) & 15).to_i64())]))
+    let ret_: rt.Slice<u8> = dst.push_all(rt.slice_at<u8>(frame_.at, [92, 117, lit.s_0123456789abcdef.at(((x >> 12) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 8) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 4) & 15).to_i64()), lit.s_0123456789abcdef.at(((x >> 0) & 15).to_i64())]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: encode.go:150
@@ -155,13 +156,14 @@ pub fn appendEscapedUTF16(dst: rt.Slice<u8>, x: u16) -> rt.Slice<u8> needs { rt.
 @overflow(wrap)
 pub fn ReformatString(dst: rt.Slice<u8>, src: rt.Slice<u8>, flags: go.encoding.json.internal.jsonflags.FlagsPtr) -> (rt.Slice<u8>, i64, rt.Iface) needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let dst = dst
     // TODO: Should this update ValueFlags as input?
     let valFlags = rt.Ptr.at<u64>(frame_.at, 0u64)
     let (n, err) = go.encoding.json.internal.jsonwire.ConsumeString(valFlags, src, !flags.get_().Get(go.encoding.json.internal.jsonflags.AllowInvalidUTF8))
     if !err.is_nil() {
-        return (dst, n, err)
+        let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, err)
+        rt.unframe(frame_)
+        return ret_
     }
     // If the output requires no special escapes, and the input
     // is already in canonical form or should be preserved verbatim,
@@ -169,7 +171,9 @@ pub fn ReformatString(dst: rt.Slice<u8>, src: rt.Slice<u8>, flags: go.encoding.j
     if (!flags.get_().Get(go.encoding.json.internal.jsonflags.AnyEscape)) && (go.encoding.json.internal.jsonwire.ValueFlags_IsCanonical(valFlags.get()) || flags.get_().Get(go.encoding.json.internal.jsonflags.PreserveRawStrings)) {
         dst = dst.push_all(src.sub(0, n))
         // copy the string verbatim
-        return (dst, n, rt.Iface {})
+        let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     // Under [jsonflags.PreserveRawStrings], any pre-escaped sequences
     // remain escaped, however we still need to respect the
@@ -198,7 +202,9 @@ pub fn ReformatString(dst: rt.Slice<u8>, src: rt.Slice<u8>, flags: go.encoding.j
                 }
             }
         }
-        return (dst.push_all(src.sub(lastAppendIndex, n)), n, rt.Iface {})
+        let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst.push_all(src.sub(lastAppendIndex, n)), n, rt.Iface {})
+        rt.unframe(frame_)
+        return ret_
     }
     // The input contains characters that might need escaping,
     // unnecessary escape sequences, or invalid UTF-8.
@@ -207,7 +213,9 @@ pub fn ReformatString(dst: rt.Slice<u8>, src: rt.Slice<u8>, flags: go.encoding.j
     let (b, _) = go.encoding.json.internal.jsonwire.AppendUnquote(rt.Slice<u8> {}, src.sub(0, n))
     let (t1_, _) = go.encoding.json.internal.jsonwire.AppendQuote(dst, b, flags)
     dst = t1_
-    return (dst, n, rt.Iface {})
+    let ret_: (rt.Slice<u8>, i64, rt.Iface) = (dst, n, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: encode.go:241

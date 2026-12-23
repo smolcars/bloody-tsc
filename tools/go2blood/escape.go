@@ -80,7 +80,12 @@ func (c *fn) openFrame() string {
 	if c.frame == 0 {
 		return ""
 	}
-	return fmt.Sprintf("    let frame_ = rt.frame(%d)\n    defer { rt.unframe(frame_) }\n", c.frame)
+	open := fmt.Sprintf("    let frame_ = rt.frame(%d)\n", c.frame)
+	if c.bloodDefers {
+		return open + "    defer { rt.unframe(frame_) }\n" // after the calls that Blood defers
+	}
+	c.ends = append(c.ends, "rt.unframe(frame_)")
+	return open
 }
 
 // noFrame keeps what is made from now on out of the frame, until done is called. What Go says about the

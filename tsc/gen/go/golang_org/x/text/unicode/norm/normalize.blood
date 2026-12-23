@@ -13,7 +13,7 @@ pub fn Form_String(f: i64, s: rt.Str) -> rt.Str needs { rt.Go } {
     }
     let out = rt.Slice.make<u8>(n, s.len())
     let _ = rt.copy_str(out, s.sub(0, n))
-    let rb = go.golang_org.x.text.unicode.norm.ReorderBufferPtr.new_(go.golang_org.x.text.unicode.norm.ReorderBuffer { f: ft.get_(), src: src, nsrc: s.len(), out: out, flushF: rt.Func { id: 1 } })
+    let rb = go.golang_org.x.text.unicode.norm.ReorderBufferPtr.new_(go.golang_org.x.text.unicode.norm.ReorderBuffer { f: ft.get_(), src: src, nsrc: s.len(), out: out, flushF: rt.Func.of(1, 0) })
     return rt.Str.from_bytes(go.golang_org.x.text.unicode.norm.doAppendInner(rb, n))
 }
 
@@ -25,7 +25,6 @@ pub fn Form_String(f: i64, s: rt.Str) -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn FormInfoPtr.quickSpan(f: go.golang_org.x.text.unicode.norm.FormInfoPtr, src: go.golang_org.x.text.unicode.norm.Input, i: i64, end: i64, atEOF: bool) -> (i64, bool) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let src = { let t1_ = go.golang_org.x.text.unicode.norm.InputPtr { h: frame_.at }; t1_.set_(src); t1_ }
     let i = i
     let n: i64 = 0i64
@@ -50,9 +49,13 @@ pub fn FormInfoPtr.quickSpan(f: go.golang_org.x.text.unicode.norm.FormInfoPtr, s
             if info.isInvalid() {
                 if atEOF {
                     // include incomplete runes
-                    return (n, true)
+                    let ret_: (i64, bool) = (n, true)
+                    rt.unframe(frame_)
+                    return ret_
                 }
-                return (lastSegStart, true)
+                let ret_: (i64, bool) = (lastSegStart, true)
+                rt.unframe(frame_)
+                return ret_
             }
             // This block needs to be before the next, because it is possible to
             // have an overflow for runes that are starters (e.g. with U+FF9E).
@@ -61,11 +64,15 @@ pub fn FormInfoPtr.quickSpan(f: go.golang_org.x.text.unicode.norm.FormInfoPtr, s
                     lastSegStart = i
                 }
                 go.golang_org.x.text.unicode.norm.ssOverflow => {
-                    return (lastSegStart, false)
+                    let ret_: (i64, bool) = (lastSegStart, false)
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 go.golang_org.x.text.unicode.norm.ssSuccess => {
                     if lastCC > info.ccc {
-                        return (lastSegStart, false)
+                        let ret_: (i64, bool) = (lastSegStart, false)
+                        rt.unframe(frame_)
+                        return ret_
                     }
                 }
                 _ => {}
@@ -87,9 +94,13 @@ pub fn FormInfoPtr.quickSpan(f: go.golang_org.x.text.unicode.norm.FormInfoPtr, s
         if !atEOF {
             n = lastSegStart
         }
-        return (n, true)
+        let ret_: (i64, bool) = (n, true)
+        rt.unframe(frame_)
+        return ret_
     }
-    return (lastSegStart, false)
+    let ret_: (i64, bool) = (lastSegStart, false)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: normalize.go:251

@@ -11,10 +11,10 @@ pub fn SkipTrivia(text: rt.Str, pos: i64) -> i64 needs { rt.Go } {
 @overflow(wrap)
 pub fn SkipTriviaEx(text: rt.Str, pos: i64, options: scanner.SkipTriviaOptionsPtr) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let pos = pos
     let options = options
     if ast.PositionIsSynthesized(pos) {
+        rt.unframe(frame_)
         return pos
     }
     if options.is_nil() {
@@ -25,6 +25,7 @@ pub fn SkipTriviaEx(text: rt.Str, pos: i64, options: scanner.SkipTriviaOptionsPt
     // Keep in sync with couldStartTrivia
     while true {
         if pos >= textLen {
+            rt.unframe(frame_)
             return pos
         }
         let (ch, size) = go.unicode.utf8.DecodeRuneInString(text.from(pos))
@@ -37,6 +38,7 @@ pub fn SkipTriviaEx(text: rt.Str, pos: i64, options: scanner.SkipTriviaOptionsPt
                     }
                     pos += 1
                     if options.StopAfterLineBreak() {
+                        rt.unframe(frame_)
                         return pos
                     }
                     canConsumeStar = options.InJSDoc()
@@ -46,6 +48,7 @@ pub fn SkipTriviaEx(text: rt.Str, pos: i64, options: scanner.SkipTriviaOptionsPt
                 10 => {
                     pos += 1
                     if options.StopAfterLineBreak() {
+                        rt.unframe(frame_)
                         return pos
                     }
                     canConsumeStar = options.InJSDoc()
@@ -128,6 +131,7 @@ pub fn SkipTriviaEx(text: rt.Str, pos: i64, options: scanner.SkipTriviaOptionsPt
         if t2_ == 2 {
             continue
         }
+        rt.unframe(frame_)
         return pos
     }
     (0i64)
@@ -264,7 +268,7 @@ pub fn ComputeLineOfPosition(lineStarts: rt.Slice<i32>, pos: i64) -> i64 needs {
 @overflow(wrap)
 pub fn iterateCommentRanges(f: ast.NodeFactoryPtr, text: rt.Str, pos: i64, trailing: bool) -> rt.Func needs { rt.Go } {
     let pos = rt.Ptr.new<i64>(pos)
-    return rt.Func { id: 1, env: { let new_env_ = rt.alloc(20); rt.store<bool>(rt.addr(new_env_), trailing); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, pos); rt.store<rt.Str>(rt.addr(new_env_) + 8, text); rt.store<ast.NodeFactoryPtr>(rt.addr(new_env_) + 16, f); new_env_ } }
+    return rt.Func.of(1, { let new_env_ = rt.alloc(20); rt.store<bool>(rt.addr(new_env_), trailing); rt.store<rt.Ptr<i64>>(rt.addr(new_env_) + 4, pos); rt.store<rt.Str>(rt.addr(new_env_) + 8, text); rt.store<ast.NodeFactoryPtr>(rt.addr(new_env_) + 16, f); new_env_ })
 }
 
 // Go: line 2895
@@ -505,7 +509,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                     s.set_tokenFlags(s.tokenFlags() | ast.TokenFlagsPrecedingLineBreak)
                     if s.skipTrivia() {
                         s.set_pos(s.pos() + 1)
-                        s.scanASCIIWhile(rt.Func { id: 3, env: 0 })
+                        s.scanASCIIWhile_with3(rt.Func.of(3, 0))
                         t1_ = 2
                         break
                     }
@@ -644,7 +648,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                     if s.charAt(1) == 47 {
                         s.set_pos(s.pos() + 2)
                         while true {
-                            s.scanASCIIWhile(rt.Func { id: 4, env: 0 })
+                            s.scanASCIIWhile_with4(rt.Func.of(4, 0))
                             let (ch1, size) = s.charAndSize()
                             if size == 0 || stringutil.IsLineBreak(ch1) {
                                 break
@@ -666,7 +670,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                         let commentClosed = false
                         let lastLineStart = s.tokenStart()
                         while true {
-                            s.scanASCIIWhile(rt.Func { id: 5, env: 0 })
+                            s.scanASCIIWhile_with5(rt.Func.of(5, 0))
                             let (ch1, size) = s.charAndSize()
                             if size == 0 {
                                 break
@@ -777,7 +781,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                 }
                 60 => {
                     if s.charAt(1) == 60 && scanner.isConflictMarkerTrivia(s.text(), s.pos()) {
-                        s.set_pos(scanner.scanConflictMarkerTrivia(s.text(), s.pos(), rt.Func { id: 2, env: s.h }))
+                        s.set_pos(scanner.scanConflictMarkerTrivia_with2(s.text(), s.pos(), rt.Func.of(2, s.h)))
                         if s.skipTrivia() {
                             t1_ = 2
                             break
@@ -807,7 +811,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                 }
                 61 => {
                     if s.charAt(1) == 61 && scanner.isConflictMarkerTrivia(s.text(), s.pos()) {
-                        s.set_pos(scanner.scanConflictMarkerTrivia(s.text(), s.pos(), rt.Func { id: 2, env: s.h }))
+                        s.set_pos(scanner.scanConflictMarkerTrivia_with2(s.text(), s.pos(), rt.Func.of(2, s.h)))
                         if s.skipTrivia() {
                             t1_ = 2
                             break
@@ -834,7 +838,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                 }
                 62 => {
                     if s.charAt(1) == 62 && scanner.isConflictMarkerTrivia(s.text(), s.pos()) {
-                        s.set_pos(scanner.scanConflictMarkerTrivia(s.text(), s.pos(), rt.Func { id: 2, env: s.h }))
+                        s.set_pos(scanner.scanConflictMarkerTrivia_with2(s.text(), s.pos(), rt.Func.of(2, s.h)))
                         if s.skipTrivia() {
                             t1_ = 2
                             break
@@ -886,7 +890,7 @@ pub fn ScannerPtr.Scan(s: scanner.ScannerPtr) -> i16 needs { rt.Go } {
                 }
                 124 => {
                     if s.charAt(1) == 124 && scanner.isConflictMarkerTrivia(s.text(), s.pos()) {
-                        s.set_pos(scanner.scanConflictMarkerTrivia(s.text(), s.pos(), rt.Func { id: 2, env: s.h }))
+                        s.set_pos(scanner.scanConflictMarkerTrivia_with2(s.text(), s.pos(), rt.Func.of(2, s.h)))
                         if s.skipTrivia() {
                             t1_ = 2
                             break
@@ -1091,7 +1095,6 @@ pub fn ScannerPtr.charAt(s: scanner.ScannerPtr, offset: i64) -> i32 needs { rt.G
 @overflow(wrap)
 pub fn ScannerPtr.scanString(s: scanner.ScannerPtr, jsxAttributeString: bool) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let r#quote = s.char()
     if r#quote == 39 {
         s.set_tokenFlags(s.tokenFlags() | ast.TokenFlagsSingleQuote)
@@ -1101,12 +1104,15 @@ pub fn ScannerPtr.scanString(s: scanner.ScannerPtr, jsxAttributeString: bool) ->
     let strLen = go.strings.IndexByte(s.text().from(s.pos()), r#quote.to_u8())
     if strLen == 0 {
         s.set_pos(s.pos() + 1)
-        return rt.Str { v: 0 }
+        let ret_: rt.Str = rt.Str { v: 0 }
+        rt.unframe(frame_)
+        return ret_
     }
     if strLen > 0 {
         let str = s.text().sub(s.pos(), s.pos() + strLen)
         if jsxAttributeString || (go.strings.IndexByte(str, 92) < 0 && go.strings.IndexByte(str, 13) < 0 && go.strings.IndexByte(str, 10) < 0) {
             s.set_pos(s.pos() + (strLen + 1))
+            rt.unframe(frame_)
             return str
         }
     }
@@ -1139,21 +1145,22 @@ pub fn ScannerPtr.scanString(s: scanner.ScannerPtr, jsxAttributeString: bool) ->
         }
         s.set_pos(s.pos() + 1)
     }
-    return sb.String()
+    let ret_: rt.Str = sb.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: scanner.go:1692
 @overflow(wrap)
 pub fn ScannerPtr.scanTemplateAndSetTokenValue(s: scanner.ScannerPtr, shouldEmitInvalidEscapeError: bool) -> i16 needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let startedWithBacktick = s.char() == 96
     s.set_pos(s.pos() + 1)
     let start = s.pos()
     let parts = rt.Slice.make_at<rt.Str>(frame_.at, 0, 4)
     let token: i16 = 0i16
     while true {
-        s.scanASCIIWhile(rt.Func { id: 6, env: 0 })
+        s.scanASCIIWhile_with6(rt.Func.of(6, 0))
         let ch = s.char()
         if ch < 0 || ch == 96 {
             parts = parts.push(s.text().sub(start, s.pos()))
@@ -1193,6 +1200,7 @@ pub fn ScannerPtr.scanTemplateAndSetTokenValue(s: scanner.ScannerPtr, shouldEmit
         s.set_pos(s.pos() + 1)
     }
     s.set_tokenValue(go.strings.Join(parts, rt.Str { v: 0 }))
+    rt.unframe(frame_)
     return token
 }
 
@@ -1353,11 +1361,11 @@ pub fn ScannerPtr.processCommentDirective(s: scanner.ScannerPtr, start: i64, end
 @overflow(wrap)
 pub fn ScannerPtr.scanJSDocCommentForTags(s: scanner.ScannerPtr, commentText: rt.Str) needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     let commentText = commentText
     while true {
         let i = go.strings.IndexByte(commentText, 64)
         if i < 0 {
+            rt.unframe(frame_)
             return
         }
         commentText = commentText.from(i + 1)
@@ -1368,9 +1376,11 @@ pub fn ScannerPtr.scanJSDocCommentForTags(s: scanner.ScannerPtr, commentText: rt
             s.set_tokenFlags(s.tokenFlags() | ast.TokenFlagsPrecedingJSDocWithSeeOrLink)
         }
         if (s.tokenFlags() & 393216) == 393216 {
+            rt.unframe(frame_)
             return
         }
     }
+    rt.unframe(frame_)
 }
 
 // Go: scanner.go:466
@@ -1469,7 +1479,6 @@ pub fn ScannerPtr.scanBigIntSuffix(s: scanner.ScannerPtr) -> i16 needs { rt.Go }
 @overflow(wrap)
 pub fn ScannerPtr.scanBinaryOrOctalDigits(s: scanner.ScannerPtr, base: i32) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let sb = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let allowSeparator = false
     let isPreviousTokenSeparator = false
@@ -1497,7 +1506,9 @@ pub fn ScannerPtr.scanBinaryOrOctalDigits(s: scanner.ScannerPtr, base: i32) -> r
     if isPreviousTokenSeparator {
         s.errorAt(diagnostics.Numeric_separators_are_not_allowed_here.get(), s.pos() - 1, 1, rt.Slice<rt.Iface> {})
     }
-    return sb.String()
+    let ret_: rt.Str = sb.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: scanner.go:470
@@ -1518,7 +1529,7 @@ pub fn ScannerPtr.scanIdentifier(s: scanner.ScannerPtr, prefixLength: i64, varia
     // Fast path for simple ASCII identifiers
     if variant != scanner.identifierVariantJSX && (stringutil.IsASCIILetter(ch) || ch == 95 || ch == 36) {
         s.set_pos(s.pos() + 1)
-        s.scanASCIIWhile(rt.Func { id: 7, env: 0 })
+        s.scanASCIIWhile_with7(rt.Func.of(7, 0))
         ch = s.char()
         if ch < 128 && ch != 92 {
             s.set_tokenValue(s.text().sub(start, s.pos()))
@@ -1552,7 +1563,7 @@ pub fn ScannerPtr.scanIdentifier(s: scanner.ScannerPtr, prefixLength: i64, varia
     }
     if ch == 92 {
         {
-            let (escaped, ok) = s.scanIdentifierEscape(rt.Func { id: 8 }, variant == scanner.identifierVariantRegExpGroupName)
+            let (escaped, ok) = s.scanIdentifierEscape_with8(rt.Func.of(8, 0), variant == scanner.identifierVariantRegExpGroupName)
             if ok {
                 s.set_tokenValue(s.text().sub(start, identifierStart).concat(rt.Str.from_rune(escaped)).concat(s.scanIdentifierParts(variant)))
                 return true
@@ -1615,7 +1626,6 @@ pub fn keywordHash(s: rt.Str, multiplier: u32) -> u8 needs { rt.Go } {
 @overflow(wrap)
 pub fn ScannerPtr.scanIdentifierParts(s: scanner.ScannerPtr, variant: i32) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let sb = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     let start = s.pos()
     let languageVariant = rt.Ptr.at<i32>(frame_.at + 2, core.LanguageVariantStandard)
@@ -1631,7 +1641,7 @@ pub fn ScannerPtr.scanIdentifierParts(s: scanner.ScannerPtr, variant: i32) -> rt
         if ch == 92 {
             let escapeStart = s.pos()
             {
-                let (escaped, ok) = s.scanIdentifierEscape(rt.Func { id: 9, env: languageVariant.h }, variant == scanner.identifierVariantRegExpGroupName)
+                let (escaped, ok) = s.scanIdentifierEscape_with9(rt.Func.of(9, languageVariant.h), variant == scanner.identifierVariantRegExpGroupName)
                 if ok {
                     let _ = sb.WriteString(s.text().sub(start, escapeStart))
                     let _ = sb.WriteRune(escaped)
@@ -1643,7 +1653,9 @@ pub fn ScannerPtr.scanIdentifierParts(s: scanner.ScannerPtr, variant: i32) -> rt
         break
     }
     let _ = sb.WriteString(s.text().sub(start, s.pos()))
-    return sb.String()
+    let ret_: rt.Str = sb.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1600
@@ -1810,14 +1822,13 @@ pub fn hasJSDocTag(text: rt.Str, tags: rt.Slice<rt.Str>) -> bool needs { rt.Go }
 @overflow(wrap)
 pub fn ScannerPtr.scanNumberFragment(s: scanner.ScannerPtr) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let start = s.pos()
     let allowSeparator = false
     let isPreviousTokenSeparator = false
     let result = { let t1_ = go.strings.BuilderPtr { h: frame_.at }; t1_.set_(go.strings.Builder {}); t1_ }
     while true {
         let before = s.pos()
-        s.scanASCIIWhile(rt.Func { id: 8, env: 0 })
+        s.scanASCIIWhile_with8(rt.Func.of(8, 0))
         if s.pos() > before {
             allowSeparator = true
             isPreviousTokenSeparator = false
@@ -1848,10 +1859,14 @@ pub fn ScannerPtr.scanNumberFragment(s: scanner.ScannerPtr) -> rt.Str needs { rt
         s.errorAt(diagnostics.Numeric_separators_are_not_allowed_here.get(), s.pos() - 1, 1, rt.Slice<rt.Iface> {})
     }
     if result.Len() == 0 {
-        return s.text().sub(start, s.pos())
+        let ret_: rt.Str = s.text().sub(start, s.pos())
+        rt.unframe(frame_)
+        return ret_
     }
     let _ = result.WriteString(s.text().sub(start, s.pos()))
-    return result.String()
+    let ret_: rt.Str = result.String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 2105
@@ -2241,21 +2256,28 @@ pub fn ScanTokenAtPosition(sourceFile: ast.SourceFilePtr, pos: i64) -> i16 needs
 @overflow(wrap)
 pub fn GetTokenPosOfNode(node: ast.NodePtr, sourceFile: ast.SourceFilePtr, includeJSDoc: bool) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     // With nodes that have no width (i.e. 'Missing' nodes), we actually *don't*
     // want to skip trivia because this will launch us forward to the next token.
     if ast.NodeIsMissing(node) {
-        return node.Pos()
+        let ret_: i64 = node.Pos()
+        rt.unframe(frame_)
+        return ret_
     }
     if ast.IsJSDocNode(node) || node.Kind() == ast.KindJsxText {
         // JsxText cannot actually contain comments, even though the scanner will think it sees comments
-        return scanner.SkipTriviaEx(sourceFile.Text(), node.Pos(), { let t1_ = scanner.SkipTriviaOptionsPtr { h: frame_.at }; t1_.set_(scanner.SkipTriviaOptions { StopAtComments: true }); t1_ })
+        let ret_: i64 = scanner.SkipTriviaEx(sourceFile.Text(), node.Pos(), { let t1_ = scanner.SkipTriviaOptionsPtr { h: frame_.at }; t1_.set_(scanner.SkipTriviaOptions { StopAtComments: true }); t1_ })
+        rt.unframe(frame_)
+        return ret_
     }
     if includeJSDoc && node.JSDoc(sourceFile).len() > 0 {
-        return scanner.GetTokenPosOfNode(node.JSDoc(sourceFile).at(0), sourceFile, false)
+        let ret_: i64 = scanner.GetTokenPosOfNode(node.JSDoc(sourceFile).at(0), sourceFile, false)
+        rt.unframe(frame_)
+        return ret_
         // includeJSDoc
     }
-    return scanner.SkipTriviaEx(sourceFile.Text(), node.Pos(), { let t2_ = scanner.SkipTriviaOptionsPtr { h: frame_.at + 1 }; t2_.set_(scanner.SkipTriviaOptions { InJSDoc: (node.Flags() & ast.NodeFlagsJSDoc) != 0 }); t2_ })
+    let ret_: i64 = scanner.SkipTriviaEx(sourceFile.Text(), node.Pos(), { let t2_ = scanner.SkipTriviaOptionsPtr { h: frame_.at + 1 }; t2_.set_(scanner.SkipTriviaOptions { InJSDoc: (node.Flags() & ast.NodeFlagsJSDoc) != 0 }); t2_ })
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: scanner.go:455
@@ -2277,7 +2299,6 @@ pub fn ScannerPtr.ResetTokenState(s: scanner.ScannerPtr, pos: i64) needs { rt.Go
 @overflow(wrap)
 pub fn ScannerPtr.ReScanSlashToken(s: scanner.ScannerPtr, reportErrors: rt.Slice<bool>) -> i16 needs { rt.Go } {
     let frame_ = rt.frame(13)
-    defer { rt.unframe(frame_) }
     let shouldReportErrors = reportErrors.len() > 0 && reportErrors.at(0)
     if s.token() == ast.KindSlashToken || s.token() == ast.KindSlashEqualsToken {
         // Quickly get to the end of regex such that we know the flags
@@ -2416,7 +2437,9 @@ pub fn ScannerPtr.ReScanSlashToken(s: scanner.ScannerPtr, reportErrors: rt.Slice
         s.set_tokenValue(s.text().sub(s.tokenStart(), s.pos()))
         s.set_token(ast.KindRegularExpressionLiteral)
     }
-    return s.token()
+    let ret_: i16 = s.token()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: scanner.go:459
@@ -2763,7 +2786,7 @@ pub fn ScannerPtr.ScanJsxTokenEx(s: scanner.ScannerPtr, allowMultilineJsxText: b
             }
             if ch == 60 {
                 if scanner.isConflictMarkerTrivia(s.text(), s.pos()) {
-                    s.set_pos(scanner.scanConflictMarkerTrivia(s.text(), s.pos(), rt.Func { id: 2, env: s.h }))
+                    s.set_pos(scanner.scanConflictMarkerTrivia_with2(s.text(), s.pos(), rt.Func.of(2, s.h)))
                     s.set_token(ast.KindConflictMarkerTrivia)
                     return s.token()
                 }
@@ -3117,4 +3140,205 @@ pub fn StringToToken(s: rt.Str) -> i16 needs { rt.Go } {
         return kind
     }
     return ast.KindUnknown
+}
+
+// Go: scanner.go:518
+// scanASCIIWhile advances s.pos over the longest run of ASCII bytes for which
+// pred returns true. It stops at end-of-text, the first non-ASCII byte, or the
+// first byte where pred is false.
+@overflow(wrap)
+pub fn ScannerPtr.scanASCIIWhile_with3(s: scanner.ScannerPtr, pred: rt.Func) needs { rt.Go } {
+    let text = s.text().sub(s.pos(), s.end())
+    let i = 0i64
+    while i < text.len() {
+        let b = text.at(i)
+        if b >= 128 || (!({ let t1_: u8 = b; scanner.ScannerPtr_Scan_f1(pred.env(), t1_) })) {
+            break
+        }
+        i += 1
+    }
+    s.set_pos(s.pos() + i)
+}
+
+// Go: scanner.go:518
+// scanASCIIWhile advances s.pos over the longest run of ASCII bytes for which
+// pred returns true. It stops at end-of-text, the first non-ASCII byte, or the
+// first byte where pred is false.
+@overflow(wrap)
+pub fn ScannerPtr.scanASCIIWhile_with4(s: scanner.ScannerPtr, pred: rt.Func) needs { rt.Go } {
+    let text = s.text().sub(s.pos(), s.end())
+    let i = 0i64
+    while i < text.len() {
+        let b = text.at(i)
+        if b >= 128 || (!({ let t1_: u8 = b; scanner.ScannerPtr_Scan_f2(pred.env(), t1_) })) {
+            break
+        }
+        i += 1
+    }
+    s.set_pos(s.pos() + i)
+}
+
+// Go: scanner.go:518
+// scanASCIIWhile advances s.pos over the longest run of ASCII bytes for which
+// pred returns true. It stops at end-of-text, the first non-ASCII byte, or the
+// first byte where pred is false.
+@overflow(wrap)
+pub fn ScannerPtr.scanASCIIWhile_with5(s: scanner.ScannerPtr, pred: rt.Func) needs { rt.Go } {
+    let text = s.text().sub(s.pos(), s.end())
+    let i = 0i64
+    while i < text.len() {
+        let b = text.at(i)
+        if b >= 128 || (!({ let t1_: u8 = b; scanner.ScannerPtr_Scan_f3(pred.env(), t1_) })) {
+            break
+        }
+        i += 1
+    }
+    s.set_pos(s.pos() + i)
+}
+
+// Go: scanner.go:2495
+@overflow(wrap)
+pub fn scanConflictMarkerTrivia_with2(text: rt.Str, pos: i64, reportError: rt.Func) -> i64 needs { rt.Go } {
+    let pos = pos
+    if !rt.Func.of(2, reportError.env()).is_nil() {
+        { let t1_: diagnostics.MessagePtr = diagnostics.Merge_conflict_marker_encountered.get(); let t2_: i64 = pos; let t3_: i64 = scanner.mergeConflictMarkerLength.get(); let t4_: rt.Slice<rt.Iface> = rt.Slice<rt.Iface> {}; (scanner.ScannerPtr { h: reportError.env() }).errorAt(t1_, t2_, t3_, t4_) }
+    }
+    let (ch, size) = go.unicode.utf8.DecodeRuneInString(text.from(pos))
+    let length = text.len()
+    if ch == 60 || ch == 62 {
+        while pos < length && (!stringutil.IsLineBreak(ch)) {
+            pos += size
+            let (t5_, t6_) = go.unicode.utf8.DecodeRuneInString(text.from(pos))
+            ch = t5_
+            size = t6_
+        }
+    } else {
+        if ch != 124 && ch != 61 {
+            gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Assertion_failed__ch_must_be_either_____.v })
+        }
+        // Consume everything from the start of a ||||||| or ======= marker to the start
+        // of the next ======= or >>>>>>> marker.
+        while pos < length {
+            let currentChar = text.at(pos)
+            if (currentChar == 61 || currentChar == 62) && currentChar.to_i32() != ch && scanner.isConflictMarkerTrivia(text, pos) {
+                break
+            }
+            pos += 1
+        }
+    }
+    return pos
+}
+
+// Go: scanner.go:518
+// scanASCIIWhile advances s.pos over the longest run of ASCII bytes for which
+// pred returns true. It stops at end-of-text, the first non-ASCII byte, or the
+// first byte where pred is false.
+@overflow(wrap)
+pub fn ScannerPtr.scanASCIIWhile_with6(s: scanner.ScannerPtr, pred: rt.Func) needs { rt.Go } {
+    let text = s.text().sub(s.pos(), s.end())
+    let i = 0i64
+    while i < text.len() {
+        let b = text.at(i)
+        if b >= 128 || (!({ let t1_: u8 = b; scanner.ScannerPtr_scanTemplateAndSetTokenValue_f1(pred.env(), t1_) })) {
+            break
+        }
+        i += 1
+    }
+    s.set_pos(s.pos() + i)
+}
+
+// Go: scanner.go:518
+// scanASCIIWhile advances s.pos over the longest run of ASCII bytes for which
+// pred returns true. It stops at end-of-text, the first non-ASCII byte, or the
+// first byte where pred is false.
+@overflow(wrap)
+pub fn ScannerPtr.scanASCIIWhile_with7(s: scanner.ScannerPtr, pred: rt.Func) needs { rt.Go } {
+    let text = s.text().sub(s.pos(), s.end())
+    let i = 0i64
+    while i < text.len() {
+        let b = text.at(i)
+        if b >= 128 || (!({ let t1_: u8 = b; scanner.ScannerPtr_scanIdentifier_f1(pred.env(), t1_) })) {
+            break
+        }
+        i += 1
+    }
+    s.set_pos(s.pos() + i)
+}
+
+// Go: scanner.go:1615
+@overflow(wrap)
+pub fn ScannerPtr.scanIdentifierEscape_with8(s: scanner.ScannerPtr, isValid: rt.Func, allowSurrogatePairEscape: bool) -> (i32, bool) needs { rt.Go } {
+    let escaped = s.peekUnicodeEscape()
+    if escaped >= 0 && ({ let t1_: i32 = escaped; scanner.IsIdentifierStart(t1_) }) {
+        return (s.scanUnicodeEscape(true), true)
+    }
+    if allowSurrogatePairEscape && s.charAt(2) != 123 && stringutil.IsHighSurrogate(escaped) {
+        // Unlike normal identifiers, group names in regular expressions, whether in Unicode mode or not,
+        // accept \u HexLeadSurrogate \u HexTrailSurrogate as part of RegExpIdentifierName.
+        // See https://github.com/tc39/ecma262/pull/1869 for the change.
+        let savedPos = s.pos()
+        let savedTokenFlags = s.tokenFlags()
+        let _ = s.scanUnicodeEscape(false)
+        // scanLowSurrogateEscape also accepts the braced form used in string literals,
+        // but RegExpIdentifierName does not allow it.
+        if s.charAt(2) != 123 {
+            {
+                let (codePoint, ok) = s.scanLowSurrogateEscape(escaped)
+                if ok && ({ let t2_: i32 = codePoint; scanner.IsIdentifierStart(t2_) }) {
+                    return (codePoint, true)
+                }
+            }
+        }
+        s.set_pos(savedPos)
+        s.set_tokenFlags(savedTokenFlags)
+    }
+    return (0i32, false)
+}
+
+// Go: scanner.go:1615
+@overflow(wrap)
+pub fn ScannerPtr.scanIdentifierEscape_with9(s: scanner.ScannerPtr, isValid: rt.Func, allowSurrogatePairEscape: bool) -> (i32, bool) needs { rt.Go } {
+    let escaped = s.peekUnicodeEscape()
+    if escaped >= 0 && ({ let t1_: i32 = escaped; scanner.ScannerPtr_scanIdentifierParts_f1(isValid.env(), t1_) }) {
+        return (s.scanUnicodeEscape(true), true)
+    }
+    if allowSurrogatePairEscape && s.charAt(2) != 123 && stringutil.IsHighSurrogate(escaped) {
+        // Unlike normal identifiers, group names in regular expressions, whether in Unicode mode or not,
+        // accept \u HexLeadSurrogate \u HexTrailSurrogate as part of RegExpIdentifierName.
+        // See https://github.com/tc39/ecma262/pull/1869 for the change.
+        let savedPos = s.pos()
+        let savedTokenFlags = s.tokenFlags()
+        let _ = s.scanUnicodeEscape(false)
+        // scanLowSurrogateEscape also accepts the braced form used in string literals,
+        // but RegExpIdentifierName does not allow it.
+        if s.charAt(2) != 123 {
+            {
+                let (codePoint, ok) = s.scanLowSurrogateEscape(escaped)
+                if ok && ({ let t2_: i32 = codePoint; scanner.ScannerPtr_scanIdentifierParts_f1(isValid.env(), t2_) }) {
+                    return (codePoint, true)
+                }
+            }
+        }
+        s.set_pos(savedPos)
+        s.set_tokenFlags(savedTokenFlags)
+    }
+    return (0i32, false)
+}
+
+// Go: scanner.go:518
+// scanASCIIWhile advances s.pos over the longest run of ASCII bytes for which
+// pred returns true. It stops at end-of-text, the first non-ASCII byte, or the
+// first byte where pred is false.
+@overflow(wrap)
+pub fn ScannerPtr.scanASCIIWhile_with8(s: scanner.ScannerPtr, pred: rt.Func) needs { rt.Go } {
+    let text = s.text().sub(s.pos(), s.end())
+    let i = 0i64
+    while i < text.len() {
+        let b = text.at(i)
+        if b >= 128 || (!({ let t1_: u8 = b; scanner.ScannerPtr_scanNumberFragment_f1(pred.env(), t1_) })) {
+            break
+        }
+        i += 1
+    }
+    s.set_pos(s.pos() + i)
 }

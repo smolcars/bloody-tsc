@@ -227,6 +227,9 @@ func (c *fn) value(e ast.Expr, suffix bool) string {
 func (c *fn) ident(id *ast.Ident) string {
 	switch obj := c.info().ObjectOf(id).(type) {
 	case *types.Var:
+		if v, n := c.knownFunc(id); n != 0 {
+			return fmt.Sprintf("rt.Func.of(%d, %s.env())", n, c.load(c.varPlace(v)))
+		}
 		return c.load(c.varPlace(obj))
 	case *types.Func:
 		return c.funcValue(id)

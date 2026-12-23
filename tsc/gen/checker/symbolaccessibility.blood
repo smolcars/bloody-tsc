@@ -39,10 +39,11 @@ pub fn getQualifiedLeftMeaning(rightMeaning: u32) -> u32 needs { rt.Go } {
 @overflow(wrap)
 pub fn CheckerPtr.needsQualification(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, meaning: u32) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let qualify = rt.Ptr.at<bool>(frame_.at, false)
-    let _ = c.someSymbolTableInScope(enclosingDeclaration, rt.Func { id: 1, env: { let new_env_ = frame_.at + 1; rt.store<ast.SymbolPtr>(rt.addr(new_env_), symbol); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<u32>(rt.addr(new_env_) + 8, meaning); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, qualify); new_env_ } })
-    return qualify.get()
+    let _ = c.someSymbolTableInScope(enclosingDeclaration, rt.Func.of(1, { let new_env_ = frame_.at + 1; rt.store<ast.SymbolPtr>(rt.addr(new_env_), symbol); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<u32>(rt.addr(new_env_) + 8, meaning); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 12, qualify); new_env_ }))
+    let ret_: bool = qualify.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 776
@@ -132,7 +133,7 @@ pub fn CheckerPtr.getContainersOfSymbol(c: checker.CheckerPtr, symbol: ast.Symbo
                     continue
                 }
                 let _ = c.checkExpressionCached(d.Parent().AsBinaryExpression().Left().Expression())
-                let sym = (checker.NodeLinkStore_SymbolNodeLinksPtr { h: c.h + 88 }).Get(d.Parent().AsBinaryExpression().Left().Expression()).resolvedSymbol()
+                let sym = (checker.NodeLinkStore_SymbolNodeLinksPtr { h: c.h + 89 }).Get(d.Parent().AsBinaryExpression().Left().Expression()).resolvedSymbol()
                 if !sym.is_nil() && (!go.slices.Contains_Slice_SymbolPtr_SymbolPtr(candidates, sym)) {
                     candidates = candidates.push(sym)
                 }
@@ -199,7 +200,7 @@ pub fn CheckerPtr.getAliasForSymbolInContainer(c: checker.CheckerPtr, container:
     {
         let t1_ = exports.All()
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_4(t1_, rt.Func { id: 5, env: { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, symbol); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 8, candidates); new_env_ } })
+        gen.call_Func_4(t1_, rt.Func.of(5, { let new_env_ = rt.alloc(12); rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, symbol); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 8, candidates); new_env_ }))
     }
     if candidates.get().len() > 0 {
         c.sortSymbols(candidates.get())
@@ -220,7 +221,7 @@ pub fn CheckerPtr_getAliasForSymbolInContainer_f1(env: u32, p0_: rt.Str, p1_: as
     if checker.isIdentifierExportName(name) && !c.getSymbolIfSameReference(exported, symbol).is_nil() {
         candidates.set(candidates.get().push(exported))
     }
-    true
+    return true
 }
 
 // Go: symbolaccessibility.go:410
@@ -261,26 +262,33 @@ pub fn CheckerPtr.IsSymbolAccessible(c: checker.CheckerPtr, symbol: ast.SymbolPt
 @overflow(wrap)
 pub fn CheckerPtr.isSymbolAccessibleWorker(c: checker.CheckerPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, meaning: u32, shouldComputeAliasesToMakeVisible: bool, allowModules: bool) -> printer.SymbolAccessibilityResult needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if !symbol.is_nil() && !enclosingDeclaration.is_nil() {
         let result = c.IsAnySymbolAccessible(rt.slice_at<ast.SymbolPtr>(frame_.at, [symbol]), enclosingDeclaration, symbol, meaning, shouldComputeAliasesToMakeVisible, allowModules)
         if !result.is_nil() {
-            return result.get_()
+            let ret_: printer.SymbolAccessibilityResult = result.get_()
+            rt.unframe(frame_)
+            return ret_
         }
         // This could be a symbol that is not exported in the external module
         // or it could be a symbol from different external module that is not aliased and hence cannot be named
-        let symbolExternalModule = core.FirstNonNil_NodePtr_SymbolPtr(symbol.Declarations(), rt.Func { id: 3, env: c.h })
+        let symbolExternalModule = core.FirstNonNil_NodePtr_SymbolPtr_with3(symbol.Declarations(), rt.Func.of(3, c.h))
         if !symbolExternalModule.is_nil() {
             let enclosingExternalModule = c.getExternalModuleContainer(enclosingDeclaration)
             if symbolExternalModule != enclosingExternalModule {
                 // name from different external module that is not visible
-                return printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityCannotBeNamed, ErrorSymbolName: c.symbolToStringEx(symbol, enclosingDeclaration, meaning, checker.SymbolFormatFlagsAllowAnyNodeKind), ErrorModuleName: c.symbolToString(symbolExternalModule), ErrorNode: core.IfElse_NodePtr(ast.IsInJSFile(enclosingDeclaration), enclosingDeclaration, ast.NodePtr {}) }
+                let ret_: printer.SymbolAccessibilityResult = printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityCannotBeNamed, ErrorSymbolName: c.symbolToStringEx(symbol, enclosingDeclaration, meaning, checker.SymbolFormatFlagsAllowAnyNodeKind), ErrorModuleName: c.symbolToString(symbolExternalModule), ErrorNode: core.IfElse_NodePtr(ast.IsInJSFile(enclosingDeclaration), enclosingDeclaration, ast.NodePtr {}) }
+                rt.unframe(frame_)
+                return ret_
             }
         }
         // Just a local name that is not accessible
-        return printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityNotAccessible, ErrorSymbolName: c.symbolToStringEx(symbol, enclosingDeclaration, meaning, checker.SymbolFormatFlagsAllowAnyNodeKind) }
+        let ret_: printer.SymbolAccessibilityResult = printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityNotAccessible, ErrorSymbolName: c.symbolToStringEx(symbol, enclosingDeclaration, meaning, checker.SymbolFormatFlagsAllowAnyNodeKind) }
+        rt.unframe(frame_)
+        return ret_
     }
-    return printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityAccessible }
+    let ret_: printer.SymbolAccessibilityResult = printer.SymbolAccessibilityResult { Accessibility: printer.SymbolAccessibilityAccessible }
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: symbolaccessibility.go:29
@@ -307,7 +315,7 @@ pub fn CheckerPtr.IsAnySymbolAccessible(c: checker.CheckerPtr, symbols: rt.Slice
                 }
             }
             if allowModules {
-                if core.Some_NodePtr(symbol.Declarations(), rt.Func { id: 7 }) {
+                if core.Some_NodePtr_with7(symbol.Declarations(), rt.Func.of(7, 0)) {
                     if shouldComputeAliasesToMakeVisible {
                         earlyModuleBail = true
                         // Generally speaking, we want to use the aliases that already exist to refer to a module, if present
@@ -361,7 +369,7 @@ pub fn CheckerPtr.IsAnySymbolAccessible(c: checker.CheckerPtr, symbols: rt.Slice
 // Go: symbolaccessibility.go:318
 @overflow(wrap)
 pub fn CheckerPtr.getExternalModuleContainer(c: checker.CheckerPtr, declaration: ast.NodePtr) -> ast.SymbolPtr needs { rt.Go } {
-    let node = ast.FindAncestor(declaration, rt.Func { id: 59 })
+    let node = ast.FindAncestor_with59(declaration, rt.Func.of(59, 0))
     if node.is_nil() {
         return ast.SymbolPtr {}
     }
@@ -405,8 +413,7 @@ pub fn CheckerPtr.getFileSymbolIfFileSymbolExportEqualsContainer(c: checker.Chec
 @overflow(wrap)
 pub fn CheckerPtr.getWithAlternativeContainers(c: checker.CheckerPtr, container: ast.SymbolPtr, symbol: ast.SymbolPtr, enclosingDeclaration: ast.NodePtr, meaning: u32) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
-    let additionalContainers = core.MapNonNil_NodePtr_SymbolPtr(container.Declarations(), rt.Func { id: 4, env: { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, container); new_env_ } })
+    let additionalContainers = core.MapNonNil_NodePtr_SymbolPtr_with4(container.Declarations(), rt.Func.of(4, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 4, container); new_env_ }))
     let reexportContainers: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
     if !enclosingDeclaration.is_nil() {
         reexportContainers = c.getAlternativeContainingModules(symbol, enclosingDeclaration)
@@ -420,13 +427,14 @@ pub fn CheckerPtr.getWithAlternativeContainers(c: checker.CheckerPtr, container:
         if !objectLiteralContainer.is_nil() {
             res = res.push(objectLiteralContainer)
         }
+        rt.unframe(frame_)
         return res
     }
     // we potentially have a symbol which is a member of the instance side of something - look for a variable in scope with the container's type
     // which may be acting like a namespace (eg, `Symbol` acts like a namespace when looking up `Symbol.toStringTag`)
     let variableMatches = rt.Ptr.new<rt.Slice<ast.SymbolPtr>>(rt.Slice<ast.SymbolPtr> {})
     if meaning == ast.SymbolFlagsValue && (container.Flags() & leftMeaning) == 0 && (container.Flags() & ast.SymbolFlagsType) != 0 && (c.getDeclaredTypeOfSymbol(container).flags() & checker.TypeFlagsObject) != 0 {
-        let _ = c.someSymbolTableInScope(enclosingDeclaration, rt.Func { id: 2, env: { let new_env_ = frame_.at + 1; rt.store<u32>(rt.addr(new_env_), leftMeaning); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 12, variableMatches); new_env_ } })
+        let _ = c.someSymbolTableInScope(enclosingDeclaration, rt.Func.of(2, { let new_env_ = frame_.at + 1; rt.store<u32>(rt.addr(new_env_), leftMeaning); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 12, variableMatches); new_env_ }))
         c.sortSymbols(variableMatches.get())
     }
     let res: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
@@ -437,6 +445,7 @@ pub fn CheckerPtr.getWithAlternativeContainers(c: checker.CheckerPtr, container:
         res = res.push(objectLiteralContainer)
     }
     res = res.push_all(reexportContainers)
+    rt.unframe(frame_)
     return res
 }
 
@@ -461,7 +470,7 @@ pub fn CheckerPtr_getWithAlternativeContainers_f3(env: u32, p0_: rt.Str, p1_: as
         variableMatches.set(variableMatches.get().push(s))
         found.set(true)
     }
-    true
+    return true
 }
 
 // Go: line 146
@@ -475,7 +484,7 @@ pub fn CheckerPtr_getWithAlternativeContainers_f2(env: u32, t: ast.SymbolMapPtr,
     {
         let t1_ = t.All()
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_4(t1_, rt.Func { id: 20, env: { let new_env_ = rt.alloc(20); rt.store<u32>(rt.addr(new_env_), leftMeaning); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 12, variableMatches); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 16, found); new_env_ } })
+        gen.call_Func_4(t1_, rt.Func.of(20, { let new_env_ = rt.alloc(20); rt.store<u32>(rt.addr(new_env_), leftMeaning); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 12, variableMatches); rt.store<rt.Ptr<bool>>(rt.addr(new_env_) + 16, found); new_env_ }))
     }
     return found.get()
 }
@@ -488,7 +497,7 @@ pub fn CheckerPtr.getAlternativeContainingModules(c: checker.CheckerPtr, symbol:
     }
     let containingFile = ast.GetSourceFileOfNode(enclosingDeclaration)
     let id = ast.GetNodeId((ast.NodePtr { h: containingFile.h + 0 }).AsNode())
-    let links = (core.LinkStore_SymbolPtr_ContainingSymbolLinksPtr { h: c.h + 123 }).Get(symbol)
+    let links = (core.LinkStore_SymbolPtr_ContainingSymbolLinksPtr { h: c.h + 124 }).Get(symbol)
     if links.extendedContainersByFile().is_nil() {
         links.set_extendedContainersByFile(rt.Map.make<u64, rt.Slice<ast.SymbolPtr>>(0))
     }
@@ -600,7 +609,7 @@ pub fn CheckerPtr.someSymbolTableInScope(c: checker.CheckerPtr, enclosingDeclara
                         {
                             let t1_ = sym.Members().All()
                             let t2_ = rt.Ptr.new<i64>(0)
-                            gen.call_Func_4(t1_, rt.Func { id: 21, env: table.h })
+                            gen.call_Func_4(t1_, rt.Func.of(21, table.h))
                         }
                         if (!table.get().is_nil() && { let t3_ = checker.symbolTableIDFromMembers(sym); gen.call_SymbolMapPtr_symbolTableID_bool_bool_NodePtr__bool(callback, table.get(), t3_, false, false, location) }) {
                             return true
@@ -641,7 +650,7 @@ pub fn CheckerPtr_someSymbolTableInScope_f1(env: u32, p0_: rt.Str, p1_: ast.Symb
         }
         table.get().Set(key, memberSymbol)
     }
-    true
+    return true
 }
 
 // Go: symbolaccessibility.go:489
@@ -701,29 +710,34 @@ pub fn symbolTableIDFromGlobals() -> u64 needs { rt.Go } {
 @overflow(wrap)
 pub fn CheckerPtr.getExternalModuleContainers(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if c.externalModuleContainers().is_nil() {
         c.buildExternalModuleContainerIndex()
     }
     let index = c.externalModuleContainers()
     if !index.complete() {
         // Re-entered from an alias resolved while building the index; answer this query without it.
-        return c.scanExternalModuleContainers(symbol)
+        let ret_: rt.Slice<ast.SymbolPtr> = c.scanExternalModuleContainers(symbol)
+        rt.unframe(frame_)
+        return ret_
     }
     let t1_ = c.getResolvedTarget(symbol)
     let containers = index.containersByTarget().get(t1_)
     let parent = c.getParentOfSymbol(symbol)
     let (parentOrder, parentIsModule) = index.moduleOrder().get2(parent)
     if !parentIsModule {
+        rt.unframe(frame_)
         return containers
     }
     // The parent module contains the symbol even when the symbol is absent from its exports.
     {
-        let (at, found) = go.slices.BinarySearchFunc_Slice_SymbolPtr_SymbolPtr_int(containers, parentOrder, rt.Func { id: 1, env: index.h })
+        let (at, found) = go.slices.BinarySearchFunc_Slice_SymbolPtr_SymbolPtr_int_with1(containers, parentOrder, rt.Func.of(1, index.h))
         if !found {
-            return go.slices.Insert_Slice_SymbolPtr_SymbolPtr(go.slices.Clone_Slice_SymbolPtr_SymbolPtr(containers), at, rt.slice_at<ast.SymbolPtr>(frame_.at, [parent]))
+            let ret_: rt.Slice<ast.SymbolPtr> = go.slices.Insert_Slice_SymbolPtr_SymbolPtr(go.slices.Clone_Slice_SymbolPtr_SymbolPtr(containers), at, rt.slice_at<ast.SymbolPtr>(frame_.at, [parent]))
+            rt.unframe(frame_)
+            return ret_
         }
     }
+    rt.unframe(frame_)
     return containers
 }
 
@@ -753,7 +767,7 @@ pub fn CheckerPtr.buildExternalModuleContainerIndex(c: checker.CheckerPtr) needs
             {
                 let t3_ = c.getExportsOfSymbol(container).All()
                 let t4_ = rt.Ptr.new<i64>(0)
-                gen.call_Func_4(t3_, rt.Func { id: 22, env: { let new_env_ = rt.alloc(12); rt.store<checker.ExternalModuleContainerIndexPtr>(rt.addr(new_env_), index); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); new_env_ } })
+                gen.call_Func_4(t3_, rt.Func.of(22, { let new_env_ = rt.alloc(12); rt.store<checker.ExternalModuleContainerIndexPtr>(rt.addr(new_env_), index); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 4, c); rt.store<ast.SymbolPtr>(rt.addr(new_env_) + 8, container); new_env_ }))
             }
             {
                 let exportEquals = container.Exports().Get(lit.s_export_)
@@ -778,7 +792,7 @@ pub fn CheckerPtr_buildExternalModuleContainerIndex_f1(env: u32, p0_: rt.Str, p1
     if checker.isIdentifierExportName(name) {
         checker.ExternalModuleContainerIndexPtr.add(index, c.getResolvedTarget(exported), container)
     }
-    true
+    return true
 }
 
 // Go: symbolaccessibility.go:278
@@ -823,29 +837,35 @@ pub fn ExternalModuleContainerIndexPtr.add(index: checker.ExternalModuleContaine
 @overflow(wrap)
 pub fn CheckerPtr.getAccessibleSymbolChainEx(c: checker.CheckerPtr, ctx: checker.AccessibleSymbolChainContext) -> rt.Slice<ast.SymbolPtr> needs { rt.Go } {
     let frame_ = rt.frame(7)
-    defer { rt.unframe(frame_) }
     if ctx.symbol.is_nil() {
-        return rt.Slice<ast.SymbolPtr> {}
+        let ret_: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+        rt.unframe(frame_)
+        return ret_
     }
     if checker.isPropertyOrMethodDeclarationSymbol(ctx.symbol) {
-        return rt.Slice<ast.SymbolPtr> {}
+        let ret_: rt.Slice<ast.SymbolPtr> = rt.Slice<ast.SymbolPtr> {}
+        rt.unframe(frame_)
+        return ret_
     }
     // Go from enclosingDeclaration to the first scope we check, so the cache is keyed off the scope and thus shared more
     let firstRelevantLocation = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
-    let _ = c.someSymbolTableInScope(ctx.enclosingDeclaration, rt.Func { id: 3, env: firstRelevantLocation.h })
-    let links = (core.LinkStore_SymbolPtr_ContainingSymbolLinksPtr { h: c.h + 123 }).Get(ctx.symbol)
+    let _ = c.someSymbolTableInScope(ctx.enclosingDeclaration, rt.Func.of(3, firstRelevantLocation.h))
+    let links = (core.LinkStore_SymbolPtr_ContainingSymbolLinksPtr { h: c.h + 124 }).Get(ctx.symbol)
     let linkKey = checker.AccessibleChainCacheKey { useOnlyExternalAliasing: ctx.useOnlyExternalAliasing, location: firstRelevantLocation.get(), meaning: ctx.meaning }
     if links.accessibleChainCache().is_nil() {
         links.set_accessibleChainCache(rt.Map.make<checker.AccessibleChainCacheKey, rt.Slice<ast.SymbolPtr>>(0))
     }
     let (existing, ok) = links.accessibleChainCache().get2(linkKey)
     if ok {
+        rt.unframe(frame_)
         return existing
     }
     let result = rt.Ptr.at<rt.Slice<ast.SymbolPtr>>(frame_.at + 1, rt.Slice<ast.SymbolPtr> {})
-    let _ = c.someSymbolTableInScope(ctx.enclosingDeclaration, rt.Func { id: 4, env: { let new_env_ = frame_.at + 3; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.AccessibleSymbolChainContext>(rt.addr(new_env_) + 4, ctx); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 24, result); new_env_ } })
+    let _ = c.someSymbolTableInScope(ctx.enclosingDeclaration, rt.Func.of(4, { let new_env_ = frame_.at + 3; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.AccessibleSymbolChainContext>(rt.addr(new_env_) + 4, ctx); rt.store<rt.Ptr<rt.Slice<ast.SymbolPtr>>>(rt.addr(new_env_) + 24, result); new_env_ }))
     links.accessibleChainCache().set(linkKey, result.get())
-    return result.get()
+    let ret_: rt.Slice<ast.SymbolPtr> = result.get()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 522
@@ -946,7 +966,7 @@ pub fn CheckerPtr.trySymbolTable(c: checker.CheckerPtr, ctx: checker.AccessibleS
         while t2_ < t1_.len() {
             let symbolFromSymbolTable = t1_.at(t2_)
             // for every non-default, non-export= alias symbol in scope, check if it refers to or can chain to the target symbol
-            if !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_export_) && !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_default) && (!(checker.isUMDExportSymbol(symbolFromSymbolTable) && !ctx.enclosingDeclaration.is_nil() && ast.IsExternalModule(ast.GetSourceFileOfNode(ctx.enclosingDeclaration)))) && ((!ctx.useOnlyExternalAliasing) || core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 169 })) && ((isLocalNameLookup && (!core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 168 }))) || (!isLocalNameLookup)) && (ignoreQualification || checker.getDeclarationsOfKind(symbolFromSymbolTable, ast.KindExportSpecifier).len() == 0) && ((!ignoreQualification) || (ctx.meaning & ast.SymbolFlagsValue) == ast.SymbolFlagsValue || checker.isIdentifierExportName(symbolFromSymbolTable.Name())) {
+            if !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_export_) && !rt.Str.eq(symbolFromSymbolTable.Name(), lit.s_default) && (!(checker.isUMDExportSymbol(symbolFromSymbolTable) && !ctx.enclosingDeclaration.is_nil() && ast.IsExternalModule(ast.GetSourceFileOfNode(ctx.enclosingDeclaration)))) && ((!ctx.useOnlyExternalAliasing) || core.Some_NodePtr_with169(symbolFromSymbolTable.Declarations(), rt.Func.of(169, 0))) && ((isLocalNameLookup && (!core.Some_NodePtr_with168(symbolFromSymbolTable.Declarations(), rt.Func.of(168, 0)))) || (!isLocalNameLookup)) && (ignoreQualification || checker.getDeclarationsOfKind(symbolFromSymbolTable, ast.KindExportSpecifier).len() == 0) && ((!ignoreQualification) || (ctx.meaning & ast.SymbolFlagsValue) == ast.SymbolFlagsValue || checker.isIdentifierExportName(symbolFromSymbolTable.Name())) {
                 // If `!useOnlyExternalAliasing`, we can use any type of alias to get the name
                 // If we're looking up a local name to reference directly, omit namespace reexports, otherwise when we're trawling through an export list to make a dotted name, we can keep it
                 // While exports are generally considered to be in scope, export-specifier declared symbols are _not_
@@ -978,7 +998,6 @@ pub fn CheckerPtr.trySymbolTable(c: checker.CheckerPtr, ctx: checker.AccessibleS
 @overflow(wrap)
 pub fn CheckerPtr.isAccessible(c: checker.CheckerPtr, ctx: checker.AccessibleSymbolChainContext, symbolFromSymbolTable: ast.SymbolPtr, resolvedAliasSymbol: ast.SymbolPtr, ignoreQualification: bool) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     let resolvedAliasSymbol = resolvedAliasSymbol
     let likeSymbols = false
     if ctx.symbol == resolvedAliasSymbol {
@@ -1006,12 +1025,15 @@ pub fn CheckerPtr.isAccessible(c: checker.CheckerPtr, ctx: checker.AccessibleSym
         }
     }
     if !likeSymbols {
+        rt.unframe(frame_)
         return false
     }
     // if the symbolFromSymbolTable is not external module (it could be if it was determined as ambient external module and would be in globals table)
     // and if symbolFromSymbolTable or alias resolution matches the symbol,
     // check the symbol can be qualified, it is only then this symbol is accessible
-    return (!core.Some_NodePtr(symbolFromSymbolTable.Declarations(), rt.Func { id: 7 })) && (ignoreQualification || c.canQualifySymbol(ctx, c.getMergedSymbol(symbolFromSymbolTable), ctx.meaning))
+    let ret_: bool = (!core.Some_NodePtr_with7(symbolFromSymbolTable.Declarations(), rt.Func.of(7, 0))) && (ignoreQualification || c.canQualifySymbol(ctx, c.getMergedSymbol(symbolFromSymbolTable), ctx.meaning))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: symbolaccessibility.go:577
@@ -1042,7 +1064,7 @@ pub fn CheckerPtr.getSymbolTableAliases(c: checker.CheckerPtr, symbols: ast.Symb
     {
         let t1_ = symbols.All()
         let t2_ = rt.Ptr.new<i64>(0)
-        gen.call_Func_4(t1_, rt.Func { id: 23, env: aliases.h })
+        gen.call_Func_4(t1_, rt.Func.of(23, aliases.h))
     }
     if kind == checker.stKindGlobals || kind == checker.stKindExports || kind == checker.stKindResolvedExports {
         if c.symbolTableAliasCache().is_nil() {
@@ -1061,7 +1083,7 @@ pub fn CheckerPtr_getSymbolTableAliases_f1(env: u32, p0_: rt.Str, p1_: ast.Symbo
     if (sym.Flags() & ast.SymbolFlagsAlias) != 0 {
         aliases.set(aliases.get().push(sym))
     }
-    true
+    return true
 }
 
 // Go: symbolaccessibility.go:687

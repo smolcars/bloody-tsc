@@ -6,7 +6,7 @@ namespace printer
 pub fn GetSingleLineStringWriter() -> (rt.Iface, rt.Func) needs { rt.Go } {
     let w = printer.SingleLineStringWriterPtr { h: gen.expect(printer.singleLineStringWriterPool.Get(), 76).d.to_u32() }
     w.Clear()
-    return (rt.Iface { t: 76, d: w.h.to_u64() }, rt.Func { id: 36, env: w.h })
+    return (rt.Iface { t: 76, d: w.h.to_u64() }, rt.Func.of(36, w.h))
 }
 
 // Go: line 24
@@ -27,9 +27,10 @@ pub fn SingleLineStringWriterPtr.Clear(w: printer.SingleLineStringWriterPtr) nee
 @overflow(wrap)
 pub fn SingleLineStringWriter.String(w: printer.SingleLineStringWriter) -> rt.Str needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let w = { let t1_ = printer.SingleLineStringWriterPtr { h: frame_.at }; t1_.set_(w); t1_ }
-    return (go.strings.BuilderPtr { h: w.h + 0 }).String()
+    let ret_: rt.Str = (go.strings.BuilderPtr { h: w.h + 0 }).String()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: singlelinestringwriter.go:106
@@ -177,9 +178,10 @@ pub fn SingleLineStringWriterPtr.WriteSymbol(w: printer.SingleLineStringWriterPt
 @overflow(wrap)
 pub fn SingleLineStringWriter.GetTextPos(w: printer.SingleLineStringWriter) -> i64 needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let w = { let t1_ = printer.SingleLineStringWriterPtr { h: frame_.at }; t1_.set_(w); t1_ }
-    return (go.strings.BuilderPtr { h: w.h + 0 }).Len()
+    let ret_: i64 = (go.strings.BuilderPtr { h: w.h + 0 }).Len()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: singlelinestringwriter.go:63
@@ -192,14 +194,17 @@ pub fn SingleLineStringWriter.HasTrailingComment(w: printer.SingleLineStringWrit
 @overflow(wrap)
 pub fn SingleLineStringWriter.HasTrailingWhitespace(w: printer.SingleLineStringWriter) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let w = { let t1_ = printer.SingleLineStringWriterPtr { h: frame_.at }; t1_.set_(w); t1_ }
     if (go.strings.BuilderPtr { h: w.h + 0 }).Len() == 0 {
+        rt.unframe(frame_)
         return false
     }
     let (ch, _) = go.unicode.utf8.DecodeLastRuneInString(w.lastWritten())
     if ch == 65533 {
+        rt.unframe(frame_)
         return false
     }
-    return stringutil.IsWhiteSpaceLike(ch)
+    let ret_: bool = stringutil.IsWhiteSpaceLike(ch)
+    rt.unframe(frame_)
+    return ret_
 }

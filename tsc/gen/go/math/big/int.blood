@@ -35,11 +35,12 @@ pub fn IntPtr.SetString(z: go.math.big.IntPtr, s: rt.Str, base: i64) -> (go.math
 @overflow(wrap)
 pub fn IntPtr.Float64(x: go.math.big.IntPtr) -> (f64, i8) needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     let n = go.math.big.nat_bitLen(x.abs())
     // NB: still uses slow crypto impl!
     if n == 0 {
-        return (0.0f64, go.math.big.Exact)
+        let ret_: (f64, i8) = (0.0f64, go.math.big.Exact)
+        rt.unframe(frame_)
+        return ret_
     }
     // Fast path: no more than 53 significant bits.
     if n <= 53 || (n < 64 && (n - go.math.big.nat_trailingZeroBits(x.abs()).to_i64()) <= 53) {
@@ -47,9 +48,13 @@ pub fn IntPtr.Float64(x: go.math.big.IntPtr) -> (f64, i8) needs { rt.Go } {
         if x.neg() {
             f = -f
         }
-        return (f, go.math.big.Exact)
+        let ret_: (f64, i8) = (f, go.math.big.Exact)
+        rt.unframe(frame_)
+        return ret_
     }
-    return ({ let t1_ = go.math.big.FloatPtr { h: frame_.at }; t1_.set_(go.math.big.Float {}); t1_ }).SetInt(x).Float64()
+    let ret_: (f64, i8) = ({ let t1_ = go.math.big.FloatPtr { h: frame_.at }; t1_.set_(go.math.big.Float {}); t1_ }).SetInt(x).Float64()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: int.go:499
@@ -178,9 +183,10 @@ pub fn IntPtr.Set(z: go.math.big.IntPtr, x: go.math.big.IntPtr) -> go.math.big.I
 @overflow(wrap)
 pub fn nat_modInverse(z: rt.Slice<u64>, g: rt.Slice<u64>, n: rt.Slice<u64>) -> rt.Slice<u64> needs { rt.Go } {
     let frame_ = rt.frame(9)
-    defer { rt.unframe(frame_) }
     // TODO(rsc): ModInverse should be implemented in terms of this function.
-    return ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int { abs: z }); t1_ }).ModInverse({ let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int { abs: g }); t2_ }, { let t3_ = go.math.big.IntPtr { h: frame_.at + 6 }; t3_.set_(go.math.big.Int { abs: n }); t3_ }).abs()
+    let ret_: rt.Slice<u64> = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int { abs: z }); t1_ }).ModInverse({ let t2_ = go.math.big.IntPtr { h: frame_.at + 3 }; t2_.set_(go.math.big.Int { abs: g }); t2_ }, { let t3_ = go.math.big.IntPtr { h: frame_.at + 6 }; t3_.set_(go.math.big.Int { abs: n }); t3_ }).abs()
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: int.go:973
@@ -191,7 +197,6 @@ pub fn nat_modInverse(z: rt.Slice<u64>, g: rt.Slice<u64>, n: rt.Slice<u64>) -> r
 @overflow(wrap)
 pub fn IntPtr.ModInverse(z: go.math.big.IntPtr, g: go.math.big.IntPtr, n: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
     let frame_ = rt.frame(12)
-    defer { rt.unframe(frame_) }
     let g = g
     let n = n
     // GCD expects parameters a and b to be > 0.
@@ -208,7 +213,9 @@ pub fn IntPtr.ModInverse(z: go.math.big.IntPtr, g: go.math.big.IntPtr, n: go.mat
     let _ = d.GCD(x, go.math.big.IntPtr {}, g, n)
     // if and only if d==1, g and n are relatively prime
     if d.Cmp(go.math.big.intOne.get()) != 0 {
-        return go.math.big.IntPtr {}
+        let ret_: go.math.big.IntPtr = go.math.big.IntPtr {}
+        rt.unframe(frame_)
+        return ret_
     }
     // x and y are such that g*x + n*y = 1, therefore x is the inverse element,
     // but it may be negative, so convert to the range 0 <= z < |n|
@@ -217,6 +224,7 @@ pub fn IntPtr.ModInverse(z: go.math.big.IntPtr, g: go.math.big.IntPtr, n: go.mat
     } else {
         let _ = z.Set(x)
     }
+    rt.unframe(frame_)
     return z
 }
 
@@ -227,7 +235,6 @@ pub fn IntPtr.ModInverse(z: go.math.big.IntPtr, g: go.math.big.IntPtr, n: go.mat
 @overflow(wrap)
 pub fn IntPtr.Mod(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let y0 = y
     // save y
     if z == y || go.math.big.alias(z.abs(), y.abs()) {
@@ -242,6 +249,7 @@ pub fn IntPtr.Mod(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.I
             let _ = z.Add(z, y0)
         }
     }
+    rt.unframe(frame_)
     return z
 }
 
@@ -341,7 +349,6 @@ pub fn IntPtr.SetUint64(z: go.math.big.IntPtr, x: u64) -> go.math.big.IntPtr nee
 @overflow(wrap)
 pub fn IntPtr.lehmerGCD(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr, a: go.math.big.IntPtr, b: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
     let frame_ = rt.frame(18)
-    defer { rt.unframe(frame_) }
     let A: go.math.big.IntPtr = go.math.big.IntPtr {}
     let B: go.math.big.IntPtr = go.math.big.IntPtr {}
     let Ua: go.math.big.IntPtr = go.math.big.IntPtr {}
@@ -478,6 +485,7 @@ pub fn IntPtr.lehmerGCD(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math
         }
     }
     let _ = z.Set(A)
+    rt.unframe(frame_)
     return z
 }
 
@@ -654,7 +662,6 @@ pub fn mulW(z: go.math.big.IntPtr, x: go.math.big.IntPtr, neg: bool, w: u64) nee
 @overflow(wrap)
 pub fn IntPtr.Div(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr) -> go.math.big.IntPtr needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let y_neg = y.neg()
     // z may be an alias for y
     let r = { let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }
@@ -666,6 +673,7 @@ pub fn IntPtr.Div(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.I
             let _ = z.Sub(z, go.math.big.intOne.get())
         }
     }
+    rt.unframe(frame_)
     return z
 }
 
@@ -752,18 +760,21 @@ pub fn NewInt(x: i64) -> go.math.big.IntPtr needs { rt.Go } {
 @overflow(wrap)
 pub fn IntPtr.exp(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.IntPtr, m: go.math.big.IntPtr, slow: bool) -> go.math.big.IntPtr needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     let m = m
     // See Knuth, volume 2, section 4.6.3.
     let xWords = x.abs()
     if y.neg() {
         if m.is_nil() || m.abs().len() == 0 {
-            return z.SetInt64(1)
+            let ret_: go.math.big.IntPtr = z.SetInt64(1)
+            rt.unframe(frame_)
+            return ret_
         }
         // for y < 0: x**y mod m == (x**(-1))**|y| mod m
         let inverse = ({ let t1_ = go.math.big.IntPtr { h: frame_.at }; t1_.set_(go.math.big.Int {}); t1_ }).ModInverse(x, m)
         if inverse.is_nil() {
-            return go.math.big.IntPtr {}
+            let ret_: go.math.big.IntPtr = go.math.big.IntPtr {}
+            rt.unframe(frame_)
+            return ret_
         }
         xWords = inverse.abs()
     }
@@ -785,5 +796,6 @@ pub fn IntPtr.exp(z: go.math.big.IntPtr, x: go.math.big.IntPtr, y: go.math.big.I
         // z == x**y mod |m| && 0 <= z < |m|
         z.set_neg(false)
     }
+    rt.unframe(frame_)
     return z
 }

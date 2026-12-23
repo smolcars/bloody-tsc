@@ -5,20 +5,23 @@ namespace compiler
 @overflow(wrap)
 pub fn ProcessingDiagnosticPtr.toDiagnostic(d: compiler.ProcessingDiagnosticPtr, program: compiler.ProgramPtr) -> ast.DiagnosticPtr needs { rt.Go } {
     let frame_ = rt.frame(6)
-    defer { rt.unframe(frame_) }
     match d.kind() {
         compiler.processingDiagnosticKindUnknownReference => {
             let ref = d.asFileIncludeReason()
             let loc = ref.getReferencedLocation(program)
             match ref.kind() {
                 2 => {
-                    return loc.diagnosticAt(diagnostics.Cannot_find_type_definition_file_for_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: loc.ref().FileName().v }]))
+                    let ret_: ast.DiagnosticPtr = loc.diagnosticAt(diagnostics.Cannot_find_type_definition_file_for_0.get(), rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 7, k: 1, d: loc.ref().FileName().v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 3 => {
                     let libName = tspath.ToFileNameLowerCase(loc.ref().FileName())
                     let unqualifiedLibName = go.strings.TrimSuffix(go.strings.TrimPrefix(libName, lit.s_lib_), lit.s__d_ts)
                     let suggestion = core.GetSpellingSuggestionForStrings(unqualifiedLibName, go.slices.Values_Slice_Str_Str(tsoptions.Libs.get()))
-                    return loc.diagnosticAt(core.IfElse_MessagePtr(!rt.Str.eq(suggestion, rt.Str { v: 0 }), diagnostics.Cannot_find_lib_definition_for_0_Did_you_mean_1.get(), diagnostics.Cannot_find_lib_definition_for_0.get()), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: libName.v }, rt.Iface { t: 7, k: 1, d: suggestion.v }]))
+                    let ret_: ast.DiagnosticPtr = loc.diagnosticAt(core.IfElse_MessagePtr(!rt.Str.eq(suggestion, rt.Str { v: 0 }), diagnostics.Cannot_find_lib_definition_for_0_Did_you_mean_1.get(), diagnostics.Cannot_find_lib_definition_for_0.get()), rt.slice_at<rt.Iface>(frame_.at + 2, [rt.Iface { t: 7, k: 1, d: libName.v }, rt.Iface { t: 7, k: 1, d: suggestion.v }]))
+                    rt.unframe(frame_)
+                    return ret_
                 }
                 _ => {
                     gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_unknown_include_kind.v })
@@ -26,7 +29,9 @@ pub fn ProcessingDiagnosticPtr.toDiagnostic(d: compiler.ProcessingDiagnosticPtr,
             }
         }
         compiler.processingDiagnosticKindExplainingFileInclude => {
-            return d.createDiagnosticExplainingFile(program)
+            let ret_: ast.DiagnosticPtr = d.createDiagnosticExplainingFile(program)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
             gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_unknown_processingDiagnosticKind.v })
@@ -45,7 +50,6 @@ pub fn ProcessingDiagnosticPtr.asFileIncludeReason(d: compiler.ProcessingDiagnos
 @overflow(wrap)
 pub fn ProcessingDiagnosticPtr.createDiagnosticExplainingFile(d: compiler.ProcessingDiagnosticPtr, program: compiler.ProgramPtr) -> ast.DiagnosticPtr needs { rt.Go } {
     let frame_ = rt.frame(11)
-    defer { rt.unframe(frame_) }
     let diag = d.asIncludeExplainingDiagnostic()
     let includeDetails = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at, rt.Slice<ast.DiagnosticPtr> {})
     let relatedInfo = rt.Ptr.at<rt.Slice<ast.DiagnosticPtr>>(frame_.at + 2, rt.Slice<ast.DiagnosticPtr> {})
@@ -55,8 +59,8 @@ pub fn ProcessingDiagnosticPtr.createDiagnosticExplainingFile(d: compiler.Proces
     if diag.diagnosticReason().isReferencedFile() && (!(compiler.IncludeProcessorPtr { h: program.h + 11 }).getReferenceLocation(diag.diagnosticReason(), program).isSynthetic()) {
         preferredLocation.set(diag.diagnosticReason())
     }
-    let processRelatedInfo = rt.Func { id: 1, env: { let new_env_ = frame_.at + 6; rt.store<rt.Ptr<compiler.FileIncludeReasonPtr>>(rt.addr(new_env_), preferredLocation); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 4, program); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 8, relatedInfo); new_env_ } }
-    let processInclude = rt.Func { id: 2, env: { let new_env_ = frame_.at + 8; rt.store<collections.Set_FileIncludeReasonPtrPtr>(rt.addr(new_env_), seenReasons); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, includeDetails); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 8, program); rt.store<rt.Func>(rt.addr(new_env_) + 12, processRelatedInfo); new_env_ } }
+    let processRelatedInfo = rt.Func.of(1, { let new_env_ = frame_.at + 6; rt.store<rt.Ptr<compiler.FileIncludeReasonPtr>>(rt.addr(new_env_), preferredLocation); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 4, program); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 8, relatedInfo); new_env_ })
+    let processInclude = rt.Func.of(2, { let new_env_ = frame_.at + 8; rt.store<collections.Set_FileIncludeReasonPtrPtr>(rt.addr(new_env_), seenReasons); rt.store<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(new_env_) + 4, includeDetails); rt.store<compiler.ProgramPtr>(rt.addr(new_env_) + 8, program); rt.store<rt.Func>(rt.addr(new_env_) + 16, processRelatedInfo); new_env_ })
     // !!! todo sheetal caching
     if !rt.Str.eq(diag.file(), rt.Str { v: 0 }) {
         let reasons = program.fileIncludeReasons().get(diag.file())
@@ -70,7 +74,7 @@ pub fn ProcessingDiagnosticPtr.createDiagnosticExplainingFile(d: compiler.Proces
                 t4_ += 1
             }
         }
-        redirectInfo = (compiler.IncludeProcessorPtr { h: program.h + 11 }).explainRedirectAndImpliedFormat(program, diag.file(), rt.Func { id: 7, env: 0 })
+        redirectInfo = (compiler.IncludeProcessorPtr { h: program.h + 11 }).explainRedirectAndImpliedFormat(program, diag.file(), rt.Func.of(7, 0))
     }
     if !diag.diagnosticReason().is_nil() {
         gen.call_FileIncludeReasonPtr(processInclude, diag.diagnosticReason())
@@ -85,7 +89,7 @@ pub fn ProcessingDiagnosticPtr.createDiagnosticExplainingFile(d: compiler.Proces
         chain = chain.push_all(redirectInfo)
     }
     let result: ast.DiagnosticPtr = ast.DiagnosticPtr {}
-    let args = core.Map_Str_Iface(diag.args(), rt.Func { id: 2, env: 0 })
+    let args = core.Map_Str_Iface_with2(diag.args(), rt.Func.of(2, 0))
     if !preferredLocation.get().is_nil() {
         result = (compiler.IncludeProcessorPtr { h: program.h + 11 }).getReferenceLocation(preferredLocation.get(), program).diagnosticAt(diag.message(), args)
     }
@@ -98,6 +102,7 @@ pub fn ProcessingDiagnosticPtr.createDiagnosticExplainingFile(d: compiler.Proces
     if !relatedInfo.get().is_nil() {
         let _ = result.SetRelatedInfo(relatedInfo.get())
     }
+    rt.unframe(frame_)
     return result
 }
 
@@ -123,7 +128,7 @@ pub fn ProcessingDiagnosticPtr_createDiagnosticExplainingFile_f2(env: u32, inclu
     let seenReasons = rt.load<collections.Set_FileIncludeReasonPtrPtr>(rt.addr(env))
     let includeDetails = rt.load<rt.Ptr<rt.Slice<ast.DiagnosticPtr>>>(rt.addr(env) + 4)
     let program = rt.load<compiler.ProgramPtr>(rt.addr(env) + 8)
-    let processRelatedInfo = rt.load<rt.Func>(rt.addr(env) + 12)
+    let processRelatedInfo = rt.load<rt.Func>(rt.addr(env) + 16)
     if !seenReasons.AddIfAbsent(includeReason) {
         return
     }

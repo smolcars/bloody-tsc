@@ -756,18 +756,21 @@ pub fn isIdentifierInNonEmittingHeritageClause(node: ast.NodePtr) -> bool needs 
 @overflow(wrap)
 pub fn isPartOfPossiblyValidTypeOrAbstractComputedPropertyName(node: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let node = node
     while ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindIdentifier, ast.KindPropertyAccessExpression])) {
         node = node.Parent()
     }
     if node.Kind() != ast.KindComputedPropertyName {
+        rt.unframe(frame_)
         return false
     }
     if ast.HasSyntacticModifier(node.Parent(), ast.ModifierFlagsAbstract) {
+        rt.unframe(frame_)
         return true
     }
-    return ast.NodeKindIs(node.Parent().Parent(), rt.slice_at<i16>(frame_.at + 1, [ast.KindInterfaceDeclaration, ast.KindTypeLiteral]))
+    let ret_: bool = ast.NodeKindIs(node.Parent().Parent(), rt.slice_at<i16>(frame_.at + 1, [ast.KindInterfaceDeclaration, ast.KindTypeLiteral]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:2034
@@ -830,8 +833,9 @@ pub fn IsImportCall(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsJSDocLinkLike(node: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindJSDocLink, ast.KindJSDocLinkCode, ast.KindJSDocLinkPlain]))
+    let ret_: bool = ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindJSDocLink, ast.KindJSDocLinkCode, ast.KindJSDocLinkPlain]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:1389
@@ -1036,7 +1040,6 @@ pub fn IsLiteralComputedPropertyDeclarationName(node: ast.NodePtr) -> bool needs
 @overflow(wrap)
 pub fn GetNodeAtPosition(file: ast.SourceFilePtr, position: i64, includeJSDoc: bool) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let current = (ast.NodePtr { h: file.h + 0 }).AsNode()
     while true {
         let child = rt.Ptr.at<ast.NodePtr>(frame_.at, ast.NodePtr {})
@@ -1055,9 +1058,10 @@ pub fn GetNodeAtPosition(file: ast.SourceFilePtr, position: i64, includeJSDoc: b
             }
         }
         if child.get().is_nil() {
-            let _ = current.ForEachChild(rt.Func { id: 14, env: { let new_env_ = frame_.at + 1; rt.store<i64>(rt.addr(new_env_), position); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 8, child); new_env_ } })
+            let _ = current.ForEachChild(rt.Func.of(14, { let new_env_ = frame_.at + 1; rt.store<i64>(rt.addr(new_env_), position); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 8, child); new_env_ }))
         }
         if child.get().is_nil() || ast.IsMetaProperty(child.get()) {
+            rt.unframe(frame_)
             return current
         }
         current = child.get()
@@ -1337,7 +1341,7 @@ pub fn IsConstAssertion(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3849
 @overflow(wrap)
 pub fn IndexOfNode(nodes: rt.Slice<ast.NodePtr>, node: ast.NodePtr) -> i64 needs { rt.Go } {
-    let (index, ok) = go.slices.BinarySearchFunc_Slice_NodePtr_NodePtr_NodePtr(nodes, node, rt.Func { id: 1 })
+    let (index, ok) = go.slices.BinarySearchFunc_Slice_NodePtr_NodePtr_NodePtr_with1(nodes, node, rt.Func.of(1, 0))
     if ok {
         return index
     }
@@ -1438,7 +1442,7 @@ pub fn HasContextSensitiveParameters(node: ast.NodePtr) -> bool needs { rt.Go } 
     // Functions with type parameters are not context sensitive.
     if node.TypeParameters().is_nil() {
         // Functions with any parameters that lack type annotations are context sensitive.
-        if core.Some_NodePtr(node.Parameters(), rt.Func { id: 30, env: 0 }) {
+        if core.Some_NodePtr_with30(node.Parameters(), rt.Func.of(30, 0)) {
             return true
         }
         if !ast.IsArrowFunction(node) {
@@ -1465,10 +1469,11 @@ pub fn HasContextSensitiveParameters_f1(env: u32, p: ast.NodePtr) -> bool needs 
 @overflow(wrap)
 pub fn ForEachReturnStatement(body: ast.NodePtr, visitor: rt.Func) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
-    defer { rt.unframe(frame_) }
     let traverse = rt.Ptr.at<rt.Func>(frame_.at, rt.Func {})
-    traverse.set(rt.Func { id: 33, env: { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), visitor); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, traverse); new_env_ } })
-    return gen.call_NodePtr__bool(traverse.get(), body)
+    traverse.set(rt.Func.of(33, { let new_env_ = frame_.at + 1; rt.store<rt.Func>(rt.addr(new_env_), visitor); rt.store<rt.Ptr<rt.Func>>(rt.addr(new_env_) + 8, traverse); new_env_ }))
+    let ret_: bool = gen.call_NodePtr__bool(traverse.get(), body)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 1206
@@ -1540,7 +1545,7 @@ pub fn IsEmittableImport(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3293
 @overflow(wrap)
 pub fn IsPartOfTypeOnlyImportOrExportDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !ast.FindAncestor(node, rt.Func { id: 41 }).is_nil()
+    return !ast.FindAncestor_with41(node, rt.Func.of(41, 0)).is_nil()
 }
 
 // Go: utilities.go:3309
@@ -1930,7 +1935,7 @@ pub fn IsDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:4257
 @overflow(wrap)
 pub fn GetContainingFunction(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 53 })
+    return ast.FindAncestor_with53(node.Parent(), rt.Func.of(53, 0))
 }
 
 // Go: utilities.go:2248
@@ -2137,7 +2142,7 @@ pub fn IsImplicitlyExportedJSDocDeclaration(node: ast.NodePtr) -> bool needs { r
 // Go: utilities.go:2705
 @overflow(wrap)
 pub fn GetDeclarationContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(ast.GetRootDeclaration(node), rt.Func { id: 61, env: 0 }).Parent()
+    return ast.FindAncestor_with61(ast.GetRootDeclaration(node), rt.Func.of(61, 0)).Parent()
 }
 
 // Go: line 2706
@@ -2496,7 +2501,7 @@ pub fn IsFunctionOrSourceFile(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:2286
 @overflow(wrap)
 pub fn GetEnclosingBlockScopeContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 76, env: 0 })
+    return ast.FindAncestor_with76(node.Parent(), rt.Func.of(76, 0))
 }
 
 // Go: line 2287
@@ -2508,7 +2513,7 @@ pub fn GetEnclosingBlockScopeContainer_f1(env: u32, current: ast.NodePtr) -> boo
 // Go: utilities.go:1775
 @overflow(wrap)
 pub fn GetContainingClass(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 78 })
+    return ast.FindAncestor_with78(node.Parent(), rt.Func.of(78, 0))
 }
 
 // Go: utilities.go:1014
@@ -2602,7 +2607,7 @@ pub fn GetClassExtendsHeritageElement(node: ast.NodePtr) -> ast.NodePtr needs { 
 // Go: utilities.go:3060
 @overflow(wrap)
 pub fn GetClassLikeDeclarationOfSymbol(symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 78 })
+    return core.Find_NodePtr_with78(symbol.Declarations(), rt.Func.of(78, 0))
 }
 
 // Go: utilities.go:1866
@@ -2793,7 +2798,7 @@ pub fn IsSuperProperty(node: ast.NodePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3900
 @overflow(wrap)
 pub fn GetSemanticJsxChildren(children: rt.Slice<ast.NodePtr>) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
-    return core.Filter_NodePtr(children, rt.Func { id: 88, env: 0 })
+    return core.Filter_NodePtr_with88(children, rt.Func.of(88, 0))
 }
 
 // Go: line 3901
@@ -3143,10 +3148,11 @@ pub fn IsInitializedProperty(member: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn GetAllAccessorDeclarations(parentDeclarations: rt.Slice<ast.NodePtr>, accessor: ast.NodePtr) -> ast.AllAccessorDeclarations needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
     if ast.HasDynamicName(accessor) {
         // dynamic names can only be match up via checker symbol lookup, just return an object with just this accessor
-        return ast.GetAllAccessorDeclarationsForDeclaration(accessor, rt.slice_at<ast.NodePtr>(frame_.at, [accessor]))
+        let ret_: ast.AllAccessorDeclarations = ast.GetAllAccessorDeclarationsForDeclaration(accessor, rt.slice_at<ast.NodePtr>(frame_.at, [accessor]))
+        rt.unframe(frame_)
+        return ret_
     }
     let accessorName = ast.GetPropertyNameForPropertyNameNode(accessor.Name())
     let accessorStatic = ast.IsStatic(accessor)
@@ -3167,7 +3173,9 @@ pub fn GetAllAccessorDeclarations(parentDeclarations: rt.Slice<ast.NodePtr>, acc
             t2_ += 1
         }
     }
-    return ast.GetAllAccessorDeclarationsForDeclaration(accessor, matches)
+    let ret_: ast.AllAccessorDeclarations = ast.GetAllAccessorDeclarationsForDeclaration(accessor, matches)
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:4439
@@ -3180,15 +3188,19 @@ pub fn NodeIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast
 @overflow(wrap)
 pub fn ChildIsDecorated(useLegacyDecorators: bool, node: ast.NodePtr, parent: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     match node.Kind() {
         ast.KindClassDeclaration | ast.KindClassExpression => {
-            return core.Some_NodePtr(node.Members(), rt.Func { id: 101, env: { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ } })
+            let ret_: bool = core.Some_NodePtr_with101(node.Members(), rt.Func.of(101, { let new_env_ = frame_.at; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ }))
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindMethodDeclaration | ast.KindSetAccessor | ast.KindConstructor => {
-            return core.Some_NodePtr(node.Parameters(), rt.Func { id: 102, env: { let new_env_ = frame_.at + 2; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ } })
+            let ret_: bool = core.Some_NodePtr_with102(node.Parameters(), rt.Func.of(102, { let new_env_ = frame_.at + 2; rt.store<bool>(rt.addr(new_env_), useLegacyDecorators); rt.store<ast.NodePtr>(rt.addr(new_env_) + 4, node); rt.store<ast.NodePtr>(rt.addr(new_env_) + 8, parent); new_env_ }))
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {
+            rt.unframe(frame_)
             return false
         }
     }
@@ -3355,21 +3367,26 @@ pub fn pushAncestor(ancestors: rt.Slice<ast.NodePtr>, parent: ast.NodePtr) -> rt
 @overflow(wrap)
 pub fn getModuleInstanceStateWorker(node: ast.NodePtr, ancestors: rt.Slice<ast.NodePtr>, visited: rt.Map<u64, i32>) -> i32 needs { rt.Go } {
     let frame_ = rt.frame(5)
-    defer { rt.unframe(frame_) }
     let ancestors = rt.Ptr.at<rt.Slice<ast.NodePtr>>(frame_.at, ancestors)
     // A module is uninstantiated if it contains only
     match node.Kind() {
         ast.KindInterfaceDeclaration | ast.KindTypeAliasDeclaration | ast.KindJSTypeAliasDeclaration => {
-            return ast.ModuleInstanceStateNonInstantiated
+            let ret_: i32 = ast.ModuleInstanceStateNonInstantiated
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindEnumDeclaration => {
             if ast.IsEnumConst(node) {
-                return ast.ModuleInstanceStateConstEnumOnly
+                let ret_: i32 = ast.ModuleInstanceStateConstEnumOnly
+                rt.unframe(frame_)
+                return ret_
             }
         }
         ast.KindImportDeclaration | ast.KindJSImportDeclaration | ast.KindImportEqualsDeclaration => {
             if !ast.HasSyntacticModifier(node, ast.ModifierFlagsExport) {
-                return ast.ModuleInstanceStateNonInstantiated
+                let ret_: i32 = ast.ModuleInstanceStateNonInstantiated
+                rt.unframe(frame_)
+                return ret_
             }
         }
         ast.KindExportDeclaration => {
@@ -3388,26 +3405,34 @@ pub fn getModuleInstanceStateWorker(node: ast.NodePtr, ancestors: rt.Slice<ast.N
                             state = specifierState
                         }
                         if state == ast.ModuleInstanceStateInstantiated {
+                            rt.unframe(frame_)
                             return state
                         }
                         t2_ += 1
                     }
                 }
+                rt.unframe(frame_)
                 return state
             }
         }
         ast.KindModuleBlock => {
             let state = rt.Ptr.at<i32>(frame_.at + 2, ast.ModuleInstanceStateNonInstantiated)
             ancestors.set(ast.pushAncestor(ancestors.get(), node))
-            let _ = node.ForEachChild(rt.Func { id: 108, env: { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), ancestors); rt.store<rt.Map<u64, i32>>(rt.addr(new_env_) + 4, visited); rt.store<rt.Ptr<i32>>(rt.addr(new_env_) + 8, state); new_env_ } })
-            return state.get()
+            let _ = node.ForEachChild(rt.Func.of(108, { let new_env_ = frame_.at + 3; rt.store<rt.Ptr<rt.Slice<ast.NodePtr>>>(rt.addr(new_env_), ancestors); rt.store<rt.Map<u64, i32>>(rt.addr(new_env_) + 4, visited); rt.store<rt.Ptr<i32>>(rt.addr(new_env_) + 8, state); new_env_ }))
+            let ret_: i32 = state.get()
+            rt.unframe(frame_)
+            return ret_
         }
         ast.KindModuleDeclaration => {
-            return ast.getModuleInstanceState(node, ancestors.get(), visited)
+            let ret_: i32 = ast.getModuleInstanceState(node, ancestors.get(), visited)
+            rt.unframe(frame_)
+            return ret_
         }
         _ => {}
     }
-    return ast.ModuleInstanceStateInstantiated
+    let ret_: i32 = ast.ModuleInstanceStateInstantiated
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: line 2500
@@ -3507,7 +3532,7 @@ pub fn NodeHasName(statement: ast.NodePtr, id: ast.NodePtr) -> bool needs { rt.G
     }
     if ast.IsVariableStatement(statement) {
         let declarations = statement.AsVariableStatement().DeclarationList().AsVariableDeclarationList().Declarations().Nodes()
-        return core.Some_NodePtr(declarations, rt.Func { id: 109, env: id.h })
+        return core.Some_NodePtr_with109(declarations, rt.Func.of(109, id.h))
     }
     return false
 }
@@ -3538,7 +3563,7 @@ pub fn IsJsonSourceFile(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
 // Go: utilities.go:3687
 @overflow(wrap)
 pub fn GetNonAugmentationDeclaration(symbol: ast.SymbolPtr) -> ast.NodePtr needs { rt.Go } {
-    return core.Find_NodePtr(symbol.Declarations(), rt.Func { id: 111, env: 0 })
+    return core.Find_NodePtr_with111(symbol.Declarations(), rt.Func.of(111, 0))
 }
 
 // Go: line 3688
@@ -3648,7 +3673,7 @@ pub fn IsLogicalBinaryOperator(token: i16) -> bool needs { rt.Go } {
 // Go: utilities.go:4124
 @overflow(wrap)
 pub fn IsJSDocNameReferenceContext(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return (node.Flags() & ast.NodeFlagsJSDoc) != 0 && !ast.FindAncestor(node, rt.Func { id: 127, env: 0 }).is_nil()
+    return (node.Flags() & ast.NodeFlagsJSDoc) != 0 && !ast.FindAncestor_with127(node, rt.Func.of(127, 0)).is_nil()
 }
 
 // Go: line 4125
@@ -3753,7 +3778,7 @@ pub fn IsPotentiallyExecutableNode(node: ast.NodePtr) -> bool needs { rt.Go } {
                 return true
             }
             let declarations = declarationList.AsVariableDeclarationList().Declarations().Nodes()
-            return core.Some_NodePtr(declarations, rt.Func { id: 141, env: 0 })
+            return core.Some_NodePtr_with141(declarations, rt.Func.of(141, 0))
         }
         return true
     }
@@ -3813,7 +3838,7 @@ pub fn GetJSDocHost(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
 // GetJSDocRoot returns the containing JSDoc node for a node inside a JSDoc comment.
 @overflow(wrap)
 pub fn GetJSDocRoot(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return ast.FindAncestor(node.Parent(), rt.Func { id: 142, env: 0 })
+    return ast.FindAncestor_with142(node.Parent(), rt.Func.of(142, 0))
 }
 
 // Go: line 4132
@@ -4103,7 +4128,7 @@ pub fn GetReparsedNodeForNode(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } 
         {
             let file = ast.GetSourceFileOfNode(node)
             if !file.is_nil() && file.ReparsedClones().len() != 0 {
-                let (pos, found) = go.slices.BinarySearchFunc_Slice_NodePtr_NodePtr_NodePtr(file.ReparsedClones(), node, rt.Func { id: 1 })
+                let (pos, found) = go.slices.BinarySearchFunc_Slice_NodePtr_NodePtr_NodePtr_with1(file.ReparsedClones(), node, rt.Func.of(1, 0))
                 if (!found) && pos > 0 {
                     pos -= 1
                 }
@@ -4126,15 +4151,18 @@ pub fn GetReparsedNodeForNode(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } 
 @overflow(wrap)
 pub fn findCloneInNode(node: ast.NodePtr, original: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let frame_ = rt.frame(2)
-    defer { rt.unframe(frame_) }
     let node = rt.Ptr.at<ast.NodePtr>(frame_.at, node)
     while true {
         if node.get().Kind() == original.Kind() && core.TextRange.same(node.get().Loc(), original.Loc()) {
-            return node.get()
+            let ret_: ast.NodePtr = node.get()
+            rt.unframe(frame_)
+            return ret_
         }
-        let foundContainingChild = node.get().ForEachChild(rt.Func { id: 167, env: { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), original); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, node); new_env_ } })
+        let foundContainingChild = node.get().ForEachChild(rt.Func.of(167, { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), original); rt.store<rt.Ptr<ast.NodePtr>>(rt.addr(new_env_) + 4, node); new_env_ }))
         if !foundContainingChild {
-            return ast.NodePtr {}
+            let ret_: ast.NodePtr = ast.NodePtr {}
+            rt.unframe(frame_)
+            return ret_
         }
     }
     (ast.NodePtr {})
@@ -4254,17 +4282,24 @@ pub fn IsNullishCoalesce(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn GetImpliedNodeFormatForEmitWorker(fileName: rt.Str, emitModuleKind: i32, sourceFileMetaData: ast.SourceFileMetaData) -> i32 needs { rt.Go } {
     let frame_ = rt.frame(4)
-    defer { rt.unframe(frame_) }
     if core.ModuleKindNode16 <= emitModuleKind && emitModuleKind <= core.ModuleKindNodeNext {
-        return sourceFileMetaData.ImpliedNodeFormat
+        let ret_: i32 = sourceFileMetaData.ImpliedNodeFormat
+        rt.unframe(frame_)
+        return ret_
     }
     if sourceFileMetaData.ImpliedNodeFormat == core.ModuleKindCommonJS && (rt.Str.eq(sourceFileMetaData.PackageJsonType, lit.s_commonjs) || tspath.RootedFilePath_ExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at, [lit.s__cjs, lit.s__cts]))) {
-        return core.ModuleKindCommonJS
+        let ret_: i32 = core.ModuleKindCommonJS
+        rt.unframe(frame_)
+        return ret_
     }
     if sourceFileMetaData.ImpliedNodeFormat == core.ModuleKindESNext && (rt.Str.eq(sourceFileMetaData.PackageJsonType, lit.s_module) || tspath.RootedFilePath_ExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 2, [lit.s__mjs, lit.s__mts]))) {
-        return core.ModuleKindESNext
+        let ret_: i32 = core.ModuleKindESNext
+        rt.unframe(frame_)
+        return ret_
     }
-    return core.ModuleKindNone
+    let ret_: i32 = core.ModuleKindNone
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:2680
@@ -4400,7 +4435,6 @@ pub fn IsSourceFileJS(file: ast.SourceFilePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn GetImpliedNodeFormatForFile(fileName: rt.Str, packageJsonType: rt.Str) -> i32 needs { rt.Go } {
     let frame_ = rt.frame(11)
-    defer { rt.unframe(frame_) }
     let impliedNodeFormat = core.ResolutionModeNone
     if tspath.RootedFilePath_ExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at, [lit.s__d_mts, lit.s__mts, lit.s__mjs])) {
         impliedNodeFormat = core.ResolutionModeESM
@@ -4409,6 +4443,7 @@ pub fn GetImpliedNodeFormatForFile(fileName: rt.Str, packageJsonType: rt.Str) ->
     } else if tspath.RootedFilePath_ExtensionIsOneOf(fileName, rt.slice_at<rt.Str>(frame_.at + 6, [lit.s__d_ts, lit.s__ts, lit.s__tsx, lit.s__js, lit.s__jsx])) {
         impliedNodeFormat = core.IfElse_ModuleKind(rt.Str.eq(packageJsonType, lit.s_module), core.ResolutionModeESM, core.ResolutionModeCommonJS)
     }
+    rt.unframe(frame_)
     return impliedNodeFormat
 }
 
@@ -4531,8 +4566,9 @@ pub fn IsAnyImportOrReExport(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsImportNode(node: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return ast.IsAnyImportSyntax(node) || ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindJSImportDeclaration]))
+    let ret_: bool = ast.IsAnyImportSyntax(node) || ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindJSImportDeclaration]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:1967
@@ -4542,8 +4578,9 @@ pub fn IsImportNode(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsAnyImportSyntax(node: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindImportDeclaration, ast.KindImportEqualsDeclaration]))
+    let ret_: bool = ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindImportDeclaration, ast.KindImportEqualsDeclaration]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:3113
@@ -4747,10 +4784,10 @@ pub fn IsImportMeta(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn SetParentInChildren(node: ast.NodePtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    defer { rt.defer_end(mark_) }
     let r#fn = rt.load<rt.Func>(gen.expect(ast.setParentInChildrenPool.Get(), 239).d * 8)
-    rt.defer_call(rt.Func { id: 183, env: { let new_env_ = rt.alloc(24); rt.store<go.sync.PoolPtr>(rt.addr(new_env_), ast.setParentInChildrenPool); rt.store<rt.Iface>(rt.addr(new_env_) + 8, rt.Iface { t: 239, k: 3, d: rt.Ptr.new<rt.Func>(r#fn).h.to_u64() }); new_env_ } })
+    rt.defer_call(rt.Func.of(183, { let new_env_ = rt.alloc(24); rt.store<go.sync.PoolPtr>(rt.addr(new_env_), ast.setParentInChildrenPool); rt.store<rt.Iface>(rt.addr(new_env_) + 8, rt.Iface { t: 239, k: 3, d: rt.Ptr.new<rt.Func>(r#fn).h.to_u64() }); new_env_ }))
     let _ = gen.call_NodePtr__bool(r#fn, node)
+    rt.defer_end(mark_)
 }
 
 @overflow(wrap)
@@ -4766,7 +4803,7 @@ pub fn newParentInChildrenSetter() -> rt.Func needs { rt.Go } {
     // Consolidate state into one allocation.
     // Similar to https://go.dev/cl/552375.
     let state = anon.S1061Ptr.new_(anon.S1061 {})
-    state.set_visit(rt.Func { id: 191, env: state.h })
+    state.set_visit(rt.Func.of(191, state.h))
     return state.visit()
 }
 
@@ -4818,8 +4855,9 @@ pub fn IsJumpStatementTarget(node: ast.NodePtr) -> bool needs { rt.Go } {
 @overflow(wrap)
 pub fn IsBreakOrContinueStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
     let frame_ = rt.frame(1)
-    defer { rt.unframe(frame_) }
-    return ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindBreakStatement, ast.KindContinueStatement]))
+    let ret_: bool = ast.NodeKindIs(node, rt.slice_at<i16>(frame_.at, [ast.KindBreakStatement, ast.KindContinueStatement]))
+    rt.unframe(frame_)
+    return ret_
 }
 
 // Go: utilities.go:4112
@@ -5171,4 +5209,877 @@ pub fn IsExportNamespaceAsDefaultDeclaration(node: ast.NodePtr) -> bool needs { 
 @overflow(wrap)
 pub fn IsInstanceOfExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsBinaryExpression(node) && node.AsBinaryExpression().OperatorToken().Kind() == ast.KindInstanceOfKeyword
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with1(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsParameterDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with6(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.isDefaultBindingContext(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with13(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsClassOrInterfaceLike(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with17(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isUncalledFunctionReference_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with19(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLikeDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:2224
+@overflow(wrap)
+pub fn EntityNameToString_with2(name: ast.NodePtr, getTextOfNode: rt.Func) -> rt.Str needs { rt.Go } {
+    match name.Kind() {
+        ast.KindThisKeyword => {
+            return lit.s_this
+        }
+        ast.KindIdentifier | ast.KindPrivateIdentifier => {
+            if ast.NodeIsSynthesized(name) || rt.Func.of(2, getTextOfNode.env()).is_nil() {
+                return name.Text()
+            }
+            return { let t1_: ast.NodePtr = name; scanner.GetTextOfNode(t1_) }
+        }
+        ast.KindQualifiedName => {
+            return ast.EntityNameToString_with2(name.AsQualifiedName().Left(), rt.Func.of(2, getTextOfNode.env())).concat(lit.s_x2e).concat(ast.EntityNameToString_with2(name.AsQualifiedName().Right(), rt.Func.of(2, getTextOfNode.env())))
+        }
+        ast.KindPropertyAccessExpression => {
+            return ast.EntityNameToString_with2(name.Expression(), rt.Func.of(2, getTextOfNode.env())).concat(lit.s_x2e).concat(ast.EntityNameToString_with2(name.AsPropertyAccessExpression().Name(), rt.Func.of(2, getTextOfNode.env())))
+        }
+        ast.KindJsxNamespacedName => {
+            return ast.EntityNameToString_with2(name.AsJsxNamespacedName().Namespace(), rt.Func.of(2, getTextOfNode.env())).concat(lit.s_x3a).concat(ast.EntityNameToString_with2(name.AsJsxNamespacedName().Name(), rt.Func.of(2, getTextOfNode.env())))
+        }
+        _ => {}
+    }
+    gen.panic_value(rt.Iface { t: 7, k: 1, d: lit.s_Unhandled_case_in_EntityNameToString.v })
+    (rt.Str {})
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with35(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsImportCall(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with36(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsImportDeclarationOrJSImportDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with37(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsExportDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with38(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsImportEqualsDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with39(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsEmittableImport(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with40(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsResolutionModeOverrideHost(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with41(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsTypeOnlyImportOrExportDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with42(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsImportDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with47(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.RelaterPtr_hasExcessProperties_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with53(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLike(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with56(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; pseudochecker.IsInConstContext_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with58(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.getExistingNodeTreeVisitor_f10(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with59(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.hasExternalModuleSymbol(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with61(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.GetDeclarationContainer_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with62(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.getEnclosingContainer_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with68(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; pseudochecker.isContextuallyTyped_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with72(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionOrModuleBlock(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with73(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionOrSourceFile(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with74(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_hasParentWithAssignmentsMarked_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with75(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsBindingElement(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with76(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.GetEnclosingBlockScopeContainer_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with1(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.IsInTypeQuery_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with77(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isInAmbientOrTypeNode_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with78(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsClassLike(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with2(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isUsedInFunctionOrInstanceProperty_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with3(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.getContainingClassExcludingClassDecorators_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with4(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkSuperExpression_f2(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with5(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isInConstructorArgumentInitializer_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with93(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkInferType_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with100(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.isExportOrExportExpression_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with106(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkAliasSymbol_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with107(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.tryGetModuleSpecifierFromDeclarationWorker_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with123(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.isInAmbientOrTypeNode_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with6(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isNodeUsedDuringClassInitialization_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with126(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsFunctionLikeOrClassStaticBlockDeclaration(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with127(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsJSDocNameReferenceContext_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with128(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkPrivateIdentifierPropertyAccess_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with129(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_getControlFlowContainer_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with7(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isInPropertyInitializerOrClassStaticBlock_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with142(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.GetJSDocRoot_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with159(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_checkIdentifier_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with3(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsModuleWithStringLiteralName(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with8(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; checker.CheckerPtr_isNonGenericTopLevelType_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with177(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; binder.BinderPtr_getInferTypeContainer_f1(callback.env(), t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:2830
+@overflow(wrap)
+pub fn ForEachDynamicImportOrRequireCall_with1(file: ast.SourceFilePtr, includeTypeSpaceImports: bool, requireStringLiteralLikeArgument: bool, cb: rt.Func) -> bool needs { rt.Go } {
+    let isJavaScriptFile = ast.IsInJSFile((ast.NodePtr { h: file.h + 0 }).AsNode())
+    let (lastIndex, size) = ast.findImportOrRequire(file.Text(), 0)
+    while lastIndex >= 0 {
+        let node = ast.GetNodeAtPosition(file, lastIndex, isJavaScriptFile && includeTypeSpaceImports)
+        if isJavaScriptFile && ast.IsRequireCall(node, requireStringLiteralLikeArgument) {
+            if ({ let t1_: ast.NodePtr = node; let t2_: ast.NodePtr = node.Arguments().at(0); parser.collectExternalModuleReferences_f1(cb.env(), t1_, t2_) }) {
+                return true
+            }
+        } else if ast.IsImportCall(node) && node.Arguments().len() > 0 && ((!requireStringLiteralLikeArgument) || ast.IsStringLiteralLike(node.Arguments().at(0))) {
+            if ({ let t3_: ast.NodePtr = node; let t4_: ast.NodePtr = node.Arguments().at(0); parser.collectExternalModuleReferences_f1(cb.env(), t3_, t4_) }) {
+                return true
+            }
+        } else if includeTypeSpaceImports && ast.IsLiteralImportTypeNode(node) {
+            if ({ let t5_: ast.NodePtr = node; let t6_: ast.NodePtr = node.AsImportTypeNode().Argument().AsLiteralTypeNode().Literal(); parser.collectExternalModuleReferences_f1(cb.env(), t5_, t6_) }) {
+                return true
+            }
+        }
+        // skip past import/require
+        lastIndex += size
+        let (t7_, t8_) = ast.findImportOrRequire(file.Text(), lastIndex)
+        lastIndex = t7_
+        size = t8_
+    }
+    return false
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with9(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; transformers.declarations.SymbolTrackerImplPtr_isChildOfBoundExpando_f1(callback.env(), t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with99(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; ast.IsHeritageClause(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:1014
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestorOrQuit_with10(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        match ({ let t1_: ast.NodePtr = node; transformers.declarations.isParentForIDDIagnostic(t1_) }) {
+            ast.FindAncestorQuit => {
+                return ast.NodePtr {}
+            }
+            ast.FindAncestorTrue => {
+                return node
+            }
+            _ => {}
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with235(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; transformers.declarations.isDeclarationEnoughForErrors(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
+}
+
+// Go: utilities.go:958
+// Walks up the parents of a node to find the ancestor that matches the callback
+@overflow(wrap)
+pub fn FindAncestor_with236(node: ast.NodePtr, callback: rt.Func) -> ast.NodePtr needs { rt.Go } {
+    let node = node
+    while !node.is_nil() {
+        if ({ let t1_: ast.NodePtr = node; transformers.declarations.isFunctionLikeAndNotConstructor(t1_) }) {
+            return node
+        }
+        node = node.Parent()
+    }
+    return ast.NodePtr {}
 }
