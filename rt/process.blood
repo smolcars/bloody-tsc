@@ -424,6 +424,23 @@ pub fn signal_wait() -> u64 needs { Go } {
     got
 }
 
+/// Nanoseconds that the processors have worked for this process, on all its threads.
+@overflow(wrap)
+pub fn processor_time() -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        // When it started, when it ended, the time in the system and in the program, in units of 100 ns.
+        let raw = os_buffer() + OS_OUT
+        zero_mem(raw, 32)
+        let at = base() + raw
+        let _ = C.process_times(NO_HANDLE, at, at + 8, at + 16, at + 24)
+        return (load<i64>(raw + 16) + load<i64>(raw + 24)) * 100
+    }
+    let t: [i64; 2] = [0, 0]
+    // CLOCK_PROCESS_CPUTIME_ID
+    let _ = C.clock(if std.os.target() is .MacOs { 12 } else { 2 }, mut t)
+    t[0] * 1000000000 + t[1]
+}
+
 /// How many bytes of memory this process costs the computer. Less than `heap_used`, because a thread
 /// takes more from the heap at once than it needs.
 @overflow(wrap)
