@@ -128,6 +128,11 @@ func (c *fn) liftBody(node ast.Node, typ *ast.FuncType, body *ast.BlockStmt, sig
 }
 
 func (c *fn) funcLit(e *ast.FuncLit) string {
+	c.noRecover(e)
+	return c.litValue(e)
+}
+
+func (c *fn) litValue(e *ast.FuncLit) string {
 	name, environment := c.lift(e)
 	sig := c.typeOf(e).Underlying().(*types.Signature)
 	id := c.t.sigOf(sig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env"}, paramNames(sig.Params().Len())...), ", ") + ")")
@@ -144,6 +149,7 @@ func paramNames(n int) []string {
 
 // funcValue writes a declared function as a value.
 func (c *fn) funcValue(e ast.Expr) string {
+	c.noRecover(e)
 	typ := c.info().TypeOf(e)
 	if id, ok := e.(*ast.Ident); ok {
 		if i, ok := c.info().Instances[id]; ok { // its type arguments follow from the context
@@ -163,6 +169,7 @@ func (c *fn) funcValue(e ast.Expr) string {
 
 // methodValue writes x.M without a call: a function with x as its environment.
 func (c *fn) methodValue(e *ast.SelectorExpr) string {
+	c.noRecover(e)
 	sel := c.info().Selections[e]
 	sig := c.typeOf(e).Underlying().(*types.Signature)
 	p := c.place(e.X)
@@ -192,6 +199,7 @@ func (c *fn) methodValue(e *ast.SelectorExpr) string {
 
 // methodExpr writes T.M: a function whose first parameter is the receiver.
 func (c *fn) methodExpr(e *ast.SelectorExpr) string {
+	c.noRecover(e)
 	sel := c.info().Selections[e]
 	sig := c.typeOf(e).Underlying().(*types.Signature)
 	at := &fn{t: c.t, pkg: c.pkg, ns: "gen", subst: c.subst}
@@ -209,7 +217,6 @@ type yield struct {
 	label    string
 	state    string // an rt.Ptr<i64> in the outer function, passed as a captured variable
 	stateVar *types.Var
-	result   *types.Var // holds the results of a return
 	branches []*ast.BranchStmt
 	params   []types.Type
 	returns  bool
@@ -224,53 +231,17 @@ func (c *fn) rangeFunc(s *ast.RangeStmt, label string, sig *types.Signature) {
 	for v := range yieldSig.Params().Variables() {
 		y.params = append(y.params, v.Type())
 	}
-	// The state and the results live in variables that the literal captures.
-	newVar := func(typ types.Type) (*types.Var, string) {
-		name := c.tempName()
-		v := types.NewVar(token.NoPos, nil, name, typ)
-		c.locals[v] = &local{name: name, typ: typ, boxed: true, stays: c.staysAt(s.Pos())}
-		return v, name
-	}
-	y.stateVar, y.state = newVar(types.Typ[types.Int])
+	y.state = c.tempName()
+	y.stateVar = types.NewVar(token.NoPos, nil, y.state, types.Typ[types.Int])
+	c.locals[y.stateVar] = &local{name: y.state, typ: y.stateVar.Type(), boxed: true, stays: c.staysAt(s.Pos())}
 	c.line("let %s = %s", y.state, c.variable(c.locals[y.stateVar], "0"))
-	results := c.resultTypes()
-	if results.Len() > 0 {
-		var typ types.Type = results
-		if results.Len() == 1 {
-			typ = results.At(0).Type()
-		}
-		var name string
-		if tuple, ok := typ.(*types.Tuple); ok {
-			fields := make([]*types.Var, tuple.Len())
-			for i := range fields {
-				fields[i] = types.NewField(token.NoPos, nil, fmt.Sprintf("r%d", i), tuple.At(i).Type(), false)
-			}
-			typ = types.NewStruct(fields, nil)
-		}
-		y.result, name = newVar(typ)
-		c.line("let %s = %s", name, c.variable(c.locals[y.result], c.t.zero(typ)))
-	}
 	name, environment := c.liftBody(s, nil, s.Body, types.NewSignatureType(nil, nil, nil, yieldSig.Params(), types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.Bool])), false), y)
 	id := c.t.sigOf(yieldSig).target(c.ns + "." + name + "(" + strings.Join(append([]string{"f.env"}, paramNames(len(y.params))...), ", ") + ")")
 	c.emit("gen.%s(%s, rt.Func { id: %d, env: %s })", c.t.sigOf(sig).name, seq, id, environment)
 	if y.returns {
 		c.line("if %s.get() == 1 {", y.state)
 		c.depth++
-		if c.yields != nil {
-			c.passReturn(y)
-		} else if y.result == nil {
-			c.line("return")
-		} else if c.sig.Results().Len() == 1 {
-			c.returnValues([]string{c.load(c.varPlace(y.result))})
-		} else {
-			r := c.tempName()
-			c.line("let %s = %s", r, c.load(c.varPlace(y.result)))
-			var parts []string
-			for i := range c.sig.Results().Len() {
-				parts = append(parts, fmt.Sprintf("%s.r%d", r, i))
-			}
-			c.returnValues(parts)
-		}
+		c.returnResults()
 		c.depth--
 		c.line("}")
 	}
@@ -310,50 +281,10 @@ func (c *fn) yieldBranch(s *ast.BranchStmt) {
 	c.line("return false")
 }
 
-func (c *fn) yieldReturn(s *ast.ReturnStmt) {
-	y := c.yields
-	y.returns = true
-	res := y.outer.resultTypes()
-	if y.result != nil && len(s.Results) > 0 {
-		p := c.varPlace(y.result)
-		if res.Len() == 1 {
-			c.emit("%s", c.store(p, c.to(s.Results[0], res.At(0).Type(), true)))
-		} else if len(s.Results) == 1 {
-			text, from := c.pair(s.Results[0])
-			names := make([]string, len(from))
-			for i := range names {
-				names[i] = c.tempName()
-			}
-			c.emit("let (%s) = %s", strings.Join(names, ", "), text)
-			for i := range names {
-				c.emit("%s", c.store(c.field(p, i), c.converted(names[i], from[i], res.At(i).Type())))
-			}
-		} else {
-			for i, r := range s.Results {
-				c.emit("%s", c.store(c.field(p, i), c.to(r, res.At(i).Type(), true)))
-			}
-		}
-	} else if y.result != nil {
-		c.t.problem(s.Pos(), "return of named results in a loop over a function")
-	}
-	c.emit("%s", c.store(c.varPlace(y.stateVar), "1"))
-	c.line("return false")
-}
-
-func (c *fn) resultTypes() *types.Tuple {
+// owner is the function that a return leaves: the body of a loop over a function is a literal of its own.
+func (c *fn) owner() *fn {
 	for c.yields != nil {
 		c = c.yields.outer
 	}
-	return c.sig.Results()
-}
-
-// passReturn hands a return on to the loop around this one.
-func (c *fn) passReturn(inner *yield) {
-	y := c.yields
-	y.returns = true
-	if inner.result != nil {
-		c.line("%s", c.store(c.varPlace(y.result), c.load(c.varPlace(inner.result))))
-	}
-	c.line("%s", c.store(c.varPlace(y.stateVar), "1"))
-	c.line("return false")
+	return c
 }

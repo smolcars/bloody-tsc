@@ -162,6 +162,9 @@ func (o *order) walk(e ast.Expr, before bool) bool {
 		} else {
 			children(e.Fun)
 		}
+		if o.c.spreads(e) != nil { // the values get names before the function is called
+			o.hoist = len(o.calls)
+		}
 		children(e.Args...)
 		if t, ok := o.c.typeOf(e).(*types.Tuple); !ok || t.Len() == 1 {
 			o.done(e, before)

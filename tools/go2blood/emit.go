@@ -170,7 +170,9 @@ func (t *Translator) initFuncs(p *Package, ns string) {
 			c.comments = commentsIn(p, d)
 			c.funcBody(d.Body, d.Type)
 			out := t.file(ns, "init_")
-			fmt.Fprintf(&out.body, "\n@overflow(wrap)\npub fn %s() needs { rt.Go } {\n%s}\n", c.name, c.body.String())
+			out.body.WriteString("\n")
+			name, results := c.splitResults(&out.body, c.name, nil, nil, c.sig)
+			fmt.Fprintf(&out.body, "@overflow(wrap)\npub fn %s(%s) needs { rt.Go } {\n%s}\n", name, results, c.body.String())
 			for _, l := range c.lifted {
 				out.body.WriteString(l)
 			}
@@ -615,7 +617,7 @@ pub fn bad_type(got: u32, want: u32) needs { rt.Go } {
     rt.panic(rt.Str.of("interface conversion: interface is ").concat(type_name(got)).concat(rt.Str.of(", not ")).concat(type_name(want)))
 }
 
-/// panic(v) for a value that is not a string.
+/// panic(v)
 @cold
 pub fn panic_value(v: rt.Iface) needs { rt.Go } {
     rt.panic_with(v, panic_text(v))

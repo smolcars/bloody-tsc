@@ -161,7 +161,7 @@ type MemProfileRecord struct {
 type PanicNilError struct{}
 
 func (*PanicNilError) Error() string {
-	return "panic called with nil argument (obsolete and disabled by GODEBUG=panicnil=1)"
+	return "runtime error: panic called with nil argument"
 }
 
 func (*PanicNilError) RuntimeError() {}

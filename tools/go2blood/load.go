@@ -216,7 +216,7 @@ func load(o options, skip map[string]string, paths ...string) (*Program, error) 
 			return nil, err
 		}
 	}
-	for _, path := range paths {
+	for _, path := range append(paths, "runtime") { // which has the types of the runtime's errors
 		if err := f.add(path); err != nil {
 			return nil, err
 		}

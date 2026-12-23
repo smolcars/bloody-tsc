@@ -321,13 +321,18 @@ func (c *fn) builtin(name string, e *ast.CallExpr) string {
 		}
 		return text
 	case "panic":
-		if b, ok := c.typeOf(e.Args[0]).Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
-			return "rt.panic(" + c.expr(e.Args[0]) + ")"
+		v := c.slot(e.Args[0], types.NewInterfaceType(nil, nil))
+		if mayBeNil(c.typeOf(e.Args[0])) {
+			typ := c.t.prog.nilError()
+			v = fmt.Sprintf("{ let v_ = %s; if v_.t == 0 { %s } else { v_ } }", v, c.t.toIface(typ, "rt.Ptr.new<u64>(0)"))
 		}
-		return "gen.panic_value(" + c.slot(e.Args[0], types.NewInterfaceType(nil, nil)) + ")"
+		return "gen.panic_value(" + v + ")"
 	case "complex", "real", "imag":
 		return c.complexBuiltin(name, e)
 	case "recover":
+		if c.yields != nil {
+			c.t.problem(e.Pos(), "recover in a loop over a function")
+		}
 		return c.t.recovered()
 	case "print", "println":
 		return c.printCall(e, name == "println")

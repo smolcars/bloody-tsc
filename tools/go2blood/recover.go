@@ -7,10 +7,8 @@ import (
 	"strings"
 )
 
-// recover. Blood can't unwind the stack. So a function with a deferred call that recovers runs its body
-// in a goroutine of its own and waits for it (rt/recover.blood). A panic runs the deferred calls on top
-// of the stack where it happens. Then that goroutine stops for good, and the waiting function returns.
-// The deferred calls of the functions in between do not run: a mutex that they hold stays locked.
+// recover. Blood can't unwind the stack: see rt/recover.blood. A function with a deferred call that recovers runs
+// its body in a goroutine of its own and waits for it.
 
 // catches says if a deferred call of a function recovers.
 func (c *fn) catches(body *ast.BlockStmt) bool {
@@ -20,27 +18,58 @@ func (c *fn) catches(body *ast.BlockStmt) bool {
 		case *ast.FuncLit:
 			return false
 		case *ast.DeferStmt:
-			switch f := ast.Unparen(n.Call.Fun).(type) {
-			case *ast.FuncLit:
-				found = found || recovers(c.info(), f.Body)
-			case *ast.Ident:
-				found = found || c.calleeRecovers(f)
-			case *ast.SelectorExpr:
-				found = found || c.calleeRecovers(f.Sel)
-			}
+			found = found || c.t.reach.recovers(c.info(), n.Call.Fun)
 		}
 		return !found
 	})
 	return found
 }
 
-func (c *fn) calleeRecovers(name *ast.Ident) bool {
-	obj, ok := c.info().Uses[name].(*types.Func)
-	if !ok || obj.Pkg() == nil {
-		return false
+// recovers says if a function, literal or method calls recover itself.
+func (r *Reach) recovers(info *types.Info, fun ast.Expr) bool {
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.FuncLit:
+		return recovers(info, f.Body)
+	case *ast.Ident:
+		fn, _ := info.Uses[f].(*types.Func)
+		return fn != nil && r.funcRecovers(fn)
+	case *ast.SelectorExpr:
+		return r.recovers(info, f.Sel)
+	case *ast.IndexExpr:
+		return r.recovers(info, f.X)
+	case *ast.IndexListExpr:
+		return r.recovers(info, f.X)
 	}
-	decl, pkg := c.t.reach.decls[obj.Origin()], c.t.prog.Packages[obj.Pkg().Path()]
-	return decl != nil && decl.Body != nil && recovers(pkg.Info, decl.Body)
+	return false
+}
+
+func (r *Reach) funcRecovers(fn *types.Func) bool {
+	decl := r.decls[fn.Origin()]
+	return decl != nil && decl.Body != nil && recovers(r.prog.Packages[fn.Pkg().Path()].Info, decl.Body)
+}
+
+// noRecover reports what is not translated: a call of a function value cannot tell whether the function recovers.
+func (c *fn) noRecover(fun ast.Expr) {
+	if c.t.reach.recovers(c.info(), fun) {
+		c.t.problem(fun.Pos(), "a function that recovers is used as a value")
+	}
+}
+
+// noRecoverBehind reports a deferred call of an interface method that recovers in one of its types.
+func (c *fn) noRecoverBehind(call *ast.CallExpr) {
+	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return
+	}
+	m, ok := c.info().Uses[sel.Sel].(*types.Func)
+	if !ok || m.Signature().Recv() == nil || !types.IsInterface(m.Signature().Recv().Type()) {
+		return
+	}
+	for _, f := range c.t.reach.FuncOrder {
+		if f.Recv != nil && f.Obj.Name() == m.Name() && c.t.reach.funcRecovers(f.Obj) {
+			c.t.problem(call.Pos(), "defer of a method of an interface, and %s recovers", f.Key)
+		}
+	}
 }
 
 // recovers says if a body calls recover itself.
@@ -58,11 +87,11 @@ func recovers(info *types.Info, body *ast.BlockStmt) bool {
 	return found
 }
 
-// nameResults gives names to results without one: the body writes them to the heap.
-func (c *fn) nameResults() {
+// nameResults gives names to results without one that are in the heap.
+func (c *fn) nameResults(stays bool) {
 	for v := range c.sig.Results().Variables() {
 		v = types.NewVar(v.Pos(), v.Pkg(), "", v.Type())
-		c.locals[v] = &local{name: c.tempName() + "_res", typ: v.Type(), boxed: true}
+		c.locals[v] = &local{name: c.tempName() + "_res", typ: v.Type(), boxed: true, stays: stays}
 		c.results = append(c.results, v)
 	}
 }
@@ -86,36 +115,36 @@ func (c *fn) catchCall(out *strings.Builder, inner string, params, args []string
 	return fmt.Sprintf("let catch_ = rt.catch_new()\n    rt.go(rt.Func { id: %d, env: %s })\n    rt.catch_wait(catch_)", id, env.create(""))
 }
 
-// panicError is the type of the runtime's own errors, from the overlay of package runtime. It is nil
-// in a program without that package.
-func (p *Program) panicError() types.Type {
-	if runtime := p.Packages["runtime"]; runtime != nil {
-		if name := runtime.Types.Scope().Lookup("panicError"); name != nil {
-			return name.Type()
-		}
-	}
-	return nil
+// panicError is the type of the runtime's own errors, from the overlay of package runtime.
+func (p *Program) panicError() types.Type { return p.runtimeType("panicError") }
+
+func (p *Program) runtimeType(name string) types.Type {
+	return p.Packages["runtime"].Types.Scope().Lookup(name).Type()
 }
 
-// recovered writes gen.recovered, which is Go's recover. The runtime only has the text of a panic with
-// a string, and of its own errors.
+// mayBeNil says if panic(v) for a v of this type can be panic(nil).
+func mayBeNil(typ types.Type) bool {
+	return types.IsInterface(typ) || types.Identical(typ, types.Typ[types.UntypedNil])
+}
+
+// nilError is the type of what panic(nil) panics with.
+func (p *Program) nilError() types.Type { return types.NewPointer(p.runtimeType("PanicNilError")) }
+
+// recovered writes gen.recovered, which is Go's recover. The runtime only has the text of its own
+// panics.
 func (t *Translator) recovered() string {
 	if !t.usesRecover {
 		t.usesRecover = true
-		text, own := t.typeID(types.Typ[types.String]), t.typeID(types.Typ[types.String])
-		if e := t.prog.panicError(); e != nil {
-			own = t.typeID(e)
-		}
 		fmt.Fprintf(&t.file("gen", "recover").body, `
-/// recover()
-pub fn recovered() -> rt.Iface needs { rt.Go } {
-    let (panicking, v, text) = rt.recovered()
+/// recover(): panic is what the function that calls it can recover.
+pub fn recovered(panic: u32) -> rt.Iface needs { rt.Go } {
+    let (panicking, v, text) = rt.recover_from(panic)
     if panicking && v.t == 0 {
         return rt.Iface { t: if rt.is_own_error(text) { %d } else { %d }, k: 1, d: text.v }
     }
     v
 }
-`, own, text)
+`, t.typeID(t.prog.panicError()), t.typeID(types.Typ[types.String]))
 	}
-	return "gen.recovered()"
+	return "gen.recovered(direct_)"
 }

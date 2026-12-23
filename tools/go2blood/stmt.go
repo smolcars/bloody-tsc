@@ -166,8 +166,11 @@ func (c *fn) stmt(s ast.Stmt, label string) {
 	case *ast.BranchStmt:
 		c.branch(s)
 	case *ast.DeferStmt:
+		c.noRecoverBehind(s.Call)
+		c.sequence(s.Call)
 		c.deferStmt(s)
 	case *ast.GoStmt:
+		c.sequence(s.Call)
 		c.emit("rt.go(%s)", c.thunk(s.Call))
 	case *ast.SendStmt:
 		c.sequence(s.Chan, s.Value)
@@ -493,25 +496,17 @@ func (c *fn) update(p place, op token.Token, y string) {
 
 func (c *fn) returnStmt(s *ast.ReturnStmt) {
 	c.sequence(s.Results...)
-	res := c.sig.Results()
-	if c.yields != nil {
-		c.yieldReturn(s)
-		return
-	}
+	res := c.owner().sig.Results()
 	switch {
-	case res.Len() == 0:
-		c.emit("return")
-	case len(s.Results) == 0 && c.outResults:
-		c.emit("return")
 	case len(s.Results) == 0:
-		c.emit("return %s", c.namedResults())
+		c.returnResults()
 	case len(s.Results) == 1 && res.Len() > 1:
 		text, from := c.pair(s.Results[0])
 		same := true
 		for i := range from {
 			same = same && (types.IsInterface(from[i]) || !types.IsInterface(res.At(i).Type()))
 		}
-		if same && !c.outResults {
+		if same && !c.outResults && c.yields == nil {
 			c.emit("return %s", text)
 			return
 		}
@@ -533,7 +528,7 @@ func (c *fn) returnStmt(s *ast.ReturnStmt) {
 }
 
 func (c *fn) returnValues(values []string) {
-	if c.outResults {
+	if c.outResults || c.yields != nil {
 		names := values
 		if len(values) > 1 {
 			names = make([]string, len(values))
@@ -542,10 +537,10 @@ func (c *fn) returnValues(values []string) {
 				c.emit("let %s = %s", names[i], v)
 			}
 		}
-		for i, v := range c.results {
+		for i, v := range c.owner().results {
 			c.emit("%s", c.store(c.varPlace(v), names[i]))
 		}
-		c.emit("return")
+		c.returnResults()
 		return
 	}
 	if len(values) == 1 {
@@ -553,6 +548,20 @@ func (c *fn) returnValues(values []string) {
 		return
 	}
 	c.emit("return (%s)", strings.Join(values, ", "))
+}
+
+// returnResults returns what is in the result variables, if there are any.
+func (c *fn) returnResults() {
+	switch {
+	case c.yields != nil:
+		c.yields.returns = true
+		c.emit("%s", c.store(c.varPlace(c.yields.stateVar), "1"))
+		c.line("return false")
+	case c.outResults || len(c.results) == 0:
+		c.emit("return")
+	default:
+		c.emit("return %s", c.namedResults())
+	}
 }
 
 func (c *fn) namedResults() string {
@@ -887,14 +896,10 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 		}
 		return keepText(text, typ)
 	}
-	fun := ast.Unparen(e.Fun)
-	if name := builtinName(c.info(), fun); name != "" {
-		if name != "close" && name != "clear" {
-			c.t.problem(e.Pos(), "defer %s", name)
-			return "", pre
-		}
-		return paren(keep(e.Args[0], c.typeOf(e.Args[0]))) + "." + name + "()", pre
+	if builtinName(c.info(), e.Fun) != "" {
+		e = c.wrapBuiltin(e)
 	}
+	fun := ast.Unparen(e.Fun)
 	sig := c.typeOf(fun).Underlying().(*types.Signature)
 	args := func() []string {
 		var out []string
@@ -988,6 +993,40 @@ func (c *fn) laterCall(e *ast.CallExpr, all bool) (string, []early) {
 	return text, pre
 }
 
+// wrapBuiltin writes a deferred call of a builtin with a function: defer println(x) is
+// defer func(a0 int) { println(a0) }(x).
+func (c *fn) wrapBuiltin(e *ast.CallExpr) *ast.CallExpr {
+	if builtinName(c.info(), e.Fun) == "recover" {
+		c.t.problem(e.Pos(), "defer recover()")
+	}
+	info := c.info()
+	inner := &ast.CallExpr{Fun: e.Fun}
+	fields := &ast.FieldList{}
+	var params []*types.Var
+	param := func(typ types.Type) {
+		v := types.NewParam(e.Pos(), c.pkg.Types, fmt.Sprintf("a%d", len(params)), types.Default(typ))
+		name, use := ast.NewIdent(v.Name()), ast.NewIdent(v.Name())
+		info.Defs[name], info.Uses[use] = v, v
+		info.Types[use] = types.TypeAndValue{Type: v.Type()}
+		params = append(params, v)
+		fields.List = append(fields.List, &ast.Field{Names: []*ast.Ident{name}})
+		inner.Args = append(inner.Args, use)
+	}
+	for _, a := range e.Args {
+		if tuple := c.spreads(e); tuple != nil {
+			for v := range tuple.Variables() {
+				param(v.Type())
+			}
+		} else {
+			param(info.TypeOf(a))
+		}
+	}
+	info.Types[inner] = info.Types[e]
+	lit := &ast.FuncLit{Type: &ast.FuncType{Func: e.Pos(), Params: fields}, Body: &ast.BlockStmt{List: []ast.Stmt{&ast.ExprStmt{X: inner}}}}
+	info.Types[lit] = types.TypeAndValue{Type: types.NewSignatureType(nil, nil, nil, types.NewTuple(params...), nil, false)}
+	return &ast.CallExpr{Fun: lit, Args: e.Args}
+}
+
 // spreads gives the results of g in f(g()) where g has several.
 func (c *fn) spreads(e *ast.CallExpr) *types.Tuple {
 	if len(e.Args) != 1 {
@@ -1034,7 +1073,7 @@ func (c *fn) steady(id *ast.Ident) bool {
 // thunk makes a func() of a call, with the arguments computed now.
 func (c *fn) thunk(e *ast.CallExpr) string {
 	if lit, ok := ast.Unparen(e.Fun).(*ast.FuncLit); ok && len(e.Args) == 0 && lit.Type.Results == nil {
-		return c.expr(lit)
+		return c.litValue(lit)
 	}
 	call, pre := c.laterCall(e, true)
 	c.top.lits++

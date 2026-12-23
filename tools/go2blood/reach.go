@@ -36,6 +36,7 @@ type Reach struct {
 	varInits map[*types.Var]*VarInit
 	inits    map[*Package]bool
 	effects  effects
+	catches  bool // whether a reached function has a deferred call that recovers: see recover.go
 
 	types      map[string]types.Type // types with methods that appear in reached code
 	typeOrder  []types.Type
@@ -423,7 +424,13 @@ func (r *Reach) walk(p *Package, s Subst, root ast.Node) {
 			switch builtinName(info, n.Fun) {
 			case "recover":
 				r.typ(r.prog.panicError())
+			case "panic":
+				if mayBeNil(r.prog.apply(s, info.TypeOf(n.Args[0]))) {
+					r.typ(r.prog.nilError())
+				}
 			}
+		case *ast.DeferStmt:
+			r.catches = r.catches || r.recovers(info, n.Call.Fun)
 		case *ast.Ident:
 			switch obj := info.Uses[n].(type) {
 			case *types.Func:

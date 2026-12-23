@@ -290,9 +290,13 @@ func (c *fn) lookup(v *types.Var) *local {
 
 // funcBody writes the body of a function or literal.
 func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
+	if recovers(c.info(), body) {
+		c.line("let direct_ = rt.direct()")
+	}
 	c.flush()
 	c.catching = c.catches(body)
 	c.outResults = c.catching || c.changesResults(body, typ)
+	inLoop, stays := c.returnsInLoop(body)
 	c.startDeferList(body)
 	if typ.Results != nil {
 		for _, field := range typ.Results.List {
@@ -306,20 +310,25 @@ func (c *fn) funcBody(body *ast.BlockStmt, typ *ast.FuncType) {
 				}
 				l := c.locals[v]
 				c.results = append(c.results, v)
-				if c.outResults {
+				if c.outResults || inLoop {
 					// A name of its own, as returns set it where the result's name is shadowed.
 					l.name = strings.TrimPrefix(l.name, "r#") + "_res"
 					l.boxed = true
-				} else if l.boxed {
-					c.line("let %s = %s", l.name, c.variable(l, c.t.zero(l.typ)))
-				} else {
-					c.line("let %s: %s = %s", l.name, c.t.typ(l.typ), c.t.zero(l.typ))
 				}
 			}
 		}
 	}
-	if c.catching && len(c.results) == 0 {
-		c.nameResults()
+	if (c.catching || inLoop) && len(c.results) == 0 {
+		c.nameResults(stays)
+	}
+	for _, v := range c.results {
+		if l := c.locals[v]; c.outResults {
+			break // they are parameters: see splitResults
+		} else if l.boxed {
+			c.line("let %s = %s", l.name, c.variable(l, c.t.zero(l.typ)))
+		} else {
+			c.line("let %s: %s = %s", l.name, c.t.typ(l.typ), c.t.zero(l.typ))
+		}
 	}
 	c.stmts(body.List)
 	c.writeComments(body.Rbrace)
@@ -351,6 +360,32 @@ func (c *fn) changesResults(body *ast.BlockStmt, typ *ast.FuncType) bool {
 		return !found
 	})
 	return found
+}
+
+// returnsInLoop says if a loop over a function has a return: its body is a function that sets the results. And
+// it says if no such function outlives this one: see escape.go.
+func (c *fn) returnsInLoop(body *ast.BlockStmt) (found, stays bool) {
+	stays = true
+	var inLoop func(n ast.Node, in bool)
+	inLoop = func(n ast.Node, in bool) {
+		ast.Inspect(n, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.FuncLit:
+				return false
+			case *ast.ReturnStmt:
+				found = found || in
+			case *ast.RangeStmt:
+				if _, ok := c.typeOf(n.X).Underlying().(*types.Signature); ok {
+					stays = stays && c.staysAt(n.Pos())
+					inLoop(n.Body, true)
+					return false
+				}
+			}
+			return true
+		})
+	}
+	inLoop(body, false)
+	return found && c.sig.Results().Len() > 0, stays
 }
 
 func endsWithReturn(list []ast.Stmt) bool {

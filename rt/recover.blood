@@ -1,97 +1,171 @@
-/// Go's `recover`, without unwinding the stack.
+/// Go's `defer`, `panic` and `recover`, without unwinding the stack.
 ///
-/// A function whose deferred calls recover runs its body in a goroutine of its own, and waits. A panic
-/// there runs these calls on top of the stack where it happened, then wakes the function that waits and
-/// sleeps forever. The calls that functions in between deferred do not run.
+/// In a program that recovers somewhere, the deferred calls of all running functions are in one list of the
+/// thread, and each function runs those that came after its start. A function whose deferred calls recover runs
+/// its body in a goroutine of its own, and waits. A panic runs all deferred calls of its thread on top of the
+/// stack where it happened, the newest first. Then it wakes the function that waits, which returns or goes on
+/// with the panic, and sleeps forever.
 namespace rt
 
-/// What the function and its goroutine share. `state` is 0, PANICKING or RECOVERED.
+/// In the `id` of a deferred call: its function has a `recover()` of its own.
+priv const RECOVERS: u32 = 0x8000_0000
+/// The `id` that stands for a list of calls, which `env` points to.
+priv const LIST: u32 = 0x7fff_ffff
+
+/// A panic. `prev` is the one whose deferred calls it happened in, or 0. The runtime's own errors have no value.
 @repr(C)
 @derive(Copy)
-priv struct Catch {
-    value: Iface
-    text: Str
-    /// The deferred calls so far.
-    calls: Slice<Func>
-    state: u32
-    done: u32
-    /// Always 0. The goroutine sleeps on it after a panic.
-    never: u32
-    _p: u32
-}
-priv const AT_CALLS: u64 = 24
-priv const AT_STATE: u64 = 40
-priv const AT_DONE: u64 = 44
-priv const AT_NEVER: u64 = 48
-priv const PANICKING: u32 = 1
-priv const RECOVERED: u32 = 2
+priv struct Panic { value: Iface, text: Str, prev: u32, recovered: u32 }
+priv const AT_PREV: u64 = 24
+priv const AT_RECOVERED: u64 = 28
 
+/// What a function and the goroutine with its body share. The goroutine sleeps on `never`, which stays 0,
+/// after a panic.
+@repr(C)
+@derive(Copy)
+priv struct Catch { done: u32, panic: u32, never: u32, direct: u32 }
+priv const AT_PANIC: u64 = 4
+priv const AT_NEVER: u64 = 8
+priv const AT_DIRECT: u64 = 12
+
+/// How many deferred calls there are when a function starts.
+@inline(always)
+pub fn defer_mark() -> u32 needs { Go } { load<Slice<Func>>(tb(TB_DEFERS)).len }
+
+/// `defer f()`
+@inline(always)
+pub fn defer_call(f: Func) needs { Go } {
+    let at = tb(TB_DEFERS)
+    store<Slice<Func>>(at, load<Slice<Func>>(at).push(f))
+}
+
+/// What to defer for a function that calls `recover` itself.
+@inline(always)
+pub fn recovering(f: Func) -> Func { Func { id: f.id | RECOVERS, env: f.env } }
+
+/// The body of a loop over a function defers calls for the function around it, while the one that it loops over has
+/// deferred calls too. So a function with such a loop has a list of its own.
+pub fn defer_list(calls: Ptr<Slice<Func>>) needs { Go } { defer_call(Func { id: LIST, env: calls.h }) }
+
+/// A function ends.
+@inline(always)
+pub fn defer_end(mark: u32) needs { Go } {
+    if defer_mark() != mark { run_calls(mark, 0) }
+}
+
+/// Runs the newest deferred calls until `mark` are left, for a panic or for 0. Each call leaves the list before it
+/// runs, so a panic in it goes on with the next one. After one that recovers the function ends as usual.
+priv fn run_calls(mark: u32, cause: u32) needs { Go } {
+    let panic = cause
+    while defer_mark() > mark {
+        let f = pop(tb(TB_DEFERS))
+        if f.id == LIST {
+            if load<Slice<Func>>(addr(f.env)).len == 0 { continue }
+            defer_call(f)
+            f = pop(addr(f.env))
+        }
+        if f.id & RECOVERS != 0 { store<u32>(tb(TB_DIRECT), panic) }
+        C.call_func0(f.id & ~RECOVERS, f.env, Thread.block())
+        if panic != 0 && load<u32>(addr(panic) + AT_RECOVERED) != 0 {
+            panic = 0
+            store<u32>(tb(TB_PANIC), 0)
+        }
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn pop(list: u64) -> Func needs { Go } {
+    let calls = load<Slice<Func>>(list)
+    store<u32>(list + 8, calls.len - 1)
+    load<Func>(calls.start() + (calls.len - 1).to_u64() * 8)
+}
+
+/// A function that calls `recover` starts with this: the panic that it can recover, or 0.
+@inline(always)
+pub fn direct() -> u32 needs { Go } {
+    let p = load<u32>(tb(TB_DIRECT))
+    store<u32>(tb(TB_DIRECT), 0)
+    p
+}
+
+/// `recover()`: whether there is a panic, its value, and the text of one without a value.
+pub fn recover_from(panic: u32) -> (bool, Iface, Str) needs { Go } {
+    if panic == 0 || load<u32>(addr(panic) + AT_RECOVERED) != 0 { return (false, Iface.nil(), Str {}) }
+    store<u32>(addr(panic) + AT_RECOVERED, 1)
+    let p = load<Panic>(addr(panic))
+    (true, p.value, p.text)
+}
+
+/// A function whose deferred calls recover makes this before its goroutine.
 pub fn catch_new() -> u32 needs { Go } {
-    Ptr.new(Catch { value: Iface.nil(), text: Str {}, calls: Slice.nil<Func>(), state: 0, done: 0, never: 0, _p: 0 }).h
+    Ptr.new(Catch { done: 0, panic: 0, never: 0, direct: direct() }).h
 }
 
 /// Waits until the goroutine is done. If nobody recovered from its panic, it goes on here.
 pub fn catch_wait(c: u32) needs { Go } {
-    while atomic_load_u32(addr(c) + AT_DONE) == 0 { rest(addr(c) + AT_DONE, 0) }
-    let x = load<Catch>(addr(c))
-    if x.state == PANICKING { panic_with(x.value, x.text) }
+    while atomic_load_u32(addr(c)) == 0 { rest(addr(c), 0) }
+    let p = load<u32>(addr(c) + AT_PANIC)
+    if p == 0 { return }
+    let first = p
+    while load<u32>(addr(first) + AT_PREV) != 0 { first = load<u32>(addr(first) + AT_PREV) }
+    store<u32>(addr(first) + AT_PREV, load<u32>(tb(TB_PANIC)))
+    throw(p)
 }
 
 /// The first and the last thing that the goroutine does.
-pub fn catch_begin(c: u32) needs { Go } { store<u32>(tb(TB_CATCH), c) }
+pub fn catch_begin(c: u32) needs { Go } {
+    store<u32>(tb(TB_CATCH), c)
+    store<u32>(tb(TB_DIRECT), load<u32>(addr(c) + AT_DIRECT))
+}
 pub fn catch_end() needs { Go } {
-    let c = addr(load<u32>(tb(TB_CATCH)))
-    run_calls(c)
-    catch_done(c)
-}
-
-priv fn catch_done(c: u64) needs { Go } {
+    run_calls(0, 0)
+    let c = load<u32>(tb(TB_CATCH))
     store<u32>(tb(TB_CATCH), 0)
-    atomic_store_u32(c + AT_DONE, 1)
-    wake(c + AT_DONE, true)
-}
-
-/// `defer f()` in such a function.
-pub fn catch_defer(f: Func) needs { Go } {
-    let at = addr(load<u32>(tb(TB_CATCH))) + AT_CALLS
-    store<Slice<Func>>(at, load<Slice<Func>>(at).push(f))
-}
-
-/// Each call leaves the list before it runs, so a panic in it goes on with the next one.
-priv fn run_calls(c: u64) needs { Go } {
-    while true {
-        let calls = load<Slice<Func>>(c + AT_CALLS)
-        let n = calls.len()
-        if n == 0 { return }
-        store<Slice<Func>>(c + AT_CALLS, calls.sub(0, n - 1))
-        let f = calls.at(n - 1)
-        C.call_func0(f.id, f.env, Thread.block())
-    }
+    atomic_store_u32(addr(c), 1)
+    wake(addr(c), true)
 }
 
 /// `panic(v)`: `text` is what the program prints if nobody recovers.
 @cold
 pub fn panic_with(v: Iface, text: Str) needs { Go } {
-    let h = load<u32>(tb(TB_CATCH))
-    if h == 0 { die(text) }
-    let c = addr(h)
-    store<Iface>(c, v)
-    store<Str>(c + 16, text)
-    store<u32>(c + AT_STATE, PANICKING)
-    run_calls(c)
-    catch_done(c)
+    throw(Ptr.new(Panic { value: v, text: text, prev: load<u32>(tb(TB_PANIC)), recovered: 0 }).h)
+}
+
+priv fn throw(p: u32) needs { Go } {
+    store<u32>(tb(TB_PANIC), p)
+    run_calls(0, p)
+    let c = load<u32>(tb(TB_CATCH))
+    if c == 0 { die(chain(p, false)) }
+    if load<u32>(addr(p) + AT_RECOVERED) == 0 { store<u32>(addr(c) + AT_PANIC, p) }
+    catch_end()
     leave()
-    while true { wait(c + AT_NEVER, 0) }
+    while true { wait(addr(c) + AT_NEVER, 0) }
 }
 
-/// `recover()`: whether the goroutine panics, the value, and the text for a panic without a value.
-pub fn recovered() -> (bool, Iface, Str) needs { Go } {
-    let h = load<u32>(tb(TB_CATCH))
-    if h == 0 || load<u32>(addr(h) + AT_STATE) != PANICKING { return (false, Iface.nil(), Str {}) }
-    store<u32>(addr(h) + AT_STATE, RECOVERED)
-    (true, load<Iface>(addr(h)), load<Str>(addr(h) + 16))
+/// The text of a panic after those that it happened in. `again` says if the next one has the same value: Go prints such
+/// a value once.
+priv fn chain(h: u32, again: bool) -> Str needs { Go } {
+    let p = load<Panic>(addr(h))
+    let text = p.text
+    if p.prev != 0 {
+        let same = p.value.t != 0 && p.value == load<Panic>(addr(p.prev)).value
+        let before = chain(p.prev, same)
+        if same { return before }
+        text = before.concat(Str.of("\n\tpanic: ")).concat(text)
+    }
+    if p.recovered == 0 { return text }
+    text.concat(Str.of(if again { " [recovered, repanicked]" } else { " [recovered]" }))
 }
 
-/// Whether the text is one of the runtime's own errors, which are of type runtime.Error in Go.
-pub fn is_own_error(text: Str) -> bool needs { Go } { begins(text, Str.of("runtime error: ")) || begins(text, Str.of("interface conversion: ")) }
-priv fn begins(s: Str, start: Str) -> bool needs { Go } { s.len() >= start.len() && s.sub(0, start.len()).eq(start) }
+/// Whether the text of a panic without a value is one of Go's runtime.Error. The others are strings.
+pub fn is_own_error(text: Str) -> bool needs { Go } {
+    let other = Str.of("sync: ")
+    text.len() < other.len() || !text.sub(0, other.len()).eq(other)
+}
+
+// tsc/gen still uses these: remove them when it is generated again. Then catch_end needs no run_calls, and
+// the table in box_parts always has its number of types.
+pub fn catch_defer(f: Func) needs { Go } { defer_call(recovering(f)) }
+pub fn recovered() -> (bool, Iface, Str) needs { Go } { recover_from(direct()) }
+pub fn has_box_parts(_t: u32) -> bool { true }
