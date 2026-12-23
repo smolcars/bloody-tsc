@@ -22,8 +22,13 @@ fn store_words(at: u64, words: [u64]) needs { rt.Go } {
     }
 }
 
+@inline(always)
+pub fn nil_call() needs { rt.Go } {
+    nil_call_panics()
+    rt.never()
+}
 @cold
-pub fn nil_call() needs { rt.Go } { rt.panic(rt.Str.of("runtime error: invalid memory address or nil pointer dereference")) }
+fn nil_call_panics() needs { rt.Go } { rt.panic(rt.Str.of("runtime error: invalid memory address or nil pointer dereference")) }
 
 /// i.(T) for the type number t.
 @inline(always)
@@ -32,14 +37,24 @@ pub fn expect(i: rt.Iface, t: u32) -> rt.Iface needs { rt.Go } {
     i
 }
 
-@cold
+@inline(always)
 pub fn bad_type(got: u32, want: u32) needs { rt.Go } {
+    type_panics(got, want)
+    rt.never()
+}
+@cold
+fn type_panics(got: u32, want: u32) needs { rt.Go } {
     rt.panic(rt.Str.of("interface conversion: interface is ").concat(type_name(got)).concat(rt.Str.of(", not ")).concat(type_name(want)))
 }
 
 /// The same for a type of interface.
-@cold
+@inline(always)
 pub fn bad_iface(got: u32, want: str) needs { rt.Go } {
+    iface_panics(got, want)
+    rt.never()
+}
+@cold
+fn iface_panics(got: u32, want: str) needs { rt.Go } {
     let text = rt.Str.of("interface conversion: ")
     if got == 0 { rt.panic(text.concat(rt.Str.of("interface is nil, not ")).concat(rt.Str.of(want))) }
     rt.panic(text.concat(type_name(got)).concat(rt.Str.of(" is not ")).concat(rt.Str.of(want)).concat(rt.Str.of(": missing method")))

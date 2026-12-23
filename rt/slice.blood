@@ -50,14 +50,14 @@ pub fn Slice.set<T: std.Copy>(s: Slice<T>, i: i64, move v: T) needs { Go } { sto
 @inline(always)
 @overflow(wrap)
 pub fn Slice.sub<T>(s: Slice<T>, from: i64, to: i64) -> Slice<T> needs { Go } {
-    if CHECK && (to.to_u64() > s.cap.to_u64() || from.to_u64() > to.to_u64()) { panic_slice(from, to, s.cap.to_i64(), "capacity") }
+    if CHECK && (to.to_u64() > s.cap.to_u64() || from.to_u64() > to.to_u64()) { panic_slice(from, to, s.cap.to_i64()) }
     Slice<T> { off: s.off + from.to_u64() * std.mem.size_of<T>(), len: (to - from).to_u32(), cap: s.cap - from.to_u32() }
 }
 
 /// `s[from:]`
 @inline(always)
 pub fn Slice.from<T>(s: Slice<T>, i: i64) -> Slice<T> needs { Go } {
-    if CHECK && i.to_u64() > s.len.to_u64() { panic_slice(i, s.len.to_i64(), s.cap.to_i64(), "capacity") }
+    if CHECK && i.to_u64() > s.len.to_u64() { panic_slice(i, s.len.to_i64(), s.cap.to_i64()) }
     s.sub(i, s.len.to_i64())
 }
 
@@ -218,14 +218,24 @@ priv fn grow_bytes(s: Slice<u8>, more: u32, size: u64) -> Slice<u8> needs { Go }
     Slice<u8> { off: h.to_u64() * 8, len: s.len, cap: cap.to_u32() }
 }
 
-@cold
+@inline(always)
 priv fn panic_make(len: i64, cap: i64) needs { Go } {
+    make_panics(len, cap)
+    never()
+}
+@cold
+priv fn make_panics(len: i64, cap: i64) needs { Go } {
     if len < 0 || len > 0xffff_ffff { panic_runtime(Str.of("makeslice: len out of range")) }
     panic_runtime(Str.of("makeslice: cap out of range"))
 }
 
+@inline(always)
+priv fn panic_slice3(from: i64, to: i64, max: i64, cap: i64) needs { Go } {
+    slice3_panics(from, to, max, cap)
+    never()
+}
 @cold
-priv fn panic_slice3(from: i64, to: i64, max: i64, cap: i64) needs { Go } { panic_runtime(slice3_message(from, to, max, cap)) }
+priv fn slice3_panics(from: i64, to: i64, max: i64, cap: i64) needs { Go } { panic_runtime(slice3_message(from, to, max, cap)) }
 
 @overflow(wrap)
 priv fn slice3_message(from: i64, to: i64, max: i64, cap: i64) -> Str needs { Go } {

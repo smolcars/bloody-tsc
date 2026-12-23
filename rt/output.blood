@@ -97,10 +97,20 @@ pub fn exit(code: i64) needs { Go } {
     C.exit_now((code << 32 >> 32).to_i32())
 }
 
-/// Go's `panic` with text. Blood has no type for "does not return", so the caller returns a zero value
-/// after it.
+/// Comes after each call that panics. Blood has no type for "does not return", but LLVM understands a loop without an
+/// end. So it knows that a check without a problem changed nothing, and that nothing has to survive the call: most small
+/// functions then save no registers. It is 2 bytes of code.
+@inline(always)
+pub fn never() { while true {} }
+
+/// Go's `panic` with text.
+@inline(always)
+pub fn panic(msg: Str) needs { Go } {
+    panics(msg)
+    never()
+}
 @cold
-pub fn panic(msg: Str) needs { Go } { panic_with(Iface.nil(), msg) }
+priv fn panics(msg: Str) needs { Go } { panic_with(Iface.nil(), msg) }
 
 /// The end of a program that does not recover: status 2.
 @cold
@@ -114,11 +124,21 @@ priv fn die(msg: Str) needs { Go } {
 }
 
 /// `panic` for the errors that Go's runtime finds.
+@inline(always)
+priv fn panic_runtime(msg: Str) needs { Go } {
+    runtime_panics(msg)
+    never()
+}
 @cold
-priv fn panic_runtime(msg: Str) needs { Go } { panic(Str.of("runtime error: ").concat(msg)) }
+priv fn runtime_panics(msg: Str) needs { Go } { panic(Str.of("runtime error: ").concat(msg)) }
 
+@inline(always)
+pub fn panic_index(i: i64, len: i64) needs { Go } {
+    index_panics(i, len)
+    never()
+}
 @cold
-pub fn panic_index(i: i64, len: i64) needs { Go } { panic_runtime(index_message(i, len)) }
+priv fn index_panics(i: i64, len: i64) needs { Go } { panic_runtime(index_message(i, len)) }
 
 priv fn index_message(i: i64, len: i64) -> Str needs { Go } {
     let m = Str.of("index out of range [").concat(Str.from_i64(i))
@@ -126,9 +146,21 @@ priv fn index_message(i: i64, len: i64) -> Str needs { Go } {
     m.concat(Str.of("] with length ")).concat(Str.from_i64(len))
 }
 
-/// `what` is "length" or "capacity", the limit that `to` broke.
+/// The limit that `to` broke is the capacity, or the length.
+@inline(always)
+pub fn panic_slice(from: i64, to: i64, cap: i64) needs { Go } {
+    slice_panics(from, to, cap)
+    never()
+}
+@inline(always)
+pub fn panic_slice_len(from: i64, to: i64, len: i64) needs { Go } {
+    slice_len_panics(from, to, len)
+    never()
+}
 @cold
-pub fn panic_slice(from: i64, to: i64, limit: i64, what: str) needs { Go } { panic_runtime(slice_message(from, to, limit, what)) }
+priv fn slice_panics(from: i64, to: i64, cap: i64) needs { Go } { panic_runtime(slice_message(from, to, cap, "capacity")) }
+@cold
+priv fn slice_len_panics(from: i64, to: i64, len: i64) needs { Go } { panic_runtime(slice_message(from, to, len, "length")) }
 
 priv fn slice_message(from: i64, to: i64, limit: i64, what: str) -> Str needs { Go } {
     let m = Str.of("slice bounds out of range [")

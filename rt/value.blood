@@ -300,20 +300,22 @@ pub fn shr<T: Int + std.Copy>(x: T, n: u64) -> T { Int.shift_right(x, n) }
 /// `x / y` when `y` may be 0 or -1.
 @inline(always)
 pub fn div<T: Int + std.Copy>(x: T, y: T) -> T needs { Go } {
-    if Int.is_zero(y) { return panic_divide<T>() }
+    if Int.is_zero(y) { panic_divide() }
     Int.quotient(x, y)
 }
 /// `x % y` when `y` may be 0 or -1.
 @inline(always)
 pub fn rem<T: Int + std.Copy>(x: T, y: T) -> T needs { Go } {
-    if Int.is_zero(y) { return panic_divide<T>() }
+    if Int.is_zero(y) { panic_divide() }
     Int.remainder(x, y)
 }
-@cold
-priv fn panic_divide<T: std.Copy>() -> T needs { Go } {
-    panic_runtime(Str.of("integer divide by zero"))
-    zero<T>()
+@inline(always)
+priv fn panic_divide() needs { Go } {
+    divide_panics()
+    never()
 }
+@cold
+priv fn divide_panics() needs { Go } { panic_runtime(Str.of("integer divide by zero")) }
 
 impl Int for u8 {
     @inline(always) @overflow(wrap) fn shift_left(x: Self, n: u64) -> Self { if n < 8 { x << n.to_u8() } else { 0 } }

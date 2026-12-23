@@ -32,7 +32,7 @@ func (r *Reach) panics(typ types.Type) {
 func (t *Translator) emitPanicText() {
 	b := &strings.Builder{}
 	id := t.sigOf(types.NewSignatureType(nil, nil, nil, nil, nil, false)).target("gen.panic_ask(f.env)")
-	fmt.Fprintf(b, "\n/// panic(v)\n@cold\npub fn panic_value(v: rt.Iface) needs { rt.Go } { rt.panic_asking(v, %d) }\n", id)
+	fmt.Fprintf(b, "\n/// panic(v)\n@inline(always)\npub fn panic_value(v: rt.Iface) needs { rt.Go } {\n    value_panics(v)\n    rt.never()\n}\n@cold\nfn value_panics(v: rt.Iface) needs { rt.Go } { rt.panic_asking(v, %d) }\n", id)
 	b.WriteString("pub fn panic_ask(p: u32) needs { rt.Go } { rt.panic_says(p, panic_text(rt.panic_of(p))) }\n")
 	b.WriteString("\npub fn panic_text(v: rt.Iface) -> rt.Str needs { rt.Go } {\n    match v.t {\n")
 types:
