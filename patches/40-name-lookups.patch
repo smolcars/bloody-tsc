@@ -1,0 +1,364 @@
+Finding the symbol of a name is a loop over the parents of the node. Most of them can't declare anything, so a table says what
+is to do for each kind of node: nothing, a search in its locals, or the whole step. (The idea and the kinds are from
+crates/ts_goport/src/binder/nameresolver.rs of ts-rust, MIT.) The hash of the name is made once for all of the tables, the
+message for a name that isn't found only then, and a use after the end of a variable's declaration needs no search for the block
+that both are in.
+
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index 13ac96d..f61d7de 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -199,6 +199,19 @@ func hashSymbolName(key string) uint32 {
+ 	return uint32(maphash.String(symbolTableSeed, key))
+ }
+ 
++// HashedName is a name with its hash. Looking it up in many tables makes the hash once.
++type HashedName struct {
++	Text string
++	hash uint32
++}
++
++func NewHashedName(text string) HashedName {
++	return HashedName{text, hashSymbolName(text)}
++}
++
++// HashedNameDefault is InternalSymbolNameDefault, which is looked up in each module around a name.
++var HashedNameDefault = NewHashedName(InternalSymbolNameDefault)
++
+ func NewSymbolTable() SymbolTable {
+ 	return NewSymbolTableWithCapacity(0)
+ }
+@@ -275,6 +288,17 @@ func (m *SymbolMap) Get(key string) *Symbol {
+ 	return nil
+ }
+ 
++// GetHashed is Get(name.Text).
++func (m *SymbolMap) GetHashed(name HashedName) *Symbol {
++	if m == nil || len(m.entries) == 0 {
++		return nil
++	}
++	if i := m.find(name.Text, name.hash); i >= 0 {
++		return m.SymbolAt(i)
++	}
++	return nil
++}
++
+ func (m *SymbolMap) Lookup(key string) (*Symbol, bool) {
+ 	if i := m.Find(key); i >= 0 {
+ 		return m.SymbolAt(i), true
+diff --git a/internal/binder/nameresolver.go b/internal/binder/nameresolver.go
+index 8c69fe1..523fed1 100644
+--- a/internal/binder/nameresolver.go
++++ b/internal/binder/nameresolver.go
+@@ -13,7 +13,7 @@ type NameResolver struct {
+ 	Globals                          ast.SymbolTable
+ 	ArgumentsSymbol                  *ast.Symbol
+ 	RequireSymbol                    *ast.Symbol
+-	Lookup                           func(symbols ast.SymbolTable, name string, meaning ast.SymbolFlags) *ast.Symbol
++	Lookup                           func(symbols ast.SymbolTable, name ast.HashedName, meaning ast.SymbolFlags) *ast.Symbol
+ 	SymbolReferenced                 func(symbol *ast.Symbol, meaning ast.SymbolFlags)
+ 	SetRequiresScopeChangeCache      func(node *ast.Node, value core.Tristate)
+ 	GetRequiresScopeChangeCache      func(node *ast.Node) core.Tristate
+@@ -22,6 +22,75 @@ type NameResolver struct {
+ 	OnSuccessfullyResolvedSymbol     func(location *ast.Node, result *ast.Symbol, meaning ast.SymbolFlags, lastLocation *ast.Node, associatedDeclarationForContainingInitializerOrBindingName *ast.Node, withinDeferredContext bool)
+ }
+ 
++const (
++	resolveStepFull   = iota // all of the loop in Resolve
++	resolveStepLocals        // only the search in the node's locals, which are visible in all of it
++	resolveStepPass          // nothing: the node has no locals, and no case of its own in the loop
++)
++
++// resolveSteps says for the kinds of most nodes that Resolve passes how little it has to do there.
++var resolveSteps = [ast.KindCount]uint8{
++	ast.KindBlock:          resolveStepLocals,
++	ast.KindCaseBlock:      resolveStepLocals,
++	ast.KindCatchClause:    resolveStepLocals,
++	ast.KindForStatement:   resolveStepLocals,
++	ast.KindForInStatement: resolveStepLocals,
++	ast.KindForOfStatement: resolveStepLocals,
++	ast.KindMappedType:     resolveStepLocals,
++
++	ast.KindIdentifier:                  resolveStepPass,
++	ast.KindQualifiedName:               resolveStepPass,
++	ast.KindPropertySignature:           resolveStepPass,
++	ast.KindTypeReference:               resolveStepPass,
++	ast.KindTypeLiteral:                 resolveStepPass,
++	ast.KindArrayType:                   resolveStepPass,
++	ast.KindTupleType:                   resolveStepPass,
++	ast.KindUnionType:                   resolveStepPass,
++	ast.KindIntersectionType:            resolveStepPass,
++	ast.KindParenthesizedType:           resolveStepPass,
++	ast.KindIndexedAccessType:           resolveStepPass,
++	ast.KindTypeOperator:                resolveStepPass,
++	ast.KindArrayLiteralExpression:      resolveStepPass,
++	ast.KindObjectLiteralExpression:     resolveStepPass,
++	ast.KindPropertyAccessExpression:    resolveStepPass,
++	ast.KindElementAccessExpression:     resolveStepPass,
++	ast.KindCallExpression:              resolveStepPass,
++	ast.KindNewExpression:               resolveStepPass,
++	ast.KindParenthesizedExpression:     resolveStepPass,
++	ast.KindTypeOfExpression:            resolveStepPass,
++	ast.KindAwaitExpression:             resolveStepPass,
++	ast.KindPrefixUnaryExpression:       resolveStepPass,
++	ast.KindPostfixUnaryExpression:      resolveStepPass,
++	ast.KindBinaryExpression:            resolveStepPass,
++	ast.KindConditionalExpression:       resolveStepPass,
++	ast.KindTemplateExpression:          resolveStepPass,
++	ast.KindTemplateSpan:                resolveStepPass,
++	ast.KindYieldExpression:             resolveStepPass,
++	ast.KindSpreadElement:               resolveStepPass,
++	ast.KindNonNullExpression:           resolveStepPass,
++	ast.KindVariableStatement:           resolveStepPass,
++	ast.KindVariableDeclarationList:     resolveStepPass,
++	ast.KindVariableDeclaration:         resolveStepPass,
++	ast.KindExpressionStatement:         resolveStepPass,
++	ast.KindIfStatement:                 resolveStepPass,
++	ast.KindWhileStatement:              resolveStepPass,
++	ast.KindReturnStatement:             resolveStepPass,
++	ast.KindSwitchStatement:             resolveStepPass,
++	ast.KindThrowStatement:              resolveStepPass,
++	ast.KindTryStatement:                resolveStepPass,
++	ast.KindCaseClause:                  resolveStepPass,
++	ast.KindPropertyAssignment:          resolveStepPass,
++	ast.KindShorthandPropertyAssignment: resolveStepPass,
++	ast.KindSpreadAssignment:            resolveStepPass,
++	ast.KindJsxElement:                  resolveStepPass,
++	ast.KindJsxSelfClosingElement:       resolveStepPass,
++	ast.KindJsxOpeningElement:           resolveStepPass,
++	ast.KindJsxFragment:                 resolveStepPass,
++	ast.KindJsxAttributes:               resolveStepPass,
++	ast.KindJsxAttribute:                resolveStepPass,
++	ast.KindJsxExpression:               resolveStepPass,
++}
++
+ func (r *NameResolver) Resolve(location *ast.Node, name string, meaning ast.SymbolFlags, nameNotFoundMessage *diagnostics.Message, isUse bool, excludeGlobals bool) *ast.Symbol {
+ 	var result *ast.Symbol
+ 	var lastLocation *ast.Node
+@@ -32,8 +101,21 @@ func (r *NameResolver) Resolve(location *ast.Node, name string, meaning ast.Symb
+ 	var grandparent *ast.Node
+ 	originalLocation := location // needed for did-you-mean error reporting, which gathers candidates starting from the original location
+ 	nameIsConst := name == "const"
++	hashedName := ast.NewHashedName(name)
+ loop:
+ 	for location != nil {
++		if step := resolveSteps[location.Kind]; step != resolveStepFull {
++			if step == resolveStepLocals {
++				if locals := location.Locals(); locals != nil {
++					if result = r.lookup(locals, hashedName, meaning); result != nil {
++						break loop
++					}
++				}
++			}
++			lastLocation = location
++			location = location.Parent
++			continue
++		}
+ 		if nameIsConst && ast.IsConstAssertion(location) {
+ 			// `const` in an `as const` has no symbol, but issues no error because there is no *actual* lookup of the type
+ 			// (it refers to the constant type of the expression instead)
+@@ -51,7 +133,7 @@ loop:
+ 		locals := location.Locals()
+ 		// Locals of a source file are not in scope (because they get merged into the global symbol table)
+ 		if locals != nil && !ast.IsGlobalSourceFile(location) {
+-			result = r.lookup(locals, name, meaning)
++			result = r.lookup(locals, hashedName, meaning)
+ 			if result != nil {
+ 				useResult := true
+ 				if isModuleAttributes {
+@@ -118,7 +200,7 @@ loop:
+ 			if ast.IsSourceFile(location) || (ast.IsModuleDeclaration(location) && location.Flags&ast.NodeFlagsAmbient != 0 && !ast.IsGlobalScopeAugmentation(location)) {
+ 				// It's an external module. First see if the module has an export default and if the local
+ 				// name of that export default matches.
+-				result = moduleExports.Get(ast.InternalSymbolNameDefault)
++				result = moduleExports.GetHashed(ast.HashedNameDefault)
+ 				if result != nil {
+ 					localSymbol := GetLocalSymbolForExportDefault(result)
+ 					if localSymbol != nil && result.Flags()&meaning != 0 && localSymbol.Name() == name {
+@@ -137,13 +219,13 @@ loop:
+ 				//     2. We check === SymbolFlags.Alias in order to check that the symbol is *purely*
+ 				//        an alias. If we used &, we'd be throwing out symbols that have non alias aspects,
+ 				//        which is not the desired behavior.
+-				moduleExport := moduleExports.Get(name)
++				moduleExport := moduleExports.GetHashed(hashedName)
+ 				if moduleExport != nil && moduleExport.Flags() == ast.SymbolFlagsAlias && (ast.GetDeclarationOfKind(moduleExport, ast.KindExportSpecifier) != nil || ast.GetDeclarationOfKind(moduleExport, ast.KindNamespaceExport) != nil) {
+ 					break
+ 				}
+ 			}
+ 			if name != ast.InternalSymbolNameDefault {
+-				if result = r.lookup(moduleExports, name, meaning&ast.SymbolFlagsModuleMember); result != nil {
++				if result = r.lookup(moduleExports, hashedName, meaning&ast.SymbolFlagsModuleMember); result != nil {
+ 					if ast.IsSourceFile(location) && location.AsSourceFile().CommonJSModuleIndicator != nil && result.Flags()&ast.SymbolFlagsType == 0 {
+ 						result = nil
+ 					} else {
+@@ -156,7 +238,7 @@ loop:
+ 			if enumSymbol == nil {
+ 				break
+ 			}
+-			result = r.lookup(enumSymbol.Exports(), name, meaning&ast.SymbolFlagsEnumMember)
++			result = r.lookup(enumSymbol.Exports(), hashedName, meaning&ast.SymbolFlagsEnumMember)
+ 			if result != nil {
+ 				if nameNotFoundMessage != nil && r.CompilerOptions.GetIsolatedModules() && location.Flags&ast.NodeFlagsAmbient == 0 && ast.GetSourceFileOfNode(location) != ast.GetSourceFileOfNode(result.ValueDeclaration()) {
+ 					isolatedModulesLikeFlagName := core.IfElse(r.CompilerOptions.VerbatimModuleSyntax == core.TSTrue, "verbatimModuleSyntax", "isolatedModules")
+@@ -169,14 +251,14 @@ loop:
+ 			if !ast.IsStatic(location) {
+ 				ctor := ast.FindConstructorDeclaration(location.Parent)
+ 				if ctor != nil && ctor.Locals() != nil {
+-					if r.lookup(ctor.Locals(), name, meaning&ast.SymbolFlagsValue) != nil {
++					if r.lookup(ctor.Locals(), hashedName, meaning&ast.SymbolFlagsValue) != nil {
+ 						// Remember the property node, it will be used later to report appropriate error
+ 						propertyWithInvalidInitializer = location
+ 					}
+ 				}
+ 			}
+ 		case ast.KindClassDeclaration, ast.KindClassExpression, ast.KindInterfaceDeclaration:
+-			result = r.lookup(r.getSymbolOfDeclaration(location).Members(), name, meaning&ast.SymbolFlagsType)
++			result = r.lookup(r.getSymbolOfDeclaration(location).Members(), hashedName, meaning&ast.SymbolFlagsType)
+ 			if result != nil {
+ 				if !isTypeParameterSymbolDeclaredInContainer(result, location) {
+ 					// ignore type parameters not declared in this container
+@@ -205,7 +287,7 @@ loop:
+ 			if lastLocation == location.Expression() && ast.IsHeritageClause(location.Parent) && location.Parent.AsHeritageClause().Token == ast.KindExtendsKeyword {
+ 				container := location.Parent.Parent
+ 				if ast.IsClassLike(container) {
+-					result = r.lookup(r.getSymbolOfDeclaration(container).Members(), name, meaning&ast.SymbolFlagsType)
++					result = r.lookup(r.getSymbolOfDeclaration(container).Members(), hashedName, meaning&ast.SymbolFlagsType)
+ 					if result != nil {
+ 						if nameNotFoundMessage != nil {
+ 							r.error(originalLocation, diagnostics.Base_class_expressions_cannot_reference_class_type_parameters)
+@@ -225,7 +307,7 @@ loop:
+ 			grandparent = location.Parent.Parent
+ 			if ast.IsClassLike(grandparent) || ast.IsInterfaceDeclaration(grandparent) {
+ 				// A reference to this grandparent's type parameters would be an error
+-				result = r.lookup(r.getSymbolOfDeclaration(grandparent).Members(), name, meaning&ast.SymbolFlagsType)
++				result = r.lookup(r.getSymbolOfDeclaration(grandparent).Members(), hashedName, meaning&ast.SymbolFlagsType)
+ 				if result != nil {
+ 					if nameNotFoundMessage != nil {
+ 						r.error(originalLocation, diagnostics.A_computed_property_name_cannot_reference_a_type_parameter_from_its_containing_type)
+@@ -325,7 +407,7 @@ loop:
+ 		}
+ 	}
+ 	if result == nil && !excludeGlobals {
+-		result = r.lookup(r.Globals, name, meaning|ast.SymbolFlagsGlobalLookup)
++		result = r.lookup(r.Globals, hashedName, meaning|ast.SymbolFlagsGlobalLookup)
+ 	}
+ 	if result == nil {
+ 		if originalLocation != nil && ast.IsInJSFile(originalLocation) && originalLocation.Parent != nil {
+@@ -423,13 +505,13 @@ func (r *NameResolver) getSymbolOfDeclaration(node *ast.Node) *ast.Symbol {
+ 	return node.Symbol()
+ }
+ 
+-func (r *NameResolver) lookup(symbols ast.SymbolTable, name string, meaning ast.SymbolFlags) *ast.Symbol {
++func (r *NameResolver) lookup(symbols ast.SymbolTable, name ast.HashedName, meaning ast.SymbolFlags) *ast.Symbol {
+ 	if r.Lookup != nil {
+ 		return r.Lookup(symbols, name, meaning)
+ 	}
+ 	// Default implementation does not support following aliases or merged symbols
+ 	if meaning != 0 {
+-		symbol := symbols.Get(name)
++		symbol := symbols.GetHashed(name)
+ 		if symbol != nil {
+ 			if symbol.Flags()&meaning != 0 {
+ 				return symbol
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index c3dad13..4d62368 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -1557,7 +1557,7 @@ func (c *Checker) createNameResolver() *binder.NameResolver {
+ 		Globals:                          c.globals,
+ 		ArgumentsSymbol:                  c.argumentsSymbol,
+ 		RequireSymbol:                    c.requireSymbol,
+-		Lookup:                           c.getSymbol,
++		Lookup:                           c.getSymbolHashed,
+ 		SymbolReferenced:                 c.symbolReferenced,
+ 		SetRequiresScopeChangeCache:      c.setRequiresScopeChangeCache,
+ 		GetRequiresScopeChangeCache:      c.getRequiresScopeChangeCache,
+@@ -1663,6 +1663,9 @@ func (c *Checker) onFailedToResolveSymbol(errorLocation *ast.Node, name string,
+ 		c.checkAndReportErrorForUsingValueAsType(errorLocation, name, meaning)) {
+ 		return
+ 	}
++	if nameNotFoundMessage == cannotFindNameOfLocation {
++		nameNotFoundMessage = c.getCannotFindNameDiagnosticForName(errorLocation)
++	}
+ 	declarationName := name
+ 	if errorLocation != nil && ast.IsIdentifier(errorLocation) && errorLocation.Text() == name {
+ 		declarationName = scanner.DeclarationNameToString(errorLocation) // use escape sequences from original file
+@@ -1858,8 +1861,8 @@ func getPrimitiveTypeAliasSuggestions(symbols ast.SymbolTable) iter.Seq[*ast.Sym
+ 	}
+ }
+ 
+-func (c *Checker) getSuggestionForSymbolNameLookup(symbols ast.SymbolTable, name string, meaning ast.SymbolFlags) *ast.Symbol {
+-	symbol := c.getSymbol(symbols, name, meaning)
++func (c *Checker) getSuggestionForSymbolNameLookup(symbols ast.SymbolTable, name ast.HashedName, meaning ast.SymbolFlags) *ast.Symbol {
++	symbol := c.getSymbolHashed(symbols, name, meaning)
+ 	if symbol != nil {
+ 		return symbol
+ 	}
+@@ -1867,7 +1870,7 @@ func (c *Checker) getSuggestionForSymbolNameLookup(symbols ast.SymbolTable, name
+ 	if meaning&ast.SymbolFlagsGlobalLookup != 0 {
+ 		extras = getPrimitiveTypeAliasSuggestions(symbols)
+ 	}
+-	return c.getSpellingSuggestionForName(name, core.ConcatenateSeq(symbols.Values(), extras), meaning)
++	return c.getSpellingSuggestionForName(name.Text, core.ConcatenateSeq(symbols.Values(), extras), meaning)
+ }
+ 
+ // Given a name and a list of symbols whose names are *not* equal to the name, return a spelling suggestion if there is
+@@ -2006,6 +2009,15 @@ func (c *Checker) checkResolvedBlockScopedVariable(result *ast.Symbol, errorLoca
+ }
+ 
+ func (c *Checker) isBlockScopedNameDeclaredBeforeUse(declaration *ast.Node, usage *ast.Node) bool {
++	// A use after the end of the variable's declaration is fine in all cases below, and needs no walk up the parents.
++	if root := ast.GetRootDeclaration(declaration); ast.IsVariableDeclaration(root) {
++		if statement := root.Parent.Parent; ast.IsForInOrOfStatement(statement) {
++			root = statement.Expression()
++		}
++		if usage.Pos() >= root.End() {
++			return true
++		}
++	}
+ 	declarationFile := ast.GetSourceFileOfNode(declaration)
+ 	useFile := ast.GetSourceFileOfNode(usage)
+ 	declContainer := ast.GetEnclosingBlockScopeContainer(declaration)
+@@ -2260,8 +2272,12 @@ func (c *Checker) addTypeOnlyDeclarationRelatedInfo(diagnostic *ast.Diagnostic,
+ }
+ 
+ func (c *Checker) getSymbol(symbols ast.SymbolTable, name string, meaning ast.SymbolFlags) *ast.Symbol {
++	return c.getSymbolHashed(symbols, ast.NewHashedName(name), meaning)
++}
++
++func (c *Checker) getSymbolHashed(symbols ast.SymbolTable, name ast.HashedName, meaning ast.SymbolFlags) *ast.Symbol {
+ 	if meaning&ast.SymbolFlagsAll != 0 {
+-		symbol := c.getMergedSymbol(symbols.Get(name))
++		symbol := c.getMergedSymbol(symbols.GetHashed(name))
+ 		if symbol != nil {
+ 			if symbol.Flags()&meaning != 0 {
+ 				return symbol
+@@ -14207,7 +14223,7 @@ func (c *Checker) getResolvedSymbol(node *ast.Node) *ast.Symbol {
+ 	if symbol == nil {
+ 		if !ast.NodeIsMissing(node) {
+ 			symbol = c.resolveName(node, node.Text(), ast.SymbolFlagsValue|ast.SymbolFlagsExportValue,
+-				c.getCannotFindNameDiagnosticForName(node), !ast.IsWriteOnlyAccess(node), false /*excludeGlobals*/)
++				cannotFindNameOfLocation, !ast.IsWriteOnlyAccess(node), false /*excludeGlobals*/)
+ 		}
+ 		symbol = core.OrElse(symbol, c.unknownSymbol)
+ 		c.resolvedSymbols.Set(node, symbol)
+@@ -14227,6 +14243,10 @@ func (c *Checker) getReferencedValueOrAliasSymbol(reference *ast.Node) *ast.Symb
+ 	return c.resolveName(reference, reference.Text(), ast.SymbolFlagsValue|ast.SymbolFlagsExportValue|ast.SymbolFlagsAlias, nil, false /*isUse*/, false /*excludeGlobals*/)
+ }
+ 
++// cannotFindNameOfLocation stands for getCannotFindNameDiagnosticForName(location) in a call of resolveName. The message
++// is only made if the name is not found.
++var cannotFindNameOfLocation = &diagnostics.Message{}
++
+ func (c *Checker) getCannotFindNameDiagnosticForName(node *ast.Node) *diagnostics.Message {
+ 	switch node.Text() {
+ 	case "document", "console":
+@@ -16297,6 +16317,8 @@ func (c *Checker) resolveEntityName(name *ast.Node, meaning ast.SymbolFlags, ign
+ 		if !ignoreErrors {
+ 			if meaning == ast.SymbolFlagsNamespace || ast.NodeIsSynthesized(name) {
+ 				message = diagnostics.Cannot_find_namespace_0
++			} else if location == nil {
++				message = cannotFindNameOfLocation
+ 			} else {
+ 				message = c.getCannotFindNameDiagnosticForName(ast.GetFirstIdentifier(name))
+ 			}

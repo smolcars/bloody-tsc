@@ -2509,6 +2509,12 @@ pub fn IsFunctionOrSourceFile(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsFunctionLike(node) || ast.IsSourceFile(node)
 }
 
+// Go: utilities.go:231
+@overflow(wrap)
+pub fn IsForInOrOfStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return !node.is_nil() && (node.Kind() == ast.KindForInStatement || node.Kind() == ast.KindForOfStatement)
+}
+
 // Go: utilities.go:2298
 @overflow(wrap)
 pub fn GetEnclosingBlockScopeContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
@@ -2556,12 +2562,6 @@ pub fn ToFindAncestorResult(b: bool) -> i32 needs { rt.Go } {
     return ast.FindAncestorFalse
 }
 
-// Go: utilities.go:231
-@overflow(wrap)
-pub fn IsForInOrOfStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return !node.is_nil() && (node.Kind() == ast.KindForInStatement || node.Kind() == ast.KindForOfStatement)
-}
-
 // Go: utilities.go:2304
 @overflow(wrap)
 pub fn IsBlockScope(node: ast.NodePtr, parentNode: ast.NodePtr) -> bool needs { rt.Go } {
@@ -2592,6 +2592,12 @@ pub fn IsLeftHandSideExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.isLeftHandSideExpressionKind(ast.SkipPartiallyEmittedExpressions(node).Kind())
 }
 
+// Go: utilities.go:376
+@overflow(wrap)
+pub fn IsBooleanLiteral(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return node.Kind() == ast.KindTrueKeyword || node.Kind() == ast.KindFalseKeyword
+}
+
 // Go: utilities.go:444
 // Determines whether a node is the expression preceding an optional chain (i.e. `a` in `a?.b`).
 @overflow(wrap)
@@ -2599,10 +2605,17 @@ pub fn IsExpressionOfOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go 
     return ast.IsOptionalChainRoot(node.Parent()) && node.Parent().Expression() == node
 }
 
-// Go: utilities.go:376
+// Go: utilities.go:423
+// Determines if node is the root expression of an OptionalChain
 @overflow(wrap)
-pub fn IsBooleanLiteral(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return node.Kind() == ast.KindTrueKeyword || node.Kind() == ast.KindFalseKeyword
+pub fn IsOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go } {
+    return ast.IsOptionalChain(node) && (!ast.IsNonNullExpression(node)) && !ast.getQuestionDotToken(node).is_nil()
+}
+
+// Go: utilities.go:418
+@overflow(wrap)
+pub fn getQuestionDotToken(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
+    return node.QuestionDotToken()
 }
 
 // Go: utilities.go:3209
@@ -2660,19 +2673,6 @@ pub fn GetThisContainer(node: ast.NodePtr, includeArrowFunctions: bool, includeC
         }
     }
     (ast.NodePtr {})
-}
-
-// Go: utilities.go:423
-// Determines if node is the root expression of an OptionalChain
-@overflow(wrap)
-pub fn IsOptionalChainRoot(node: ast.NodePtr) -> bool needs { rt.Go } {
-    return ast.IsOptionalChain(node) && (!ast.IsNonNullExpression(node)) && !ast.getQuestionDotToken(node).is_nil()
-}
-
-// Go: utilities.go:418
-@overflow(wrap)
-pub fn getQuestionDotToken(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
-    return node.QuestionDotToken()
 }
 
 // Go: utilities.go:1325
@@ -4813,7 +4813,7 @@ pub fn SetParentInChildren_go1(env: u32) needs { rt.Go } {
 pub fn newParentInChildrenSetter() -> rt.Func needs { rt.Go } {
     // Consolidate state into one allocation.
     // Similar to https://go.dev/cl/552375.
-    let state = anon.S1070Ptr.new_(anon.S1070 {})
+    let state = anon.S1073Ptr.new_(anon.S1073 {})
     state.set_visit(rt.Func.of(191, state.h))
     return state.visit()
 }
@@ -4821,7 +4821,7 @@ pub fn newParentInChildrenSetter() -> rt.Func needs { rt.Go } {
 // Go: line 944
 @overflow(wrap)
 pub fn newParentInChildrenSetter_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
-    let state = anon.S1070Ptr { h: env }
+    let state = anon.S1073Ptr { h: env }
     if !state.parent().is_nil() {
         node.set_Parent(state.parent())
     }

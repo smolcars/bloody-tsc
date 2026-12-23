@@ -1,0 +1,545 @@
+Control flow analysis walks past thousands of conditions and assignments that have nothing to do with the name it is for, and
+compares names again at each. A flow node now keeps which names it is about, as 32 bits, and the walk passes the others at once.
+The idea and the rules are from flow_skip.rs of ts-rust.
+
+diff --git a/internal/ast/flow.go b/internal/ast/flow.go
+index 43a4bc2..957802d 100644
+--- a/internal/ast/flow.go
++++ b/internal/ast/flow.go
+@@ -1,6 +1,9 @@
+ package ast
+ 
+-import "unsafe"
++import (
++	"sync/atomic"
++	"unsafe"
++)
+ 
+ // FlowFlags
+ 
+@@ -31,6 +34,91 @@ type FlowNode struct {
+ 	Node        *Node     // Associated AST node
+ 	Antecedent  *FlowNode // Antecedent for all but FlowLabel
+ 	Antecedents *FlowList // Linked list of antecedents for FlowLabel
++	notes       atomic.Uint64
++}
++
++// FlowMentions is a set of references that a flow node can have something to say about. Different references can
++// have the same bit, so it only tells that a reference is not in it. An access counts with its root and its first
++// property, so x.a.b is x.a.
++type FlowMentions uint32
++
++const (
++	FlowMentionsAll    FlowMentions = 1<<32 - 1
++	FlowMentionsSome   FlowMentions = 1 << 0 // In all sets
++	FlowMentionsAccess FlowMentions = 1 << 1 // Every access: the key of an element access has to be resolved
++	FlowMentionsAlias  FlowMentions = 1 << 2 // Every constant reference: the condition has an alias of a condition
++)
++
++// FlowNameKey is a number for a name. The one of "this" is 0.
++func FlowNameKey(name string) uint32 {
++	n := len(name)
++	if n == 0 {
++		return 1
++	}
++	return (uint32(n)<<24 ^ uint32(name[0])<<16 ^ uint32(name[n/2])<<8 ^ uint32(name[n-1])) * 0x9e3779b1
++}
++
++func flowMention(key uint32) FlowMentions {
++	return 8 << (uint64(key*0x9e3779b9) * 29 >> 32)
++}
++
++// FlowMentionsRoot has the reference root.
++func FlowMentionsRoot(root uint32) FlowMentions { return flowMention(root) }
++
++// FlowMentionsInside has each access that starts with root.
++func FlowMentionsInside(root uint32) FlowMentions { return flowMention(^root) }
++
++// FlowMentionsProperty has each access that starts with root.first.
++func FlowMentionsProperty(root uint32, first uint32) FlowMentions {
++	return flowMention(root<<16 ^ root>>16 ^ first)
++}
++
++// AssignedName is a set with the name that an assignment can assign to, or all if there is more to it than its name.
++func (flow *FlowNode) AssignedName() FlowMentions {
++	return FlowMentions(flow.notes.Load())
++}
++
++// SetAssignedName reads the name of the assignment's target. The binder calls it.
++func (flow *FlowNode) SetAssignedName() {
++	names := FlowMentionsAll
++	switch node := flow.Node; node.Kind {
++	case KindVariableDeclaration, KindBindingElement, KindPropertyAccessExpression:
++		// `for (const x in y)` also narrows y.
++		if name := node.Name(); name != nil && IsMemberName(name) && !(IsVariableDeclaration(node) && IsForInStatement(node.Parent.Parent)) {
++			names = flowMention(FlowNameKey(name.Text()))
++		}
++	}
++	flow.notes.Store(uint64(names))
++}
++
++// FlowNotesKey says which checker made a note in a flow node: 24 bits for the group of the checker, and 8 bits with one
++// for the checker in its group.
++type FlowNotesKey uint64
++
++func NewFlowNotesKey(checkerID uint32) FlowNotesKey {
++	return FlowNotesKey(uint64(checkerID&^7)<<37 | 1<<(32+checkerID&7))
++}
++
++const flowNotesGroup = 0xffffff << 40
++
++// Mentions returns what Note has kept for this checker.
++func (flow *FlowNode) Mentions(key FlowNotesKey) (mentions FlowMentions, ok bool) {
++	notes := flow.notes.Load()
++	return FlowMentions(notes), (notes^uint64(key))&flowNotesGroup == 0 && notes&uint64(key)&^flowNotesGroup != 0
++}
++
++// Note keeps what a condition mentions. Other checkers of the group add what they found.
++func (flow *FlowNode) Note(key FlowNotesKey, mentions FlowMentions) {
++	for {
++		old := flow.notes.Load()
++		notes := uint64(key) | uint64(mentions)
++		if (old^uint64(key))&flowNotesGroup == 0 {
++			notes |= old
++		}
++		if flow.notes.CompareAndSwap(old, notes) {
++			return
++		}
++	}
+ }
+ 
+ type FlowList struct {
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index e1058bc..120fc74 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -502,6 +502,9 @@ func (b *Binder) createFlowMutation(flags ast.FlowFlags, antecedent *ast.FlowNod
+ 	setFlowNodeReferenced(antecedent)
+ 	b.hasFlowEffects = true
+ 	result := b.newFlowNodeEx(flags, node, antecedent)
++	if flags&ast.FlowFlagsAssignment != 0 {
++		result.SetAssignedName()
++	}
+ 	if b.currentExceptionTarget != nil {
+ 		b.addAntecedent(b.currentExceptionTarget, result)
+ 	}
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index e1bed8e..5a2f3f3 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -848,6 +848,7 @@ type Checker struct {
+ 	lastGetCombinedModifierFlagsResult          ast.ModifierFlags
+ 	freeinferenceState                          *InferenceState
+ 	freeFlowState                               *FlowState
++	flowNotesKey                                ast.FlowNotesKey
+ 	flowLoopCache                               map[FlowLoopKey]*Type
+ 	flowLoopStack                               []FlowLoopInfo
+ 	sharedFlows                                 []SharedFlow
+@@ -958,6 +959,7 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
+ 
+ 	c := &Checker{}
+ 	c.id = nextCheckerID.Add(1)
++	c.flowNotesKey = ast.NewFlowNotesKey(c.id)
+ 	c.tracer = tracer
+ 	c.program = program
+ 	c.compilerOptions = program.Options()
+diff --git a/internal/checker/flow.go b/internal/checker/flow.go
+index e0621db..292b8a9 100644
+--- a/internal/checker/flow.go
++++ b/internal/checker/flow.go
+@@ -45,6 +45,8 @@ type FlowState struct {
+ 	refKey          CacheHashKey
+ 	depth           int
+ 	sharedFlowStart int
++	names           ast.FlowMentions // The names in reference, or 0 before readReference
++	mentions        ast.FlowMentions // What a condition that can narrow reference mentions
+ 	reduceLabels    []*ast.FlowReduceLabelData
+ 	next            *FlowState
+ }
+@@ -125,6 +127,7 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
+ 		c.reportFlowControlError(f.reference)
+ 		return FlowType{t: c.errorType}
+ 	}
++	depth := f.depth
+ 	f.depth++
+ 	var sharedFlow *ast.FlowNode
+ 	for {
+@@ -135,7 +138,7 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
+ 			// antecedent of more than one node.
+ 			for i := f.sharedFlowStart; i < len(c.sharedFlows); i++ {
+ 				if c.sharedFlows[i].flow == flow {
+-					f.depth--
++					f.depth = depth
+ 					return c.sharedFlows[i].flowType
+ 				}
+ 			}
+@@ -144,6 +147,10 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
+ 		var t FlowType
+ 		switch {
+ 		case flags&ast.FlowFlagsAssignment != 0:
++			if c.assignsOtherName(f, flow) {
++				flow = flow.Antecedent
++				continue
++			}
+ 			t = c.getTypeAtFlowAssignment(f, flow)
+ 			if t.isNil() {
+ 				flow = flow.Antecedent
+@@ -156,7 +163,17 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
+ 				continue
+ 			}
+ 		case flags&ast.FlowFlagsCondition != 0:
+-			t = c.getTypeAtFlowCondition(f, flow)
++			if c.passesCondition(f, flow) {
++				if sharedFlow == nil && f.depth < 2000 {
++					// Go on here, and count the call.
++					f.depth++
++					flow = flow.Antecedent
++					continue
++				}
++				t = c.getTypeAtFlowNode(f, flow.Antecedent)
++			} else {
++				t = c.getTypeAtFlowCondition(f, flow)
++			}
+ 		case flags&ast.FlowFlagsSwitchClause != 0:
+ 			t = c.getTypeAtSwitchClause(f, flow)
+ 		case flags&ast.FlowFlagsBranchLabel != 0:
+@@ -200,7 +217,7 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
+ 			// Record visited node and the associated type in the cache.
+ 			c.sharedFlows = append(c.sharedFlows, SharedFlow{flow: sharedFlow, flowType: t})
+ 		}
+-		f.depth--
++		f.depth = depth
+ 		return t
+ 	}
+ }
+@@ -374,9 +391,13 @@ func (c *Checker) getTypeAtFlowCondition(f *FlowState, flow *ast.FlowNode) FlowT
+ 
+ // Narrow the given type based on the given expression having the assumed boolean value. The returned type
+ // will be a subtype or the same type as the argument.
++func isNarrowedByOptionality(expr *ast.Node) bool {
++	return ast.IsExpressionOfOptionalChainRoot(expr) || ast.IsBinaryExpression(expr.Parent) && (expr.Parent.AsBinaryExpression().OperatorToken.Kind == ast.KindQuestionQuestionToken || expr.Parent.AsBinaryExpression().OperatorToken.Kind == ast.KindQuestionQuestionEqualsToken) && expr.Parent.AsBinaryExpression().Left == expr
++}
++
+ func (c *Checker) narrowType(f *FlowState, t *Type, expr *ast.Node, assumeTrue bool) *Type {
+ 	// for `a?.b`, we emulate a synthetic `a !== null && a !== undefined` condition for `a`
+-	if ast.IsExpressionOfOptionalChainRoot(expr) || ast.IsBinaryExpression(expr.Parent) && (expr.Parent.AsBinaryExpression().OperatorToken.Kind == ast.KindQuestionQuestionToken || expr.Parent.AsBinaryExpression().OperatorToken.Kind == ast.KindQuestionQuestionEqualsToken) && expr.Parent.AsBinaryExpression().Left == expr {
++	if isNarrowedByOptionality(expr) {
+ 		return c.narrowTypeByOptionality(f, t, expr, assumeTrue)
+ 	}
+ 	switch expr.Kind {
+@@ -387,7 +408,13 @@ func (c *Checker) narrowType(f *FlowState, t *Type, expr *ast.Node, assumeTrue b
+ 			symbol := c.getResolvedSymbol(expr)
+ 			if c.isConstantVariable(symbol) {
+ 				declaration := symbol.ValueDeclaration()
+-				if declaration != nil && ast.IsVariableDeclaration(declaration) && declaration.Type() == nil && declaration.Initializer() != nil && c.isConstantReference(f.reference) {
++				if declaration != nil && ast.IsVariableDeclaration(declaration) && declaration.Type() == nil && declaration.Initializer() != nil {
++					isConstant := c.isConstantReference(f.reference)
++					// To ask again would do nothing else, so other conditions with an alias can be passed now.
++					f.mentions &^= ast.FlowMentionsAlias
++					if !isConstant {
++						return c.narrowTypeByTruthiness(f, t, expr, assumeTrue)
++					}
+ 					c.inlineLevel++
+ 					result := c.narrowType(f, t, declaration.Initializer(), assumeTrue)
+ 					c.inlineLevel--
+diff --git a/internal/checker/flowmentions.go b/internal/checker/flowmentions.go
+new file mode 100644
+index 0000000..b616cbd
+--- /dev/null
++++ b/internal/checker/flowmentions.go
+@@ -0,0 +1,295 @@
++package checker
++
++import "github.com/microsoft/TypeScript/tsc/internal/ast"
++
++// Most conditions, assignments and calls on the way of a control flow analysis say nothing about its reference. The flow
++// nodes keep what tells that, so that the walk doesn't compare the same expressions again. (The idea and the rules are
++// from flow_skip.rs of ts-rust, https://github.com/pingdotgg/ts-rust, MIT.)
++
++// assignsOtherName says whether getTypeAtFlowAssignment would find nothing, and do nothing but compare names.
++func (c *Checker) assignsOtherName(f *FlowState, flow *ast.FlowNode) bool {
++	if f.names == 0 {
++		c.readReference(f)
++	}
++	return f.names&flow.AssignedName() == 0
++}
++
++// passesCondition says whether getTypeAtFlowCondition would return the type of the antecedent, and do nothing else.
++func (c *Checker) passesCondition(f *FlowState, flow *ast.FlowNode) bool {
++	if f.names == 0 {
++		c.readReference(f)
++	}
++	mentions, ok := flow.Mentions(c.flowNotesKey)
++	if !ok {
++		r := mentionReader{c: c, found: ast.FlowMentionsSome}
++		r.narrowType(flow.Node, flow.Flags&ast.FlowFlagsTrueCondition != 0, 0)
++		if r.unresolved {
++			return false
++		}
++		flow.Note(c.flowNotesKey, r.found)
++		mentions = r.found
++	}
++	return f.mentions&mentions == 0
++}
++
++// readReference sets the names that isMatchingReference and containsMatchingReference compare for the reference, and what
++// a condition that can narrow it mentions.
++func (c *Checker) readReference(f *FlowState) {
++	f.names = ast.FlowMentionsAll
++	f.mentions = ast.FlowMentionsAll
++	names := ast.FlowMentionsSome
++	var root, first uint32
++	isAccess := false
++	node := f.reference
++loop:
++	for {
++		switch node.Kind {
++		case ast.KindPropertyAccessExpression:
++			isAccess = true
++			first = ast.FlowNameKey(node.Name().Text())
++			names |= ast.FlowMentionsRoot(first)
++			node = node.Expression()
++		case ast.KindParenthesizedExpression, ast.KindNonNullExpression:
++			node = node.Expression()
++		case ast.KindIdentifier:
++			// An identifier is resolved when it is compared. All unknown names have the same symbol.
++			if symbol := c.getResolvedSymbolOrNil(node); symbol == nil || symbol == c.unknownSymbol {
++				return
++			}
++			root = ast.FlowNameKey(node.Text())
++			names |= ast.FlowMentionsRoot(root)
++			break loop
++		case ast.KindThisKeyword:
++			break loop
++		default:
++			return
++		}
++	}
++	f.names = names
++	// The type of an evolving array is finalized at each condition.
++	if f.declaredType == c.autoType || f.declaredType == c.autoArrayType {
++		return
++	}
++	if isAccess {
++		f.mentions = ast.FlowMentionsProperty(root, first) | ast.FlowMentionsInside(root) | ast.FlowMentionsAccess | ast.FlowMentionsAlias
++	} else {
++		f.mentions = ast.FlowMentionsRoot(root) | ast.FlowMentionsAlias
++	}
++}
++
++// mentionReader collects the references that narrowType compares with the reference of the analysis.
++type mentionReader struct {
++	c     *Checker
++	found ast.FlowMentions
++	// An identifier is not resolved yet. narrowType does that, which can report an error.
++	unresolved bool
++}
++
++func (r *mentionReader) narrowType(expr *ast.Node, assumeTrue bool, inlineLevel int) {
++	if isNarrowedByOptionality(expr) {
++		r.reference(expr)
++		r.discriminant(expr)
++		return
++	}
++	switch expr.Kind {
++	case ast.KindIdentifier:
++		if inlineLevel < 5 {
++			r.alias(expr, assumeTrue, inlineLevel)
++		}
++		r.truthiness(expr, assumeTrue)
++	case ast.KindThisKeyword, ast.KindSuperKeyword, ast.KindPropertyAccessExpression, ast.KindElementAccessExpression:
++		r.truthiness(expr, assumeTrue)
++	case ast.KindCallExpression:
++		for _, argument := range expr.Arguments() {
++			r.reference(argument)
++			r.inside(argument)
++			r.optionalChain(argument)
++		}
++		if callee := expr.Expression(); ast.IsPropertyAccessExpression(callee) {
++			r.reference(callee.Expression())
++			r.inside(callee.Expression())
++		}
++	case ast.KindParenthesizedExpression, ast.KindNonNullExpression, ast.KindSatisfiesExpression:
++		r.narrowType(expr.Expression(), assumeTrue, inlineLevel)
++	case ast.KindBinaryExpression:
++		r.binaryExpression(expr.AsBinaryExpression(), assumeTrue, inlineLevel)
++	case ast.KindPrefixUnaryExpression:
++		if expr.AsPrefixUnaryExpression().Operator == ast.KindExclamationToken {
++			r.narrowType(expr.AsPrefixUnaryExpression().Operand, !assumeTrue, inlineLevel)
++		}
++	}
++}
++
++func (r *mentionReader) binaryExpression(expr *ast.BinaryExpression, assumeTrue bool, inlineLevel int) {
++	operator := expr.OperatorToken.Kind
++	switch operator {
++	case ast.KindEqualsToken, ast.KindBarBarEqualsToken, ast.KindAmpersandAmpersandEqualsToken, ast.KindQuestionQuestionEqualsToken:
++		r.narrowType(expr.Right, assumeTrue, inlineLevel)
++		r.truthiness(expr.Left, assumeTrue)
++	case ast.KindEqualsEqualsToken, ast.KindExclamationEqualsToken, ast.KindEqualsEqualsEqualsToken, ast.KindExclamationEqualsEqualsToken:
++		left := r.c.getReferenceCandidate(expr.Left)
++		right := r.c.getReferenceCandidate(expr.Right)
++		if left.Kind == ast.KindTypeOfExpression && ast.IsStringLiteralLike(right) {
++			r.operand(r.c.getReferenceCandidate(left.Expression()))
++			return
++		}
++		if right.Kind == ast.KindTypeOfExpression && ast.IsStringLiteralLike(left) {
++			r.operand(r.c.getReferenceCandidate(right.Expression()))
++			return
++		}
++		r.operand(left)
++		r.operand(right)
++		other, value := left, right
++		if !ast.IsBooleanLiteral(right) || ast.IsAccessExpression(left) {
++			if !ast.IsBooleanLiteral(left) || ast.IsAccessExpression(right) {
++				return
++			}
++			other, value = right, left
++		}
++		assumeTrue = (assumeTrue != (value.Kind == ast.KindTrueKeyword)) != (operator != ast.KindExclamationEqualsEqualsToken && operator != ast.KindExclamationEqualsToken)
++		r.narrowType(other, assumeTrue, inlineLevel)
++	case ast.KindInstanceOfKeyword:
++		left := r.c.getReferenceCandidate(expr.Left)
++		r.reference(left)
++		r.optionalChain(left)
++	case ast.KindInKeyword:
++		target := r.c.getReferenceCandidate(expr.Right)
++		r.reference(target)
++		r.inside(target)
++	case ast.KindCommaToken:
++		r.narrowType(expr.Right, assumeTrue, inlineLevel)
++	case ast.KindAmpersandAmpersandToken, ast.KindBarBarToken:
++		r.narrowType(expr.Left, assumeTrue, inlineLevel)
++		r.narrowType(expr.Right, assumeTrue, inlineLevel)
++		if assumeTrue == (operator == ast.KindBarBarToken) {
++			// This makes a union.
++			r.found = ast.FlowMentionsAll
++		}
++	}
++}
++
++func (r *mentionReader) truthiness(expr *ast.Node, assumeTrue bool) {
++	r.reference(expr)
++	if assumeTrue {
++		r.optionalChain(expr)
++	}
++	r.discriminant(expr)
++}
++
++func (r *mentionReader) operand(expr *ast.Node) {
++	r.reference(expr)
++	r.optionalChain(expr)
++	r.discriminant(expr)
++}
++
++// reference is for isMatchingReference(f.reference, expr).
++func (r *mentionReader) reference(expr *ast.Node) {
++	r.compare(expr, false /*inside*/)
++}
++
++// inside is for containsMatchingReference(f.reference, expr).
++func (r *mentionReader) inside(expr *ast.Node) {
++	r.compare(expr, true /*inside*/)
++}
++
++func (r *mentionReader) compare(node *ast.Node, inside bool) {
++	var root, first uint32
++	isAccess := false
++loop:
++	for {
++		switch node.Kind {
++		case ast.KindPropertyAccessExpression:
++			isAccess = true
++			first = ast.FlowNameKey(node.Name().Text())
++			node = node.Expression()
++		case ast.KindElementAccessExpression:
++			r.found |= ast.FlowMentionsAccess
++			isAccess = true
++			node = node.Expression()
++		case ast.KindParenthesizedExpression, ast.KindNonNullExpression, ast.KindSatisfiesExpression:
++			node = node.Expression()
++		case ast.KindBinaryExpression:
++			switch {
++			case ast.IsAssignmentExpression(node, false):
++				node = node.AsBinaryExpression().Left
++			case node.AsBinaryExpression().OperatorToken.Kind == ast.KindCommaToken:
++				node = node.AsBinaryExpression().Right
++			default:
++				return
++			}
++		case ast.KindIdentifier:
++			if r.c.getResolvedSymbolOrNil(node) == nil {
++				r.unresolved = true
++				return
++			}
++			root = ast.FlowNameKey(node.Text())
++			break loop
++		case ast.KindThisKeyword:
++			break loop
++		default:
++			// No reference matches it.
++			return
++		}
++	}
++	switch {
++	case isAccess:
++		r.found |= ast.FlowMentionsProperty(root, first)
++	case inside:
++		r.found |= ast.FlowMentionsInside(root)
++	default:
++		r.found |= ast.FlowMentionsRoot(root)
++	}
++}
++
++// optionalChain is for optionalChainContainsReference(expr, f.reference).
++func (r *mentionReader) optionalChain(expr *ast.Node) {
++	for ast.IsOptionalChain(expr) {
++		expr = expr.Expression()
++		r.reference(expr)
++	}
++}
++
++// discriminant is for getCandidateDiscriminantPropertyAccess(f, expr), and for isMatchingConstructorReference(f, expr).
++func (r *mentionReader) discriminant(expr *ast.Node) {
++	if ast.IsAccessExpression(expr) {
++		r.reference(expr.Expression())
++		return
++	}
++	if !ast.IsIdentifier(expr) {
++		return
++	}
++	symbol := r.c.getResolvedSymbolOrNil(expr)
++	if symbol == nil {
++		r.unresolved = true
++		return
++	}
++	if !r.c.isConstantVariable(symbol) {
++		return
++	}
++	declaration := symbol.ValueDeclaration()
++	if initializer := getCandidateVariableDeclarationInitializer(declaration); initializer != nil && ast.IsAccessExpression(initializer) {
++		r.reference(initializer.Expression())
++	}
++	if ast.IsBindingElement(declaration) && declaration.Initializer() == nil {
++		if initializer := getCandidateVariableDeclarationInitializer(declaration.Parent.Parent); initializer != nil {
++			r.reference(initializer)
++		}
++	}
++}
++
++// alias is for the conditions that narrowType inlines.
++func (r *mentionReader) alias(expr *ast.Node, assumeTrue bool, inlineLevel int) {
++	symbol := r.c.getResolvedSymbolOrNil(expr)
++	if symbol == nil {
++		r.unresolved = true
++		return
++	}
++	if !r.c.isConstantVariable(symbol) {
++		return
++	}
++	declaration := symbol.ValueDeclaration()
++	if declaration != nil && ast.IsVariableDeclaration(declaration) && declaration.Type() == nil && declaration.Initializer() != nil {
++		r.found |= ast.FlowMentionsAlias
++		r.narrowType(declaration.Initializer(), assumeTrue, inlineLevel+1)
++	}
++}

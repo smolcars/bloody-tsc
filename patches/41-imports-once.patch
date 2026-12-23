@@ -1,0 +1,85 @@
+An import finds its module once, and not again for each name that it imports: a map keeps the module of a module name until two
+symbols are merged. Without content mappers, the search for their extensions does nothing.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 4d62368..e1bed8e 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -814,6 +814,7 @@ type Checker struct {
+ 	anyBaseTypeIndexInfo                        *IndexInfo
+ 	patternAmbientModules                       []*ast.PatternAmbientModule
+ 	patternAmbientModuleAugmentations           ast.SymbolTable
++	modulesOfNames                              map[*ast.Node]moduleOfName
+ 	patternAmbientModuleAugmentationTargets     ast.SymbolTable
+ 	moduleImportAttributesTypes                 map[*ast.Symbol]*Type
+ 	globalObjectType                            *Type
+@@ -1166,6 +1167,7 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
+ 	c.initializeClosures()
+ 	c.initializeIterationResolvers()
+ 	c.initializeChecker()
++	c.modulesOfNames = make(map[*ast.Node]moduleOfName) // Not earlier: all augmentations must be merged.
+ 	return c, &c.mu
+ }
+ 
+@@ -14707,6 +14709,7 @@ func (c *Checker) getParentOfSymbol(symbol *ast.Symbol) *ast.Symbol {
+ }
+ 
+ func (c *Checker) recordMergedSymbol(target *ast.Symbol, source *ast.Symbol) {
++	clear(c.modulesOfNames)
+ 	*c.mergedSymbols.Get(source) = target
+ }
+ 
+@@ -15468,7 +15471,28 @@ func (c *Checker) markSymbolOfAliasDeclarationIfTypeOnly(aliasDeclaration *ast.N
+ 	return links.typeOnlyDeclaration != nil
+ }
+ 
++// moduleOfName is a module that resolveExternalModuleName found for a module name, with its errors reported.
++type moduleOfName struct {
++	location *ast.Node
++	module   *ast.Symbol
++}
++
+ func (c *Checker) resolveExternalModuleName(location *ast.Node, moduleReferenceExpression *ast.Node, ignoreErrors bool, importAttributesType *Type) *ast.Symbol {
++	// Each name of an import asks for the module. A second call with the same location (which decides the resolution mode)
++	// would find the same module, and the same errors, which the collection of diagnostics doesn't add again.
++	if importAttributesType == nil {
++		if found := c.modulesOfNames[moduleReferenceExpression]; found.module != nil && found.location == location {
++			return found.module
++		}
++	}
++	module := c.resolveExternalModuleNameAnew(location, moduleReferenceExpression, ignoreErrors, importAttributesType)
++	if importAttributesType == nil && !ignoreErrors && module != nil && c.modulesOfNames != nil && c.serializationLevel < maxSerializationLevel {
++		c.modulesOfNames[moduleReferenceExpression] = moduleOfName{location, module}
++	}
++	return module
++}
++
++func (c *Checker) resolveExternalModuleNameAnew(location *ast.Node, moduleReferenceExpression *ast.Node, ignoreErrors bool, importAttributesType *Type) *ast.Symbol {
+ 	errorMessage := c.getCannotResolveModuleNameErrorForSpecificModule(moduleReferenceExpression)
+ 	if errorMessage == nil {
+ 		errorMessage = diagnostics.Cannot_find_module_0_or_its_corresponding_type_declarations
+@@ -15619,7 +15643,10 @@ func (c *Checker) resolveExternalModule(
+ 			specifier := tspath.ToModuleSpecifier(moduleReference)
+ 			rewrites := contentmapper.RewritesForImport(allRewrites, importingSourceFile.FileName(), specifier, c.program.ContentMapperExtensionForFileName, caseSensitivity)
+ 			_, mappedSpecifier := specifier.RewriteExtension(rewrites, caseSensitivity)
+-			resolvedRewrites := contentmapper.FilterExtensionRewrites(allRewrites, c.program.ContentMapperExtensionForFileName(sourceFile.FileName()), caseSensitivity)
++			var resolvedRewrites []tspath.ExtensionRewrite
++			if len(allRewrites) != 0 {
++				resolvedRewrites = contentmapper.FilterExtensionRewrites(allRewrites, c.program.ContentMapperExtensionForFileName(sourceFile.FileName()), caseSensitivity)
++			}
+ 			mappedSource := false
+ 			if sourceFile.ContentMapper() != "" {
+ 				_, mappedSource = sourceFile.FileName().RewriteExtension(resolvedRewrites, caseSensitivity)
+diff --git a/internal/contentmapper/filematcher.go b/internal/contentmapper/filematcher.go
+index 10f8ef7..017646b 100644
+--- a/internal/contentmapper/filematcher.go
++++ b/internal/contentmapper/filematcher.go
+@@ -80,7 +80,7 @@ func (m *FileMatcher) IsUnclaimed(fileName tspath.RootedFilePath) bool {
+ // RewritesForImport uses the source-relative spelling of the import, not its resolved target.
+ // The checker validates any disagreement with resolution.
+ func RewritesForImport(rewrites []tspath.ExtensionRewrite, importingFile tspath.RootedFilePath, specifier tspath.ModuleSpecifier, extensionForFileName func(tspath.RootedFilePath) string, caseSensitivity tspath.CaseSensitivity) []tspath.ExtensionRewrite {
+-	if importingFile != "" && extensionForFileName != nil && specifier.IsRelative() {
++	if len(rewrites) != 0 && importingFile != "" && extensionForFileName != nil && specifier.IsRelative() {
+ 		path := importingFile.Directory().ResolveFile(specifier.AsString())
+ 		return FilterExtensionRewrites(rewrites, extensionForFileName(path), caseSensitivity)
+ 	}

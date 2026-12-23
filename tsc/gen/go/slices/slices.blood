@@ -633,6 +633,29 @@ pub fn Clone_Slice_TupleElementInfo_TupleElementInfo(s: rt.Slice<checker.TupleEl
     return rt.Slice.make<checker.TupleElementInfo>(0, 0).push_all(s)
 }
 
+// Go: slices.go:224
+// Delete modifies s in place by removing the elements s[i:j],
+// and returns the modified slice.
+// Delete panics if j > len(s) or s[i:j] is not a valid slice of s.
+// Delete is O(len(s)-i), so if many items must be deleted, it is better to
+// make a single call deleting them all together than to delete one at a time.
+// Delete zeroes the elements s[len(s)-(j-i):len(s)].
+// If the result is empty, it has the same nilness as s.
+@overflow(wrap)
+pub fn Delete_Slice_TupleElementInfo_TupleElementInfo(s: rt.Slice<checker.TupleElementInfo>, i: i64, j: i64) -> rt.Slice<checker.TupleElementInfo> needs { rt.Go } {
+    let s = s
+    let _ = s.sub3(i, j, s.len())
+    // bounds check
+    if i == j {
+        return s
+    }
+    let oldlen = s.len()
+    s = s.sub(0, i).push_all(s.from(j))
+    s.sub(s.len(), oldlen).clear()
+    // zero/nil out the obsolete elements, for GC
+    return s
+}
+
 // Go: slices.go:117
 // Contains reports whether v is present in s.
 @overflow(wrap)
@@ -656,29 +679,6 @@ pub fn Index_Slice_Str_Str(s: rt.Slice<rt.Str>, v: rt.Str) -> i64 needs { rt.Go 
         }
     }
     return -1i64
-}
-
-// Go: slices.go:224
-// Delete modifies s in place by removing the elements s[i:j],
-// and returns the modified slice.
-// Delete panics if j > len(s) or s[i:j] is not a valid slice of s.
-// Delete is O(len(s)-i), so if many items must be deleted, it is better to
-// make a single call deleting them all together than to delete one at a time.
-// Delete zeroes the elements s[len(s)-(j-i):len(s)].
-// If the result is empty, it has the same nilness as s.
-@overflow(wrap)
-pub fn Delete_Slice_TupleElementInfo_TupleElementInfo(s: rt.Slice<checker.TupleElementInfo>, i: i64, j: i64) -> rt.Slice<checker.TupleElementInfo> needs { rt.Go } {
-    let s = s
-    let _ = s.sub3(i, j, s.len())
-    // bounds check
-    if i == j {
-        return s
-    }
-    let oldlen = s.len()
-    s = s.sub(0, i).push_all(s.from(j))
-    s.sub(s.len(), oldlen).clear()
-    // zero/nil out the obsolete elements, for GC
-    return s
 }
 
 // Go: slices.go:37
