@@ -104,6 +104,23 @@ priv fn check_walk(n: i64) -> u64 needs { Go } {
     wrong
 }
 
+/// Clears a table with 8192 slots again and again, after few entries and after many, of which some were deleted.
+@overflow(wrap)
+priv fn check_clear() -> u64 needs { Go } {
+    let m = Map.make<i64, i64>(4096)
+    let wrong: u64 = 0
+    for n in [1i64, 2, 30, 200, 3000, 5, 100] {
+        for i in 0..n { m.set(i * 7, i) }
+        for i in 0..n { if i % 3 == 0 { m.delete(i * 7) } }
+        for i in 0..n { if m.has(i * 7) != (i % 3 != 0) { wrong += 1 } }
+        m.clear()
+        for i in 0..n { if m.has(i * 7) { wrong += 1 } }
+        for at in 0u32..head(m).mask + 1 { if load<u32>(head(m).index.to_u64() * 8 + at.to_u64() * 4) != 0 { wrong += 1 } }
+        if m.len() != 0 || m.first() != -1 || head(m).mask != 8191 { wrong += 1 }
+    }
+    wrong
+}
+
 @overflow(wrap)
 priv fn check_map() needs { Go, std.test.Asserts } {
     let nil = Map<Str, i64> {}
@@ -114,6 +131,7 @@ priv fn check_map() needs { Go, std.test.Asserts } {
 
     for range in [1u64, 5, 9, 40, 3000] { assert check_random(range, 60000) == 0 }
     for n in [1i64, 5, 8, 9, 30, 100, 1000, 20000] { assert check_walk(n) == 0 }
+    assert check_clear() == 0
 
     // The keys are texts, not addresses.
     let m = Map.make<Str, i64>(100)

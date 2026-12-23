@@ -29,7 +29,7 @@ priv struct Header {
     /// Small maps: a byte for each entry with 7 bits of its hash and the high bit set. 0 is a
     /// deleted or missing entry.
     tags: u64
-    /// Maps with an index: one bit for each entry that is deleted. 0 when there are none.
+    /// Maps with an index: one bit for each entry that is deleted, or 0 when none was deleted so far.
     dead: u32
     /// The array is moved without its deleted entries: how often that happened, and the list of
     /// what was dropped (`Moved`), for loops that are under way.
@@ -330,11 +330,25 @@ pub fn Map.delete<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, k: K) needs { Go
 pub fn Map.clear<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>) needs { Go } {
     if head(m).used == 0 { return }
     let hd = head(m)
+    if hd.index != 0 {
+        if hd.used.to_u64() * 32 > hd.mask.to_u64() {
+            zero_mem(hd.index.to_u64() * 8, (hd.mask.to_u64() + 1) * 4)
+        } else {
+            // A large table with few entries: from where the search for an entry starts, everything up to the next
+            // empty slot goes. That includes the slots of the entries that are deleted.
+            for i in 0u32..hd.used {
+                let at = (hash_key(load<K>(entry_addr<K, V>(hd.entries, i))) >> 32).to_u32() & hd.mask
+                while load<u32>(hd.index.to_u64() * 8 + at.to_u64() * 4) != 0 {
+                    store<u32>(hd.index.to_u64() * 8 + at.to_u64() * 4, 0)
+                    at = (at + 1) & hd.mask
+                }
+            }
+        }
+        if hd.dead != 0 { zero_mem(hd.dead.to_u64() * 8, (hd.used.to_u64() + 63 >> 6) * 8) }
+    }
     hd.count = 0
     hd.used = 0
     hd.tags = 0
-    hd.dead = 0
-    if hd.index != 0 { zero_mem(hd.index.to_u64() * 8, (hd.mask.to_u64() + 1) * 4) }
     store<Header>(m.h.to_u64() * 8, hd)
 }
 

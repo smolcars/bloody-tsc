@@ -1629,7 +1629,7 @@ pub fn CheckerPtr_getContextualTypeForChildJsxExpression_f1(env: u32, t: checker
 // Go: jsx.go:266
 @overflow(wrap)
 pub fn CheckerPtr.discriminateContextualTypeByJSXAttributes(c: checker.CheckerPtr, node: ast.NodePtr, contextualType: checker.TypePtr) -> checker.TypePtr needs { rt.Go } {
-    let frame_ = rt.frame(4)
+    let frame_ = rt.frame(3)
     let key = checker.DiscriminatedContextualTypeKey { nodeId: ast.GetNodeId(node), typeId: contextualType.id() }
     {
         let discriminated = c.discriminatedContextualTypes().get(key)
@@ -1640,9 +1640,9 @@ pub fn CheckerPtr.discriminateContextualTypeByJSXAttributes(c: checker.CheckerPt
     }
     let jsxChildrenPropertyName = c.getJsxElementChildrenPropertyName(c.getJsxNamespaceAt(node))
     let discriminantProperties = core.Filter_NodePtr_with157(node.Properties(), rt.Func.of(157, { let new_env_ = frame_.at; rt.store<checker.CheckerPtr>(rt.addr(new_env_), c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 4, contextualType); new_env_ }))
-    let discriminantMembers = core.Filter_SymbolPtr_with28(c.getPropertiesOfType(contextualType), rt.Func.of(28, { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), node); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsxChildrenPropertyName); rt.store<checker.CheckerPtr>(rt.addr(new_env_) + 16, c); rt.store<checker.TypePtr>(rt.addr(new_env_) + 20, contextualType); new_env_ }))
+    let discriminantMembers = c.getAbsentDiscriminants(contextualType, c.getPropertiesOfType(contextualType), rt.Func.of(9, { let new_env_ = frame_.at + 1; rt.store<ast.NodePtr>(rt.addr(new_env_), node); rt.store<rt.Str>(rt.addr(new_env_) + 8, jsxChildrenPropertyName); new_env_ }))
     let discriminator = checker.ObjectLiteralDiscriminatorPtr.new_(checker.ObjectLiteralDiscriminator { c: c, props: discriminantProperties, members: discriminantMembers })
-    let discriminated = c.discriminateTypeByDiscriminableItems(contextualType, rt.Iface { t: 191, d: discriminator.h.to_u64() })
+    let discriminated = c.discriminateTypeByDiscriminableItems(contextualType, rt.Iface { t: 165, d: discriminator.h.to_u64() })
     c.discriminatedContextualTypes().set(key, discriminated)
     rt.unframe(frame_)
     return discriminated
@@ -1663,19 +1663,17 @@ pub fn CheckerPtr_discriminateContextualTypeByJSXAttributes_f1(env: u32, p: ast.
 
 // Go: line 280
 @overflow(wrap)
-pub fn CheckerPtr_discriminateContextualTypeByJSXAttributes_f2(env: u32, s: ast.SymbolPtr) -> bool needs { rt.Go } {
+pub fn CheckerPtr_discriminateContextualTypeByJSXAttributes_f2(env: u32, name: rt.Str) -> bool needs { rt.Go } {
     let node = rt.load<ast.NodePtr>(rt.addr(env))
     let jsxChildrenPropertyName = rt.load<rt.Str>(rt.addr(env) + 8)
-    let c = rt.load<checker.CheckerPtr>(rt.addr(env) + 16)
-    let contextualType = rt.load<checker.TypePtr>(rt.addr(env) + 20)
-    if (s.Flags() & ast.SymbolFlagsOptional) == 0 || node.Symbol().is_nil() {
-        return false
+    if node.Symbol().is_nil() {
+        return true
     }
     let element = node.Parent().Parent()
-    if rt.Str.eq(s.Name(), jsxChildrenPropertyName) && ast.IsJsxElement(element) && ast.GetSemanticJsxChildren(element.Children().Nodes()).len() != 0 {
-        return false
+    if rt.Str.eq(name, jsxChildrenPropertyName) && ast.IsJsxElement(element) && ast.GetSemanticJsxChildren(element.Children().Nodes()).len() != 0 {
+        return true
     }
-    return node.Symbol().Members().Get(s.Name()).is_nil() && c.isDiscriminantProperty(contextualType, s.Name())
+    return !node.Symbol().Members().Get(name).is_nil()
 }
 
 // Go: jsx.go:89

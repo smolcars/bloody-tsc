@@ -1,0 +1,170 @@
+The type that a JSX element or an object literal gets from its context is a union that its properties narrow, and so do the optional
+properties that it doesn't have. A JSX element can have hundreds, and each was looked up by name in the union that it had just
+come from. Now the property itself answers. One whose absence excluded no constituent is left out the next time. (The idea is
+from get_optional_discriminants in ts-rust.)
+
+diff --git a/internal/ast/checkflags.go b/internal/ast/checkflags.go
+index 7800a58..ef84ea6 100644
+--- a/internal/ast/checkflags.go
++++ b/internal/ast/checkflags.go
+@@ -33,6 +33,7 @@ const (
+ 	CheckFlagsIsDiscriminantComputed CheckFlags = 1 << 24 // IsDiscriminant flags has been computed
+ 	CheckFlagsIsDiscriminant         CheckFlags = 1 << 25 // Discriminant property
+ 	CheckFlagsIndexSymbol            CheckFlags = 1 << 26 // Synthetic property created from index signature
++	CheckFlagsAcceptsUndefined       CheckFlags = 1 << 27 // Synthetic property whose absence excludes no constituent of its union
+ 	CheckFlagsSynthetic                         = CheckFlagsSyntheticProperty | CheckFlagsSyntheticMethod
+ 	CheckFlagsNonUniformAndLiteral              = CheckFlagsHasNonUniformType | CheckFlagsHasLiteralType
+ 	CheckFlagsPartial                           = CheckFlagsReadPartial | CheckFlagsWritePartial
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 8212450..e8bdfb2 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -32172,6 +32172,15 @@ func (d *ObjectLiteralDiscriminator) matches(index int, t *Type) bool {
+ 	return false
+ }
+ 
++// setAcceptedByAll remembers that no constituent of the union t excludes the discriminator, so that getAbsentDiscriminants
++// leaves the property out from now on.
++func (d *ObjectLiteralDiscriminator) setAcceptedByAll(index int, t *Type) {
++	if index >= len(d.props) && d.c.getReducedApparentType(t) == t {
++		member := d.members[index-len(d.props)]
++		member.SetCheckFlags(member.CheckFlags() | ast.CheckFlagsAcceptsUndefined)
++	}
++}
++
+ func (c *Checker) discriminateContextualTypeByObjectMembers(node *ast.Node, contextualType *Type) *Type {
+ 	key := DiscriminatedContextualTypeKey{nodeId: ast.GetNodeId(node), typeId: contextualType.id}
+ 	if discriminated := c.discriminatedContextualTypes[key]; discriminated != nil {
+@@ -32192,8 +32201,8 @@ func (c *Checker) discriminateContextualTypeByObjectMembers(node *ast.Node, cont
+ 			}
+ 			return false
+ 		})
+-		discriminantMembers := core.Filter(c.getLayoutPropertiesOfType(contextualType), func(s *ast.Symbol) bool {
+-			return s.Flags()&ast.SymbolFlagsOptional != 0 && node.Symbol().Members().Get(s.Name()) == nil && c.isDiscriminantProperty(contextualType, s.Name())
++		discriminantMembers := c.getAbsentDiscriminants(contextualType, c.getLayoutPropertiesOfType(contextualType), func(name string) bool {
++			return node.Symbol().Members().Get(name) != nil
+ 		})
+ 		discriminator := &ObjectLiteralDiscriminator{c: c, props: discriminantProperties, members: discriminantMembers}
+ 		discriminated = c.discriminateTypeByDiscriminableItems(contextualType, discriminator)
+diff --git a/internal/checker/jsx.go b/internal/checker/jsx.go
+index 230a008..8b19b61 100644
+--- a/internal/checker/jsx.go
++++ b/internal/checker/jsx.go
+@@ -277,15 +277,15 @@ func (c *Checker) discriminateContextualTypeByJSXAttributes(node *ast.Node, cont
+ 		initializer := p.Initializer()
+ 		return (initializer == nil || c.isPossiblyDiscriminantValue(initializer)) && c.isDiscriminantProperty(contextualType, symbol.Name())
+ 	})
+-	discriminantMembers := core.Filter(c.getPropertiesOfType(contextualType), func(s *ast.Symbol) bool {
+-		if s.Flags()&ast.SymbolFlagsOptional == 0 || node.Symbol() == nil {
+-			return false
++	discriminantMembers := c.getAbsentDiscriminants(contextualType, c.getPropertiesOfType(contextualType), func(name string) bool {
++		if node.Symbol() == nil {
++			return true
+ 		}
+ 		element := node.Parent.Parent
+-		if s.Name() == jsxChildrenPropertyName && ast.IsJsxElement(element) && len(ast.GetSemanticJsxChildren(element.Children().Nodes)) != 0 {
+-			return false
++		if name == jsxChildrenPropertyName && ast.IsJsxElement(element) && len(ast.GetSemanticJsxChildren(element.Children().Nodes)) != 0 {
++			return true
+ 		}
+-		return node.Symbol().Members().Get(s.Name()) == nil && c.isDiscriminantProperty(contextualType, s.Name())
++		return node.Symbol().Members().Get(name) != nil
+ 	})
+ 	discriminator := &ObjectLiteralDiscriminator{c: c, props: discriminantProperties, members: discriminantMembers}
+ 	discriminated := c.discriminateTypeByDiscriminableItems(contextualType, discriminator)
+diff --git a/internal/checker/relater.go b/internal/checker/relater.go
+index 63e292f..4cc29ac 100644
+--- a/internal/checker/relater.go
++++ b/internal/checker/relater.go
+@@ -1106,19 +1106,47 @@ func (c *Checker) findDiscriminantProperties(sourceProperties []*ast.Symbol, tar
+ func (c *Checker) isDiscriminantProperty(t *Type, name string) bool {
+ 	if t != nil && t.flags&TypeFlagsUnion != 0 {
+ 		prop := c.getUnionOrIntersectionProperty(t, name, false /*skipObjectFunctionPropertyAugment*/)
+-		if prop != nil && prop.CheckFlags()&ast.CheckFlagsSyntheticProperty != 0 {
+-			if prop.CheckFlags()&ast.CheckFlagsIsDiscriminantComputed == 0 {
+-				prop.SetCheckFlags(prop.CheckFlags() | ast.CheckFlagsIsDiscriminantComputed)
+-				if prop.CheckFlags()&ast.CheckFlagsNonUniformAndLiteral == ast.CheckFlagsNonUniformAndLiteral && !c.isGenericType(c.getTypeOfSymbol(prop)) {
+-					prop.SetCheckFlags(prop.CheckFlags() | ast.CheckFlagsIsDiscriminant)
+-				}
++		return prop != nil && c.isDiscriminant(prop)
++	}
++	return false
++}
++
++// isDiscriminant is isDiscriminantProperty for the property that a union has.
++func (c *Checker) isDiscriminant(prop *ast.Symbol) bool {
++	if prop.CheckFlags()&ast.CheckFlagsSyntheticProperty != 0 {
++		if prop.CheckFlags()&ast.CheckFlagsIsDiscriminantComputed == 0 {
++			prop.SetCheckFlags(prop.CheckFlags() | ast.CheckFlagsIsDiscriminantComputed)
++			if prop.CheckFlags()&ast.CheckFlagsNonUniformAndLiteral == ast.CheckFlagsNonUniformAndLiteral && !c.isGenericType(c.getTypeOfSymbol(prop)) {
++				prop.SetCheckFlags(prop.CheckFlags() | ast.CheckFlagsIsDiscriminant)
+ 			}
+-			return prop.CheckFlags()&ast.CheckFlagsIsDiscriminant != 0
+ 		}
++		return prop.CheckFlags()&ast.CheckFlagsIsDiscriminant != 0
+ 	}
+ 	return false
+ }
+ 
++// getAbsentDiscriminants returns the optional discriminants among properties, which are those of the union t, without
++// those that are specified. If t is reduced, these are the properties that isDiscriminantProperty would find again by
++// name. Most of the hundreds that the attributes of a JSX element can have are no discriminants, or every constituent
++// accepts their absence. (The idea is from get_optional_discriminants in ts-rust.)
++func (c *Checker) getAbsentDiscriminants(t *Type, properties []*ast.Symbol, isSpecified func(name string) bool) []*ast.Symbol {
++	isReduced := c.getReducedApparentType(t) == t && t.flags&TypeFlagsUnion != 0
++	return core.Filter(properties, func(s *ast.Symbol) bool {
++		if s.Flags()&ast.SymbolFlagsOptional == 0 {
++			return false
++		}
++		if !isReduced {
++			return !isSpecified(s.Name()) && c.isDiscriminantProperty(t, s.Name())
++		}
++		flags := s.CheckFlags()
++		if flags&ast.CheckFlagsNonUniformAndLiteral != ast.CheckFlagsNonUniformAndLiteral || flags&ast.CheckFlagsAcceptsUndefined != 0 ||
++			flags&(ast.CheckFlagsIsDiscriminantComputed|ast.CheckFlagsIsDiscriminant) == ast.CheckFlagsIsDiscriminantComputed {
++			return false
++		}
++		return !isSpecified(s.Name()) && c.isDiscriminant(s)
++	})
++}
++
+ func (c *Checker) getMatchingUnionConstituentForType(unionType *Type, t *Type) *Type {
+ 	keyPropertyName := c.getKeyPropertyName(unionType)
+ 	if keyPropertyName == "" {
+@@ -1236,23 +1264,35 @@ func (c *Checker) discriminateTypeByDiscriminableItems(target *Type, discriminat
+ 			include[i] = TernaryTrue
+ 		}
+ 	}
++	narrowed := false
+ 	for n := range discriminator.len() {
+ 		// If the remaining target types include at least one with a matching discriminant, eliminate those that
+ 		// have non-matching discriminants. This ensures that we ignore erroneous discriminators and gradually
+ 		// refine the target set without eliminating every constituent (which would lead to `never`).
+ 		matched := false
++		mismatched := false
++		name := discriminator.name(n)
+ 		for i := range types {
+ 			if include[i] != TernaryFalse {
+-				targetType := c.getTypeOfPropertyOrIndexSignatureOfType(types[i], discriminator.name(n))
++				targetType := c.getTypeOfPropertyOrIndexSignatureOfType(types[i], name)
+ 				if targetType != nil {
+ 					if discriminator.matches(n, targetType) {
+ 						matched = true
+ 					} else {
+ 						include[i] = TernaryMaybe
++						mismatched = true
+ 					}
+ 				}
+ 			}
+ 		}
++		if !mismatched {
++			// A type that is being resolved can be another type later.
++			if literal, ok := discriminator.(*ObjectLiteralDiscriminator); ok && !narrowed && len(c.typeResolutions) == 0 {
++				literal.setAcceptedByAll(n, target)
++			}
++			continue
++		}
++		narrowed = narrowed || matched
+ 		// Turn each Ternary.Maybe into Ternary.False if there was a match. Otherwise, revert to Ternary.True.
+ 		for i := range types {
+ 			if include[i] == TernaryMaybe {
