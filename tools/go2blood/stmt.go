@@ -208,10 +208,11 @@ func (c *fn) exprStmt(e ast.Expr) {
 // let declares a new variable with a value.
 func (c *fn) let(v *types.Var, value string, typed bool) {
 	l := c.declare(v)
+	_, isArray := l.typ.Underlying().(*types.Array)
 	switch {
 	case l.boxed:
 		c.emit("let %s = %s", l.name, c.variable(l, value))
-	case typed:
+	case typed || isArray: // Blood may not find the type of the elements of [1, 2]
 		c.emit("let %s: %s = %s", l.name, c.t.typ(l.typ), value)
 	default:
 		c.emit("let %s = %s", l.name, value)

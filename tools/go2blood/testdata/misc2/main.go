@@ -63,7 +63,17 @@ func outside() (s string) {
 	return "no"
 }
 
+// The loop goes over a copy, and nothing else says what the elements are.
+func copied() {
+	a := [2]int{1, 2}
+	for _, v := range a {
+		println(v)
+		a[1] = 9
+	}
+}
+
 func main() {
+	copied()
 	S(1).Caller()
 	literalsInLoops()
 	pointerRange()
