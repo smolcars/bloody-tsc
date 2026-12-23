@@ -1,0 +1,106 @@
+The text of a template literal type is made in a buffer that the checker keeps, and copied only if the type is new: most of them
+exist already. The list with one member of a union replaced is made once for the union.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 2672c44..534a7c2 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -12,6 +12,7 @@ import (
+ 	"strings"
+ 	"sync"
+ 	"sync/atomic"
++	"unsafe"
+ 
+ 	"github.com/microsoft/TypeScript/tsc/internal/ast"
+ 	"github.com/microsoft/TypeScript/tsc/internal/binder"
+@@ -652,6 +653,7 @@ type Checker struct {
+ 	enumNaNLiteralTypes                         map[*ast.Symbol]*Type
+ 	indexedAccessTypes                          map[CacheHashKey]*Type
+ 	templateLiteralTypes                        map[CacheHashKey]*Type
++	templateText                                []byte // the buffer of getTemplateLiteralType
+ 	stringMappingTypes                          map[StringMappingKey]*Type
+ 	uniqueESSymbolTypes                         map[*ast.Symbol]*Type
+ 	thisExpandoKinds                            map[*ast.Symbol]thisAssignmentDeclarationKind
+@@ -30571,8 +30573,10 @@ func (c *Checker) getTemplateLiteralType(texts []string, types []*Type) *Type {
+ 		if !c.checkCrossProductUnion(types) {
+ 			return c.errorType
+ 		}
++		replaced := slices.Clone(types)
+ 		return c.mapType(types[unionIndex], func(t *Type) *Type {
+-			return c.getTemplateLiteralType(texts, core.ReplaceElement(types, unionIndex, t))
++			replaced[unionIndex] = t
++			return c.getTemplateLiteralType(texts, replaced)
+ 		})
+ 	}
+ 	if slices.Contains(types, c.wildcardType) {
+@@ -30580,8 +30584,9 @@ func (c *Checker) getTemplateLiteralType(texts []string, types []*Type) *Type {
+ 	}
+ 	var newTypes []*Type
+ 	var newTexts []string
+-	var sb strings.Builder
+-	sb.WriteString(texts[0])
++	// The text of the segment, in a buffer that is used again: most of the types exist already.
++	sb := append(c.templateText[:0], texts[0]...)
++	c.templateText = nil
+ 	textLength := 0 // combined length of the segments already moved into newTexts
+ 	tooLarge := false
+ 	var addSpans func([]string, []*Type) bool
+@@ -30589,31 +30594,32 @@ func (c *Checker) getTemplateLiteralType(texts []string, types []*Type) *Type {
+ 		for i, t := range types {
+ 			switch {
+ 			case t.flags&(TypeFlagsLiteral|TypeFlagsNull|TypeFlagsUndefined) != 0:
+-				sb.WriteString(c.getTemplateStringForType(t))
+-				sb.WriteString(texts[i+1])
++				sb = append(sb, c.getTemplateStringForType(t)...)
++				sb = append(sb, texts[i+1]...)
+ 			case t.flags&TypeFlagsTemplateLiteral != 0:
+-				sb.WriteString(t.AsTemplateLiteralType().texts[0])
++				sb = append(sb, t.AsTemplateLiteralType().texts[0]...)
+ 				if !addSpans(t.AsTemplateLiteralType().texts, t.AsTemplateLiteralType().types) {
+ 					return false
+ 				}
+-				sb.WriteString(texts[i+1])
++				sb = append(sb, texts[i+1]...)
+ 			case c.isGenericIndexType(t) || c.isPatternLiteralPlaceholderType(t):
+ 				newTypes = append(newTypes, t)
+-				newTexts = append(newTexts, stringutil.CombineSurrogatePairs(sb.String()))
+-				textLength += sb.Len()
+-				sb.Reset()
+-				sb.WriteString(texts[i+1])
++				newTexts = append(newTexts, stringutil.CombineSurrogatePairs(string(sb)))
++				textLength += len(sb)
++				sb = append(sb[:0], texts[i+1]...)
+ 			default:
+ 				return false
+ 			}
+-			if textLength+sb.Len() > maxTemplateLiteralTypeLength || len(newTypes) > maxTemplateLiteralTypeSpans {
++			if textLength+len(sb) > maxTemplateLiteralTypeLength || len(newTypes) > maxTemplateLiteralTypeSpans {
+ 				tooLarge = true
+ 				return false
+ 			}
+ 		}
+ 		return true
+ 	}
+-	if !addSpans(texts, types) {
++	ok := addSpans(texts, types)
++	c.templateText = sb
++	if !ok {
+ 		if tooLarge {
+ 			c.error(c.currentNode, diagnostics.Type_instantiation_is_excessively_deep_and_possibly_infinite)
+ 			return c.errorType
+@@ -30621,9 +30627,13 @@ func (c *Checker) getTemplateLiteralType(texts []string, types []*Type) *Type {
+ 		return c.stringType
+ 	}
+ 	if len(newTypes) == 0 {
+-		return c.getStringLiteralType(stringutil.CombineSurrogatePairs(sb.String()))
++		text := stringutil.CombineSurrogatePairs(unsafe.String(unsafe.SliceData(sb), len(sb)))
++		if t := c.stringLiteralTypes[text]; t != nil {
++			return t
++		}
++		return c.getStringLiteralType(strings.Clone(text))
+ 	}
+-	newTexts = append(newTexts, stringutil.CombineSurrogatePairs(sb.String()))
++	newTexts = append(newTexts, stringutil.CombineSurrogatePairs(string(sb)))
+ 	if core.Every(newTexts, func(t string) bool { return t == "" }) {
+ 		if core.Every(newTypes, func(t *Type) bool { return t.flags&TypeFlagsString != 0 }) {
+ 			return c.stringType

@@ -1582,6 +1582,43 @@ pub fn Clone_Slice_int32_int32(s: rt.Slice<i32>) -> rt.Slice<i32> needs { rt.Go 
     return rt.Slice.make<i32>(0, 0).push_all(s)
 }
 
+// Go: slices.go:371
+// Compact replaces consecutive runs of equal elements with a single copy.
+// This is like the uniq command found on Unix.
+// Compact modifies the contents of the slice s and returns the modified slice,
+// which may have a smaller length.
+// Compact zeroes the elements between the new length and the original length.
+// The result preserves the nilness of s.
+@overflow(wrap)
+pub fn Compact_Slice_TypePtr_TypePtr(s: rt.Slice<checker.TypePtr>) -> rt.Slice<checker.TypePtr> needs { rt.Go } {
+    if s.len() < 2 {
+        return s
+    }
+    {
+        let k = 1i64
+        while k < s.len() {
+            if s.at(k) == s.at(k - 1) {
+                let s2 = s.from(k)
+                {
+                    let k2 = 1i64
+                    while k2 < s2.len() {
+                        if s2.at(k2) != s2.at(k2 - 1) {
+                            s.set(k, s2.at(k2))
+                            k += 1
+                        }
+                        k2 += 1
+                    }
+                }
+                s.from(k).clear()
+                // zero/nil out the obsolete elements, for GC
+                return s.sub(0, k)
+            }
+            k += 1
+        }
+    }
+    return s
+}
+
 // Go: slices.go:491
 // Concat returns a new slice concatenating the passed in slices.
 // If the concatenation is empty, the result is nil.

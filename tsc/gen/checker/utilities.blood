@@ -35,6 +35,10 @@ pub fn CheckerPtr.compareSymbolsWorker(c: checker.CheckerPtr, s1: ast.SymbolPtr,
     }
     // Fall back to symbol IDs. This is a last resort that should happen only when symbols have
     // no declaration and duplicate names.
+    if c.typeOrder_merging() && (!(ast.HasSymbolId(s1) && ast.HasSymbolId(s2))) {
+        c.set_typeOrder_needsId(true)
+        return 1i64
+    }
     return go.cmp.Compare_SymbolId(ast.GetSymbolId(s1), ast.GetSymbolId(s2))
 }
 
@@ -50,7 +54,7 @@ pub fn NewDiagnosticForNode(node: ast.NodePtr, message: diagnostics.MessagePtr, 
     return ast.NewDiagnostic(file, loc, message, args)
 }
 
-// Go: utilities.go:1858
+// Go: utilities.go:1870
 @overflow(wrap)
 pub fn ValueToString(value: rt.Iface) -> rt.Str needs { rt.Go } {
     {
@@ -85,7 +89,7 @@ pub fn CheckerPtr.sortSymbols(c: checker.CheckerPtr, symbols: rt.Slice<ast.Symbo
     go.slices.SortFunc_Slice_SymbolPtr_SymbolPtr(symbols, c.compareSymbols())
 }
 
-// Go: utilities.go:1259
+// Go: utilities.go:1271
 @overflow(wrap)
 pub fn isInRightSideOfImportOrExportAssignment(node: ast.NodePtr) -> bool needs { rt.Go } {
     let node = node
@@ -95,7 +99,7 @@ pub fn isInRightSideOfImportOrExportAssignment(node: ast.NodePtr) -> bool needs 
     return (node.Parent().Kind() == ast.KindImportEqualsDeclaration && node.Parent().AsImportEqualsDeclaration().ModuleReference() == node) || (node.Parent().Kind() == ast.KindExportAssignment && node.Parent().Expression() == node)
 }
 
-// Go: utilities.go:920
+// Go: utilities.go:932
 @overflow(wrap)
 pub fn CheckerPtr.releaseTemporaryTypeSet(c: checker.CheckerPtr, set: checker.TemporaryTypeSetPtr) needs { rt.Go } {
     set.values().clear()
@@ -114,7 +118,7 @@ pub fn CheckerPtr.releaseTemporaryTypeSet(c: checker.CheckerPtr, set: checker.Te
     c.set_freeTypeSets(set)
 }
 
-// Go: utilities.go:908
+// Go: utilities.go:920
 @overflow(wrap)
 pub fn CheckerPtr.getTemporaryTypeSet(c: checker.CheckerPtr) -> checker.TemporaryTypeSetPtr needs { rt.Go } {
     let set = c.freeTypeSets()
@@ -128,7 +132,7 @@ pub fn CheckerPtr.getTemporaryTypeSet(c: checker.CheckerPtr) -> checker.Temporar
     return set
 }
 
-// Go: utilities.go:417
+// Go: utilities.go:424
 @overflow(wrap)
 pub fn CompareTypes(t1: checker.TypePtr, t2: checker.TypePtr) -> i64 needs { rt.Go } {
     if t1 == t2 {
@@ -189,6 +193,9 @@ pub fn CompareTypes(t1: checker.TypePtr, t2: checker.TypePtr) -> i64 needs { rt.
                 }
             }
         } else {
+            if ((t1.objectFlags() ^ t2.objectFlags()) & 16777216) != 0 && !t1.symbol().is_nil() && !t2.symbol().is_nil() && rt.Str.eq(t1.symbol().Name(), t2.symbol().Name()) {
+                t1.checker().set_typeOrder_notTransitive(true)
+            }
             {
                 let c = gen.call_SymbolPtr_SymbolPtr__int(t1.checker().compareSymbols(), t1.symbol(), t2.symbol())
                 if c != 0 {
@@ -471,7 +478,7 @@ pub fn CompareTypes(t1: checker.TypePtr, t2: checker.TypePtr) -> i64 needs { rt.
     return t1.id().to_i64() - t2.id().to_i64()
 }
 
-// Go: utilities.go:627
+// Go: utilities.go:639
 @overflow(wrap)
 pub fn getSortOrderFlags(t: checker.TypePtr) -> i64 needs { rt.Go } {
     // Return TypeFlagsEnum for all enum-like unit types (they'll be sorted by their symbols)
@@ -481,7 +488,7 @@ pub fn getSortOrderFlags(t: checker.TypePtr) -> i64 needs { rt.Go } {
     return t.flags().to_i64()
 }
 
-// Go: utilities.go:635
+// Go: utilities.go:647
 @overflow(wrap)
 pub fn compareTypeNames(t1: checker.TypePtr, t2: checker.TypePtr) -> i64 needs { rt.Go } {
     let s1 = checker.getTypeNameSymbol(t1)
@@ -505,7 +512,7 @@ pub fn compareTypeNames(t1: checker.TypePtr, t2: checker.TypePtr) -> i64 needs {
     return gen.call_SymbolPtr_SymbolPtr__int(t1.checker().compareSymbols(), s1, s2)
 }
 
-// Go: utilities.go:392
+// Go: utilities.go:396
 @overflow(wrap)
 pub fn CheckerPtr.compareNodes(c: checker.CheckerPtr, n1: ast.NodePtr, n2: ast.NodePtr) -> i64 needs { rt.Go } {
     if n1 == n2 {
@@ -525,6 +532,9 @@ pub fn CheckerPtr.compareNodes(c: checker.CheckerPtr, n1: ast.NodePtr, n2: ast.N
     if s1 != s2 {
         let f1 = c.fileIndexMap().get(s1)
         let f2 = c.fileIndexMap().get(s2)
+        if f1 == f2 {
+            c.set_typeOrder_notTransitive(true)
+        }
         // Order by index of file in the containing program
         return f1 - f2
     }
@@ -532,7 +542,7 @@ pub fn CheckerPtr.compareNodes(c: checker.CheckerPtr, n1: ast.NodePtr, n2: ast.N
     return n1.Pos() - n2.Pos()
 }
 
-// Go: utilities.go:671
+// Go: utilities.go:683
 @overflow(wrap)
 pub fn compareTupleTypes(t1: checker.TupleTypePtr, t2: checker.TupleTypePtr) -> i64 needs { rt.Go } {
     if t1 == t2 {
@@ -573,7 +583,7 @@ pub fn compareTupleTypes(t1: checker.TupleTypePtr, t2: checker.TupleTypePtr) -> 
     return 0i64
 }
 
-// Go: utilities.go:707
+// Go: utilities.go:719
 @overflow(wrap)
 pub fn compareTypeLists(s1: rt.Slice<checker.TypePtr>, s2: rt.Slice<checker.TypePtr>) -> i64 needs { rt.Go } {
     if s1.len() != s2.len() {
@@ -596,7 +606,7 @@ pub fn compareTypeLists(s1: rt.Slice<checker.TypePtr>, s2: rt.Slice<checker.Type
     return 0i64
 }
 
-// Go: utilities.go:719
+// Go: utilities.go:731
 @overflow(wrap)
 pub fn compareTypeMappers(m1: checker.TypeMapperPtr, m2: checker.TypeMapperPtr) -> i64 needs { rt.Go } {
     if m1 == m2 {
@@ -652,7 +662,7 @@ pub fn compareTypeMappers(m1: checker.TypeMapperPtr, m2: checker.TypeMapperPtr) 
     return 0i64
 }
 
-// Go: utilities.go:762
+// Go: utilities.go:774
 // Only simple, array, and merged mappers have a structural ordering; all other
 // kinds compare as equal.
 @overflow(wrap)
@@ -666,7 +676,7 @@ pub fn comparableMapperKind(kind: u8) -> u8 needs { rt.Go } {
     return checker.TypeMapperKindUnknown
 }
 
-// Go: utilities.go:694
+// Go: utilities.go:706
 @overflow(wrap)
 pub fn compareElementLabels(n1: ast.NodePtr, n2: ast.NodePtr) -> i64 needs { rt.Go } {
     if n1 == n2 {
@@ -681,7 +691,7 @@ pub fn compareElementLabels(n1: ast.NodePtr, n2: ast.NodePtr) -> i64 needs { rt.
     return go.strings.Compare(n1.Name().Text(), n2.Name().Text())
 }
 
-// Go: utilities.go:654
+// Go: utilities.go:666
 @overflow(wrap)
 pub fn getTypeNameSymbol(t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
     if !t.alias().is_nil() {
@@ -693,19 +703,19 @@ pub fn getTypeNameSymbol(t: checker.TypePtr) -> ast.SymbolPtr needs { rt.Go } {
     return ast.SymbolPtr {}
 }
 
-// Go: utilities.go:1337
+// Go: utilities.go:1349
 @overflow(wrap)
 pub fn pseudoBigIntToString(value: jsnum.PseudoBigInt) -> rt.Str needs { rt.Go } {
     return value.String()
 }
 
-// Go: utilities.go:1165
+// Go: utilities.go:1177
 @overflow(wrap)
 pub fn isThisTypeParameter(t: checker.TypePtr) -> bool needs { rt.Go } {
     return (t.flags() & checker.TypeFlagsTypeParameter) != 0 && t.AsTypeParameter().isThisType()
 }
 
-// Go: utilities.go:1786
+// Go: utilities.go:1798
 // A reserved member name consists of the byte 0xFE (which is an invalid UTF-8 encoding) followed by one or more
 // characters where the first character is not '@' or '#'. The '@' character indicates that the name is denoted by
 // a well known ES Symbol instance and the '#' character indicates that the name is a PrivateIdentifier.
@@ -714,19 +724,19 @@ pub fn isReservedMemberName(name: rt.Str) -> bool needs { rt.Go } {
     return name.len() >= 2 && name.at(0) == 254 && name.at(1) != 64 && name.at(1) != 35
 }
 
-// Go: utilities.go:1268
+// Go: utilities.go:1280
 @overflow(wrap)
 pub fn isJsxIntrinsicTagName(tagName: ast.NodePtr) -> bool needs { rt.Go } {
     return (ast.IsIdentifier(tagName) && scanner.IsIntrinsicJsxName(tagName.Text())) || ast.IsJsxNamespacedName(tagName)
 }
 
-// Go: utilities.go:1138
+// Go: utilities.go:1150
 @overflow(wrap)
 pub fn isLateBoundName(name: rt.Str) -> bool needs { rt.Go } {
     return name.len() >= 2 && name.at(0) == 254 && name.at(1) == 64
 }
 
-// Go: utilities.go:1013
+// Go: utilities.go:1025
 @overflow(wrap)
 pub fn OrderedSet_TypePtrPtr.add(s: checker.OrderedSet_TypePtrPtr, value: checker.TypePtr) needs { rt.Go } {
     s.set_values(s.values().push(value))
@@ -750,7 +760,7 @@ pub fn OrderedSet_TypePtrPtr.add(s: checker.OrderedSet_TypePtrPtr, value: checke
     s.valuesByKey().set(value, anon.S140 {})
 }
 
-// Go: utilities.go:1005
+// Go: utilities.go:1017
 @overflow(wrap)
 pub fn OrderedSet_TypePtrPtr.contains(s: checker.OrderedSet_TypePtrPtr, value: checker.TypePtr) -> bool needs { rt.Go } {
     if s.valuesByKey().is_nil() {
@@ -760,7 +770,7 @@ pub fn OrderedSet_TypePtrPtr.contains(s: checker.OrderedSet_TypePtrPtr, value: c
     return ok
 }
 
-// Go: utilities.go:1030
+// Go: utilities.go:1042
 // replace preserves order. The caller must ensure newValue is not already in the set.
 @overflow(wrap)
 pub fn OrderedSet_TypePtrPtr.replace(s: checker.OrderedSet_TypePtrPtr, oldValue: checker.TypePtr, newValue: checker.TypePtr) -> bool needs { rt.Go } {
@@ -803,7 +813,7 @@ pub fn getAssignmentTargetKind(node: ast.NodePtr) -> i32 needs { rt.Go } {
     (0i32)
 }
 
-// Go: utilities.go:1916
+// Go: utilities.go:1928
 // Returns if a type is or consists of a JSLiteral object type
 // In addition to objects which are directly literals,
 // * unions where every element is a jsliteral
@@ -833,7 +843,7 @@ pub fn CheckerPtr.isJSLiteralType(c: checker.CheckerPtr, t: checker.TypePtr) -> 
     return false
 }
 
-// Go: utilities.go:882
+// Go: utilities.go:894
 @overflow(wrap)
 pub fn isObjectLiteralType(t: checker.TypePtr) -> bool needs { rt.Go } {
     return (t.objectFlags() & checker.ObjectFlagsObjectLiteral) != 0
@@ -854,7 +864,7 @@ pub fn IsTypeAny(t: checker.TypePtr) -> bool needs { rt.Go } {
     return !t.is_nil() && (t.flags() & checker.TypeFlagsAny) != 0
 }
 
-// Go: utilities.go:1722
+// Go: utilities.go:1734
 @overflow(wrap)
 pub fn tryGetPropertyAccessOrIdentifierToString(expr: ast.NodePtr) -> rt.Str needs { rt.Go } {
     if ast.IsPropertyAccessExpression(expr) {
@@ -887,7 +897,7 @@ pub fn isOptionalDeclaration(declaration: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.HasQuestionToken(declaration)
 }
 
-// Go: utilities.go:1046
+// Go: utilities.go:1058
 @overflow(wrap)
 pub fn isNodeDescendantOf(node: ast.NodePtr, ancestor: ast.NodePtr) -> bool needs { rt.Go } {
     let node = node
@@ -906,7 +916,7 @@ pub fn isTypeAlias(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsTypeOrJSTypeAliasDeclaration(node)
 }
 
-// Go: utilities.go:1373
+// Go: utilities.go:1385
 @overflow(wrap)
 pub fn forEachYieldExpression(body: ast.NodePtr, visitor: rt.Func) -> bool needs { rt.Go } {
     let frame_ = rt.frame(3)
@@ -917,7 +927,7 @@ pub fn forEachYieldExpression(body: ast.NodePtr, visitor: rt.Func) -> bool needs
     return ret_
 }
 
-// Go: line 1375
+// Go: line 1387
 @overflow(wrap)
 pub fn forEachYieldExpression_f1(env: u32, node: ast.NodePtr) -> bool needs { rt.Go } {
     let visitor = rt.load<rt.Func>(rt.addr(env))
@@ -956,19 +966,19 @@ pub fn forEachYieldExpression_f1(env: u32, node: ast.NodePtr) -> bool needs { rt
     return false
 }
 
-// Go: utilities.go:1142
+// Go: utilities.go:1154
 @overflow(wrap)
 pub fn isObjectOrArrayLiteralType(t: checker.TypePtr) -> bool needs { rt.Go } {
     return (t.objectFlags() & 16512) != 0
 }
 
-// Go: utilities.go:2032
+// Go: utilities.go:2044
 @overflow(wrap)
 pub fn quotedAndCommaSeparated(items: rt.Slice<rt.Str>) -> rt.Str needs { rt.Go } {
     return go.strings.Join(core.Map_Str_Str_with3(items, rt.Func.of(3, 0)), lit.s_x2c20)
 }
 
-// Go: line 2033
+// Go: line 2045
 @overflow(wrap)
 pub fn quotedAndCommaSeparated_f1(env: u32, item: rt.Str) -> rt.Str needs { rt.Go } {
     return lit.s_x27.concat(item).concat(lit.s_x27)
@@ -981,7 +991,7 @@ pub fn isSideEffectImport(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !ancestor.is_nil() && ancestor.ImportClause().is_nil()
 }
 
-// Go: utilities.go:1948
+// Go: utilities.go:1960
 // CreateModuleNotFoundChain computes the diagnostic message and arguments for a module-not-found
 // error chain entry. This is shared between the checker (initial diagnostic creation) and the
 // incremental builder (repopulation of cached diagnostics).
@@ -1011,7 +1021,7 @@ pub fn CreateModuleNotFoundChain(program: rt.Iface, file: ast.SourceFilePtr, mod
     return checker.DiagnosticDetails { Message: diagnostics.Try_npm_i_save_dev_types_Slash_1_if_it_exists_or_add_a_new_declaration_d_ts_file_containing_declare_module_0.get(), Args: rt.slice_of<rt.Iface>([rt.Iface { t: 7, k: 1, d: moduleReference.v }, rt.Iface { t: 7, k: 1, d: t2_.v }]) }
 }
 
-// Go: utilities.go:1984
+// Go: utilities.go:1996
 // CreateModeMismatchDetails computes the diagnostic message and arguments for a mode-mismatch
 // error chain entry. This is shared between the checker (initial diagnostic creation) and the
 // incremental builder (repopulation of cached diagnostics).
@@ -1039,20 +1049,20 @@ pub fn CreateModeMismatchDetails(program: rt.Iface, file: ast.SourceFilePtr) -> 
     return checker.DiagnosticDetails { Message: diagnostics.To_convert_this_file_to_an_ECMAScript_module_create_a_local_package_json_file_with_type_Colon_module.get(), Args: rt.Slice<rt.Iface> {} }
 }
 
-// Go: utilities.go:1245
+// Go: utilities.go:1257
 @overflow(wrap)
 pub fn isSuperCall(n: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsCallExpression(n) && n.Expression().Kind() == ast.KindSuperKeyword
 }
 
-// Go: utilities.go:770
+// Go: utilities.go:782
 @overflow(wrap)
 pub fn getDeclarationModifierFlagsFromSymbol(s: ast.SymbolPtr) -> u32 needs { rt.Go } {
     return checker.getDeclarationModifierFlagsFromSymbolEx(s, false)
     // isWrite
 }
 
-// Go: utilities.go:774
+// Go: utilities.go:786
 @overflow(wrap)
 pub fn getDeclarationModifierFlagsFromSymbolEx(s: ast.SymbolPtr, isWrite: bool) -> u32 needs { rt.Go } {
     if (s.CheckFlags() & ast.CheckFlagsSynthetic) != 0 {
@@ -1106,26 +1116,26 @@ pub fn hasReadonlyModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.HasModifier(node, ast.ModifierFlagsReadonly)
 }
 
-// Go: utilities.go:1127
+// Go: utilities.go:1139
 @overflow(wrap)
 pub fn IsKnownSymbol(symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     return checker.isLateBoundName(symbol.Name())
 }
 
-// Go: utilities.go:1056
+// Go: utilities.go:1068
 @overflow(wrap)
 pub fn isTypeUsableAsPropertyName(t: checker.TypePtr) -> bool needs { rt.Go } {
     return (t.flags() & checker.TypeFlagsStringOrNumberLiteralOrUnique) != 0
 }
 
-// Go: utilities.go:1817
+// Go: utilities.go:1829
 // True if the symbol is for an external module, as opposed to a namespace.
 @overflow(wrap)
 pub fn IsExternalModuleSymbol(moduleSymbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     return moduleSymbol.IsExternalModule()
 }
 
-// Go: utilities.go:1766
+// Go: utilities.go:1778
 @overflow(wrap)
 pub fn getAnyImportSyntax(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let importNode: ast.NodePtr = ast.NodePtr {}
@@ -1149,19 +1159,19 @@ pub fn getAnyImportSyntax(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     return importNode
 }
 
-// Go: utilities.go:1407
+// Go: utilities.go:1419
 @overflow(wrap)
 pub fn getEnclosingContainer(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     return ast.FindAncestor_with62(node.Parent(), rt.Func.of(62, 0))
 }
 
-// Go: line 1408
+// Go: line 1420
 @overflow(wrap)
 pub fn getEnclosingContainer_f1(env: u32, n: ast.NodePtr) -> bool needs { rt.Go } {
     return (binder.GetContainerFlags(n) & binder.ContainerFlagsIsContainer) != 0
 }
 
-// Go: utilities.go:1825
+// Go: utilities.go:1837
 @overflow(wrap)
 pub fn CheckerPtr.checkNotCanceled(c: checker.CheckerPtr) needs { rt.Go } {
     if c.wasCanceled() {
@@ -1190,7 +1200,7 @@ pub fn hasDotDotDotToken(node: ast.NodePtr) -> bool needs { rt.Go } {
     return false
 }
 
-// Go: utilities.go:1756
+// Go: utilities.go:1768
 @overflow(wrap)
 pub fn containsNonMissingUndefinedType(c: checker.CheckerPtr, t: checker.TypePtr) -> bool needs { rt.Go } {
     let candidate: checker.TypePtr = checker.TypePtr {}
@@ -1255,13 +1265,13 @@ pub fn isPrivateWithinAmbient(node: ast.NodePtr) -> bool needs { rt.Go } {
     return (ast.HasModifier(node, ast.ModifierFlagsPrivate) || ast.IsPrivateIdentifierClassElementDeclaration(node)) && (node.Flags() & ast.NodeFlagsAmbient) != 0
 }
 
-// Go: utilities.go:886
+// Go: utilities.go:898
 @overflow(wrap)
 pub fn isDeclarationReadonly(declaration: ast.NodePtr) -> bool needs { rt.Go } {
     return (ast.GetCombinedModifierFlags(declaration) & ast.ModifierFlagsReadonly) != 0 && (!ast.IsParameterPropertyDeclaration(declaration, declaration.Parent()))
 }
 
-// Go: utilities.go:1063
+// Go: utilities.go:1075
 // *
 // * Gets the symbolic name for a member from its type.
 // 
@@ -1278,13 +1288,13 @@ pub fn getPropertyNameFromType(t: checker.TypePtr) -> rt.Str needs { rt.Go } {
     (rt.Str {})
 }
 
-// Go: utilities.go:1192
+// Go: utilities.go:1204
 @overflow(wrap)
 pub fn CheckerPtr.isConstantVariable(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     return (symbol.Flags() & ast.SymbolFlagsVariable) != 0 && (c.getDeclarationNodeFlagsFromSymbol(symbol) & ast.NodeFlagsConstant) != 0
 }
 
-// Go: utilities.go:1196
+// Go: utilities.go:1208
 @overflow(wrap)
 pub fn CheckerPtr.isParameterOrMutableLocalVariable(c: checker.CheckerPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     // Return true if symbol is a parameter, a catch clause variable, or a mutable local variable
@@ -1295,14 +1305,14 @@ pub fn CheckerPtr.isParameterOrMutableLocalVariable(c: checker.CheckerPtr, symbo
     return false
 }
 
-// Go: utilities.go:1205
+// Go: utilities.go:1217
 @overflow(wrap)
 pub fn CheckerPtr.isMutableLocalVariableDeclaration(c: checker.CheckerPtr, declaration: ast.NodePtr) -> bool needs { rt.Go } {
     // Return true if symbol is a non-exported and non-global `let` variable
     return (declaration.Parent().Flags() & ast.NodeFlagsLet) != 0 && (!((ast.GetCombinedModifierFlags(declaration) & ast.ModifierFlagsExport) != 0 || (declaration.Parent().Parent().Kind() == ast.KindVariableStatement && ast.IsGlobalSourceFile(declaration.Parent().Parent().Parent()))))
 }
 
-// Go: utilities.go:1233
+// Go: utilities.go:1245
 @overflow(wrap)
 pub fn getBindingElementPropertyName(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     return node.PropertyNameOrName()
@@ -1344,7 +1354,7 @@ pub fn IsInTypeQuery_f1(env: u32, n: ast.NodePtr) -> i32 needs { rt.Go } {
     return ast.FindAncestorQuit
 }
 
-// Go: utilities.go:1075
+// Go: utilities.go:1087
 @overflow(wrap)
 pub fn isThisProperty(node: ast.NodePtr) -> bool needs { rt.Go } {
     return (ast.IsPropertyAccessExpression(node) || ast.IsElementAccessExpression(node)) && node.Expression().Kind() == ast.KindThisKeyword
@@ -1356,13 +1366,13 @@ pub fn isExclamationToken(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.is_nil() && node.Kind() == ast.KindExclamationToken
 }
 
-// Go: utilities.go:1229
+// Go: utilities.go:1241
 @overflow(wrap)
 pub fn isNonNullAccess(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsAccessExpression(node) && ast.IsNonNullExpression(node.Expression())
 }
 
-// Go: utilities.go:1146
+// Go: utilities.go:1158
 @overflow(wrap)
 pub fn getContainingClassExcludingClassDecorators(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let decorator = ast.FindAncestorOrQuit_with4(node.Parent(), rt.Func.of(4, 0))
@@ -1375,7 +1385,7 @@ pub fn getContainingClassExcludingClassDecorators(node: ast.NodePtr) -> ast.Node
     return ast.GetContainingClass(node)
 }
 
-// Go: line 1147
+// Go: line 1159
 @overflow(wrap)
 pub fn getContainingClassExcludingClassDecorators_f1(env: u32, n: ast.NodePtr) -> i32 needs { rt.Go } {
     if ast.IsClassLike(n) {
@@ -1387,7 +1397,7 @@ pub fn getContainingClassExcludingClassDecorators_f1(env: u32, n: ast.NodePtr) -
     return ast.FindAncestorFalse
 }
 
-// Go: utilities.go:2023
+// Go: utilities.go:2035
 @overflow(wrap)
 pub fn GetSetAccessorValueParameter(accessor: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let parameters = accessor.Parameters()
@@ -1398,7 +1408,7 @@ pub fn GetSetAccessorValueParameter(accessor: ast.NodePtr) -> ast.NodePtr needs 
     return ast.NodePtr {}
 }
 
-// Go: utilities.go:1341
+// Go: utilities.go:1353
 @overflow(wrap)
 pub fn getSuperContainer(node: ast.NodePtr, stopOnFunctions: bool) -> ast.NodePtr needs { rt.Go } {
     let node = node
@@ -1438,7 +1448,7 @@ pub fn getSuperContainer(node: ast.NodePtr, stopOnFunctions: bool) -> ast.NodePt
     (ast.NodePtr {})
 }
 
-// Go: utilities.go:1237
+// Go: utilities.go:1249
 @overflow(wrap)
 pub fn isCallChain(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsCallExpression(node) && (node.Flags() & ast.NodeFlagsOptionalChain) != 0
@@ -1459,49 +1469,49 @@ pub fn isCompoundLikeAssignment(assignment: ast.NodePtr) -> bool needs { rt.Go }
     return right.Kind() == ast.KindBinaryExpression && checker.isShiftOperatorOrHigher(right.AsBinaryExpression().OperatorToken().Kind())
 }
 
-// Go: utilities.go:840
+// Go: utilities.go:852
 @overflow(wrap)
 pub fn isShiftOperatorOrHigher(kind: i16) -> bool needs { rt.Go } {
     return checker.isShiftOperator(kind) || checker.isAdditiveOperatorOrHigher(kind)
 }
 
-// Go: utilities.go:835
+// Go: utilities.go:847
 @overflow(wrap)
 pub fn isShiftOperator(kind: i16) -> bool needs { rt.Go } {
     return kind == ast.KindLessThanLessThanToken || kind == ast.KindGreaterThanGreaterThanToken || kind == ast.KindGreaterThanGreaterThanGreaterThanToken
 }
 
-// Go: utilities.go:831
+// Go: utilities.go:843
 @overflow(wrap)
 pub fn isAdditiveOperatorOrHigher(kind: i16) -> bool needs { rt.Go } {
     return checker.isAdditiveOperator(kind) || checker.isMultiplicativeOperatorOrHigher(kind)
 }
 
-// Go: utilities.go:827
+// Go: utilities.go:839
 @overflow(wrap)
 pub fn isAdditiveOperator(kind: i16) -> bool needs { rt.Go } {
     return kind == ast.KindPlusToken || kind == ast.KindMinusToken
 }
 
-// Go: utilities.go:823
+// Go: utilities.go:835
 @overflow(wrap)
 pub fn isMultiplicativeOperatorOrHigher(kind: i16) -> bool needs { rt.Go } {
     return checker.isExponentiationOperator(kind) || checker.isMultiplicativeOperator(kind)
 }
 
-// Go: utilities.go:815
+// Go: utilities.go:827
 @overflow(wrap)
 pub fn isExponentiationOperator(kind: i16) -> bool needs { rt.Go } {
     return kind == ast.KindAsteriskAsteriskToken
 }
 
-// Go: utilities.go:819
+// Go: utilities.go:831
 @overflow(wrap)
 pub fn isMultiplicativeOperator(kind: i16) -> bool needs { rt.Go } {
     return kind == ast.KindAsteriskToken || kind == ast.KindSlashToken || kind == ast.KindPercentToken
 }
 
-// Go: utilities.go:1272
+// Go: utilities.go:1284
 @overflow(wrap)
 pub fn getContainingObjectLiteral(f: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     if (f.Kind() == ast.KindMethodDeclaration || f.Kind() == ast.KindGetAccessor || f.Kind() == ast.KindSetAccessor) && f.Parent().Kind() == ast.KindObjectLiteralExpression {
@@ -1512,7 +1522,7 @@ pub fn getContainingObjectLiteral(f: ast.NodePtr) -> ast.NodePtr needs { rt.Go }
     return ast.NodePtr {}
 }
 
-// Go: utilities.go:1079
+// Go: utilities.go:1091
 @overflow(wrap)
 pub fn isValidNumberString(s: rt.Str, roundTripOnly: bool) -> bool needs { rt.Go } {
     if rt.Str.eq(s, rt.Str { v: 0 }) {
@@ -1522,7 +1532,7 @@ pub fn isValidNumberString(s: rt.Str, roundTripOnly: bool) -> bool needs { rt.Go
     return (!jsnum.Number_IsNaN(n)) && (!jsnum.Number_IsInf(n)) && ((!roundTripOnly) || rt.Str.eq(jsnum.Number_String(n), s))
 }
 
-// Go: utilities.go:1087
+// Go: utilities.go:1099
 @overflow(wrap)
 pub fn isValidBigIntString(s: rt.Str, roundTripOnly: bool) -> bool needs { rt.Go } {
     if rt.Str.eq(s, rt.Str { v: 0 }) {
@@ -1547,7 +1557,7 @@ pub fn isValidBigIntString(s: rt.Str, roundTripOnly: bool) -> bool needs { rt.Go
     return success.get() && result == ast.KindBigIntLiteral && scanner_.TokenEnd() == (s.len() + 1) && (flags & ast.TokenFlagsContainsSeparator) == 0 && ((!roundTripOnly) || rt.Str.eq(s, checker.pseudoBigIntToString(jsnum.NewPseudoBigInt(jsnum.ParsePseudoBigInt(scanner_.TokenValue()), negative))))
 }
 
-// Go: line 1094
+// Go: line 1106
 @overflow(wrap)
 pub fn isValidBigIntString_f1(env: u32, diagnostic: diagnostics.MessagePtr, start: i64, length: i64, args: rt.Slice<rt.Iface>) needs { rt.Go } {
     let success = rt.Ptr<bool> { h: env }
@@ -1560,13 +1570,13 @@ pub fn isTypeAssertion(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsAssertionExpression(ast.SkipParentheses(node))
 }
 
-// Go: utilities.go:1417
+// Go: utilities.go:1429
 @overflow(wrap)
 pub fn hasType(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.Type().is_nil()
 }
 
-// Go: utilities.go:1425
+// Go: utilities.go:1437
 @overflow(wrap)
 pub fn minAndMax_SignaturePtr(slice: rt.Slice<checker.SignaturePtr>, getValue: rt.Func) -> (i64, i64) needs { rt.Go } {
     let minValue: i64 = 0i64
@@ -1590,25 +1600,25 @@ pub fn minAndMax_SignaturePtr(slice: rt.Slice<checker.SignaturePtr>, getValue: r
     return (minValue, maxValue)
 }
 
-// Go: utilities.go:1421
+// Go: utilities.go:1433
 @overflow(wrap)
 pub fn getNonRestParameterCount(sig: checker.SignaturePtr) -> i64 needs { rt.Go } {
     return sig.parameters().len() - core.IfElse_int(checker.signatureHasRestParameter(sig), 1, 0)
 }
 
-// Go: utilities.go:1241
+// Go: utilities.go:1253
 @overflow(wrap)
 pub fn CheckerPtr.callLikeExpressionMayHaveTypeArguments(c: checker.CheckerPtr, node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsCallOrNewExpression(node) || ast.IsTaggedTemplateExpression(node) || ast.IsJsxOpeningLikeElement(node)
 }
 
-// Go: utilities.go:1821
+// Go: utilities.go:1833
 @overflow(wrap)
 pub fn CheckerPtr.isCanceled(c: checker.CheckerPtr) -> bool needs { rt.Go } {
     return !c.ctx().is_nil() && !gen.m_Err(c.ctx()).is_nil()
 }
 
-// Go: utilities.go:1283
+// Go: utilities.go:1295
 @overflow(wrap)
 pub fn isImportTypeQualifierPart(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let node = node
@@ -1647,13 +1657,13 @@ pub fn getSelectedModifierFlags(node: ast.NodePtr, flags: u32) -> u32 needs { rt
     return node.ModifierFlags() & flags
 }
 
-// Go: utilities.go:1210
+// Go: utilities.go:1222
 @overflow(wrap)
 pub fn isInAmbientOrTypeNode(node: ast.NodePtr) -> bool needs { rt.Go } {
     return (node.Flags() & ast.NodeFlagsAmbient) != 0 || !ast.FindAncestor_with120(node, rt.Func.of(120, 0)).is_nil()
 }
 
-// Go: line 1211
+// Go: line 1223
 @overflow(wrap)
 pub fn isInAmbientOrTypeNode_f1(env: u32, n: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsInterfaceDeclaration(n) || ast.IsTypeOrJSTypeAliasDeclaration(n) || ast.IsTypeLiteralNode(n)
@@ -1670,7 +1680,7 @@ pub fn declarationBelongsToPrivateAmbientMember(declaration: ast.NodePtr) -> boo
     return checker.isPrivateWithinAmbient(memberDeclaration)
 }
 
-// Go: utilities.go:1113
+// Go: utilities.go:1125
 @overflow(wrap)
 pub fn isValidESSymbolDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
     if ast.IsVariableDeclaration(node) {
@@ -1682,13 +1692,13 @@ pub fn isValidESSymbolDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsPropertySignatureDeclaration(node) && checker.hasReadonlyModifier(node)
 }
 
-// Go: utilities.go:1123
+// Go: utilities.go:1135
 @overflow(wrap)
 pub fn isVariableDeclarationInVariableStatement(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsVariableDeclarationList(node.Parent()) && ast.IsVariableStatement(node.Parent().Parent())
 }
 
-// Go: utilities.go:1169
+// Go: utilities.go:1181
 @overflow(wrap)
 pub fn isClassInstanceProperty(node: ast.NodePtr) -> bool needs { rt.Go } {
     if ast.IsInJSFile(node) && ast.IsExpandoPropertyDeclaration(node) {
@@ -1700,25 +1710,25 @@ pub fn isClassInstanceProperty(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.Parent().is_nil() && ast.IsClassLike(node.Parent()) && ast.IsPropertyDeclaration(node) && (!ast.HasAccessorModifier(node))
 }
 
-// Go: utilities.go:1178
+// Go: utilities.go:1190
 @overflow(wrap)
 pub fn isThisInitializedObjectBindingExpression(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.is_nil() && (ast.IsShorthandPropertyAssignment(node) || ast.IsPropertyAssignment(node)) && ast.IsBinaryExpression(node.Parent().Parent()) && node.Parent().Parent().AsBinaryExpression().OperatorToken().Kind() == ast.KindEqualsToken && node.Parent().Parent().AsBinaryExpression().Right().Kind() == ast.KindThisKeyword
 }
 
-// Go: utilities.go:1184
+// Go: utilities.go:1196
 @overflow(wrap)
 pub fn isThisInitializedDeclaration(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.is_nil() && ast.IsVariableDeclaration(node) && !node.Initializer().is_nil() && node.Initializer().Kind() == ast.KindThisKeyword
 }
 
-// Go: utilities.go:1042
+// Go: utilities.go:1054
 @overflow(wrap)
 pub fn getContainingFunctionOrClassStaticBlock(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     return ast.FindAncestor_with123(node.Parent(), rt.Func.of(123, 0))
 }
 
-// Go: utilities.go:1216
+// Go: utilities.go:1228
 @overflow(wrap)
 pub fn isLiteralExpressionOfObject(node: ast.NodePtr) -> bool needs { rt.Go } {
     match node.Kind() {
@@ -1730,7 +1740,7 @@ pub fn isLiteralExpressionOfObject(node: ast.NodePtr) -> bool needs { rt.Go } {
     return false
 }
 
-// Go: utilities.go:1886
+// Go: utilities.go:1898
 // Determines whether a did-you-mean error should be a suggestion in an unchecked JS file.
 // Only applies to unchecked JS files without checkJS, // @ts-check or // @ts-nocheck
 // It does not suggest when the suggestion:
@@ -1774,7 +1784,7 @@ pub fn hasAsyncModifier(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.HasSyntacticModifier(node, ast.ModifierFlagsAsync)
 }
 
-// Go: utilities.go:1413
+// Go: utilities.go:1425
 @overflow(wrap)
 pub fn getDeclarationsOfKind(symbol: ast.SymbolPtr, kind: i16) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     let frame_ = rt.frame(1)
@@ -1783,7 +1793,7 @@ pub fn getDeclarationsOfKind(symbol: ast.SymbolPtr, kind: i16) -> rt.Slice<ast.N
     return ret_
 }
 
-// Go: line 1414
+// Go: line 1426
 @overflow(wrap)
 pub fn getDeclarationsOfKind_f1(env: u32, d: ast.NodePtr) -> bool needs { rt.Go } {
     let kind = rt.load<i16>(rt.addr(env))
@@ -1796,7 +1806,7 @@ pub fn isConstTypeReference(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsTypeReferenceNode(node) && node.TypeArguments().len() == 0 && ast.IsIdentifier(node.AsTypeReferenceNode().TypeName()) && rt.Str.eq(node.AsTypeReferenceNode().TypeName().Text(), lit.s_const)
 }
 
-// Go: utilities.go:1872
+// Go: utilities.go:1884
 @overflow(wrap)
 pub fn nodeStartsNewLexicalEnvironment(node: ast.NodePtr) -> bool needs { rt.Go } {
     match node.Kind() {
@@ -1827,7 +1837,7 @@ pub fn createSymbolTable(symbols: rt.Slice<ast.SymbolPtr>) -> ast.SymbolMapPtr n
     return result
 }
 
-// Go: utilities.go:1297
+// Go: utilities.go:1309
 @overflow(wrap)
 pub fn isInNameOfExpressionWithTypeArgumentsOrHeritageTypeReference(node: ast.NodePtr) -> bool needs { rt.Go } {
     let node = node
@@ -1847,7 +1857,7 @@ pub fn isTypeReferenceIdentifier(node: ast.NodePtr) -> bool needs { rt.Go } {
     return ast.IsTypeReferenceNode(node.Parent())
 }
 
-// Go: utilities.go:1131
+// Go: utilities.go:1143
 @overflow(wrap)
 pub fn IsPrivateIdentifierSymbol(symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     if symbol.is_nil() {
@@ -1856,7 +1866,7 @@ pub fn IsPrivateIdentifierSymbol(symbol: ast.SymbolPtr) -> bool needs { rt.Go } 
     return go.strings.HasPrefix(symbol.Name(), lit.s_xfe23)
 }
 
-// Go: utilities.go:983
+// Go: utilities.go:995
 @overflow(wrap)
 pub fn CheckerPtr.getTemporaryPropertyCounts(c: checker.CheckerPtr) -> checker.TemporaryPropertyCountsPtr needs { rt.Go } {
     let counts = c.freePropertyCounts()
@@ -1868,7 +1878,7 @@ pub fn CheckerPtr.getTemporaryPropertyCounts(c: checker.CheckerPtr) -> checker.T
     return counts
 }
 
-// Go: utilities.go:993
+// Go: utilities.go:1005
 @overflow(wrap)
 pub fn CheckerPtr.releaseTemporaryPropertyCounts(c: checker.CheckerPtr, counts: checker.TemporaryPropertyCountsPtr) needs { rt.Go } {
     let size = counts.Size()
@@ -1882,7 +1892,7 @@ pub fn CheckerPtr.releaseTemporaryPropertyCounts(c: checker.CheckerPtr, counts: 
     c.set_freePropertyCounts(counts)
 }
 
-// Go: utilities.go:958
+// Go: utilities.go:970
 // AddNew adds a name known not to have been added yet, skipping the lookup.
 @overflow(wrap)
 pub fn TemporaryPropertyCountsPtr.AddNew(p: checker.TemporaryPropertyCountsPtr, name: rt.Str) needs { rt.Go } {
@@ -1893,7 +1903,7 @@ pub fn TemporaryPropertyCountsPtr.AddNew(p: checker.TemporaryPropertyCountsPtr, 
     p.set_entries(p.entries().push(checker.PropertyCount { name: name, count: 1 }))
 }
 
-// Go: utilities.go:949
+// Go: utilities.go:961
 @overflow(wrap)
 pub fn TemporaryPropertyCountsPtr.Add(p: checker.TemporaryPropertyCountsPtr, name: rt.Str) needs { rt.Go } {
     {
@@ -1907,13 +1917,13 @@ pub fn TemporaryPropertyCountsPtr.Add(p: checker.TemporaryPropertyCountsPtr, nam
     p.AddNew(name)
 }
 
-// Go: utilities.go:973
+// Go: utilities.go:985
 @overflow(wrap)
 pub fn TemporaryPropertyCountsPtr.Size(p: checker.TemporaryPropertyCountsPtr) -> i64 needs { rt.Go } {
     return p.entries().len()
 }
 
-// Go: utilities.go:977
+// Go: utilities.go:989
 @overflow(wrap)
 pub fn TemporaryPropertyCountsPtr.Clear(p: checker.TemporaryPropertyCountsPtr) needs { rt.Go } {
     p.entries().clear()
@@ -1934,7 +1944,7 @@ pub fn isShorthandAmbientModule(node: ast.NodePtr) -> bool needs { rt.Go } {
     return !node.is_nil() && node.Kind() == ast.KindModuleDeclaration && node.Body().is_nil()
 }
 
-// Go: utilities.go:1312
+// Go: utilities.go:1324
 // Indicates whether the result of an `Expression` will be unused.
 // NOTE: This requires a node with a valid `parent` pointer.
 @overflow(wrap)
@@ -1965,7 +1975,7 @@ pub fn expressionResultIsUnused(node: ast.NodePtr) -> bool needs { rt.Go } {
     (false)
 }
 
-// Go: utilities.go:2015
+// Go: utilities.go:2027
 @overflow(wrap)
 pub fn walkUpOuterExpressions(node: ast.NodePtr) -> ast.NodePtr needs { rt.Go } {
     let parent = node.Parent()
@@ -2015,7 +2025,7 @@ pub fn getExternalModuleRequireArgument(node: ast.NodePtr) -> ast.NodePtr needs 
     return ast.NodePtr {}
 }
 
-// Go: utilities.go:1249
+// Go: utilities.go:1261
 @overflow(wrap)
 pub fn getMembersOfDeclaration(node: ast.NodePtr) -> rt.Slice<ast.NodePtr> needs { rt.Go } {
     match node.Kind() {
@@ -2067,7 +2077,7 @@ pub fn isExportAssignmentExpressionName(node: ast.NodePtr) -> bool needs { rt.Go
     return !current.Parent().is_nil() && ast.IsExportAssignment(current.Parent()) && current.Parent().Expression() == current
 }
 
-// Go: utilities.go:1809
+// Go: utilities.go:1821
 @overflow(wrap)
 pub fn SkipAlias(symbol: ast.SymbolPtr, checker_: checker.CheckerPtr) -> ast.SymbolPtr needs { rt.Go } {
     if (symbol.Flags() & ast.SymbolFlagsAlias) != 0 {
@@ -2076,7 +2086,7 @@ pub fn SkipAlias(symbol: ast.SymbolPtr, checker_: checker.CheckerPtr) -> ast.Sym
     return symbol
 }
 
-// Go: utilities.go:1742
+// Go: utilities.go:1754
 @overflow(wrap)
 pub fn allDeclarationsInSameSourceFile(symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     if symbol.Declarations().len() > 1 {
@@ -2098,13 +2108,13 @@ pub fn allDeclarationsInSameSourceFile(symbol: ast.SymbolPtr) -> bool needs { rt
     return true
 }
 
-// Go: utilities.go:1718
+// Go: utilities.go:1730
 @overflow(wrap)
 pub fn rangeOfTypeParameters(sourceFile: ast.SourceFilePtr, typeParameters: ast.NodeListPtr) -> core.TextRange needs { rt.Go } {
     return core.NewTextRange(typeParameters.Pos() - 1, rt.min_i64(sourceFile.Text().len(), scanner.SkipTrivia(sourceFile.Text(), typeParameters.End()) + 1))
 }
 
-// Go: utilities.go:1425
+// Go: utilities.go:1437
 @overflow(wrap)
 pub fn minAndMax_SignaturePtr_with1(slice: rt.Slice<checker.SignaturePtr>, getValue: rt.Func) -> (i64, i64) needs { rt.Go } {
     let minValue: i64 = 0i64

@@ -1,0 +1,220 @@
+Three questions that are asked again and again get a quick answer. A union or intersection knows the kinds of its constituents. A
+loop over the properties of one type that looks them up in another type looks first behind the last one that it found. A comparison
+that reports the same two types again keeps their names. (All three are ideas from ts-rust.)
+
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index 0412a3d..493cb6c 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -385,6 +385,14 @@ func (m *SymbolMap) Find(key string) int {
+ 	return m.find(key, hashSymbolName(key))
+ }
+ 
++// FindNear is Find that looks first at the index i.
++func (m *SymbolMap) FindNear(key string, i int) int {
++	if i < len(m.entries) && m.entries[i].symbol.data.name == key {
++		return i
++	}
++	return m.Find(key)
++}
++
+ func (m *SymbolMap) find(key string, hash uint32) int {
+ 	if m.hashes&(1<<(hash%64)) == 0 {
+ 		return -1
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index f81f8fa..7c1aafa 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -14066,7 +14066,8 @@ func (c *Checker) isConstTypeVariable(t *Type, depth int) bool {
+ 	case t.flags&TypeFlagsTypeParameter != 0:
+ 		return t.symbol != nil && core.Some(t.symbol.Declarations(), func(d *ast.Node) bool { return ast.HasSyntacticModifier(d, ast.ModifierFlagsConst) })
+ 	case t.flags&TypeFlagsUnionOrIntersection != 0:
+-		return core.Some(t.Types(), func(s *Type) bool { return c.isConstTypeVariable(s, depth) })
++		return t.AsUnionOrIntersectionType().getMemberKinds()&(TypeFlagsInstantiable|memberKindMappedOrGenericTuple) != 0 &&
++			core.Some(t.Types(), func(s *Type) bool { return c.isConstTypeVariable(s, depth) })
+ 	case t.flags&TypeFlagsIndexedAccess != 0:
+ 		return c.isConstTypeVariable(t.AsIndexedAccessType().objectType, depth+1)
+ 	case t.flags&TypeFlagsConditional != 0:
+@@ -19637,6 +19638,28 @@ func (c *Checker) getPropertiesOfUnionOrIntersectionType(t *Type) []*ast.Symbol
+ 	return d.resolvedProperties
+ }
+ 
++// getNextPropertyOfType is getPropertyOfType for a loop over the properties of another type: they often come in the same order,
++// so it looks first behind the last property that it found.
++func (c *Checker) getNextPropertyOfType(t *Type, name string, next *int) *ast.Symbol {
++	if t.flags&TypeFlagsObject != 0 && t.objectFlags&(ObjectFlagsMapped|ObjectFlagsMembersResolved) == ObjectFlagsMembersResolved &&
++		(t.symbol == nil || t.symbol.Flags()&ast.SymbolFlagsValueModule == 0) {
++		resolved := t.AsStructuredType()
++		if members := resolved.getMemberTable(); members != nil {
++			if index := members.FindNear(name, *next); index >= 0 {
++				*next = index + 1
++				symbol := members.SymbolAt(index)
++				if resolved.members == nil {
++					symbol = resolved.getPropertyAt(index)
++				}
++				if c.symbolIsValue(symbol) {
++					return symbol
++				}
++			}
++		}
++	}
++	return c.getPropertyOfType(t, name)
++}
++
+ func (c *Checker) getPropertyOfType(t *Type, name string) *ast.Symbol {
+ 	return c.getPropertyOfTypeEx(t, name, false /*skipObjectFunctionPropertyAugment*/, false /*includeTypeOnlyMembers*/)
+ }
+@@ -29045,14 +29068,7 @@ func (c *Checker) maybeTypeOfKind(t *Type, kind TypeFlags) bool {
+ 	if t.flags&kind != 0 {
+ 		return true
+ 	}
+-	if t.flags&TypeFlagsUnionOrIntersection != 0 {
+-		for _, t := range t.Types() {
+-			if c.maybeTypeOfKind(t, kind) {
+-				return true
+-			}
+-		}
+-	}
+-	return false
++	return t.flags&TypeFlagsUnionOrIntersection != 0 && t.AsUnionOrIntersectionType().getMemberKinds()&kind != 0
+ }
+ 
+ func (c *Checker) maybeTypeOfKindConsideringBaseConstraint(t *Type, kind TypeFlags) bool {
+diff --git a/internal/checker/inference.go b/internal/checker/inference.go
+index 2979f22..b844918 100644
+--- a/internal/checker/inference.go
++++ b/internal/checker/inference.go
+@@ -841,8 +841,9 @@ func (c *Checker) inferFromObjectTypes(n *InferenceState, source *Type, target *
+ 
+ func (c *Checker) inferFromProperties(n *InferenceState, source *Type, target *Type) {
+ 	properties := c.getPropertiesOfObjectType(target)
++	next := 0
+ 	for _, targetProp := range properties {
+-		sourceProp := c.getPropertyOfType(source, targetProp.Name())
++		sourceProp := c.getNextPropertyOfType(source, targetProp.Name(), &next)
+ 		if sourceProp != nil && !core.Some(sourceProp.Declarations(), c.isSkipDirectInferenceNode) {
+ 			c.inferFromTypes(n, c.removeMissingType(c.getTypeOfSymbol(sourceProp), sourceProp.Flags()&ast.SymbolFlagsOptional != 0), c.removeMissingType(c.getTypeOfSymbol(targetProp), targetProp.Flags()&ast.SymbolFlagsOptional != 0))
+ 		}
+diff --git a/internal/checker/relater.go b/internal/checker/relater.go
+index 4cc29ac..bff02a6 100644
+--- a/internal/checker/relater.go
++++ b/internal/checker/relater.go
+@@ -998,6 +998,7 @@ func (c *Checker) getUnmatchedProperties(source *Type, target *Type, requireOpti
+ 
+ func (c *Checker) getUnmatchedPropertiesWorker(source *Type, target *Type, requireOptionalProperties bool, matchDiscriminantProperties bool, places *propertyPlaces, propsOut *[]*ast.Symbol) *ast.Symbol {
+ 	targetProps := c.getLayoutPropertiesOfType(target)
++	next := 0
+ 	for i := places.next(0); i < len(targetProps); i = places.next(i + 1) {
+ 		targetProp := targetProps[i]
+ 		// TODO: remove this when we support static private identifier fields and find other solutions to get privateNamesAndStaticFields test to pass
+@@ -1005,7 +1006,7 @@ func (c *Checker) getUnmatchedPropertiesWorker(source *Type, target *Type, requi
+ 			continue
+ 		}
+ 		if requireOptionalProperties || targetProp.Flags()&ast.SymbolFlagsOptional == 0 && targetProp.CheckFlags()&ast.CheckFlagsPartial == 0 {
+-			sourceProp := c.getPropertyOfType(source, targetProp.Name())
++			sourceProp := c.getNextPropertyOfType(source, targetProp.Name(), &next)
+ 			if sourceProp == nil || matchDiscriminantProperties {
+ 				targetProp = c.getPropertyOfType(target, targetProp.Name())
+ 			}
+@@ -2708,6 +2709,7 @@ type Relater struct {
+ 	expandingFlags ExpandingFlags
+ 	overflow       bool
+ 	relationCount  int
++	typeNames      map[[2]*Type][2]string // The results of getTypeNames
+ 	next           *Relater
+ }
+ 
+@@ -4439,11 +4441,12 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
+ 	// from the target union, across all members
+ 	properties := excludeProperties(r.c.getPropertiesOfType(target), excludedProperties)
+ 	numericNamesOnly := isTupleType(source) && isTupleType(target)
++	next := 0
+ 	for i := places.next(0); i < len(properties); i = places.next(i + 1) {
+ 		targetProp := properties[i]
+ 		name := targetProp.Name()
+ 		if targetProp.Flags()&ast.SymbolFlagsPrototype == 0 && (!numericNamesOnly || jsnum.IsNumericLiteralName(name) || name == "length") && (!optionalsOnly || targetProp.Flags()&ast.SymbolFlagsOptional != 0) {
+-			sourceProp := r.c.getPropertyOfType(source, name)
++			sourceProp := r.c.getNextPropertyOfType(source, name, &next)
+ 			if sourceProp != nil && sourceProp != targetProp {
+ 				related := r.propertyRelatedTo(source, target, sourceProp, targetProp, r.c.getNonMissingTypeOfSymbol, reportErrors, intersectionState, r.relation == r.c.comparableRelation)
+ 				if related == TernaryFalse {
+@@ -4628,14 +4631,14 @@ func (r *Relater) reportUnmatchedProperty(source *Type, target *Type, unmatchedP
+ 	}
+ 	props := r.c.getUnmatchedProperties(source, target, requireOptionalProperties, false /*matchDiscriminantProperties*/)
+ 	if len(props) == 1 {
+-		sourceType, targetType := r.c.getTypeNamesForErrorDisplay(source, target)
++		sourceType, targetType := r.getTypeNames(source, target)
+ 		propName := r.c.symbolToString(unmatchedProperty)
+ 		r.reportError(diagnostics.Property_0_is_missing_in_type_1_but_required_in_type_2, propName, sourceType, targetType)
+ 		if len(unmatchedProperty.Declarations()) != 0 {
+ 			r.relatedInfo = append(r.relatedInfo, createDiagnosticForNode(unmatchedProperty.Declarations()[0], diagnostics.X_0_is_declared_here, propName))
+ 		}
+ 	} else if r.tryElaborateArrayLikeErrors(source, target, false /*reportErrors*/) {
+-		sourceType, targetType := r.c.getTypeNamesForErrorDisplay(source, target)
++		sourceType, targetType := r.getTypeNames(source, target)
+ 		if len(props) > 5 {
+ 			propNames := strings.Join(core.Map(props[:4], r.c.symbolToString), ", ")
+ 			r.reportError(diagnostics.Type_0_is_missing_the_following_properties_from_type_1_Colon_2_and_3_more, sourceType, targetType, propNames, len(props)-4)
+@@ -5018,8 +5021,27 @@ func (r *Relater) reportErrorResults(originalSource *Type, originalTarget *Type,
+ 	}
+ }
+ 
+-func (r *Relater) reportRelationError(message *diagnostics.Message, source *Type, target *Type) {
++// getTypeNames is getTypeNamesForErrorDisplay. A comparison with a large union reports the same types again and again, and mostly
++// drops the text because another constituent matches. The names are kept if printing them made nothing. (The idea is from
++// ts-rust.)
++func (r *Relater) getTypeNames(source *Type, target *Type) (string, string) {
++	key := [2]*Type{source, target}
++	if names, ok := r.typeNames[key]; ok {
++		return names[0], names[1]
++	}
++	types, symbols, instantiations := r.c.TypeCount, r.c.SymbolCount, r.c.TotalInstantiationCount
+ 	sourceType, targetType := r.c.getTypeNamesForErrorDisplay(source, target)
++	if types == r.c.TypeCount && symbols == r.c.SymbolCount && instantiations == r.c.TotalInstantiationCount {
++		if r.typeNames == nil {
++			r.typeNames = make(map[[2]*Type][2]string)
++		}
++		r.typeNames[key] = [2]string{sourceType, targetType}
++	}
++	return sourceType, targetType
++}
++
++func (r *Relater) reportRelationError(message *diagnostics.Message, source *Type, target *Type) {
++	sourceType, targetType := r.getTypeNames(source, target)
+ 	generalizedSource := source
+ 	generalizedSourceType := sourceType
+ 	// Don't generalize on 'never' - we really want the original type
+diff --git a/internal/checker/types.go b/internal/checker/types.go
+index 25b2cc1..83e073e 100644
+--- a/internal/checker/types.go
++++ b/internal/checker/types.go
+@@ -1480,10 +1480,29 @@ type UnionOrIntersectionType struct {
+ 	propertyCache                               ast.SymbolTable // Augmented entries, except complete ones already in the non-augmented cache.
+ 	propertyCacheWithoutFunctionPropertyAugment ast.SymbolTable
+ 	resolvedProperties                          []*ast.Symbol
++	memberKinds                                 TypeFlags // See getMemberKinds
+ }
+ 
+ func (t *UnionOrIntersectionType) AsUnionOrIntersectionType() *UnionOrIntersectionType { return t }
+ 
++// A constituent is a mapped type or a generic tuple.
++const memberKindMappedOrGenericTuple = TypeFlagsReserved1
++
++// getMemberKinds returns the flags of all constituents, and of those of nested unions and intersections. They never change.
++func (t *UnionOrIntersectionType) getMemberKinds() TypeFlags {
++	if t.memberKinds == 0 {
++		for _, m := range t.types {
++			t.memberKinds |= m.flags
++			if m.flags&TypeFlagsUnionOrIntersection != 0 {
++				t.memberKinds |= m.AsUnionOrIntersectionType().getMemberKinds()
++			} else if m.objectFlags&ObjectFlagsMapped != 0 || isGenericTupleType(m) {
++				t.memberKinds |= memberKindMappedOrGenericTuple
++			}
++		}
++	}
++	return t.memberKinds
++}
++
+ func (t *UnionOrIntersectionType) Types() []*Type {
+ 	return t.types
+ }

@@ -91,15 +91,18 @@ priv fn tag_hits(tags: u64, tag: u64) -> u64 {
 @overflow(wrap)
 pub fn Map.make<K: Key + std.Copy, V: std.Copy>(hint: i64) -> Map<K, V> needs { Go } {
     let m = Map<K, V> { h: alloc(std.mem.size_of<Header>()) }
-    if hint > 0 { rebuild(m, cap_for(hint.to_u64())) }
+    if hint > 0 { rebuild(m, cap_for(hint.to_u64(), std.mem.size_of<Entry<K, V>>())) }
     m
 }
 
-/// The capacity for `n` entries: 4, 8, or half of a power of two of slots.
+/// The capacity for `n` entries of `size` bytes: 4, 8, or a larger power of two and what else fits into its block, up
+/// to a third more.
 @overflow(wrap)
-priv fn cap_for(n: u64) -> u32 {
+priv fn cap_for(n: u64, size: u64) -> u32 {
     if n <= 4 { return 4 }
-    (1u64 << (64 - (n - 1).leading_zeros())).to_u32()
+    let cap = 1u64 << (64 - (n - 1).leading_zeros())
+    if cap > SMALL.to_u64() && size != 0 { cap = std.num.min((1u64 << size_class(cap * size)) / size, cap + cap / 3) }
+    cap.to_u32()
 }
 
 @inline(always)
@@ -229,7 +232,7 @@ priv fn make_room<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>) needs { Go } {
         return
     }
     // With many deleted entries it is enough to drop them.
-    if head(m).count.to_u64() * 4 > cap.to_u64() * 3 { cap = cap_for(cap.to_u64() + 1) }
+    if head(m).count.to_u64() * 4 > cap.to_u64() * 3 { cap = cap_for(cap.to_u64() + 1, size) }
     rebuild(m, cap)
 }
 
@@ -261,7 +264,8 @@ priv fn rebuild<K: Key + std.Copy, V: std.Copy>(m: Map<K, V>, cap: u32) needs { 
     let size = std.mem.size_of<Entry<K, V>>()
     let hd = Header { count: old.count, used: old.count, cap: cap, entries: alloc_dirty(cap.to_u64() * size), index: 0, mask: 0, tags: 0, dead: 0, moves: old.moves, moved: old.moved, _p: 0 }
     if cap > SMALL {
-        let slots = cap.to_u64() * 2
+        // At most two thirds of the slots are used.
+        let slots = 1u64 << (64 - (cap.to_u64() + cap.to_u64() / 3 - 1).leading_zeros())
         hd.mask = (slots - 1).to_u32()
         hd.index = alloc_dirty(slots * 4)
         zero_mem(hd.index.to_u64() * 8, slots * 4)

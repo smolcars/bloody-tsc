@@ -1,0 +1,463 @@
+The members of a union are sorted already, so a new union merges them instead of sorting all types again. A union keeps what
+addTypesToUnion notes about its members. Redundant literals are only looked for if there can be some, and a string is compared
+with the start and the end of a template before it is matched. The merge is the idea of ts-rust (union_runs.rs).
+
+diff --git a/internal/ast/utilities.go b/internal/ast/utilities.go
+index 1294867..0a24812 100644
+--- a/internal/ast/utilities.go
++++ b/internal/ast/utilities.go
+@@ -45,6 +45,11 @@ func GetSymbolId(symbol *Symbol) SymbolId {
+ 	return SymbolId(idOfStored(id))
+ }
+ 
++// HasSymbolId tells whether GetSymbolId was called for the symbol, or whether it would make an id now.
++func HasSymbolId(symbol *Symbol) bool {
++	return atomic.LoadUint32(&symbol.id) != 0
++}
++
+ const (
+ 	BlockIdOffset = 0x1_0000_0000_0000
+ 	BlockIdSize   = core.LinkPageSize
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 534a7c2..f81f8fa 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -726,6 +726,7 @@ type Checker struct {
+ 	memberLayoutArena                           core.Arena[MemberLayout]
+ 	layoutMembers                               ast.SymbolTable
+ 	layoutBaseIndices                           []int32
++	typeOrder                                   typeOrder
+ 	freeTypeSets                                *temporaryTypeSet
+ 	freePropertyCounts                          *temporaryPropertyCounts
+ 	mergedSymbols                               symbolLinkStore[*ast.Symbol]
+@@ -27050,32 +27051,17 @@ func (c *Checker) UnionTypes() iter.Seq[*Type] {
+ func (c *Checker) addTypesToUnion(sourceTypes []*Type, types []*Type) ([]*Type, TypeFlags) {
+ 	var includes TypeFlags
+ 	addType := func(t *Type) {
+-		flags := t.flags
+ 		// We ignore 'never' types in unions
+-		if flags&TypeFlagsNever != 0 {
++		if t.flags&TypeFlagsNever != 0 {
+ 			return
+ 		}
+-		includes |= flags & TypeFlagsIncludesMask
+-		if flags&TypeFlagsInstantiable != 0 {
+-			includes |= TypeFlagsIncludesInstantiable
+-		}
+-		if flags&TypeFlagsIntersection != 0 && t.objectFlags&ObjectFlagsIsConstrainedTypeVariable != 0 {
+-			includes |= TypeFlagsIncludesConstrainedTypeVariable
+-		}
+-		if t == c.wildcardType {
+-			includes |= TypeFlagsIncludesWildcard
+-		}
+-		if c.isErrorType(t) {
+-			includes |= TypeFlagsIncludesError
+-		}
+-		if !c.strictNullChecks && flags&TypeFlagsNullable != 0 {
+-			if t.objectFlags&ObjectFlagsContainsWideningType == 0 {
+-				includes |= TypeFlagsIncludesNonWideningType
+-			}
++		includes |= c.includesOfUnionMember(t)
++		if !c.strictNullChecks && t.flags&TypeFlagsNullable != 0 {
+ 			return
+ 		}
+ 		types = append(types, t)
+ 	}
++	unions := c.typeOrder.unions[:0]
+ 	var lastType *Type
+ 	for _, t := range sourceTypes {
+ 		if t != lastType {
+@@ -27084,8 +27070,22 @@ func (c *Checker) addTypesToUnion(sourceTypes []*Type, types []*Type) ([]*Type,
+ 				if t.alias != nil || u.origin != nil {
+ 					includes |= TypeFlagsUnion
+ 				}
+-				for _, s := range u.types {
+-					addType(s)
++				start := len(types)
++				if c.strictNullChecks {
++					if u.includes == 0 {
++						for _, s := range u.types {
++							u.includes |= c.includesOfUnionMember(s)
++						}
++					}
++					includes |= u.includes
++					types = append(types, u.types...)
++				} else {
++					for _, s := range u.types {
++						addType(s)
++					}
++				}
++				if len(types) > start {
++					unions = append(unions, start, len(types))
+ 				}
+ 			} else {
+ 				addType(t)
+@@ -27093,8 +27093,12 @@ func (c *Checker) addTypesToUnion(sourceTypes []*Type, types []*Type) ([]*Type,
+ 			lastType = t
+ 		}
+ 	}
++	c.typeOrder.unions = unions
+ 	if len(types) >= 2 {
+ 		// Sort and deduplicate types
++		if sorted, ok := c.mergeSortedRuns(types, unions); ok {
++			return sorted, includes
++		}
+ 		slices.SortStableFunc(types, CompareTypes)
+ 		unique := 1
+ 		for _, t := range types[1:] {
+@@ -27109,6 +27113,30 @@ func (c *Checker) addTypesToUnion(sourceTypes []*Type, types []*Type) ([]*Type,
+ 	return types, includes
+ }
+ 
++func (c *Checker) includesOfUnionMember(t *Type) TypeFlags {
++	flags := t.flags
++	includes := flags & TypeFlagsIncludesMask
++	if flags&TypeFlagsInstantiable != 0 {
++		includes |= TypeFlagsIncludesInstantiable
++	}
++	if flags&TypeFlagsIntersection != 0 && t.objectFlags&ObjectFlagsIsConstrainedTypeVariable != 0 {
++		includes |= TypeFlagsIncludesConstrainedTypeVariable
++	}
++	if t == c.wildcardType {
++		includes |= TypeFlagsIncludesWildcard
++	}
++	if c.isErrorType(t) {
++		includes |= TypeFlagsIncludesError
++	}
++	if !c.strictNullChecks && flags&TypeFlagsNullable != 0 && t.objectFlags&ObjectFlagsContainsWideningType == 0 {
++		includes |= TypeFlagsIncludesNonWideningType
++	}
++	if isFreshLiteralType(t) {
++		includes |= TypeFlagsIncludesFreshLiteral
++	}
++	return includes
++}
++
+ func (c *Checker) addNamedUnions(namedUnions []*Type, types []*Type) []*Type {
+ 	for _, t := range types {
+ 		if t.flags&TypeFlagsUnion != 0 {
+@@ -27124,6 +27152,17 @@ func (c *Checker) addNamedUnions(namedUnions []*Type, types []*Type) []*Type {
+ }
+ 
+ func (c *Checker) removeRedundantLiteralTypes(types []*Type, includes TypeFlags, reduceVoidUndefined bool) []*Type {
++	includesBoth := func(literals TypeFlags, t TypeFlags) bool {
++		return includes&literals != 0 && includes&t != 0
++	}
++	if !(includes&TypeFlagsIncludesFreshLiteral != 0 ||
++		includesBoth(TypeFlagsStringLiteral|TypeFlagsTemplateLiteral|TypeFlagsStringMapping, TypeFlagsString) ||
++		includesBoth(TypeFlagsNumberLiteral, TypeFlagsNumber) ||
++		includesBoth(TypeFlagsBigIntLiteral, TypeFlagsBigInt) ||
++		includesBoth(TypeFlagsUniqueESSymbol, TypeFlagsESSymbol) ||
++		reduceVoidUndefined && includesBoth(TypeFlagsUndefined, TypeFlagsVoid)) {
++		return types
++	}
+ 	i := len(types)
+ 	for i > 0 {
+ 		i--
+@@ -27150,7 +27189,7 @@ func (c *Checker) removeStringLiteralsMatchedByTemplateLiterals(types []*Type) [
+ 			i--
+ 			t := types[i]
+ 			if t.flags&TypeFlagsStringLiteral != 0 && core.Some(templates, func(template *Type) bool {
+-				return c.isTypeMatchedByTemplateLiteralOrStringMapping(t, template)
++				return hasEndsOfTemplateLiteral(getStringLiteralValue(t), template) && c.isTypeMatchedByTemplateLiteralOrStringMapping(t, template)
+ 			}) {
+ 				types = slices.Delete(types, i, i+1)
+ 			}
+@@ -27159,6 +27198,16 @@ func (c *Checker) removeStringLiteralsMatchedByTemplateLiterals(types []*Type) [
+ 	return types
+ }
+ 
++// hasEndsOfTemplateLiteral is the first thing that inferFromLiteralPartsToTemplateLiteral looks at. Few strings pass it.
++func hasEndsOfTemplateLiteral(value string, template *Type) bool {
++	if template.flags&TypeFlagsTemplateLiteral == 0 {
++		return true
++	}
++	texts := template.AsTemplateLiteralType().texts
++	start, end := texts[0], texts[len(texts)-1]
++	return len(value) >= len(start)+len(end) && strings.HasPrefix(value, start) && strings.HasSuffix(value, end)
++}
++
+ func (c *Checker) isTypeMatchedByTemplateLiteralOrStringMapping(t *Type, template *Type) bool {
+ 	if template.flags&TypeFlagsTemplateLiteral != 0 {
+ 		return c.isTypeMatchedByTemplateLiteralType(t, template.AsTemplateLiteralType(), c.compareTypesAssignable)
+diff --git a/internal/checker/sortedruns.go b/internal/checker/sortedruns.go
+new file mode 100644
+index 0000000..e0d4444
+--- /dev/null
++++ b/internal/checker/sortedruns.go
+@@ -0,0 +1,138 @@
++package checker
++
++import "slices"
++
++// typeOrder is what mergeSortedRuns needs: what the comparisons of types and symbols met, and lists that it uses again.
++type typeOrder struct {
++	merging       bool // The comparisons must not give an id to a symbol.
++	needsId       bool // One of them needed such an id, so its answer isn't valid.
++	notTransitive bool // A comparison of this checker was at a place where the order isn't transitive.
++	unions        []int
++	starts        []int
++	lists         [2][]*Type
++}
++
++// mergeSortedRuns sorts the types and removes repeated ones. unions has the places in types, start and end, of the
++// constituents of a union: they are sorted already, and most other lists have few sorted runs. It returns false, and the
++// types as they were, if only sorting with CompareTypes can tell the order.
++//
++// The result is the same as that of a sort, and has the same effects:
++//   - CompareTypes compares two types step by step. It has one effect: the last step of compareSymbolsWorker gives an id to
++//     a symbol that has none. A merge gives up there.
++//   - The steps are transitive but in two places: two files with the same index in compareNodes, and an instantiation
++//     expression type next to another object type whose symbol has the same name. A checker that was there merges no more.
++//   - If no comparison was at such a place, each two neighbors of the merged list were compared, now or when their run was
++//     sorted, so the order of the list is the only one.
++//
++// The idea and the proof are from ts-rust (union_runs.rs).
++func (c *Checker) mergeSortedRuns(types []*Type, unions []int) ([]*Type, bool) {
++	order := &c.typeOrder
++	if order.notTransitive {
++		return types, false
++	}
++	order.merging = true
++	merged := c.mergeRuns(types, unions)
++	order.merging = false
++	if order.needsId || order.notTransitive {
++		order.needsId = false
++		return types, false
++	}
++	return merged, true
++}
++
++func (c *Checker) mergeRuns(types []*Type, unions []int) []*Type {
++	// The start of each run but the first.
++	starts := c.typeOrder.starts[:0]
++	repeats := false
++	for i := 0; ; {
++		if len(unions) != 0 && unions[0] == i {
++			i = unions[1]
++			unions = unions[2:]
++		} else {
++			i++
++		}
++		if i >= len(types) {
++			break
++		}
++		if order := CompareTypes(types[i-1], types[i]); order > 0 {
++			starts = append(starts, i)
++		} else if order == 0 {
++			repeats = true
++		}
++	}
++	list := types
++	// Each round merges each two runs that are neighbors.
++	for round := 0; len(starts) != 0; round++ {
++		merged := c.typeOrder.lists[round%2][:0]
++		runs := starts
++		starts = starts[:0]
++		start := 0
++		for i := 0; start < len(list); i += 2 {
++			middle, end := len(list), len(list)
++			if i < len(runs) {
++				middle = runs[i]
++			}
++			if i+1 < len(runs) {
++				end = runs[i+1]
++			}
++			if start != 0 {
++				starts = append(starts, len(merged))
++			}
++			merged = mergeTwoRuns(merged, list[start:middle], list[middle:end])
++			start = end
++		}
++		c.typeOrder.lists[round%2] = merged
++		list = merged
++	}
++	c.typeOrder.starts = starts
++	if c.typeOrder.needsId || c.typeOrder.notTransitive {
++		return types
++	}
++	if len(list) != 0 && &list[0] != &types[0] {
++		copy(types, list)
++		clear(types[len(list):])
++		types = types[:len(list)]
++	}
++	if repeats {
++		types = slices.Compact(types)
++	}
++	return types
++}
++
++// mergeTwoRuns appends the types of two sorted lists. A type that is in both comes once. If both have types, the last one of
++// a comes after the first one of b.
++func mergeTwoRuns(merged []*Type, a []*Type, b []*Type) []*Type {
++	long, short := a, b
++	if len(a) < len(b) {
++		long, short = b, a
++	}
++	if len(short)*8 <= len(long) {
++		// A search for each type of the short list needs fewer comparisons.
++		for _, t := range short {
++			i, found := slices.BinarySearchFunc(long, t, CompareTypes)
++			merged = append(append(merged, long[:i]...), t)
++			if found {
++				i++
++			}
++			long = long[i:]
++		}
++		return append(merged, long...)
++	}
++	if len(a) == 1 {
++		merged = append(merged, b[0])
++		b = b[1:]
++	}
++	for len(a) != 0 && len(b) != 0 {
++		order := CompareTypes(a[0], b[0])
++		if order <= 0 {
++			merged = append(merged, a[0])
++			a = a[1:]
++		} else {
++			merged = append(merged, b[0])
++		}
++		if order >= 0 {
++			b = b[1:]
++		}
++	}
++	return append(append(merged, a...), b...)
++}
+diff --git a/internal/checker/sortedruns_test.go b/internal/checker/sortedruns_test.go
+new file mode 100644
+index 0000000..211d032
+--- /dev/null
++++ b/internal/checker/sortedruns_test.go
+@@ -0,0 +1,70 @@
++package checker
++
++import (
++	"slices"
++	"strconv"
++	"testing"
++
++	"github.com/microsoft/TypeScript/tsc/internal/ast"
++	"gotest.tools/v3/assert"
++)
++
++func TestMergeSortedRuns(t *testing.T) {
++	t.Parallel()
++	c, pool := newCompositeTestChecker()
++	c.stringLiteralTypes = make(map[string]*Type)
++	for i := range 40 {
++		pool = append(pool, c.getStringLiteralType(strconv.Itoa(i*7)), c.newObjectType(ObjectFlagsAnonymous, c.newSymbol(ast.SymbolFlagsTypeLiteral, "S"+strconv.Itoa(i))))
++	}
++	sorted := func(types []*Type) []*Type {
++		types = slices.Clone(types)
++		slices.SortStableFunc(types, CompareTypes)
++		return slices.Compact(types)
++	}
++	random := uint32(1)
++	pick := func(n int) int {
++		random = random*1664525 + 1013904223
++		return int(random>>8) % n
++	}
++	for range 2000 {
++		var types []*Type
++		var unions []int
++		for range 1 + pick(6) {
++			var part []*Type
++			for range 1 + pick([]int{1, 4, 40}[pick(3)]) {
++				part = append(part, pool[pick(len(pool))])
++			}
++			if pick(2) == 0 {
++				part = sorted(part)
++				unions = append(unions, len(types), len(types)+len(part))
++			}
++			types = append(types, part...)
++		}
++		expected := sorted(types)
++		merged, ok := c.mergeSortedRuns(types, unions)
++		assert.Assert(t, ok)
++		assert.Assert(t, slices.Equal(merged, expected))
++	}
++}
++
++func TestMergeSortedRunsGivesUp(t *testing.T) {
++	t.Parallel()
++	c, _ := newCompositeTestChecker()
++	object := func(flags ObjectFlags) *Type {
++		return c.newObjectType(flags, c.newSymbol(ast.SymbolFlagsTypeLiteral, "same"))
++	}
++	// Only ids order symbols with the same name and no declaration. A sort gives them in the order in which it compares.
++	types := []*Type{object(ObjectFlagsAnonymous), object(ObjectFlagsAnonymous), object(ObjectFlagsAnonymous)}
++	before := slices.Clone(types)
++	merged, ok := c.mergeSortedRuns(types, nil)
++	assert.Assert(t, !ok && slices.Equal(merged, before))
++	assert.Assert(t, !ast.HasSymbolId(types[0].symbol))
++	slices.SortStableFunc(types, CompareTypes)
++	merged, ok = c.mergeSortedRuns(before, nil)
++	assert.Assert(t, ok && slices.Equal(merged, types))
++
++	// The order isn't transitive with an instantiation expression type.
++	CompareTypes(object(ObjectFlagsAnonymous|ObjectFlagsInstantiationExpressionType), types[0])
++	_, ok = c.mergeSortedRuns(before, nil)
++	assert.Assert(t, !ok)
++}
+diff --git a/internal/checker/types.go b/internal/checker/types.go
+index 95bc144..25b2cc1 100644
+--- a/internal/checker/types.go
++++ b/internal/checker/types.go
+@@ -589,6 +589,7 @@ const (
+ 	TypeFlagsIncludesInstantiable            = TypeFlagsSubstitution
+ 	TypeFlagsIncludesConstrainedTypeVariable = TypeFlagsReserved1
+ 	TypeFlagsIncludesError                   = TypeFlagsReserved2
++	TypeFlagsIncludesFreshLiteral            = TypeFlagsReserved3
+ 	TypeFlagsNotPrimitiveUnion               = TypeFlagsAny | TypeFlagsUnknown | TypeFlagsVoid | TypeFlagsNever | TypeFlagsObject | TypeFlagsIntersection | TypeFlagsIncludesInstantiable
+ )
+ 
+@@ -1496,6 +1497,7 @@ type UnionType struct {
+ 	origin              *Type           // Denormalized union, intersection, or index type in which union originates
+ 	constituentMap      map[*Type]*Type // Constituents keyed by unit type discriminants
+ 	keyPropertyName     string          // Property with unique unit type that exists in every object/intersection in union type
++	includes            TypeFlags       // What addTypesToUnion notes about the constituents, or 0 before it did
+ }
+ 
+ func (t *UnionType) Origin() *Type { return t.origin }
+diff --git a/internal/checker/utilities.go b/internal/checker/utilities.go
+index 872f706..d849fb4 100644
+--- a/internal/checker/utilities.go
++++ b/internal/checker/utilities.go
+@@ -386,6 +386,10 @@ func (c *Checker) compareSymbolsWorker(s1, s2 *ast.Symbol) int {
+ 	}
+ 	// Fall back to symbol IDs. This is a last resort that should happen only when symbols have
+ 	// no declaration and duplicate names.
++	if c.typeOrder.merging && !(ast.HasSymbolId(s1) && ast.HasSymbolId(s2)) {
++		c.typeOrder.needsId = true
++		return 1
++	}
+ 	return cmp.Compare(ast.GetSymbolId(s1), ast.GetSymbolId(s2))
+ }
+ 
+@@ -407,6 +411,9 @@ func (c *Checker) compareNodes(n1, n2 *ast.Node) int {
+ 	if s1 != s2 {
+ 		f1 := c.fileIndexMap[s1]
+ 		f2 := c.fileIndexMap[s2]
++		if f1 == f2 {
++			c.typeOrder.notTransitive = true
++		}
+ 		// Order by index of file in the containing program
+ 		return f1 - f2
+ 	}
+@@ -458,8 +465,13 @@ func CompareTypes(t1, t2 *Type) int {
+ 			if c := t1.checker.compareNodes(t1.AsInstantiationExpressionType().node, t2.AsInstantiationExpressionType().node); c != 0 {
+ 				return c
+ 			}
+-		} else if c := t1.checker.compareSymbols(t1.symbol, t2.symbol); c != 0 {
+-			return c
++		} else {
++			if (t1.objectFlags^t2.objectFlags)&ObjectFlagsInstantiationExpressionType != 0 && t1.symbol != nil && t2.symbol != nil && t1.symbol.Name() == t2.symbol.Name() {
++				t1.checker.typeOrder.notTransitive = true
++			}
++			if c := t1.checker.compareSymbols(t1.symbol, t2.symbol); c != 0 {
++				return c
++			}
+ 		}
+ 		// When object types have the same or no symbol, order by kind. We order type references before other kinds.
+ 		if t1.objectFlags&ObjectFlagsReference != 0 && t2.objectFlags&ObjectFlagsReference != 0 {
