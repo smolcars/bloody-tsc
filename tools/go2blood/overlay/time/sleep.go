@@ -102,6 +102,15 @@ func serveAlarms() {
 	}
 }
 
+// ClockChanged is for testing/synctest, which changes to another clock and back: the goroutine above may
+// sleep on the old one, until an alarm that comes later than the new ones.
+func ClockChanged() {
+	alarms.Lock()
+	alarms.changed++
+	wakeWord(&alarms.changed)
+	alarms.Unlock()
+}
+
 func when(d Duration) int64 {
 	if d <= 0 {
 		return runtimeNano()

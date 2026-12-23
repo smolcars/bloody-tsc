@@ -17,9 +17,11 @@ func Test(t *testing.T, f func(*testing.T)) {
 	run, end := t.Bubble(f)
 	done := new(uint32)
 	bubble(func() {
+		time.ClockChanged()
 		run()
 		atomic.StoreUint32(done, 1)
 	}, done)
+	time.ClockChanged()
 	end()
 }
 

@@ -4,7 +4,7 @@
 A process runs some tests of one package. If one of them panics or never ends, those that have no verdict
 run again, each alone. What Go says is kept in SRC/../go-verdicts, because the source never changes.
 """
-import argparse, os, pathlib, re, shutil, signal, subprocess, sys, time
+import argparse, fnmatch, os, pathlib, re, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 MODULE = "github.com/microsoft/TypeScript/tsc/"
@@ -52,7 +52,9 @@ def main():
     for line in (pathlib.Path(__file__).parent / "go2blood/leave-out.txt").read_text().splitlines():
         if line and line[0] != "#":
             package, test = line.split()[:2]
-            never.setdefault(package, set()).add(test)
+            never.setdefault(package, []).append(test)
+    # A test that is left out takes its subtests with it.
+    left_out = lambda package, test: any(fnmatch.fnmatchcase(test, n) or fnmatch.fnmatchcase(test, n + "/*") for n in never.get(package, ()))
     out = a.dir / "out"
     shutil.rmtree(out, ignore_errors=True)
 
@@ -60,7 +62,7 @@ def main():
         """Runs tests in one process and returns what they print. The file is there to look at later."""
         path = out / package.replace("/", "-") / (name + ".txt")
         with open(path, "wb") as f:
-            q = subprocess.Popen([a.dir / "tests.out", *tests], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package},
+            q = subprocess.Popen([a.dir / "tests.out", *tests], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package, "TSC_ROOT": str(a.src)},
                                  stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
             try:
                 q.wait(a.seconds)
@@ -99,7 +101,7 @@ def main():
         for package in a.packages:
             (out / package.replace("/", "-")).mkdir(parents=True)
             r = subprocess.run([a.dir / "tests.out", "list"], cwd=a.src / package, env=os.environ | {"TEST_PACKAGE": package}, stdout=subprocess.PIPE, text=True)
-            tests = [t for t in r.stdout.split() if t not in never.get(package, ())]
+            tests = [t for t in r.stdout.split() if not left_out(package, t)]
             for i in range(0, len(tests), a.batch):
                 part = tests[i:i + a.batch]
                 parts.append((package, part, pool.submit(run, package, part, "from-" + part[0])))
@@ -117,7 +119,7 @@ def main():
     bad = 0
     total = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     for package in a.packages:
-        theirs = {l for l in go[package] if l.split(" ", 1)[1].split("/")[0] not in never.get(package, ())}
+        theirs = {l for l in go[package] if not left_out(package, l.split(" ", 1)[1])}
         differ = ours[package] ^ theirs
         count = lambda verdicts: ", ".join(f"{sum(l.startswith(v) for l in verdicts)} {v.lower()}" for v in total)
         for v in total:
@@ -126,7 +128,7 @@ def main():
             bad += 1
             print("\n".join(shown[package][:80]))
         note = f"{len(differ)} lines differ from Go's {count(theirs)}" if differ else "same"
-        print(f"{package}: {count(ours[package])}: {note}" + (f". Left out: {', '.join(sorted(never[package]))}" if package in never else ""))
+        print(f"{package}: {count(ours[package])}: {note}" + (f". Left out: {', '.join(never[package])}" if package in never else ""))
     print(f"{len(a.packages)} packages, {len(a.packages) - bad} same as Go: " + ", ".join(f"{n} {v.lower()}" for v, n in total.items()) + f" in {time.time() - began:.0f} s")
     return 1 if bad else 0
 
