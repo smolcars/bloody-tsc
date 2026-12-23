@@ -353,16 +353,61 @@ func (c *fn) matchInts(clauses []ast.Stmt, tag string, typ types.Type) {
 	c.line("}")
 }
 
+// longChain is the number of cases from which a switch is no longer one chain of if and else:
+// each else is one level deeper for Blood, and it refuses code that nests too deep.
+const longChain = 100
+
 // ifChain writes the cases of a switch as if and else.
 func (c *fn) ifChain(clauses []ast.Stmt, test func(ast.Expr) string) {
 	def := -1
-	opened, nesting := false, 0
+	var cases []int
 	for i, cl := range clauses {
-		clause := cl.(*ast.CaseClause)
-		if clause.List == nil {
+		if cl.(*ast.CaseClause).List == nil {
 			def = i
-			continue
+		} else {
+			cases = append(cases, i)
 		}
+	}
+	body := func(i int) { c.block(clauseBody(clauses, i), c.clauseEnd(clauses, i)) }
+	other := func() { body(def) }
+	if def < 0 {
+		other = nil
+	}
+	if len(cases) <= longChain {
+		c.chain(clauses, cases, test, body, other)
+		return
+	}
+	// First find the number of the case, in chains that are short enough, then do what it says.
+	found := c.tempName()
+	c.emit("let %s: i64 = -1", found)
+	for k := 0; k < len(cases); k += longChain {
+		c.line("if %s < 0 {", found)
+		c.depth++
+		c.chain(clauses, cases[k:min(k+longChain, len(cases))], test, func(i int) { c.line("%s = %d", found, i) }, nil)
+		c.depth--
+		c.line("}")
+	}
+	c.line("match %s {", found)
+	c.depth++
+	for _, i := range cases {
+		c.line("%d => {", i)
+		body(i)
+		c.line("}")
+	}
+	c.line("_ => {")
+	if other != nil {
+		other()
+	}
+	c.line("}")
+	c.depth--
+	c.line("}")
+}
+
+// chain writes one chain of if and else for the given cases; other is what the default does.
+func (c *fn) chain(clauses []ast.Stmt, cases []int, test func(ast.Expr) string, body func(int), other func()) {
+	opened, nesting := false, 0
+	for _, i := range cases {
+		clause := clauses[i].(*ast.CaseClause)
 		var tests []string
 		for k, e := range clause.List {
 			if k == 0 {
@@ -388,15 +433,15 @@ func (c *fn) ifChain(clauses []ast.Stmt, test func(ast.Expr) string) {
 			c.emit("if %s {", cond)
 			opened = true
 		}
-		c.block(clauseBody(clauses, i), c.clauseEnd(clauses, i))
+		body(i)
 	}
-	if def >= 0 {
+	if other != nil {
 		if opened {
 			c.line("} else {")
 		} else {
 			c.line("{")
 		}
-		c.block(clauseBody(clauses, def), c.clauseEnd(clauses, def))
+		other()
 		opened = true
 	}
 	if opened {
