@@ -55,11 +55,6 @@ func run(o options) error {
 	for _, root := range strings.Split(o.roots, ",") {
 		patterns = append(patterns, modulePath+"/"+root[:strings.LastIndexByte(root, '.')])
 	}
-	prog, err := load(o, patterns...)
-	if err != nil {
-		return err
-	}
-	loaded := time.Now()
 	skip := map[string]string{}
 	if o.skip != "" {
 		text, err := os.ReadFile(o.skip)
@@ -74,6 +69,11 @@ func run(o options) error {
 			}
 		}
 	}
+	prog, err := load(o, skip, patterns...)
+	if err != nil {
+		return err
+	}
+	loaded := time.Now()
 	reach := newReach(prog, skip)
 	for _, root := range strings.Split(o.roots, ",") {
 		if err := reach.root(root); err != nil {

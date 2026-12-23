@@ -60,16 +60,26 @@ func (f *finder) addTests() error {
 	return f.checkOrder()
 }
 
-// addTestFiles adds the files of the package itself to it.
-func (f *finder) addTestFiles(s *source, p *build.Package, imports map[string]bool) {
+// addTestFiles adds the files of the package itself to it, but for the tests of files that are left out.
+func (f *finder) addTestFiles(s *source, p *build.Package, imports map[string]bool, leftOut func(string) bool) {
 	if !slices.Contains(f.tests, s.path) {
 		return
 	}
+	used := map[string]bool{}
 	for _, name := range p.TestGoFiles {
+		tested := strings.TrimSuffix(name, "_test.go") + ".go"
+		if slices.Contains(p.GoFiles, tested) && leftOut(tested) {
+			continue
+		}
+		used[name] = true
 		s.files = append(s.files, filepath.Join(p.Dir, name))
 	}
-	for _, i := range p.TestImports {
-		imports[i] = true
+	for i, places := range p.TestImportPos {
+		for _, at := range places {
+			if used[filepath.Base(at.Filename)] {
+				imports[i] = true
+			}
+		}
 	}
 }
 

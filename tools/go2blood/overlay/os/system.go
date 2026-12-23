@@ -303,10 +303,39 @@ func (f *File) setWriteDeadline(time.Time) error  { return poll.ErrNoDeadline }
 func newRawConn(f *File) (syscall.RawConn, error) { return nil, errors.ErrUnsupported }
 func fixLongPath(name string) string              { return name }
 func ignoringEINTR(fn func() error) error         { return fn() }
-func Getuid() int                                 { return -1 }
 func Hostname() (name string, err error)          { return "", errors.ErrUnsupported }
 
 const supportsCreateWithStickyBit = true
+
+//blood:rt.native.user_id
+func userID(effective bool) int
+
+func Getuid() int  { return userID(false) }
+func Geteuid() int { return userID(true) }
+
+//blood:rt.native.file_truncate
+func fileTruncate(fd int, size int64) int
+
+func (f *File) Truncate(size int64) error {
+	if err := f.checkValid("truncate"); err != nil {
+		return err
+	}
+	fd, err := f.begin()
+	if err != nil {
+		return f.wrapErr("truncate", err)
+	}
+	defer f.end()
+	return pathError("truncate", f.name, fileTruncate(fd, size))
+}
+
+func Truncate(name string, size int64) error {
+	fd := fileOpen(name, O_WRONLY, 0)
+	if fd < 0 {
+		return pathError("truncate", name, fd)
+	}
+	defer fileClose(fd)
+	return pathError("truncate", name, fileTruncate(fd, size))
+}
 
 func Pipe() (r *File, w *File, err error) {
 	var ends [2]int64

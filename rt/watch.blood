@@ -1,0 +1,167 @@
+/// Watching files: inotify on Linux, kqueue on macOS, ReadDirectoryChangesW on Windows. For the first two
+/// the Go code on top is Go's own; see the overlays of golang.org/x/sys/unix and fswatch.
+namespace rt
+
+/// inotify_init1. Reading from it does not wait.
+pub fn inotify_new() -> i64 needs { Go } {
+    if std.os.target() is .Linux {
+        // IN_NONBLOCK, IN_CLOEXEC
+        return try { C.inotify_new(if is_arm() { 26 } else { 294 }, 0x80800)? } catch { std.os.Errno { code } => error(code) }
+    }
+    0 - ENOSYS
+}
+
+pub fn inotify_add(fd: i64, path: Str, mask: u32) -> i64 needs { Go } {
+    if std.os.target() is .Linux {
+        let p = c_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        return try { C.inotify_add(if is_arm() { 27 } else { 254 }, fd, p, mask.to_i64())? } catch { std.os.Errno { code } => error(code) }
+    }
+    0 - ENOSYS
+}
+
+pub fn inotify_remove(fd: i64, wd: u32) -> i64 needs { Go } {
+    if std.os.target() is .Linux {
+        return try { C.inotify_remove(if is_arm() { 28 } else { 255 }, fd, wd.to_i64())? } catch { std.os.Errno { code } => error(code) }
+    }
+    0 - ENOSYS
+}
+
+/// poll(2) for `n` structs at `at`.
+pub fn poll_files(at: u64, n: u64, ms: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 - ENOSYS }
+    leave()
+    let r = try { C.poll_at(base() + at, n, ms.to_i32())?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    enter()
+    r
+}
+
+/// kqueue(2). It needs a descriptor for each watched file, and a process may have only 256 at first.
+@overflow(wrap)
+pub fn kqueue_new() -> i64 needs { Go } {
+    if std.os.target() is .MacOs {
+        // RLIMIT_NOFILE: the limit now and the highest one. The system can refuse even that.
+        let limit: [u64; 2] = [0, 0]
+        if C.get_limit(8, mut limit) == 0 {
+            let more: u64 = 1 << 18
+            while more > limit[0] {
+                let wanted: [u64; 2] = [if more < limit[1] { more } else { limit[1] }, limit[1]]
+                if C.set_limit(8, wanted) == 0 { break }
+                more = more / 2
+            }
+        }
+        return try { C.kqueue()?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    }
+    0 - ENOSYS
+}
+
+/// kevent(2): adds the `changes` and waits until there are events, if there is room for any.
+pub fn kevent(kq: i64, changes: u64, n_changes: i64, events: u64, n_events: i64) -> i64 needs { Go } {
+    if std.os.target() is .MacOs {
+        if n_events > 0 { leave() }
+        let r = try { C.kevent(kq.to_i32(), base() + changes, n_changes.to_i32(), base() + events, n_events.to_i32(), 0)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+        if n_events > 0 { enter() }
+        return r
+    }
+    0 - ENOSYS
+}
+
+/// Opens a file only to watch it.
+pub fn open_to_watch(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .MacOs {
+        let p = c_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        // O_EVTONLY, O_CLOEXEC
+        return try { C.open(p, 0x1008000, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    }
+    0 - ENOSYS
+}
+
+/// Whether names that differ in case are the same file there: 1 or 0.
+pub fn ignores_case(path: Str) -> i64 needs { Go } {
+    if std.os.target() is .MacOs {
+        let p = c_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        // _PC_CASE_SENSITIVE
+        return try { if C.path_conf(p, 11)? == 0 { 1 } else { 0 } } catch { std.os.Errno { code } => error(code) }
+    }
+    0
+}
+
+/// Opens a directory of Windows to watch it, and makes the OVERLAPPED at `state` for `watch_start`.
+pub fn watch_open(path: Str, state: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        let info = os_buffer() + OS_OUT + 1024
+        let e = win_stat(path, true, info)
+        if e < 0 { return e }
+        if load<u64>(info) & ATTR_DIRECTORY.to_u64() == 0 { return 0 - ENOTDIR }
+        let p = win_path(path, OS_PATH)
+        if p == 0 { return bad_path(path) }
+        // FILE_LIST_DIRECTORY; others may read, write and delete; OPEN_EXISTING; FILE_FLAG_OVERLAPPED
+        let h = C.create_file(p, 1, 7, 0, 3, FLAG_BACKUP | 0x40000000, 0)
+        if h == NO_HANDLE { return win_error() }
+        // hEvent, which has to be set again by hand
+        let event = C.create_event(0, 1, 0, 0)
+        if event == 0 {
+            let e2 = win_error()
+            let _ = C.close_handle(h)
+            return e2
+        }
+        store<u64>(state + 24, event)
+        return h.to_i64()
+    }
+    0 - ENOSYS
+}
+
+/// Asks for the next changes, which go to the buffer. Windows keeps what happens until the next call.
+pub fn watch_start(handle: i64, recursive: bool, state: u64, at: u64, n: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        // Changes of names of files and directories, of sizes and of the last write
+        let ok = C.read_changes(handle.to_u64(), base() + at, n.to_u32(), if recursive { 1 } else { 0 }, 0x1b, 0, base() + state, 0) != 0
+        return if ok { 0 } else { win_error() }
+    }
+    0 - ENOSYS
+}
+
+/// Waits for them, and returns how many bytes there are.
+pub fn watch_wait(handle: i64, state: u64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        leave()
+        let _ = C.wait_for_object(load<u64>(state + 24), 0xffff_ffff)
+        enter()
+        let n: [u32; 1] = [0]
+        return if C.overlapped_result(handle.to_u64(), base() + state, mut n, 0) != 0 { n[0].to_i64() } else { win_error() }
+    }
+    0 - ENOSYS
+}
+
+/// Ends the waiting: `watch_wait` returns ERROR_OPERATION_ABORTED.
+pub fn watch_cancel(handle: i64) needs { Go } {
+    if std.os.target() is .Windows { let _ = C.cancel_io(handle.to_u64(), 0) }
+}
+
+pub fn watch_close(handle: i64, state: u64) needs { Go } {
+    if std.os.target() is .Windows {
+        let _ = C.close_handle(handle.to_u64())
+        let _ = C.close_handle(load<u64>(state + 24))
+    }
+}
+
+/// The names in the first `n` bytes of the buffer, and what happened to them in `kinds`.
+@overflow(wrap)
+pub fn watch_names(at: u64, n: u64, kinds: Ptr<Slice<u32>>) -> Slice<Str> needs { Go } {
+    let names = Slice.nil<Str>()
+    let actions = Slice.nil<u32>()
+    let next: u64 = 0
+    while next + 12 <= n {
+        // FILE_NOTIFY_INFORMATION: the distance to the next one, the action, the length of the name, the name
+        let here = at + next
+        actions = actions.push(load<u32>(here + 4))
+        names = names.push(from_wide(here + 12, load<u32>(here + 8).to_u64() / 2))
+        let skip = load<u32>(here).to_u64()
+        if skip == 0 { break }
+        next += skip
+    }
+    kinds.set(actions)
+    names
+}

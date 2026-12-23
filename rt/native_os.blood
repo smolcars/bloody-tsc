@@ -90,6 +90,8 @@ pub fn fd_stat(fd: i64, out: rt.Ptr<[i64; 8]>) -> i64 needs { rt.Go } { rt.fd_st
 pub fn file_contents(path: rt.Str, err: rt.Ptr<i64>) -> rt.Slice<u8> needs { rt.Go } { rt.file_contents(path, err.addr()) }
 pub fn file_list(path: rt.Str, kinds: rt.Ptr<rt.Slice<u64>>, err: rt.Ptr<i64>) -> rt.Slice<rt.Str> needs { rt.Go } { rt.file_list(path, -1, kinds, err.addr()) }
 pub fn fd_list(fd: i64, kinds: rt.Ptr<rt.Slice<u64>>, err: rt.Ptr<i64>) -> rt.Slice<rt.Str> needs { rt.Go } { rt.file_list(rt.Str.empty(), fd, kinds, err.addr()) }
+pub fn file_truncate(fd: i64, size: i64) -> i64 needs { rt.Go } { rt.file_truncate(fd, size) }
+pub fn user_id(effective: bool) -> i64 needs { rt.Go } { rt.user_id(effective) }
 pub fn make_dir(path: rt.Str, mode: u32) -> i64 needs { rt.Go } { rt.make_dir(path, mode) }
 pub fn remove(path: rt.Str) -> i64 needs { rt.Go } { rt.remove(path) }
 pub fn rename(from: rt.Str, to: rt.Str) -> i64 needs { rt.Go } { rt.rename(from, to) }
@@ -142,3 +144,19 @@ pub fn is_direct_child(dir: rt.Str, path: rt.Str) -> bool needs { rt.Go } {
     true
 }
 priv fn is_separator(c: u8) -> bool { c == '/' || c == 92 && std.os.target() is .Windows }
+
+// Watching files: see watch.blood.
+pub fn inotify_new() -> i64 needs { rt.Go } { rt.inotify_new() }
+pub fn inotify_add(fd: i64, path: rt.Str, mask: u32) -> i64 needs { rt.Go } { rt.inotify_add(fd, path, mask) }
+pub fn inotify_remove(fd: i64, wd: u32) -> i64 needs { rt.Go } { rt.inotify_remove(fd, wd) }
+pub fn poll_files(files: rt.Ptr<u8>, n: i64, ms: i64) -> i64 needs { rt.Go } { rt.poll_files(files.addr(), n.to_u64(), ms) }
+pub fn kqueue_new() -> i64 needs { rt.Go } { rt.kqueue_new() }
+pub fn kevent(kq: i64, changes: rt.Ptr<u8>, n_changes: i64, events: rt.Ptr<u8>, n_events: i64) -> i64 needs { rt.Go } { rt.kevent(kq, changes.addr(), n_changes, events.addr(), n_events) }
+pub fn open_to_watch(path: rt.Str) -> i64 needs { rt.Go } { rt.open_to_watch(path) }
+pub fn ignores_case(path: rt.Str) -> i64 needs { rt.Go } { rt.ignores_case(path) }
+pub fn watch_open(path: rt.Str, state: rt.Ptr<[u64; 4]>) -> i64 needs { rt.Go } { rt.watch_open(path, state.addr()) }
+pub fn watch_start(handle: i64, recursive: bool, state: rt.Ptr<[u64; 4]>, b: rt.Slice<u8>) -> i64 needs { rt.Go } { rt.watch_start(handle, recursive, state.addr(), b.start(), b.len.to_u64()) }
+pub fn watch_wait(handle: i64, state: rt.Ptr<[u64; 4]>) -> i64 needs { rt.Go } { rt.watch_wait(handle, state.addr()) }
+pub fn watch_cancel(handle: i64) needs { rt.Go } { rt.watch_cancel(handle) }
+pub fn watch_close(handle: i64, state: rt.Ptr<[u64; 4]>) needs { rt.Go } { rt.watch_close(handle, state.addr()) }
+pub fn watch_names(b: rt.Slice<u8>, n: i64, kinds: rt.Ptr<rt.Slice<u32>>) -> rt.Slice<rt.Str> needs { rt.Go } { rt.watch_names(b.start(), n.to_u64(), kinds) }

@@ -57,6 +57,12 @@ pub extern service C {
     @target(os: "linux", os: "macos")
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64 fails { std.os.Errno } = "lseek";
     @target(os: "linux", os: "macos")
+    fn truncate(fd: i32, size: i64) -> i32 fails { std.os.Errno } = "ftruncate";
+    @target(os: "linux", os: "macos")
+    fn user() -> u32 = "getuid";
+    @target(os: "linux", os: "macos")
+    fn effective_user() -> u32 = "geteuid";
+    @target(os: "linux", os: "macos")
     fn mkdir(path: u64, mode: u32) -> i32 fails { std.os.Errno } = "mkdir";
     @target(os: "linux", os: "macos")
     fn unlink(path: u64) -> i32 fails { std.os.Errno } = "unlink";
@@ -80,6 +86,25 @@ pub extern service C {
     fn isatty(fd: i32) -> i32 = "isatty";
     @target(os: "linux", os: "macos")
     fn poll(@ptr mut files: [u64], n: u64, ms: i32) -> i32 = "poll";
+    @target(os: "linux", os: "macos")
+    fn poll_at(files: u64, n: u64, ms: i32) -> i32 fails { std.os.Errno } = "poll";
+    // Watching files, for watch.blood
+    @target(os: "linux")
+    fn inotify_new(number: i64, ...flags: i64) -> i64 fails { std.os.Errno } = "syscall";
+    @target(os: "linux")
+    fn inotify_add(number: i64, ...fd: i64, path: u64, mask: i64) -> i64 fails { std.os.Errno } = "syscall";
+    @target(os: "linux")
+    fn inotify_remove(number: i64, ...fd: i64, wd: i64) -> i64 fails { std.os.Errno } = "syscall";
+    @target(os: "macos")
+    fn kqueue() -> i32 fails { std.os.Errno } = "kqueue";
+    @target(os: "macos")
+    fn kevent(kq: i32, changes: u64, n: i32, events: u64, room: i32, timeout: u64) -> i32 fails { std.os.Errno } = "kevent";
+    @target(os: "macos")
+    fn get_limit(which: i32, @ptr mut limit: [u64]) -> i32 = "getrlimit";
+    @target(os: "macos")
+    fn set_limit(which: i32, @ptr limit: [u64]) -> i32 = "setrlimit";
+    @target(os: "macos")
+    fn path_conf(path: u64, which: i32) -> i64 fails { std.os.Errno } = "pathconf";
     @target(os: "linux", os: "macos")
     fn ioctl(fd: i32, request: u64, ...arg: u64) -> i32 fails { std.os.Errno } = "ioctl";
     // The C library of some Linux systems has no `stat`, and the struct is the kernel's anyway.
@@ -276,6 +301,14 @@ pub extern service C {
     fn open_process(access: u32, inherit: i32, id: u32) -> u64 = "OpenProcess";
     @target(os: "windows")
     fn wait_for_object(handle: u64, ms: u32) -> u32 = "WaitForSingleObject";
+    @target(os: "windows")
+    fn create_event(security: u64, by_hand: i32, set: i32, name: u64) -> u64 = "CreateEventW";
+    @target(os: "windows")
+    fn read_changes(dir: u64, to: u64, len: u32, deep: i32, what: u32, done: u64, overlapped: u64, routine: u64) -> i32 = "ReadDirectoryChangesW";
+    @target(os: "windows")
+    fn overlapped_result(handle: u64, overlapped: u64, @ptr mut done: [u32], wait: i32) -> i32 = "GetOverlappedResult";
+    @target(os: "windows")
+    fn cancel_io(handle: u64, overlapped: u64) -> i32 = "CancelIoEx";
     @target(os: "windows")
     fn exit_code(process: u64, to: u64) -> i32 = "GetExitCodeProcess";
     @target(os: "windows")

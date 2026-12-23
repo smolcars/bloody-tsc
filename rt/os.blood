@@ -224,6 +224,26 @@ pub fn file_seek(fd: i64, offset: i64, whence: i64) -> i64 needs { Go } {
     try { C.lseek(fd.to_i32(), offset, whence.to_i32())? } catch { std.os.Errno { code } => error(code) }
 }
 
+/// Makes an open file shorter or longer.
+pub fn file_truncate(fd: i64, size: i64) -> i64 needs { Go } {
+    if std.os.target() is .Windows {
+        // At the end of the file as Windows sees it, which is the position
+        let before = file_seek(fd, 0, 1)
+        let r = file_seek(fd, size, 0)
+        if r < 0 { return r }
+        r = if C.set_end(win_handle(fd)) != 0 { 0 } else { win_error() }
+        let _ = file_seek(fd, before, 0)
+        return r
+    }
+    try { C.truncate(fd.to_i32(), size)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+}
+
+/// os.Geteuid and os.Getuid. Windows has no such numbers.
+pub fn user_id(effective: bool) -> i64 needs { Go } {
+    if std.os.target() is .Windows { return -1 }
+    (if effective { C.effective_user() } else { C.user() }).to_i64()
+}
+
 /// Fills the 8 words at `out`: see `STAT_TAG`. `follow` is false for os.Lstat.
 @overflow(wrap)
 pub fn file_stat(path: Str, follow: bool, out: u64) -> i64 needs { Go } {

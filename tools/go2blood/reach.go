@@ -217,10 +217,7 @@ func (r *Reach) ifaceMethod(i *types.Interface, fn *types.Func) {
 func (r *Reach) funcKey(fn *types.Func) string {
 	pkg := ""
 	if fn.Pkg() != nil {
-		pkg = fn.Pkg().Path()
-		if rest, ok := strings.CutPrefix(pkg, modulePath+"/"); ok {
-			pkg = strings.TrimPrefix(rest, "internal/")
-		}
+		pkg = shortPath(fn.Pkg().Path())
 	}
 	recv := fn.Signature().Recv()
 	if recv == nil {
@@ -236,6 +233,14 @@ func (r *Reach) funcKey(fn *types.Func) string {
 		name = n.Obj().Name()
 	}
 	return fmt.Sprintf("%s.(%s%s).%s", pkg, star, name, fn.Name())
+}
+
+// shortPath leaves out what all packages of TypeScript begin with.
+func shortPath(pkg string) string {
+	if rest, ok := strings.CutPrefix(pkg, modulePath+"/"); ok {
+		return strings.TrimPrefix(rest, "internal/")
+	}
+	return pkg
 }
 
 func (r *Reach) instanceKey(fn *types.Func, args []types.Type) string {

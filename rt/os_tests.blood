@@ -111,6 +111,74 @@ priv fn check_files() needs { Go, std.test.Asserts } {
     assert remove(b) == 0 && remove(dir) == 0 && remove(dir) < 0 && stat_word(dir, 0) < 0
 }
 
+priv fn make_file(path: Str) needs { Go, std.test.Asserts } {
+    let fd = file_open(path, O_WRITE | O_CREATE, 0o644)
+    assert fd >= 0 && file_close(fd) == 0
+}
+
+/// Each system tells of a new file in its own way.
+@overflow(wrap)
+priv fn check_watch() needs { Go, std.test.Asserts } {
+    let dir = temp_dir().concat(Str.of("/rt-watch-")).concat(Str.from_i64(process_id()))
+    let name = Str.of("n\u{e9}w.txt")
+    let file = dir.concat(Str.of("/")).concat(name)
+    let at = addr(alloc(4096))
+    let state = addr(alloc(32))
+    assert make_dir(dir, 0o755) == 0
+    match std.os.target() {
+        .Linux => {
+            let fd = inotify_new()
+            // IN_CREATE
+            let wd = inotify_add(fd, dir, 0x100)
+            assert fd >= 0 && wd > 0
+            // struct pollfd, for POLLIN
+            store<u32>(state, fd.to_u32())
+            store<u32>(state + 4, 1)
+            assert poll_files(state, 1, 0) == 0
+            make_file(file)
+            assert poll_files(state, 1, 5000) == 1
+            assert file_read(fd, at, 4096, false) > 16
+            assert load<u32>(at).to_i64() == wd && load<u32>(at + 4) == 0x100
+            assert Str.lit(at + 16, name.len().to_u64()).eq(name)
+            assert inotify_remove(fd, wd.to_u32()) == 0 && file_close(fd) == 0
+        }
+        .MacOs => {
+            let kq = kqueue_new()
+            let fd = open_to_watch(dir)
+            assert kq >= 0 && fd >= 0
+            // struct kevent: the file, EVFILT_VNODE, EV_ADD | EV_CLEAR, NOTE_WRITE
+            store<u64>(at, fd.to_u64())
+            store<u32>(at + 8, 0x21_fffc)
+            store<u32>(at + 12, 2)
+            assert kevent(kq, at, 1, 0, 0) == 0
+            make_file(file)
+            assert kevent(kq, 0, 0, at + 64, 4) == 1
+            assert load<u64>(at + 64) == fd.to_u64() && load<u32>(at + 76) == 2
+            assert ignores_case(dir) >= 0
+            assert file_close(fd) == 0 && file_close(kq) == 0
+        }
+        .Windows => {
+            let h = watch_open(dir, state)
+            assert h > 0 && watch_start(h, true, state, at, 4096) == 0
+            make_file(file)
+            let n = watch_wait(h, state)
+            assert n > 0
+            let kinds = Ptr.new(Slice.nil<u32>())
+            let names = watch_names(at, n.to_u64(), kinds)
+            // FILE_ACTION_ADDED
+            assert names.len > 0 && names.at(0).eq(name) && kinds.get().at(0) == 1
+            assert watch_start(h, true, state, at, 4096) == 0
+            watch_cancel(h)
+            // Another change may have come first.
+            let end = watch_wait(h, state)
+            assert end > 0 || end == 0 - 0x10000 - 995
+            watch_close(h, state)
+        }
+        _ => {}
+    }
+    assert remove(file) == 0 && remove(dir) == 0
+}
+
 /// A process reads from one pipe and writes to another.
 @overflow(wrap)
 priv fn check_process() needs { Go, std.test.Asserts } {
@@ -151,6 +219,13 @@ test "files" {
     provide { std.Unsafe, C } {
         let t = boot("", 4096)
         provide { Thread.Live(t) } { check_files() }
+    }
+}
+
+test "watching" {
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } { check_watch() }
     }
 }
 

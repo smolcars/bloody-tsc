@@ -77,7 +77,7 @@ func (f *finder) dir(path string) (string, error) {
 
 // add finds a package and what it imports. A package in the overlay replaces the one with its import
 // path. If the overlay has a file named PARTIAL there, only files of the same name are replaced.
-// With a file KEEP, only the original files that it names are used.
+// With a file KEEP, only the original files that it names are used, also those for other systems.
 func (f *finder) add(path string) error {
 	if path == "unsafe" || path == "C" || f.found[path] != nil {
 		return nil
@@ -106,7 +106,21 @@ func (f *finder) add(path string) error {
 				}
 			}
 		}
-		f.addTestFiles(s, p, imports)
+		for _, name := range p.IgnoredGoFiles {
+			if names[name] || !slices.Contains(keep, name) {
+				continue
+			}
+			names[name] = true
+			s.files = append(s.files, filepath.Join(dir, name))
+			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.ImportsOnly)
+			if err != nil {
+				return err
+			}
+			for _, i := range file.Imports {
+				imports[strings.Trim(i.Path.Value, `"`)] = true
+			}
+		}
+		f.addTestFiles(s, p, imports, func(name string) bool { return len(keep) > 0 && !names[name] })
 		return nil
 	}
 	partial := true
@@ -133,6 +147,17 @@ func (f *finder) add(path string) error {
 			return err
 		}
 	}
+	// The functions init of a package run in the order of its files, those of the tests last.
+	slices.SortStableFunc(s.files, func(a, b string) int {
+		a, b = filepath.Base(a), filepath.Base(b)
+		if x, y := strings.HasSuffix(a, "_test.go"), strings.HasSuffix(b, "_test.go"); x != y {
+			if x {
+				return 1
+			}
+			return -1
+		}
+		return strings.Compare(a, b)
+	})
 	for i := range imports {
 		s.imports = append(s.imports, i)
 	}
@@ -170,8 +195,9 @@ func newFinder(src, overlay, goos, goarch string) (*finder, error) {
 	return f, err
 }
 
-// load finds the packages that the given ones need for the target system and type-checks them.
-func load(o options, paths ...string) (*Program, error) {
+// load finds the packages that the given ones need for the target system and type-checks them. It
+// does not look into the functions of skip, which Blood code replaces.
+func load(o options, skip map[string]string, paths ...string) (*Program, error) {
 	goarch := o.arch
 	f, err := newFinder(o.src, o.overlay, o.os, goarch)
 	if err != nil {
@@ -228,6 +254,15 @@ func load(o options, paths ...string) (*Program, error) {
 			}
 			parsed[i] = []*ast.File{f}
 		}
+		for _, file := range parsed[i] {
+			for _, d := range file.Decls {
+				if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil {
+					if _, ok := skip[shortPath(p.path)+"."+fn.Name.Name]; ok {
+						fn.Body = nil
+					}
+				}
+			}
+		}
 		pkg := &Package{Path: p.path, Files: parsed[i]}
 		conf := types.Config{
 			Importer:    importer{prog},
@@ -244,7 +279,12 @@ func load(o options, paths ...string) (*Program, error) {
 			Selections: map[*ast.SelectorExpr]*types.Selection{},
 			Instances:  map[*ast.Ident]types.Instance{},
 		}
-		conf.Error = func(err error) { pkg.Errors = append(pkg.Errors, err) }
+		conf.Error = func(err error) {
+			// Soft errors are unused imports, of a function in skip for example.
+			if e, ok := err.(types.Error); !ok || !e.Soft {
+				pkg.Errors = append(pkg.Errors, err)
+			}
+		}
 		tp, err := conf.Check(p.path, prog.Fset, pkg.Files, pkg.Info)
 		if err != nil && tp == nil {
 			return nil, fmt.Errorf("%s: %w", p.path, err)
