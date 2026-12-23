@@ -1,0 +1,184 @@
+Makes a call of instantiateType cheaper: the stack of types is a fixed array instead of a slice that grows and shrinks, the
+caches of the active mappers stay in their list, the test for type variables is a direct call, and the code for the limits
+is a function of its own.
+
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index f35c961..d8a34d8 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -608,7 +608,8 @@ type Checker struct {
+ 	TotalInstantiationCount                     uint32
+ 	instantiationCount                          uint32
+ 	memberLayoutCount                           uint32
+-	instantiationStack                          []*Type
++	instantiationStack                          [maxInstantiationDepth]*Type
++	instantiationDepth                          int
+ 	conditionalConstraintDepth                  uint32
+ 	inlineLevel                                 int
+ 	serializationLevel                          int
+@@ -22956,28 +22957,16 @@ func (c *Checker) instantiateTypeWithAlias(t *Type, m *TypeMapper, alias *TypeAl
+ 	// Check for type variables in the alias, so things like `type Brand<T> = number & {}` can potentially be copied with new alias type args, despite them being unreferenced.
+ 	// This is the behavior most people using aliases expect, and prevents the cache from leaking type parameters outside their scope of validity.
+ 	// tests/cases/compiler/declarationEmitArrowFunctionNoRenaming.ts contains an example of this, which previously only worked in strada via some input node reuse logic instead.
+-	if t == nil || m == nil || !(c.couldContainTypeVariables(t) || (t.alias != nil && len(t.alias.typeArguments) > 0 && core.Some(t.alias.typeArguments, c.couldContainTypeVariables))) {
++	if t == nil || m == nil || !(c.couldContainTypeVariablesWorker(t) || (t.alias != nil && len(t.alias.typeArguments) > 0 && core.Some(t.alias.typeArguments, c.couldContainTypeVariables))) {
+ 		return t
+ 	}
+-	if len(c.instantiationStack) == 100 || c.instantiationCount >= 5_000_000 {
+-		// We have reached 100 recursive type instantiations, or 5M type instantiations caused by the same statement
+-		// or expression. There is a very high likelihood we're dealing with a combination of infinite generic types
+-		// that perpetually generate new type identities, so we stop the recursion here by yielding the error type.
+-		if tr := c.tracer; tr != nil {
+-			tr.Instant(tracing.PhaseCheckTypes, "instantiateType_DepthLimit", map[string]any{"typeId": t.id, "instantiationDepth": len(c.instantiationStack), "instantiationCount": c.instantiationCount})
+-		}
+-		circularTypeNames := c.getCircularTypeNames()
+-		switch {
+-		case len(circularTypeNames) == 1:
+-			c.error(c.currentNode, diagnostics.Instantiations_of_type_0_appear_infinitely_circular, circularTypeNames[0])
+-		case len(circularTypeNames) > 1:
+-			c.error(c.currentNode, diagnostics.Instantiations_of_the_following_types_appear_infinitely_circular_Colon_0, quotedAndCommaSeparated(circularTypeNames))
+-		default:
+-			c.error(c.currentNode, diagnostics.Type_instantiation_is_excessively_deep_and_possibly_infinite)
+-		}
+-		return c.errorType
++	if c.instantiationDepth == maxInstantiationDepth || c.instantiationCount >= 5_000_000 {
++		return c.reportInstantiationLimit(t)
+ 	}
+ 	index := c.findActiveMapper(m)
++	if t.flags&TypeFlagsTypeParameter != 0 && alias == nil && m.mapsWithoutInstantiation() {
++		return c.instantiateTypeParameter(t, m, index)
++	}
+ 	var key CacheHashKey
+ 	if index == -1 {
+ 		// A newly pushed mapper has an empty cache, and the result is not cached below.
+@@ -22990,18 +22979,55 @@ func (c *Checker) instantiateTypeWithAlias(t *Type, m *TypeMapper, alias *TypeAl
+ 	}
+ 	c.TotalInstantiationCount++
+ 	c.instantiationCount++
+-	c.instantiationStack = append(c.instantiationStack, t)
++	c.instantiationStack[c.instantiationDepth] = t
++	c.instantiationDepth++
+ 	result := c.instantiateTypeWorker(t, m, alias)
+ 	if index == -1 {
+ 		c.popActiveMapper()
+ 	} else {
+ 		c.activeTypeMappersCaches[index].set(key, result)
+ 	}
+-	c.instantiationStack[len(c.instantiationStack)-1] = nil
+-	c.instantiationStack = c.instantiationStack[:len(c.instantiationStack)-1]
++	c.instantiationDepth--
++	return result
++}
++
++// instantiateTypeParameter does what instantiateTypeWithAlias does, for a mapper that can't look at the stacks. The cache of
++// the mapper only tells whether the call counts. (The idea is from ts-rust.)
++func (c *Checker) instantiateTypeParameter(t *Type, m *TypeMapper, index int) *Type {
++	result := getMappedType(t, m)
++	if index != -1 {
++		cache, key := &c.activeTypeMappersCaches[index], getActiveMapperCacheKey(t, nil)
++		if _, ok := cache.get(key); ok {
++			return result
++		}
++		cache.set(key, result)
++	}
++	c.TotalInstantiationCount++
++	c.instantiationCount++
+ 	return result
+ }
+ 
++const maxInstantiationDepth = 100
++
++func (c *Checker) reportInstantiationLimit(t *Type) *Type {
++	// We have reached 100 recursive type instantiations, or 5M type instantiations caused by the same statement
++	// or expression. There is a very high likelihood we're dealing with a combination of infinite generic types
++	// that perpetually generate new type identities, so we stop the recursion here by yielding the error type.
++	if tr := c.tracer; tr != nil {
++		tr.Instant(tracing.PhaseCheckTypes, "instantiateType_DepthLimit", map[string]any{"typeId": t.id, "instantiationDepth": c.instantiationDepth, "instantiationCount": c.instantiationCount})
++	}
++	circularTypeNames := c.getCircularTypeNames()
++	switch {
++	case len(circularTypeNames) == 1:
++		c.error(c.currentNode, diagnostics.Instantiations_of_type_0_appear_infinitely_circular, circularTypeNames[0])
++	case len(circularTypeNames) > 1:
++		c.error(c.currentNode, diagnostics.Instantiations_of_the_following_types_appear_infinitely_circular_Colon_0, quotedAndCommaSeparated(circularTypeNames))
++	default:
++		c.error(c.currentNode, diagnostics.Type_instantiation_is_excessively_deep_and_possibly_infinite)
++	}
++	return c.errorType
++}
++
+ // Without an alias the key is just the type ID, which avoids hashing. Hashed keys have
+ // a nonzero high half with overwhelming probability, so the two kinds do not collide.
+ func getActiveMapperCacheKey(t *Type, alias *TypeAlias) CacheHashKey {
+@@ -23014,7 +23040,7 @@ func getActiveMapperCacheKey(t *Type, alias *TypeAlias) CacheHashKey {
+ func (c *Checker) getCircularTypeNames() []string {
+ 	typeCounts := make(map[*Type]int)
+ 	var circularTypeNames []string
+-	for _, t := range c.instantiationStack {
++	for _, t := range c.instantiationStack[:c.instantiationDepth] {
+ 		typeCounts[t] = typeCounts[t] + 1
+ 		if typeCounts[t] == 3 {
+ 			symbol := t.symbol
+@@ -23033,24 +23059,18 @@ func (c *Checker) getCircularTypeNames() []string {
+ 
+ func (c *Checker) pushActiveMapper(mapper *TypeMapper) {
+ 	c.activeMappers = append(c.activeMappers, mapper)
+-
+-	lastIndex := len(c.activeTypeMappersCaches)
+-	if cap(c.activeTypeMappersCaches) > lastIndex {
+-		// The cap may contain an empty cache from popActiveMapper; reuse it.
+-		c.activeTypeMappersCaches = c.activeTypeMappersCaches[:lastIndex+1]
+-	} else {
++	// There may be an empty cache from popActiveMapper; reuse it.
++	if len(c.activeTypeMappersCaches) < len(c.activeMappers) {
+ 		c.activeTypeMappersCaches = append(c.activeTypeMappersCaches, clearableMap[*Type]{})
+ 	}
+ }
+ 
+ func (c *Checker) popActiveMapper() {
+-	c.activeMappers[len(c.activeMappers)-1] = nil
+-	c.activeMappers = c.activeMappers[:len(c.activeMappers)-1]
+-
++	lastIndex := len(c.activeMappers) - 1
++	c.activeMappers[lastIndex] = nil
++	c.activeMappers = c.activeMappers[:lastIndex]
+ 	// Clear the cache, but leave it in the list for later reuse.
+-	lastIndex := len(c.activeTypeMappersCaches) - 1
+ 	c.activeTypeMappersCaches[lastIndex].clear()
+-	c.activeTypeMappersCaches = c.activeTypeMappersCaches[:lastIndex]
+ }
+ 
+ func (c *Checker) findActiveMapper(mapper *TypeMapper) int {
+@@ -23070,10 +23090,14 @@ func (c *Checker) couldContainTypeVariablesWorker(t *Type) bool {
+ 	if t.flags&TypeFlagsStructuredOrInstantiable == 0 {
+ 		return false
+ 	}
+-	objectFlags := t.objectFlags
+-	if objectFlags&ObjectFlagsCouldContainTypeVariablesComputed != 0 {
+-		return objectFlags&ObjectFlagsCouldContainTypeVariables != 0
++	if t.objectFlags&ObjectFlagsCouldContainTypeVariablesComputed != 0 {
++		return t.objectFlags&ObjectFlagsCouldContainTypeVariables != 0
+ 	}
++	return c.computeCouldContainTypeVariables(t)
++}
++
++func (c *Checker) computeCouldContainTypeVariables(t *Type) bool {
++	objectFlags := t.objectFlags
+ 	result := t.flags&TypeFlagsInstantiable != 0 ||
+ 		t.flags&TypeFlagsObject != 0 && !c.isNonGenericTopLevelType(t) && (objectFlags&ObjectFlagsReference != 0 && (t.AsTypeReference().node != nil || core.Some(c.getTypeArguments(t), c.couldContainTypeVariables)) ||
+ 			objectFlags&ObjectFlagsAnonymous != 0 && t.symbol != nil && t.symbol.Flags()&(ast.SymbolFlagsFunction|ast.SymbolFlagsMethod|ast.SymbolFlagsClass|ast.SymbolFlagsTypeLiteral|ast.SymbolFlagsObjectLiteral) != 0 && t.symbol.Declarations() != nil && !isModuleWrapperSymbol(t.symbol) ||
+diff --git a/internal/checker/mapper.go b/internal/checker/mapper.go
+index 6552bd6..ca0040f 100644
+--- a/internal/checker/mapper.go
++++ b/internal/checker/mapper.go
+@@ -74,6 +74,10 @@ func (m *TypeMapper) Map(t *Type) *Type {
+ 
+ func (m *TypeMapper) Kind() TypeMapperKind { return m.kind }
+ 
++func (m *TypeMapper) mapsWithoutInstantiation() bool {
++	return m.kind <= TypeMapperKindArrayToSingle
++}
++
+ func (m *TypeMapper) MapsThisOnly() bool {
+ 	switch m.kind {
+ 	case TypeMapperKindSimple:
