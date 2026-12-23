@@ -1,6 +1,11 @@
 // Command assign3 assigns to several places at once, where one place depends on another.
 package main
 
+import (
+	"maps"
+	"slices"
+)
+
 type T struct{ x int }
 
 type S struct {
@@ -107,7 +112,46 @@ func ranges() {
 	println(i, ok[0], ok[1])
 }
 
+// The places of a range are found before the element is read, and a call in them runs first.
+func rangesWithCalls() {
+	s := []int{7}
+	for s[0], s[0] = range s {
+	}
+	println(s[0])
+	a := []int{0, 0}
+	i := 0
+	first := func() int { i = 1; s[0] = 2; return 0 }
+	for _, a[i+first()] = range []int{1} {
+	}
+	println(a[0], a[1])
+	s[0] = 1
+	for a[first()] = range slices.Values(s) {
+	}
+	println(a[0])
+	m := map[int]int{0: 1}
+	for a[func() int { m[0] = 2; return 0 }()] = range maps.Values(m) {
+	}
+	println(a[0])
+	a, i = []int{0, 0}, 1
+	for i, a[i] = range slices.All([]int{7}) {
+	}
+	println(a[0], a[1])
+	c := make(chan int, 1)
+	c <- 1
+	a, i = []int{0, 0}, 0
+	select {
+	case a[i+first()] = <-c:
+	}
+	println(a[0], a[1])
+	select {
+	case c <- i + first():
+	default:
+	}
+	println(<-c)
+}
+
 func main() {
+	rangesWithCalls()
 	fields()
 	arrays()
 	compound()

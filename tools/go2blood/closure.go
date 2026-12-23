@@ -261,7 +261,7 @@ func (y *yield) start(in *fn) []string {
 		name := fmt.Sprintf("p%d_", i)
 		params = append(params, name+": "+in.t.typ(typ))
 		// Go's compiler stores one after the other, although the language wants both at once.
-		in.storeAll([]ast.Expr{[]ast.Expr{y.stmt.Key, y.stmt.Value}[i]}, []string{name}, []types.Type{typ})
+		in.storeStmt([]ast.Expr{[]ast.Expr{y.stmt.Key, y.stmt.Value}[i]}, []string{name}, []types.Type{typ})
 	}
 	return params
 }

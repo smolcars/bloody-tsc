@@ -167,14 +167,14 @@ func (c *fn) stmt(s ast.Stmt, label string) {
 		c.branch(s)
 	case *ast.DeferStmt:
 		c.noRecoverBehind(s.Call)
-		c.sequence(s.Call)
+		c.sequenceLater(s.Call)
 		c.deferStmt(s)
 	case *ast.GoStmt:
-		c.sequence(s.Call)
+		c.sequenceLater(s.Call)
 		c.emit("rt.go(%s)", c.thunk(s.Call))
 	case *ast.SendStmt:
-		c.sequence(s.Chan, s.Value)
 		elem := c.typeOf(s.Chan).Underlying().(*types.Chan).Elem()
+		c.sequenceTo([]types.Type{nil, elem}, s.Chan, s.Value)
 		c.emit("%s.send(%s)", paren(c.expr(s.Chan)), c.slot(s.Value, elem))
 	default:
 		panic(fmt.Sprintf("%s: %T", c.where(s), s))
@@ -237,17 +237,38 @@ func (c *fn) declStmt(d *ast.GenDecl) {
 			c.assignMany(lhs, s.Values[0], true)
 			continue
 		}
-		c.sequence(s.Values...)
+		names := make([]ast.Expr, len(s.Names))
+		to := make([]types.Type, len(s.Names))
+		for i, n := range s.Names {
+			names[i] = n
+			if v := c.isNew(n); v != nil {
+				to[i] = c.t.prog.apply(c.subst, v.Type())
+			}
+		}
+		c.sequenceTo(to, s.Values...)
+		values := make([]string, len(s.Values))
+		if len(s.Values) > 1 && c.mentions(s.Values, names) { // of outer variables with these names
+			for i, x := range s.Values {
+				typ := to[i]
+				if typ == nil {
+					typ = types.Default(c.typeOf(x))
+				}
+				values[i] = c.tempName()
+				c.emit("let %s: %s = %s", values[i], c.t.typ(typ), c.slot(x, typ))
+			}
+		}
 		for i, name := range s.Names {
 			v, _ := c.info().Defs[name].(*types.Var)
 			if name.Name == "_" || v == nil {
-				if len(s.Values) > 0 {
+				if len(s.Values) > 0 && values[i] == "" {
 					c.emit("let _ = %s", c.expr(s.Values[i]))
 				}
 				continue
 			}
-			typ := c.t.prog.apply(c.subst, v.Type())
-			if len(s.Values) > 0 {
+			typ := to[i]
+			if len(s.Values) > 0 && values[i] != "" {
+				c.let(v, values[i], true)
+			} else if len(s.Values) > 0 {
 				c.let(v, c.slot(s.Values[i], typ), true)
 			} else {
 				c.let(v, c.t.zero(typ), true)
@@ -381,10 +402,10 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 	// The places are found after the call: their own calls run before.
 	o := order{c: c}
 	for _, e := range places {
-		o.walkPlace(e, false)
+		o.late |= o.place(e)
 	}
-	o.hoist = len(o.calls)
-	o.walk(rhs, false)
+	o.hoist, o.late = len(o.finished), 0
+	o.walk(rhs)
 	c.hoistCalls(o)
 	text, from := c.pair(rhs)
 	direct := true
@@ -412,6 +433,12 @@ func (c *fn) assignMany(lhs []ast.Expr, rhs ast.Expr, define bool) {
 	if !direct {
 		c.storeAll(lhs, names, from)
 	}
+}
+
+// storeStmt is storeAll as a statement of its own: the calls in the places run before.
+func (c *fn) storeStmt(lhs []ast.Expr, values []string, from []types.Type) {
+	c.sequenceStore(lhs, nil)
+	c.storeAll(lhs, values, from)
 }
 
 // storeAll assigns finished values to several places at once. Some of lhs can be nil or new variables.
@@ -495,8 +522,12 @@ func (c *fn) update(p place, op token.Token, y string) {
 }
 
 func (c *fn) returnStmt(s *ast.ReturnStmt) {
-	c.sequence(s.Results...)
 	res := c.owner().sig.Results()
+	if len(s.Results) == res.Len() {
+		c.sequenceTo(varTypes(res), s.Results...)
+	} else {
+		c.sequence(s.Results...)
+	}
 	switch {
 	case len(s.Results) == 0:
 		c.returnResults()

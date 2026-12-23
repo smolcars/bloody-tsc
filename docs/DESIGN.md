@@ -141,6 +141,18 @@ mutex_lock(addr), rw_lock, rw_read_lock, group_add, group_wait, cond_wait... : e
 | `x op= y` on a field | one load, one store |
 | `for x := range f` | the loop body becomes a function. A `return` in it sets the results of the function around it |
 
+## The order in a statement
+
+Go's compiler has two kinds of operations. Some it finishes where they stand, from left to right: calls, receives, `&&` and
+`||`, `append`, `len`, slicing, assertions, copies into interfaces. All others wait for the end of the statement: reading
+variables and memory, arithmetic, comparing. So `g(x.n, len(x.list), f())` has the length from before `f`, and the number
+from after it. TypeScript's code depends on that. The compiler does it in `cmd/compile/internal/walk/order.go`, and
+`order.go` here follows it, also where the language leaves the order open.
+
+Blood goes from left to right. So a call that would run after something that Go does later moves into a `let` in front of the
+statement, with all that Go finishes before it. If no later operand can change an earlier one, nothing moves.
+`testdata/order2` has examples.
+
 ## Recover
 
 Blood cannot unwind a stack. So a function that defers a call which recovers (`catches` in `recover.go`) runs its body in a

@@ -655,7 +655,13 @@ func (c *fn) composite(e *ast.CompositeLit, typ types.Type) string {
 		text := fmt.Sprintf("{ let %s = rt.Map.make<%s, %s>(%d)", name, c.t.typ(u.Key()), c.t.typ(u.Elem()), len(e.Elts))
 		for _, x := range e.Elts {
 			kv := x.(*ast.KeyValueExpr)
-			text += fmt.Sprintf("\n%s.set(%s, %s)", name, c.element2(kv.Key, u.Key()), c.element2(kv.Value, u.Elem()))
+			text += "\n" + c.nested(func() string {
+				o := order{c: c}
+				o.late = o.mapKey(kv.Key, u)
+				o.values([]ast.Expr{kv.Value}, []types.Type{u.Elem()})
+				c.hoistCalls(o)
+				return fmt.Sprintf("%s.set(%s, %s)", name, c.slot(kv.Key, u.Key()), c.slot(kv.Value, u.Elem()))
+			})
 		}
 		return text + "\n" + name + " }"
 	}
@@ -707,10 +713,6 @@ func fieldPath(s *types.Struct, pkg *types.Package, name string) []int {
 		panic("no field " + name)
 	}
 	return path
-}
-
-func (c *fn) element2(e ast.Expr, typ types.Type) string {
-	return c.slot(e, typ)
 }
 
 // elements gives the elements of a literal in the order of their indexes. If they are written in another

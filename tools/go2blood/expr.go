@@ -321,7 +321,7 @@ func (c *fn) arith(op token.Token, x, y string) string {
 }
 
 func (c *fn) logic(e ast.Expr, op token.Token) string {
-	if b, ok := ast.Unparen(e).(*ast.BinaryExpr); ok && c.constOf(e) == nil {
+	if b, ok := ast.Unparen(e).(*ast.BinaryExpr); ok && c.constOf(e) == nil && c.hoisted[b] == "" {
 		if b.Op == op {
 			return c.binary(b)
 		}
@@ -445,8 +445,7 @@ func (c *fn) compare(x, y string, typ types.Type, not bool) string {
 		return text
 	}
 	if isComplex(typ) {
-		x, y = paren(x), paren(y)
-		text := fmt.Sprintf("(%s.re == %s.re && %s.im == %s.im)", x, y, x, y)
+		text := fmt.Sprintf("({ let x_ = %s; let y_ = %s; x_.re == y_.re && x_.im == y_.im })", x, y)
 		if not {
 			return "!" + text
 		}

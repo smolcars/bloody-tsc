@@ -30,6 +30,8 @@ func arguments() {
 	x := num(1)
 	set := func() int { x = 2; return 3 }
 	defer x.show(set())
+	p := new(num)
+	defer p.show(func() int { *p = 7; return 8 }())
 	defer func(a, b int) { println("literal", a, b) }(n, next())
 	if n > 0 {
 		defer show(n, next())

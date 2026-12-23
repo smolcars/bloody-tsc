@@ -127,6 +127,19 @@ func (c *fn) rangeStmt(s *ast.RangeStmt, label string) {
 	}
 	j := &jump{stmt: s, label: label, isLoop: true, isBlood: true}
 	bind := func(k string, keyType types.Type, v string, valueType types.Type) {
+		if s.Tok == token.ASSIGN {
+			var places []ast.Expr
+			for _, l := range []ast.Expr{key, value} {
+				if l != nil {
+					places = append(places, l)
+				}
+			}
+			c.sequenceStore(places, nil)
+			// The value is read before anything is stored.
+			if _, isName := key.(*ast.Ident); key != nil && value != nil && (!isName || c.place(key).kind != inLocal) {
+				v = c.once(v)
+			}
+		}
 		c.storeAll([]ast.Expr{key, value}, []string{k, v}, []types.Type{keyType, valueType})
 	}
 	body := func(head string, start func()) {
@@ -617,12 +630,14 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 		switch comm := clause.Comm.(type) {
 		case *ast.SendStmt:
 			elem := c.typeOf(comm.Chan).Underlying().(*types.Chan).Elem()
+			c.sequence(comm.Chan)
 			r.ch = c.once(c.expr(comm.Chan))
+			c.sequenceTo([]types.Type{elem}, comm.Value)
 			r.value = c.once(c.to(comm.Value, elem, true))
-		case *ast.ExprStmt:
-			r.ch = c.once(c.expr(ast.Unparen(comm.X).(*ast.UnaryExpr).X))
-		case *ast.AssignStmt:
-			r.ch = c.once(c.expr(ast.Unparen(comm.Rhs[0]).(*ast.UnaryExpr).X))
+		default:
+			ch := commChan(comm)
+			c.sequence(ch)
+			r.ch = c.once(c.expr(ch))
 		}
 		cases = append(cases, r)
 	}
@@ -690,7 +705,7 @@ func (c *fn) selectStmt(s *ast.SelectStmt, label string) {
 				v, okName := c.tempName(), c.tempName()
 				c.line("let (%s, %s) = %s", v, okName, received[i])
 				elem := c.typeOf(commChan(a)).Underlying().(*types.Chan).Elem()
-				c.storeAll(a.Lhs, []string{v, okName}, []types.Type{elem, types.Typ[types.Bool]})
+				c.storeStmt(a.Lhs, []string{v, okName}[:len(a.Lhs)], []types.Type{elem, types.Typ[types.Bool]})
 			}
 			c.stmts(r.clause.Body)
 			c.depth--

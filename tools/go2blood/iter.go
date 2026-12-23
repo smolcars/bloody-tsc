@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 )
 
@@ -23,8 +24,8 @@ func (p *Program) plainLoops(pkg *Package) {
 				return true
 			}
 			call, ok := ast.Unparen(s.X).(*ast.CallExpr)
-			if !ok || len(call.Args) != 1 {
-				return true
+			if !ok || len(call.Args) != 1 || s.Tok == token.ASSIGN {
+				return true // with "=" it matters that the iterator reads the values first
 			}
 			sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 			if !ok {
