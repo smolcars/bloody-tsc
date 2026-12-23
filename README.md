@@ -52,6 +52,9 @@ blood build tsc.main --release --lto thin -o out/tsc
 out/tsc --noEmit -p path/to/your/project
 ```
 
+[`tools/pgo.sh`](tools/pgo.sh) builds one that is about 25% faster: it learns from a few real projects which code runs often. That is the one in
+the table above.
+
 It takes the same options as `tsc`. If its answer differs from `tsc` 7.1.2, that's a bug:
 [tell us](https://github.com/smolcars/bloody-tsc/issues).
 

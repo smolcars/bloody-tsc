@@ -59,6 +59,10 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   parts of 4 MiB and data in parts of 2 MiB, each in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.
+- **A profile (`--pgo use`) fits only a program that was built in the same folder.** The names of functions that need a
+  service end in hashes that depend on what the folder's `.blood` has seen before. With a profile from another copy of the
+  same code, LLVM finds almost no function and the build is 5 % faster instead of 25 %. The only sign is `45970 live fn(s)
+  unprofiled` instead of about 17,000. Small programs don't show it. `tools/pgo.sh` builds both programs in one folder.
 - **On Windows the compiler is slow because of the system's heap.** With the segment heap, the build of the unit tests takes
   70 s instead of 119 s, and that of the compiler tests 63 s instead of 69 s. As administrator, once:
   `reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\blood.exe" /v
