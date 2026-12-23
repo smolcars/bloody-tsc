@@ -3,7 +3,7 @@
   tools/ci/verdicts.py LINUX MACOS WINDOWS >tools/gotest-verdicts.txt
 Each argument is what this printed on that system, in the folder tsc of TypeScript's source:
   go test -count=1 -v $(grep -v '^#' tools/gotest.txt | sed 's|^|./|')
-Only a new version of TypeScript needs that again. If a test of Go fails by chance, append another run to the file.
+A new version of TypeScript needs that again, and so do the packages where a patch adds a test. If a test of Go fails by chance, append another run to the file.
 Without the tests in go2blood/leave-out.txt, and without those that Go only builds for macOS or Windows: the translation
 has the tests of Linux on every system."""
 import pathlib, sys
