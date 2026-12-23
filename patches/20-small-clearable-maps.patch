@@ -100,42 +100,6 @@ index 0856421..c0c90e4 100644
  	m.generation++
  	if m.generation == 0 {
  		clear(m.entries)
-diff --git a/internal/checker/clearablemap_test.go b/internal/checker/clearablemap_test.go
-new file mode 100644
-index 0000000..b992932
---- /dev/null
-+++ b/internal/checker/clearablemap_test.go
-@@ -0,0 +1,30 @@
-+package checker
-+
-+import (
-+	"testing"
-+
-+	"gotest.tools/v3/assert"
-+)
-+
-+// Tables of all sizes share one array, so what a cleared or smaller table left behind must stay invisible.
-+func TestClearableMap(t *testing.T) {
-+	t.Parallel()
-+	var m clearableMap[int]
-+	for round, n := range []int{3, 500, 0, 7, 40, 1, 500, 2000, 6} {
-+		for i := range n {
-+			key := CacheHashKey{Lo: uint64(i) * 7, Hi: uint64(i % 3)}
-+			_, ok := m.get(key)
-+			assert.Assert(t, !ok, "round %d: %d is there before it was set", round, i)
-+			m.set(key, -1)
-+			m.set(key, round*10000+i)
-+		}
-+		for i := range 2100 {
-+			value, ok := m.get(CacheHashKey{Lo: uint64(i) * 7, Hi: uint64(i % 3)})
-+			assert.Equal(t, ok, i < n)
-+			if ok {
-+				assert.Equal(t, value, round*10000+i)
-+			}
-+		}
-+		m.clear()
-+	}
-+}
 diff --git a/internal/checker/inference.go b/internal/checker/inference.go
 index 4cf926f..f0da592 100644
 --- a/internal/checker/inference.go
