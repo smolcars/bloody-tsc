@@ -129,11 +129,12 @@ pub fn watch_start(handle: i64, recursive: bool, state: u64, at: u64, n: u64) ->
 /// Waits for them, and returns how many bytes there are.
 pub fn watch_wait(handle: i64, state: u64) -> i64 needs { Go } {
     if std.os.target() is .Windows {
-        leave()
-        let _ = C.wait_for_object(load<u64>(state + 24), 0xffff_ffff)
-        enter()
         let n: [u32; 1] = [0]
-        return if C.overlapped_result(handle.to_u64(), base() + state, mut n, 0) != 0 { n[0].to_i64() } else { win_error() }
+        leave()
+        // The last 1: wait until Windows is done with the buffer, also after `watch_cancel`.
+        let r = if C.overlapped_result(handle.to_u64(), base() + state, mut n, 1) != 0 { n[0].to_i64() } else { win_error() }
+        enter()
+        return r
     }
     0 - ENOSYS
 }

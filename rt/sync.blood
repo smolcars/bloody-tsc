@@ -82,7 +82,8 @@ pub fn rw_read_unlock(addr: u64) needs { Go } {
 
 @cold
 priv fn read_done(addr: u64, s: u32) needs { Go } {
-    if s & WRITING != 0 { fatal_error("sync: RUnlock of unlocked RWMutex") }
+    // Without a reader the number went below 0.
+    if s & ~WAITING >= 0x2000_0000 { fatal_error("sync: RUnlock of unlocked RWMutex") }
     // The last reader wakes everybody. They look at the word again.
     if s == WAITING && atomic_cas_u32(addr, WAITING, 0) { wake(addr, true) }
 }

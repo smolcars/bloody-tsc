@@ -102,13 +102,14 @@ func (b *windowsBackend) closeWatch(w *dirWatch) error {
 	return nil
 }
 
-// read asks for the next changes, unless the watch has stopped. The lock makes sure that stop ends
-// every read that starts.
+// read asks for the next changes and returns nil, or an error if there won't be any. After nil somebody
+// has to call watchWait before anything is closed: until then Windows can write to the buffer. The lock
+// makes sure that stop ends every read that starts.
 func (s *windowsSubscription) read() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopped {
-		return nil
+		return errStopped
 	}
 	e := watchStart(s.handle, s.dirWatch.recursive, s.state, s.buf)
 	if e == -errorInvalidParameter && len(s.buf) > watchBufferNetwork {
@@ -120,6 +121,8 @@ func (s *windowsSubscription) read() error {
 	}
 	return nil
 }
+
+var errStopped = errors.New("the watch has stopped")
 
 func (s *windowsSubscription) stop() {
 	s.mu.Lock()
@@ -146,12 +149,9 @@ func (s *windowsSubscription) run() {
 		}
 		if err := s.read(); err != nil {
 			// The directory can be gone.
-			if !s.gone() {
+			if err != errStopped && !s.gone() {
 				s.fatal(err)
 			}
-			return
-		}
-		if s.isStopped() {
 			return
 		}
 	}

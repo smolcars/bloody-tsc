@@ -78,7 +78,14 @@ priv fn sleep_until(ns: i64, word: u64, mark: bool) needs { Go } {
 /// synctest.Wait: until all other goroutines wait.
 pub fn bubble_wait() needs { Go } {
     let word = addr(alloc(8))
-    store<u64>(ST_BUBBLE + AT_WAITER, word)
+    lock(ST_BUBBLE)
+    let other = load<u64>(ST_BUBBLE + AT_WAITER)
+    if other == 0 { store<u64>(ST_BUBBLE + AT_WAITER, word) }
+    unlock(ST_BUBBLE)
+    if other != 0 {
+        panic(Str.of("wait already in progress"))
+        return
+    }
     while atomic_load_u32(word) == 0 { rest(word, 0) }
 }
 
@@ -140,7 +147,9 @@ priv fn next_moment() -> bool needs { Go } {
 priv fn until_all_wait() needs { Go } {
     let word = addr(alloc(8))
     let quiet: i64 = 0
+    lock(ST_SCHED)
     let seen = load<u32>(ST_SCHED + AT_ENTERED)
+    unlock(ST_SCHED)
     let enough = if std.os.target() is .Linux { 2 } else { 50 }
     while quiet < enough {
         wait_for(word, 0, 50000)

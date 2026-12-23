@@ -94,7 +94,7 @@ pub fn go(f: Func) needs { Go } {
     lock(ST_SCHED)
     let last = load<u32>(ST_SCHED + AT_LAST)
     if load<u32>(ST_SCHED + AT_FIRST) == 0 {
-        store<u32>(ST_SCHED + AT_FIRST, t)
+        put_u32(ST_SCHED + AT_FIRST, t)
     } else {
         store<u32>(last.to_u64() * 8 + 8, t)
     }
@@ -139,7 +139,7 @@ priv fn enter() needs { Go } {
 /// runtime.Gosched
 pub fn yield_now() needs { Go } {
     // The first goroutine that has not started gets the place of this one.
-    let queued = atomic_load_u32(ST_SCHED + AT_FIRST) != 0
+    let queued = peek_u32(ST_SCHED + AT_FIRST) != 0
     if queued { leave() }
     if std.os.target() is .Windows { let _ = C.switch_thread() } else { let _ = C.sched_yield() }
     if queued { enter() }
@@ -209,7 +209,7 @@ priv fn work() needs { Go } {
             continue
         }
         let t = load<Task>(addr(s.first))
-        store<u32>(ST_SCHED + AT_FIRST, t.next)
+        put_u32(ST_SCHED + AT_FIRST, t.next)
         let w = next_worker()
         unlock(ST_SCHED)
         start_worker(w)

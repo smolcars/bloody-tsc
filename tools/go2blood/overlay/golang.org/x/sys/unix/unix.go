@@ -26,8 +26,8 @@ func fileClose(fd int) int
 //blood:rt.native.file_read
 func fileRead(fd int, b []byte, wait bool) int
 
-//blood:rt.native.file_write
-func fileWrite(fd int, b []byte) int
+//blood:rt.native.write_some
+func writeSome(fd int, b []byte) int
 
 //blood:rt.native.make_pipe
 func makePipe(ends *[2]int64) int
@@ -52,7 +52,7 @@ func failed(r int) error {
 
 func Close(fd int) error                        { return failed(fileClose(fd)) }
 func Read(fd int, p []byte) (n int, err error)  { return check(fileRead(fd, p, false)) }
-func Write(fd int, p []byte) (n int, err error) { return check(fileWrite(fd, p)) }
+func Write(fd int, p []byte) (n int, err error) { return check(writeSome(fd, p)) }
 
 func Pipe(p []int) error {
 	var ends [2]int64

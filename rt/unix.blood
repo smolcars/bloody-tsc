@@ -35,6 +35,8 @@ priv fn socket_at(path: Str, own: bool) -> i64 needs { Go } {
     let r = try {
         if own {
             let _ = C.bind(fd, to, n)?
+            // F_SETFL, O_NONBLOCK: who connects can be gone again before `accept`, which would then wait.
+            let _ = C.fcntl(fd, 4, if std.os.target() is .MacOs { 4 } else { 0x800 })
             C.listen(fd, 128)?.to_i64()
         } else {
             C.connect(fd, to, n)?.to_i64()
@@ -55,7 +57,11 @@ pub fn socket_accept(fd: i64) -> i64 needs { Go } {
     leave()
     let r = if can_go_on(fd, POLL_IN) { try { C.accept(fd.to_i32(), 0, 0)?.to_i64() } catch { std.os.Errno { code } => error(code) } } else { 0 - EAGAIN }
     enter()
-    if r >= 0 { let _ = C.fcntl(r.to_i32(), 2, 1) }
+    if r >= 0 {
+        let _ = C.fcntl(r.to_i32(), 2, 1)
+        // On macOS the new one does not wait either. F_SETFL
+        if std.os.target() is .MacOs { let _ = C.fcntl(r.to_i32(), 4, 0) }
+    }
     r
 }
 
@@ -73,8 +79,9 @@ pub fn exec(path: Str, args: Slice<Str>, env: Slice<Str>, unless_signal: bool) -
     flush()
     let p = c_path(path, OS_PATH)
     if p == 0 { return bad_path(path) }
-    let a = base() + c_strings(args)
-    let e = base() + c_strings(env)
+    let a = c_strings(args)
+    let e = c_strings(env)
+    if a == 0 || e == 0 { return 0 - EINVAL }
     hold_signals()
     if unless_signal && signal_came() {
         release_signals()
@@ -82,7 +89,7 @@ pub fn exec(path: Str, args: Slice<Str>, env: Slice<Str>, unless_signal: bool) -
     }
     // The program starts without blocked signals. SIG_SETMASK
     let _ = C.signal_mask(if std.os.target() is .MacOs { 3 } else { 2 }, signal_set(0), 0)
-    let r = try { C.execve(p, a, e)?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    let r = try { C.execve(p, base() + a, base() + e)?.to_i64() } catch { std.os.Errno { code } => error(code) }
     block_signals()
     release_signals()
     r

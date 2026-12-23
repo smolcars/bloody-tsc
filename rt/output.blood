@@ -29,7 +29,7 @@ pub fn print(fd: i32, s: Str) needs { Go } {
     } else {
         let have = load<u64>(out_len(fd))
         copy_mem(out_buffer(fd) + have, s.addr(), n)
-        store<u64>(out_len(fd), have + n)
+        put_u64(out_len(fd), have + n)
         // The first text after a pause is out at once.
         if monotonic() - load<i64>(ST_OUT_FLUSHED) > OUT_AGE { flush_locked(fd) }
     }
@@ -62,7 +62,7 @@ priv fn flush_or_give_up() needs { Go } {
             if file_write(fd.to_i64(), at, n) < 0 { break }
             at += n
         }
-        store<u64>(out_len(fd), 0)
+        put_u64(out_len(fd), 0)
     }
     unlock(ST_OUT)
 }
@@ -71,8 +71,8 @@ priv fn flush_or_give_up() needs { Go } {
 priv fn flush_locked(fd: i32) needs { Go } {
     let n = load<u64>(out_len(fd))
     if n == 0 { return }
-    store<u64>(out_len(fd), 0)
-    store<i64>(ST_OUT_FLUSHED, monotonic())
+    put_u64(out_len(fd), 0)
+    put_u64(ST_OUT_FLUSHED, monotonic().to_u64())
     write_out(fd, out_buffer(fd), n)
 }
 
@@ -85,7 +85,7 @@ priv fn write_out(fd: i32, at: u64, n: u64) needs { Go } { if file_write(fd.to_i
 @inline(always)
 @overflow(wrap)
 priv fn output_waits() -> bool needs { Go } {
-    load<u64>(ST_OUT + 16) | load<u64>(ST_OUT + 32) != 0 && monotonic() - load<i64>(ST_OUT_FLUSHED) > OUT_AGE
+    peek_u64(ST_OUT + 16) | peek_u64(ST_OUT + 32) != 0 && monotonic() - peek_u64(ST_OUT_FLUSHED).to_i64() > OUT_AGE
 }
 
 /// `os.Exit`.

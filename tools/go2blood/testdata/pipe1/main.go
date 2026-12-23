@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"runtime"
 	"sync"
 	"syscall"
@@ -78,4 +79,19 @@ func main() {
 	fmt.Println(n, err, string(b[:n]))
 	n, err = syscall.Read(int(r.Fd()), b)
 	fmt.Println(n, err)
+
+	// A pipe with a name, whose reader stops in the middle of a write.
+	runtime.GOMAXPROCS(4)
+	dir, _ := os.MkdirTemp("", "")
+	defer os.RemoveAll(dir)
+	name := dir + "/fifo"
+	fmt.Println(exec.Command("mkfifo", name).Run())
+	go func() {
+		r, _ := os.Open(name)
+		io.ReadFull(r, make([]byte, 4096))
+		r.Close()
+	}()
+	w, _ = os.OpenFile(name, os.O_WRONLY, 0)
+	n, err = w.Write(make([]byte, 1<<18))
+	fmt.Println(n >= 4096, n < 1<<18, errors.Is(err, syscall.EPIPE))
 }

@@ -44,4 +44,12 @@ func main() {
 	cmd = exec.Command("/bin/sh", "-c", "echo out; echo err >&2")
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stdout
 	fmt.Println(cmd.Run())
+
+	// C ends a string at a zero byte, so there can't be one.
+	fmt.Println(exec.Command("/bin/true", "a\x00b").Run())
+	cmd = exec.Command("/bin/true")
+	cmd.Env = []string{"A=b\x00c"}
+	fmt.Println(cmd.Run())
+	_, err = os.StartProcess("/bin/true", []string{"true"}, &os.ProcAttr{Env: []string{"A=b\x00c"}})
+	fmt.Println(err)
 }

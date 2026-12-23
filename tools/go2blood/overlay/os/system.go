@@ -26,8 +26,8 @@ func fileClose(fd int) int
 //blood:rt.native.file_read
 func fileRead(fd int, b []byte, wait bool) int
 
-//blood:rt.native.file_write
-func fileWrite(fd int, b []byte) int
+//blood:rt.native.write_some
+func writeSome(fd int, b []byte) int
 
 //blood:rt.native.pipe_write
 func pipeWrite(fd int, b []byte) int
@@ -211,7 +211,7 @@ func (f *File) read(b []byte) (int, error) {
 
 // Standard output and error have buffers, which the runtime writes out before it waits or ends. So
 // errors of these writes are lost, but for that of a closed pipe, which ends the program as in Go.
-func (f *File) write(b []byte) (int, error) {
+func (f *File) write(b []byte) (n int, err error) {
 	fd, err := f.begin()
 	if err != nil {
 		return 0, err
@@ -224,8 +224,22 @@ func (f *File) write(b []byte) (int, error) {
 	if f.waits {
 		return f.writePipe(fd, b)
 	}
-	n := fileWrite(fd, b)
-	return max(n, 0), failed(n)
+	for n < len(b) {
+		wrote := writeSome(fd, b[n:])
+		if wrote <= 0 {
+			return n, writeError(wrote)
+		}
+		n += wrote
+	}
+	return n, nil
+}
+
+// writeError is for a write that took nothing: 0, or an error of the runtime.
+func writeError(n int) error {
+	if n == 0 {
+		return io.ErrUnexpectedEOF
+	}
+	return failed(n)
 }
 
 func (f *File) writePipe(fd int, b []byte) (n int, err error) {
@@ -236,8 +250,8 @@ func (f *File) writePipe(fd int, b []byte) (n int, err error) {
 			return n, poll.ErrFileClosing
 		}
 		wrote := pipeWrite(fd, b[n:])
-		if wrote < 0 && wrote != -int(syscall.EAGAIN) {
-			return n, failed(wrote)
+		if wrote <= 0 && wrote != -int(syscall.EAGAIN) {
+			return n, writeError(wrote)
 		}
 		n += max(wrote, 0)
 	}

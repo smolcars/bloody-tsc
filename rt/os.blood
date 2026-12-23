@@ -11,6 +11,7 @@ namespace rt
 priv const OTHER_ERROR: i64 = 0x10000
 priv const ENOENT: i64 = 2
 priv const EINTR: i64 = 4
+priv const EIO: i64 = 5
 priv const ENOTDIR: i64 = 20
 priv const EAGAIN: i64 = 11
 priv const EISDIR: i64 = 21
@@ -150,7 +151,8 @@ priv fn can_go_on(fd: i64, what: u64) -> bool needs { Go } {
     if std.os.target() is .Windows { return true }
     // struct pollfd: the descriptor, and in the upper half what to wait for
     let file: [u64; 1] = [fd.to_u32().to_u64() | what << 32]
-    C.poll(mut file, 1, 100) != 0
+    // Below 0 is an error: a signal can end the wait early. Then it is not ready, and the caller asks again.
+    C.poll(mut file, 1, 100) > 0
 }
 
 @overflow(wrap)
@@ -172,20 +174,21 @@ priv fn read_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
 /// The most bytes for one read or write. macOS refuses 2 GiB and Windows counts with 32 bits.
 priv const IO_MAX: u64 = 0x40000000
 
-/// Writes all bytes, or returns an error.
+/// Writes all bytes, or returns an error. How many it wrote before that is lost: see `write_some`.
 @overflow(wrap)
 pub fn file_write(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
     let done: u64 = 0
     while done < n {
         let wrote = write_some(fd, at + done, n - done)
-        if wrote < 0 { return wrote }
+        if wrote <= 0 { return if wrote == 0 { 0 - EIO } else { wrote } }
         done += wrote.to_u64()
     }
     n.to_i64()
 }
 
+/// One write. Returns how many of the bytes the system took, or an error.
 @overflow(wrap)
-priv fn write_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
+pub fn write_some(fd: i64, at: u64, n: u64) -> i64 needs { Go } {
     let part = if n > IO_MAX { IO_MAX } else { n }
     if std.os.target() is .Windows { return win_write(win_handle(fd), at, part) }
     while true {

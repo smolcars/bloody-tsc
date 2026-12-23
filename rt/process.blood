@@ -82,9 +82,12 @@ pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, fil
     if p == 0 { return bad_path(path) }
     let d = c_path(dir, OS_PATH2)
     if d == 0 { return bad_path(dir) }
+    let a = c_strings(args)
+    let v = c_strings(env)
+    if a == 0 || v == 0 { return 0 - EINVAL }
     let actions = os_buffer() + OS_OUT
     let _ = C.actions_init(base() + actions)
-    if !dir.is_empty() { let _ = C.actions_dir(base() + actions, d) }
+    let e = if dir.is_empty() { 0 } else { C.actions_dir(base() + actions, d) }
     // A file whose number another one gets is copied out of the way first. So is one above 2 that keeps
     // its number, because only a copy stays open in the new program. F_DUPFD_CLOEXEC
     let copies = Slice.nil<i64>()
@@ -92,15 +95,17 @@ pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, fil
     for i in 0i64..count {
         let fd = files.at(i).to_i32()
         if fd >= 0 && fd.to_i64() < count && (fd.to_i64() != i || i > 2) {
-            fd = C.fcntl(fd, if std.os.target() is .MacOs { 67 } else { 1030 }, if count > 3 { count.to_i32() } else { 3 })
+            fd = try { C.copy_fd(fd, if std.os.target() is .MacOs { 67 } else { 1030 }, if count > 3 { count.to_i32() } else { 3 })? } catch { std.os.Errno { code } => { e = code; -1 } }
+            if e != 0 { break }
             copies = copies.push(fd.to_i64())
         }
         if fd >= 0 {
-            let _ = C.actions_dup(base() + actions, fd, i.to_i32())
+            e = C.actions_dup(base() + actions, fd, i.to_i32())
         } else if i < 3 || C.fcntl(i.to_i32(), 1, 0) >= 0 {
             // F_GETFD: whether it is open
-            let _ = C.actions_close(base() + actions, i.to_i32())
+            e = C.actions_close(base() + actions, i.to_i32())
         }
+        if e != 0 { break }
     }
     // The new program starts without blocked signals. POSIX_SPAWN_SETSIGMASK
     let attr = actions + 128
@@ -108,7 +113,7 @@ pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, fil
     let _ = C.spawn_attr_mask(base() + attr, signal_set(0))
     let _ = C.spawn_attr_flags(base() + attr, 8)
     let pid = actions + 640
-    let e = C.spawn(base() + pid, p, base() + actions, base() + attr, base() + c_strings(args), base() + c_strings(env))
+    if e == 0 { e = C.spawn(base() + pid, p, base() + actions, base() + attr, base() + a, base() + v) }
     for i in 0i64..copies.len() { let _ = file_close(copies.at(i)) }
     let _ = C.actions_destroy(base() + actions)
     let _ = C.spawn_attr_destroy(base() + attr)
@@ -118,18 +123,27 @@ pub fn process_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, fil
     0
 }
 
-/// C's array of strings, which ends with a null pointer.
+/// C's array of strings, which ends with a null pointer. 0 if one has a zero byte, which would end it for C.
 @overflow(wrap)
 priv fn c_strings(list: Slice<Str>) -> u64 needs { Go } {
     let at = addr(alloc((list.len().to_u64() + 1) * 8))
     for i in 0i64..list.len() {
         let s = list.at(i)
         let n = s.v & STR_MAX
+        if mem_index_byte(s.addr(), n, 0) >= 0 { return 0 }
         let to = addr(alloc(n + 1))
         copy_mem(to, s.addr(), n)
         store<u64>(at + i.to_u64() * 8, base() + to)
     }
     at
+}
+
+priv fn has_zero(list: Slice<Str>) -> bool needs { Go } {
+    for i in 0i64..list.len() {
+        let s = list.at(i)
+        if mem_index_byte(s.addr(), s.v & STR_MAX, 0) >= 0 { return true }
+    }
+    false
 }
 
 @overflow(wrap)
@@ -145,6 +159,7 @@ priv fn win_start(path: Str, args: Slice<Str>, env: Slice<Str>, dir: Str, files:
             if d == 0 { return bad_path(dir) }
         }
         let command = args.at(0)
+        if has_zero(args) || has_zero(env) { return 0 - EINVAL }
         let line = addr(alloc(command.len().to_u64() * 2 + 2))
         let _ = put_wide(command, line)
         let size: u64 = 4

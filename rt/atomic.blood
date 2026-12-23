@@ -60,6 +60,29 @@ pub fn atomic_or_u32(addr: u64, v: u32) -> u32 needs { std.Unsafe } {
     let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
     c[addr >> 2].fetch_or(v, std.sync.Ordering.SeqCst)
 }
+/// For a word that is written under a lock, and also read without it by somebody to whom an old value is
+/// fine. These cost no more than other loads and stores. Without them such a read is undefined.
+@inline(always)
+priv fn peek_u32(addr: u64) -> u32 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].load(std.sync.Ordering.Relaxed)
+}
+@inline(always)
+priv fn peek_u64(addr: u64) -> u64 needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].load(std.sync.Ordering.Relaxed)
+}
+@inline(always)
+priv fn put_u32(addr: u64, v: u32) needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u32>]>(ST_ATOMICS + 32)
+    c[addr >> 2].store(v, std.sync.Ordering.Relaxed)
+}
+@inline(always)
+priv fn put_u64(addr: u64, v: u64) needs { std.Unsafe } {
+    let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
+    c[addr >> 3].store(v, std.sync.Ordering.Relaxed)
+}
+
 @inline(always)
 pub fn atomic_load_u64(addr: u64) -> u64 needs { std.Unsafe } {
     let c = load<[std.sync.Atomic<u64>]>(ST_ATOMICS + 48)
