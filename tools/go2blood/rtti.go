@@ -510,13 +510,16 @@ func (t *Translator) emitMaps() {
 	write("mapClear", "map_clear(t: u32, m: u32)", "", "let x = MAP { h: m }; x.clear()")
 }
 
-// emitCalls writes the function that calls a function value with arguments in memory.
+// emitCalls writes the function that calls a function value with arguments in memory. Each different call
+// is a function of its own: Blood can't build one function with a thousand of them.
 func (t *Translator) emitCalls() {
 	if t.reach.Natives["reflect.callFunc"] == 0 {
 		return
 	}
 	f := t.file("gen", "reflect")
-	f.body.WriteString("\n@overflow(wrap)\npub fn call_func(t: u32, f: u64, args: rt.Slice<u64>, results: rt.Slice<u64>) needs { rt.Go } {\n    match t {\n")
+	const params = "f: u64, args: rt.Slice<u64>, results: rt.Slice<u64>) needs { rt.Go }"
+	var calls []string
+	users := map[string][]string{} // The types for each call.
 	for n, typ := range t.typeList {
 		sig, ok := typ.Underlying().(*types.Signature)
 		if !ok {
@@ -541,9 +544,17 @@ func (t *Translator) emitCalls() {
 		for i, name := range names {
 			call += fmt.Sprintf("; rt.store<%s>(results.at(%d), %s)", t.typ(sig.Results().At(i).Type()), i, name)
 		}
-		fmt.Fprintf(&f.body, "        %d => { %s }\n", n+1, call)
+		if users[call] == nil {
+			calls = append(calls, call)
+		}
+		users[call] = append(users[call], strconv.Itoa(n+1))
 	}
-	f.body.WriteString("        _ => {}\n    }\n}\n")
+	branches := ""
+	for i, call := range calls {
+		fmt.Fprintf(&f.body, "\nfn call_func%d(%s { %s }\n", i, params, call)
+		branches += fmt.Sprintf("        %s => call_func%d(f, args, results)\n", strings.Join(users[call], " | "), i)
+	}
+	fmt.Fprintf(&f.body, "\npub fn call_func(t: u32, %s {\n    match t {\n%s        _ => {}\n    }\n}\n", params, branches)
 }
 
 // reflected notes that the table of types is reached: from now on a type counts as used in an
