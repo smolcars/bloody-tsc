@@ -27,10 +27,10 @@ class Editor:
         self.lock = threading.Lock()
         self.answers = {}
         self.registered = {}  # id: method
-        self.servers = 0
         self.problems = []
         self.number = 0
-        threading.Thread(target=self.read, daemon=True).start()
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
 
     def write(self, message):
         if message.get("params", 0) is None:
@@ -64,8 +64,6 @@ class Editor:
     def told(self, method, params):
         if method.startswith("bloody/"):
             self.problems.append(f"not for the editor: {method}")
-        elif method == "workspace/configuration":
-            self.servers += 1  # Each asks once.
         elif method == "client/registerCapability":
             for r in params["registrations"]:
                 if r["id"] in self.registered:
@@ -75,10 +73,13 @@ class Editor:
             for r in params["unregisterations"]:
                 if self.registered.pop(r["id"], None) != r["method"]:
                     self.problems.append(f"was not registered: {r}")
+                elif r["method"] not in self.registered.values():
+                    self.problems.append(f"nobody has registered this now: {r}")
 
-    def owners(self):
-        """The servers that have registered something, by the ends of the ids."""
-        return {number for _, _, number in (i.partition("#") for i in list(self.registered))}
+    def owner(self):
+        """The number of the server that has registered something, by the ends of the ids. -1 if it isn't exactly one."""
+        numbers = {int(i.partition("#")[2] or 0) for i in list(self.registered)}
+        return numbers.pop() if len(numbers) == 1 else -1
 
     def tell(self, method, params):
         self.write({"method": method, "params": params})
@@ -116,7 +117,10 @@ def check_api(editor, folder):
             pipe.readline()
             answer = b""
             while len(answer) < length:
-                answer += pipe.read(length - len(answer))
+                piece = pipe.read(length - len(answer))
+                if not piece:
+                    sys.exit("the server ended the connection of an API client")
+                answer += piece
             answer = json.loads(answer)
             if answer["id"] != number or not folder.samefile(answer["result"]["currentDirectory"]):
                 editor.problems.append(f"a wrong answer to an API client: {answer}")
@@ -148,7 +152,8 @@ def main():
         document = {"textDocument": {"uri": uri}}
         slowest = 0
         for n in range(1, MOST + 1):
-            if n > LEAST and editor.servers >= SERVERS and len(editor.owners()) == 1:
+            owner = editor.owner()
+            if n > LEAST and owner >= SERVERS - 1:
                 break
             # The name gets one more digit, or another number: "n12" is wrong if one edit is lost or happens twice.
             old = len(f"n{n - 1}")
@@ -175,16 +180,15 @@ def main():
                 if codes != want:
                     sys.exit(f"edit {n}: messages {codes} instead of {want}")
             slowest = max(slowest, time.monotonic() - start)
+        else:
+            editor.problems.append(f"after {MOST} edits not registered by server {SERVERS} or a later one: {editor.registered}")
         editor.answer(editor.ask("shutdown", None))
         editor.tell("exit", None)
         status = editor.process.wait(timeout=20)
-        if editor.servers < SERVERS:
-            editor.problems.append(f"only {editor.servers} servers")
-        if len(editor.owners()) != 1:
-            editor.problems.append(f"registered by several servers: {editor.registered}")
+        editor.reader.join(timeout=20)
         if editor.problems or status != 1:  # As with Go's tsc
             sys.exit("\n".join([*editor.problems, f"exit status {status}"]))
-        print(f"{n - 1} edits, {editor.servers} servers, the slowest edit took {slowest * 1000:.0f} ms")
+        print(f"{n - 1} edits, {owner + 1} servers, the slowest edit took {slowest * 1000:.0f} ms")
 
 
 main()

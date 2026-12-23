@@ -117,9 +117,12 @@ pub fn run() needs { Go } {
     provide { Thread.Live(own) } { watch_signals() }
 }
 
-/// Before the calling goroutine waits for another one.
+/// Before the calling goroutine waits for something outside.
+priv fn leave() needs { Go } { leave_for(0, 0, 0) }
+
+/// Before it waits until the word at `word` isn't `seen` anymore, or for `ns` nanoseconds. 0 is no word, or no limit.
 @overflow(wrap)
-priv fn leave() needs { Go } {
+priv fn leave_for(word: u64, seen: u32, ns: u64) needs { Go } {
     lock(ST_SCHED)
     let running = load<u32>(ST_SCHED + AT_RUNNING) - 1
     store<u32>(ST_SCHED + AT_RUNNING, running)
@@ -127,7 +130,7 @@ priv fn leave() needs { Go } {
     unlock(ST_SCHED)
     // Nothing runs anymore, so somebody outside has to do the next step, and may wait for the output.
     if running == 0 && w == NOBODY || output_waits() { flush() }
-    start_worker(w)
+    if w == NEW_THREAD { start_new(word, seen, ns) } else { start_worker(w) }
 }
 
 /// After the wait. For a moment more than `limit` may run.
@@ -153,7 +156,7 @@ priv fn rest(addr: u64, expected: u32) needs { Go } { rest_for(addr, expected, 0
 
 /// The same, but not longer than `ns` nanoseconds. 0 is forever.
 pub fn rest_for(addr: u64, expected: u32, ns: u64) needs { Go } {
-    leave()
+    leave_for(addr, expected, ns)
     wait_for(addr, expected, ns)
     enter()
 }
@@ -176,16 +179,16 @@ priv fn next_worker() -> u32 needs { Go } {
 @inline(always)
 priv fn start_worker(w: u32) needs { Go } {
     if w == NOBODY { return }
-    if w == NEW_THREAD { start_new() } else { unpark(w) }
+    if w == NEW_THREAD { start_new(0, 0, 0) } else { unpark(w) }
 }
 
 priv const NO_THREAD: str = "fatal error: cannot start a thread\n"
 
 /// Starts another thread. The system has a limit on them: if it refuses, the goroutine still waits for one, and those that
-/// run go on. They take it when they are done, or try this again.
+/// run go on. They take it when they are done, or try this again. The parameters are those of `leave_for`.
 @overflow(wrap)
-priv fn start_new() needs { Go } {
-    for tries in 0..6000 {
+priv fn start_new(word: u64, seen: u32, ns: u64) needs { Go } {
+    for tries in 0u64..6000 {
         lock(ST_SCHED)
         let block = load<u32>(ST_SCHED + AT_SPARE)
         store<u32>(ST_SCHED + AT_SPARE, 0)
@@ -215,8 +218,14 @@ priv fn start_new() needs { Go } {
         }
         if running != 0 { return }
         // Nobody runs who could do it later. One of the threads that wait may take it, or there is place for another one soon.
-        store<u32>(tb(TB_PARK), 0)
-        wait_for(tb(TB_PARK), 0, 10000000)
+        if word == 0 {
+            wait_for(addr(block) + TB_IDLE, attr, 10000000)
+        } else {
+            wait_for(word, seen, 10000000)
+            // Whoever changed it runs, and tries this again.
+            if atomic_load_u32(word) != seen { return }
+        }
+        if ns != 0 && (tries + 1) * 10000000 >= ns { return }
         lock(ST_SCHED)
         let w = next_worker()
         unlock(ST_SCHED)
@@ -341,7 +350,7 @@ priv fn thread_main(arg: u64) -> u64 {
 @overflow(wrap)
 pub fn sleep(ns: i64) needs { Go } {
     if ns <= 0 { return }
-    leave()
+    leave_for(0, 0, ns.to_u64())
     // Nobody ever changes or wakes this word of the thread's own.
     store<u32>(tb(TB_PARK), 0)
     let end = monotonic() + ns

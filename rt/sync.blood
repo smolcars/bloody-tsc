@@ -10,8 +10,8 @@ pub fn mutex_lock(addr: u64) needs { Go } {
 
 @cold
 priv fn mutex_slow(addr: u64) needs { Go } {
-    if spin(addr) { return }
-    leave()
+    if spin(addr) || atomic_swap_u32(addr, 2) == 0 { return }
+    leave_for(addr, 2, 0)
     while atomic_swap_u32(addr, 2) != 0 { wait(addr, 2) }
     enter()
 }
@@ -132,9 +132,10 @@ pub fn group_add(addr: u64, n: i64) needs { Go } {
 
 @overflow(wrap)
 pub fn group_wait(addr: u64) needs { Go } {
-    if atomic_load_u32(addr) == 0 { return }
+    let before = atomic_load_u32(addr)
+    if before == 0 { return }
     let _ = atomic_add_u32(addr + 4, 1)
-    leave()
+    leave_for(addr, before, 0)
     while true {
         let n = atomic_load_u32(addr)
         if n == 0 { break }
@@ -147,7 +148,7 @@ pub fn group_wait(addr: u64) needs { Go } {
 /// sync.Cond has one word of its own, which counts the signals. The caller reads it with
 /// `atomic_load_u32` before it unlocks the mutex, and locks that again after the wait.
 pub fn cond_wait(addr: u64, seen: u32) needs { Go } {
-    leave()
+    leave_for(addr, seen, 0)
     while atomic_load_u32(addr) == seen { wait(addr, seen) }
     enter()
 }

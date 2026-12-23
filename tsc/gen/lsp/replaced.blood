@@ -20,7 +20,7 @@ pub fn NewServer(opts: lsp.ServerOptionsPtr) -> lsp.ServerPtr needs { rt.Go } {
     return s
 }
 
-// Go: replaced.go:198
+// Go: replaced.go:200
 //overlay:was sendNow
 @overflow(wrap)
 pub fn ServerPtr.send(s: lsp.ServerPtr, msg: lsp.lsproto.MessagePtr) -> rt.Iface needs { rt.Go } {
@@ -98,7 +98,7 @@ pub fn ServerPtr.send(s: lsp.ServerPtr, msg: lsp.lsproto.MessagePtr) -> rt.Iface
             400 => {
                 let params = lsp.lsproto.ProgressParamsPtr { h: t2_.d.to_u32() }
                 params.set_Token(lsp.ownToken(params.Token()))
-                if rt.Str.eq(params.Token_String().get(), lsp.r#self.hidden()) {
+                if rt.Str.eq(params.Token_String().get(), lsp.r#self.hidden()) || (go.sync.atomic.BoolPtr { h: lsp.r#self.h + 2 }).Load() {
                     let ret_: rt.Iface = rt.Iface {}
                     rt.defer_end(mark_)
                     return ret_
@@ -130,14 +130,14 @@ pub fn ServerPtr_send_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: line 225
+// Go: line 227
 @overflow(wrap)
 pub fn ServerPtr_send_f2(env: u32, r: lsp.lsproto.RegistrationPtr) -> bool needs { rt.Go } {
     let u = lsp.lsproto.UnregistrationPtr { h: env }
     return rt.Str.eq(r.Id(), u.Id())
 }
 
-// Go: replaced.go:266
+// Go: replaced.go:268
 // ownID keeps what two servers register apart, and their progress.
 @overflow(wrap)
 pub fn ownID(id: rt.Str) -> rt.Str needs { rt.Go } {
@@ -148,7 +148,7 @@ pub fn ownID(id: rt.Str) -> rt.Str needs { rt.Go } {
     return id
 }
 
-// Go: replaced.go:255
+// Go: replaced.go:257
 // accept answers a request to the editor, which doesn't get it.
 @overflow(wrap)
 pub fn ServerPtr.accept(s: lsp.ServerPtr, id: jsonrpc.IDPtr) needs { rt.Go } {
@@ -172,7 +172,7 @@ pub fn ServerPtr_accept_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:273
+// Go: replaced.go:275
 @overflow(wrap)
 pub fn ownToken(token: lsp.lsproto.IntegerOrString) -> lsp.lsproto.IntegerOrString needs { rt.Go } {
     let id = rt.Ptr.new<rt.Str>(lsp.ownID(token.String.get()))
@@ -201,7 +201,7 @@ pub fn ServerPtr.handleRequestOrNotification(s: lsp.ServerPtr, ctx: rt.Iface, re
     if rt.Str.eq(t1_, lit.s_bloody_documents) {
         return (rt.Func {}, s.sendDocuments(ctx, req))
     } else if rt.Str.eq(t1_, lit.s_bloody_serve) {
-        return (rt.Func {}, s.serve())
+        return (rt.Func {}, s.serve(req))
     } else if rt.Str.eq(t1_, lit.s_bloody_retire) {
         return (rt.Func {}, s.retire(req))
     }
@@ -270,18 +270,24 @@ pub fn ServerPtr.sendDocuments(s: lsp.ServerPtr, ctx: rt.Iface, req: lsp.lsproto
 // serve is when the editor's messages start to come here. The editor hears about what this server has registered only
 // now: if it had ended before, nobody could have taken that back.
 @overflow(wrap)
-pub fn ServerPtr.serve(s: lsp.ServerPtr) -> rt.Iface needs { rt.Go } {
+pub fn ServerPtr.serve(s: lsp.ServerPtr, req: lsp.lsproto.RequestMessagePtr) -> rt.Iface needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: lsp.r#self.h + 3 }).Lock()
     rt.defer_call(rt.Func.of(454, (go.sync.MutexPtr { h: lsp.r#self.h + 3 }).h))
     (go.sync.atomic.BoolPtr { h: lsp.r#self.h + 1 }).Store(false)
-    if lsp.r#self.registered().len() == 0 {
-        let ret_: rt.Iface = rt.Iface {}
-        rt.defer_end(mark_)
-        return ret_
+    if lsp.r#self.registered().len() > 0 {
+        let params = lsp.lsproto.RegistrationParamsPtr.new_(lsp.lsproto.RegistrationParams { Registrations: go.slices.Clone_Slice_RegistrationPtr_RegistrationPtr(lsp.r#self.registered()) })
+        // It's written later.
+        {
+            let t2_ = s.nextID()
+            let err = s.sendNow(lsp.lsproto.ClientRegisterCapabilityInfo.get_().NewRequestMessage(t2_, params).Message())
+            if !err.is_nil() {
+                rt.defer_end(mark_)
+                return err
+            }
+        }
     }
-    let t2_ = s.nextID()
-    let ret_: rt.Iface = s.sendNow(lsp.lsproto.ClientRegisterCapabilityInfo.get_().NewRequestMessage(t2_, lsp.lsproto.RegistrationParamsPtr.new_(lsp.lsproto.RegistrationParams { Registrations: lsp.r#self.registered() })).Message())
+    let ret_: rt.Iface = s.sendResult(req.ID(), rt.Iface { t: 7, d: gen.bool_bits(true) })
     rt.defer_end(mark_)
     return ret_
 }
@@ -292,7 +298,7 @@ pub fn ServerPtr_serve_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:160
+// Go: replaced.go:163
 // retire takes back what this server has registered with the editor. The next one has registered its own by now.
 @overflow(wrap)
 pub fn ServerPtr.retire(s: lsp.ServerPtr, req: lsp.lsproto.RequestMessagePtr) -> rt.Iface needs { rt.Go } {
@@ -331,7 +337,6 @@ pub fn ServerPtr.retire(s: lsp.ServerPtr, req: lsp.lsproto.RequestMessagePtr) ->
     {
         let token = rt.Ptr.new<rt.Str>(lsp.r#self.shown())
         if !rt.Str.eq(token.get(), rt.Str { v: 0 }) {
-            lsp.r#self.set_hidden(token.get())
             let err = s.sendNow(lsp.lsproto.ProgressInfo.get_().NewNotificationMessage(lsp.lsproto.ProgressParamsPtr.new_(lsp.lsproto.ProgressParams { Token: lsp.lsproto.IntegerOrString { String: token }, Value: lsp.lsproto.WorkDoneProgressBeginOrReportOrEnd { End: lsp.lsproto.WorkDoneProgressEndPtr.new_(lsp.lsproto.WorkDoneProgressEnd {}) } })).Message())
             if !err.is_nil() {
                 rt.defer_end(mark_)
@@ -350,7 +355,7 @@ pub fn ServerPtr_retire_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:287
+// Go: replaced.go:289
 // checkSize asks the front for another server if this one is too large. The first answer to a request shows how much the
 // project needs.
 @overflow(wrap)
@@ -395,7 +400,7 @@ pub fn ServerPtr_checkSize_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:279
+// Go: replaced.go:281
 // hasClients reports whether other programs use the API of this server. They are connected to this process.
 @overflow(wrap)
 pub fn ServerPtr.hasClients(s: lsp.ServerPtr) -> bool needs { rt.Go } {
@@ -413,7 +418,7 @@ pub fn ServerPtr_hasClients_go1(env: u32) needs { rt.Go } {
     t1_.Unlock()
 }
 
-// Go: replaced.go:193
+// Go: replaced.go:195
 @overflow(wrap)
 pub fn ServerPtr.nextID(s: lsp.ServerPtr) -> jsonrpc.IDPtr needs { rt.Go } {
     return jsonrpc.NewIDString(lit.s_ts.concat(go.strconv.Itoa((go.sync.atomic.Int32Ptr { h: s.h + 10 }).Add(1).to_i64())))

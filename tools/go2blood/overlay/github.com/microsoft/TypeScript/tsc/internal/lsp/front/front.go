@@ -11,7 +11,6 @@ package front
 import (
 	"bytes"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"io"
 	"os"
@@ -34,7 +33,7 @@ const (
 	MethodDocuments = "bloody/documents" // To it: send MethodDocument for each open file, and then the answer
 	MethodDocument  = "bloody/document"  // From it: the parameters of textDocument/didOpen
 	MethodKeep      = "bloody/keep"      // From it: it can't be replaced now
-	MethodServe     = "bloody/serve"     // To its successor: the editor listens to you now
+	MethodServe     = "bloody/serve"     // To its successor: the editor listens to you now, so register what you need
 	MethodRetire    = "bloody/retire"    // To it: take back what you have registered
 
 	// A server that needs longer than this to get ready, or to finish its requests, never will.
@@ -247,17 +246,17 @@ func (f *front) fromEditor(raw []byte, m message) {
 	if m.id != nil {
 		f.requests[key(m.id)] = f.current
 	}
+	if method == "shutdown" || method == "exit" {
+		f.closing = true
+		f.abandon()
+	}
 	switch {
 	case m.id != nil && method != "initialize" && !contains(settings, method):
 		if method == "textDocument/diagnostic" || strings.HasPrefix(method, "textDocument/") && f.warming != "textDocument/diagnostic" {
 			f.warming = method
 			f.warm = append(f.warm[:0], m.params...)
 		}
-		switch method {
-		case "shutdown":
-			f.closing = true
-			f.abandon()
-		case "custom/initializeAPISession":
+		if method == "custom/initializeAPISession" {
 			f.abandon() // The other program will be connected to this process.
 		}
 		f.current.write(raw)
@@ -293,16 +292,7 @@ func contains(list []string, s string) bool {
 }
 
 // key is the id of a request. The answer can have another spelling of the same text.
-func key(id []byte) string {
-	if bytes.IndexByte(id, '\\') >= 0 {
-		if text, err := jsontext.AppendUnquote(nil, id); err == nil {
-			if quoted, err := jsontext.AppendQuote(nil, text); err == nil {
-				return string(quoted)
-			}
-		}
-	}
-	return string(id)
-}
+func key(id []byte) string { return string(plain(id)) }
 
 func (f *front) readServer(s *server) {
 	for s.reader.next() {
@@ -326,6 +316,7 @@ func (f *front) readServer(s *server) {
 	var unanswered []byte
 	switch s {
 	case f.current:
+		f.closing = true
 		f.mu.Unlock()
 		f.last <- s
 		return
@@ -387,7 +378,9 @@ func (f *front) fromServer(s *server, m message) {
 	case what == warm && s == f.next:
 		f.current, f.next, f.old, f.retiring = f.next, nil, f.current, true
 		f.old.since = time.Now()
-		f.send(f.current, "", MethodServe, nil)
+		f.send(f.current, MethodServe, MethodServe, nil)
+	case what == MethodServe && s == f.current && f.old != nil:
+		// Now, so that there is always somebody who hears about files that change.
 		f.send(f.old, MethodRetire, MethodRetire, nil)
 	case what == MethodRetire && s == f.old:
 		f.retiring = false

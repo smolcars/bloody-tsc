@@ -45,12 +45,19 @@ func serve(number, how string) int {
 			return 7
 		case number != "0" && how == "crash" && strings.HasPrefix(string(m.id), `"bloody-`):
 			return 3
+		case method == "test/wait":
+			time.Sleep(time.Second)
 		case number != "0" && how == "slow":
 			time.Sleep(100 * time.Millisecond)
 		case number != "0" && how == "hang":
 			time.Sleep(time.Minute)
 		case number == "0" && how == "hang at the end" && method == MethodRetire:
 			time.Sleep(time.Minute)
+		case how == "tell" && method == MethodServe:
+			time.Sleep(100 * time.Millisecond)
+			say(`{"method":"test/serves"}`)
+		case how == "tell" && method == MethodRetire:
+			say(`{"method":"test/retires"}`)
 		}
 		if m.id != nil {
 			say(`{"id":` + string(m.id) + `,"result":"` + number + " " + strconv.Itoa(documents) + `"}`)
@@ -164,6 +171,19 @@ func TestSuccessorFails(t *testing.T) {
 	}
 }
 
+// The old server takes back what it has registered when the new one has registered its own: else nobody would hear
+// about a file that changes in between.
+func TestOrder(t *testing.T) {
+	e := start(t, "tell")
+	e.tell(`test\/large`)
+	for _, want := range []string{"serves", "retires"} {
+		if e.out.next(); string(e.out.body()) != `{"method":"test/`+want+`"}` {
+			t.Fatalf("%s instead of %s", e.out.body(), want)
+		}
+	}
+	e.exit()
+}
+
 func TestOldServerHangs(t *testing.T) {
 	e := start(t, "hang at the end")
 	e.replaceUntil(1)
@@ -179,11 +199,21 @@ func TestAPIClientKeepsServer(t *testing.T) {
 	e.exit()
 }
 
+// The server that gets `exit` has something else to do first. Meanwhile the next one would be ready.
+func TestExitDuringReplacement(t *testing.T) {
+	e := start(t, "slow")
+	e.tell("test/large")
+	time.Sleep(50 * time.Millisecond)
+	e.tell("test/wait")
+	e.exit()
+}
+
 func TestNotAMessage(t *testing.T) {
-	e := start(t, "")
-	_, _ = io.WriteString(e.in, "Content-Length: many\r\n\r\n")
-	_ = e.in.(io.Closer).Close()
-	if status := <-e.status; status != 1 {
-		t.Errorf("exit status %d", status)
+	for _, text := range []string{"Content-Length: many\r\n\r\n", "Hello\r\n"} {
+		e := start(t, "")
+		_, _ = io.WriteString(e.in, text)
+		if status := <-e.status; status != 1 {
+			t.Errorf("exit status %d after %q", status, text)
+		}
 	}
 }

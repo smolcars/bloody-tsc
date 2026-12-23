@@ -3,6 +3,7 @@ package front
 import (
 	"bufio"
 	"bytes"
+	"encoding/json/jsontext"
 	"io"
 	"slices"
 	"strconv"
@@ -33,7 +34,10 @@ func (r *reader) next() bool {
 		if len(line) == 0 {
 			break
 		}
-		name, value, _ := bytes.Cut(line, []byte(":"))
+		name, value, ok := bytes.Cut(line, []byte(":"))
+		if !ok {
+			return false
+		}
 		if bytes.EqualFold(name, []byte("Content-Length")) {
 			if length, err = strconv.Atoi(string(bytes.TrimSpace(value))); err != nil {
 				return false
@@ -73,8 +77,20 @@ func parse(b []byte) message {
 		}
 		return nil, true
 	})
-	m.method = bytes.Trim(m.method, `"`)
+	m.method = bytes.Trim(plain(m.method), `"`)
 	return m
+}
+
+// plain gives a string the usual spelling if it has escapes. Some programs write "\/".
+func plain(quoted []byte) []byte {
+	if bytes.IndexByte(quoted, '\\') >= 0 {
+		if text, err := jsontext.AppendUnquote(nil, quoted); err == nil {
+			if again, err := jsontext.AppendQuote(nil, text); err == nil {
+				return again
+			}
+		}
+	}
+	return quoted
 }
 
 // hasSettings reports whether the parameters of workspace/didChangeConfiguration have some: a server takes nothing but an

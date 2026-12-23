@@ -78,7 +78,7 @@ func (s *Server) handleRequestOrNotification(ctx context.Context, req *lsproto.R
 	case front.MethodDocuments:
 		return nil, s.sendDocuments(ctx, req)
 	case front.MethodServe:
-		return nil, s.serve()
+		return nil, s.serve(req)
 	case front.MethodRetire:
 		return nil, s.retire(req)
 	}
@@ -146,14 +146,17 @@ func (s *Server) sendDocuments(ctx context.Context, req *lsproto.RequestMessage)
 
 // serve is when the editor's messages start to come here. The editor hears about what this server has registered only
 // now: if it had ended before, nobody could have taken that back.
-func (s *Server) serve() error {
+func (s *Server) serve(req *lsproto.RequestMessage) error {
 	self.mu.Lock()
 	defer self.mu.Unlock()
 	self.waiting.Store(false)
-	if len(self.registered) == 0 {
-		return nil
+	if len(self.registered) > 0 {
+		params := &lsproto.RegistrationParams{Registrations: slices.Clone(self.registered)} // It's written later.
+		if err := s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(s.nextID(), params).Message()); err != nil {
+			return err
+		}
 	}
-	return s.sendNow(lsproto.ClientRegisterCapabilityInfo.NewRequestMessage(s.nextID(), &lsproto.RegistrationParams{Registrations: self.registered}).Message())
+	return s.sendResult(req.ID, true)
 }
 
 // retire takes back what this server has registered with the editor. The next one has registered its own by now.
@@ -178,7 +181,6 @@ func (s *Server) retire(req *lsproto.RequestMessage) error {
 	}
 	// This process may end before the work does that the editor shows.
 	if token := self.shown; token != "" {
-		self.hidden = token
 		err := s.sendNow(lsproto.ProgressInfo.NewNotificationMessage(&lsproto.ProgressParams{
 			Token: lsproto.IntegerOrString{String: &token},
 			Value: lsproto.WorkDoneProgressBeginOrReportOrEnd{End: &lsproto.WorkDoneProgressEnd{}},
@@ -236,7 +238,7 @@ func (s *Server) send(msg *lsproto.Message) error {
 		}
 	case *lsproto.ProgressParams:
 		params.Token = ownToken(params.Token)
-		if *params.Token.String == self.hidden {
+		if *params.Token.String == self.hidden || self.retired.Load() {
 			return nil
 		}
 		self.shown = *params.Token.String
