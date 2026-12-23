@@ -4,11 +4,14 @@ namespace checker
 // Go: links.go:118
 @overflow(wrap)
 pub fn ValueSymbolLinkStorePtr.Get(s: checker.ValueSymbolLinkStorePtr, symbol: ast.SymbolPtr) -> checker.ValueSymbolLinksPtr needs { rt.Go } {
-    if symbol.HasOwnLinks() {
+    if !symbol.UsesOwnLinks() {
+        if !symbol.HasOwnLinks() {
+            return (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: s.h + 0 }).Get(symbol)
+        }
         let _ = (ast.SymbolIdGeneratorPtr { h: s.h + 0 }).GetSymbolId(symbol)
-        return ast.OwnLinks_ValueSymbolLinks(symbol)
+        symbol.UseOwnLinks()
     }
-    return (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: s.h + 0 }).Get(symbol)
+    return ast.OwnLinks_ValueSymbolLinks(symbol)
 }
 
 // Go: links.go:104
@@ -21,23 +24,23 @@ pub fn SymbolLinkStore_SymbolPtrPtr.TryGet(s: checker.SymbolLinkStore_SymbolPtrP
     return (core.LinkStore_uint64_SymbolPtrPtr { h: s.h + 1 }).TryGet(id)
 }
 
-// Go: links.go:126
+// Go: links.go:129
 @overflow(wrap)
 pub fn ValueSymbolLinkStorePtr.Has(s: checker.ValueSymbolLinkStorePtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     return !s.TryGet(symbol).is_nil()
 }
 
-// Go: links.go:130
+// Go: links.go:133
 @overflow(wrap)
 pub fn ValueSymbolLinkStorePtr.TryGet(s: checker.ValueSymbolLinkStorePtr, symbol: ast.SymbolPtr) -> checker.ValueSymbolLinksPtr needs { rt.Go } {
-    if symbol.HasOwnLinks() {
-        let _ = (ast.SymbolIdGeneratorPtr { h: s.h + 0 }).GetSymbolId(symbol)
-        if !symbol.UsesOwnLinks() {
-            return checker.ValueSymbolLinksPtr {}
-        }
+    if symbol.UsesOwnLinks() {
         return ast.OwnLinks_ValueSymbolLinks(symbol)
     }
-    return (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: s.h + 0 }).TryGet(symbol)
+    if !symbol.HasOwnLinks() {
+        return (checker.SymbolLinkStore_ValueSymbolLinksPtr { h: s.h + 0 }).TryGet(symbol)
+    }
+    let _ = (ast.SymbolIdGeneratorPtr { h: s.h + 0 }).GetSymbolId(symbol)
+    return checker.ValueSymbolLinksPtr {}
 }
 
 // Go: links.go:104
@@ -50,7 +53,7 @@ pub fn SymbolLinkStore_ValueSymbolLinksPtr.TryGet(s: checker.SymbolLinkStore_Val
     return (core.LinkStore_uint64_ValueSymbolLinksPtr { h: s.h + 1 }).TryGet(id)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_ModuleSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.ModuleSymbolLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -71,7 +74,7 @@ pub fn SparseSymbolLinkStore_ModuleSymbolLinksPtr.Get(s: checker.SparseSymbolLin
     return links
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_AliasSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_AliasSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.AliasSymbolLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -124,7 +127,7 @@ pub fn NodeLinkStore_TypeNodeLinksPtr.Get(s: checker.NodeLinkStore_TypeNodeLinks
     return (core.LinkStore_uint64_TypeNodeLinksPtr { h: s.h + 1 }).Get(id)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_TypeAliasLinksPtr.Get(s: checker.SparseSymbolLinkStore_TypeAliasLinksPtr, symbol: ast.SymbolPtr) -> checker.TypeAliasLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -145,7 +148,7 @@ pub fn SparseSymbolLinkStore_TypeAliasLinksPtr.Get(s: checker.SparseSymbolLinkSt
     return links
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_TypeAliasLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_TypeAliasLinksPtr, symbol: ast.SymbolPtr) -> checker.TypeAliasLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -168,7 +171,7 @@ pub fn SparseSymbolLinkStore_TypeAliasLinksPtr.TryGet(s: checker.SparseSymbolLin
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_TypeAliasLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.TypeAliasLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.TypeAliasLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -203,7 +206,7 @@ pub fn NodeSymbolStorePtr.Set(s: checker.NodeSymbolStorePtr, node: ast.NodePtr, 
     s.links().set(id, symbol)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_DeclaredTypeLinksPtr.Get(s: checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr, symbol: ast.SymbolPtr) -> checker.DeclaredTypeLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -224,7 +227,7 @@ pub fn SparseSymbolLinkStore_DeclaredTypeLinksPtr.Get(s: checker.SparseSymbolLin
     return links
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_DeclaredTypeLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_DeclaredTypeLinksPtr, symbol: ast.SymbolPtr) -> checker.DeclaredTypeLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -247,7 +250,7 @@ pub fn SparseSymbolLinkStore_DeclaredTypeLinksPtr.TryGet(s: checker.SparseSymbol
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_DeclaredTypeLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.DeclaredTypeLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -270,13 +273,13 @@ pub fn NodeLinkStore_SignatureLinksPtr.Get(s: checker.NodeLinkStore_SignatureLin
     return (core.LinkStore_uint64_SignatureLinksPtr { h: s.h + 1 }).Get(id)
 }
 
-// Go: links.go:171
+// Go: links.go:174
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.Has(s: checker.SparseSymbolLinkStore_MappedSymbolLinksPtr, symbol: ast.SymbolPtr) -> bool needs { rt.Go } {
     return !s.TryGet(symbol).is_nil()
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_MappedSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MappedSymbolLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -299,7 +302,7 @@ pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.TryGet(s: checker.SparseSymbol
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MarkedAssignmentSymbolLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -320,7 +323,7 @@ pub fn SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr.Get(s: checker.Spars
     return links
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MarkedAssignmentSymbolLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -343,7 +346,7 @@ pub fn SparseSymbolLinkStore_MarkedAssignmentSymbolLinksPtr.TryGet(s: checker.Sp
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_MarkedAssignmentSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.MarkedAssignmentSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.MarkedAssignmentSymbolLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -356,7 +359,7 @@ pub fn pageForWriting_MarkedAssignmentSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.P
     return pages.get().at(p)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.Get(s: checker.SparseSymbolLinkStore_MappedSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.MappedSymbolLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -377,7 +380,7 @@ pub fn SparseSymbolLinkStore_MappedSymbolLinksPtr.Get(s: checker.SparseSymbolLin
     return links
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_MappedSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.MappedSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.MappedSymbolLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -406,7 +409,7 @@ pub fn NodeLinkStore_TypeNodeLinksPtr.TryGet(s: checker.NodeLinkStore_TypeNodeLi
     return (core.LinkStore_uint64_TypeNodeLinksPtr { h: s.h + 1 }).TryGet(id)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_VarianceLinksPtr.Get(s: checker.SparseSymbolLinkStore_VarianceLinksPtr, symbol: ast.SymbolPtr) -> checker.VarianceLinksPtr needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -427,7 +430,7 @@ pub fn SparseSymbolLinkStore_VarianceLinksPtr.Get(s: checker.SparseSymbolLinkSto
     return links
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_VarianceLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_VarianceLinksPtr, symbol: ast.SymbolPtr) -> checker.VarianceLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -450,7 +453,7 @@ pub fn SparseSymbolLinkStore_VarianceLinksPtr.TryGet(s: checker.SparseSymbolLink
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_VarianceLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.VarianceLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.VarianceLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -463,7 +466,7 @@ pub fn pageForWriting_VarianceLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.Va
     return pages.get().at(p)
 }
 
-// Go: links.go:216
+// Go: links.go:219
 @overflow(wrap)
 pub fn SymbolReferenceStorePtr.Add(s: checker.SymbolReferenceStorePtr, symbol: ast.SymbolPtr, kinds: u32) needs { rt.Go } {
     let known = s.Get(symbol)
@@ -483,7 +486,7 @@ pub fn SymbolReferenceStorePtr.Add(s: checker.SymbolReferenceStorePtr, symbol: a
     s.noIds().set(symbol, known | kinds)
 }
 
-// Go: links.go:204
+// Go: links.go:207
 @overflow(wrap)
 pub fn SymbolReferenceStorePtr.Get(s: checker.SymbolReferenceStorePtr, symbol: ast.SymbolPtr) -> u32 needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -506,7 +509,7 @@ pub fn SymbolReferenceStorePtr.Get(s: checker.SymbolReferenceStorePtr, symbol: a
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_SymbolFlags(pages: rt.Ptr<rt.Slice<rt.Ptr<[u32; 64]>>>, index: u64) -> rt.Ptr<[u32; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -519,7 +522,7 @@ pub fn pageForWriting_SymbolFlags(pages: rt.Ptr<rt.Slice<rt.Ptr<[u32; 64]>>>, in
     return pages.get().at(p)
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_AliasSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_AliasSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.AliasSymbolLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -542,7 +545,7 @@ pub fn SparseSymbolLinkStore_AliasSymbolLinksPtr.TryGet(s: checker.SparseSymbolL
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_AliasSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.AliasSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.AliasSymbolLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -555,7 +558,7 @@ pub fn pageForWriting_AliasSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker
     return pages.get().at(p)
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_ModuleSymbolLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_ModuleSymbolLinksPtr, symbol: ast.SymbolPtr) -> checker.ModuleSymbolLinksPtr needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -578,7 +581,7 @@ pub fn SparseSymbolLinkStore_ModuleSymbolLinksPtr.TryGet(s: checker.SparseSymbol
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_ModuleSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checker.ModuleSymbolLinksPtr; 64]>>>, index: u64) -> rt.Ptr<[checker.ModuleSymbolLinksPtr; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()
@@ -591,7 +594,7 @@ pub fn pageForWriting_ModuleSymbolLinksPtr(pages: rt.Ptr<rt.Slice<rt.Ptr<[checke
     return pages.get().at(p)
 }
 
-// Go: links.go:155
+// Go: links.go:158
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MembersAndExportsLinksPtr.Get(s: checker.SparseSymbolLinkStore_MembersAndExportsLinksPtr, symbol: ast.SymbolPtr) -> rt.Ptr<[ast.SymbolMapPtr; 2]> needs { rt.Go } {
     let links = s.TryGet(symbol)
@@ -612,7 +615,7 @@ pub fn SparseSymbolLinkStore_MembersAndExportsLinksPtr.Get(s: checker.SparseSymb
     return links
 }
 
-// Go: links.go:175
+// Go: links.go:178
 @overflow(wrap)
 pub fn SparseSymbolLinkStore_MembersAndExportsLinksPtr.TryGet(s: checker.SparseSymbolLinkStore_MembersAndExportsLinksPtr, symbol: ast.SymbolPtr) -> rt.Ptr<[ast.SymbolMapPtr; 2]> needs { rt.Go } {
     let index = ast.GetSymbolPageIndex(symbol)
@@ -635,7 +638,7 @@ pub fn SparseSymbolLinkStore_MembersAndExportsLinksPtr.TryGet(s: checker.SparseS
     return s.noIds().get(symbol)
 }
 
-// Go: links.go:187
+// Go: links.go:190
 @overflow(wrap)
 pub fn pageForWriting_Ptr_MembersAndExportsLinks(pages: rt.Ptr<rt.Slice<rt.Ptr<[rt.Ptr<[ast.SymbolMapPtr; 2]>; 64]>>>, index: u64) -> rt.Ptr<[rt.Ptr<[ast.SymbolMapPtr; 2]>; 64]> needs { rt.Go } {
     let p = (index >> 6).to_i64()

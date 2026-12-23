@@ -1,0 +1,256 @@
+A table that is asked for a name and then gets it hashed the name twice, and searched for it again: for each declaration, each
+property of a union and each member of a mapped type. And a symbol that already uses the links beside it has an id.
+A number like 12 was trimmed, tested letter by letter and parsed by the rules for all numbers, then written again and compared, and
+the scanner kept it in a map. Up to 15 digits without a zero in front are what they are.
+
+diff --git a/internal/ast/symbol.go b/internal/ast/symbol.go
+index b520ab9..4ef5092 100644
+--- a/internal/ast/symbol.go
++++ b/internal/ast/symbol.go
+@@ -233,12 +233,14 @@ func (sd *SymbolWithLinksAndData[L]) Initialize() *Symbol {
+ // HasOwnLinks tells if the symbol is a part of a SymbolWithLinks.
+ func (s *Symbol) HasOwnLinks() bool { return s.checkFlags&checkFlagsHasOwnLinks != 0 }
+ 
+-// UsesOwnLinks tells if OwnLinks was called for the symbol.
++// UsesOwnLinks tells if somebody asked for these links.
+ func (s *Symbol) UsesOwnLinks() bool { return s.checkFlags&checkFlagsUsesOwnLinks != 0 }
+ 
++// UseOwnLinks has UsesOwnLinks say yes from now on.
++func (s *Symbol) UseOwnLinks() { s.checkFlags |= checkFlagsUsesOwnLinks }
++
+ // OwnLinks returns the links of a symbol that has its own, which must be of type L.
+ func OwnLinks[L any](s *Symbol) *L {
+-	s.checkFlags |= checkFlagsUsesOwnLinks
+ 	return &(*SymbolWithLinks[L])(unsafe.Pointer(s)).links
+ }
+ 
+@@ -423,35 +425,48 @@ func (m *SymbolMap) Lookup(key string) (*Symbol, bool) {
+ 
+ // Set replaces the symbol of an existing key in place, keeping its position, or adds the key at the end.
+ func (m *SymbolMap) Set(key string, symbol *Symbol) {
+-	m.setOrAdd(key, symbol, true)
++	m.setOrAdd(NewHashedName(key), symbol, true)
++}
++
++// SetHashed is Set(name.Text, symbol).
++func (m *SymbolMap) SetHashed(name HashedName, symbol *Symbol) {
++	m.setOrAdd(name, symbol, true)
+ }
+ 
+ // AddIfAbsent adds the symbol only if the key is not already present and returns true if the symbol was added.
+ func (m *SymbolMap) AddIfAbsent(key string, symbol *Symbol) bool {
+-	return m.setOrAdd(key, symbol, false)
++	return m.setOrAdd(NewHashedName(key), symbol, false)
+ }
+ 
+-func (m *SymbolMap) setOrAdd(key string, symbol *Symbol, replace bool) bool {
+-	hash := hashSymbolName(key)
+-	if i := m.find(key, hash); i >= 0 {
++func (m *SymbolMap) setOrAdd(name HashedName, symbol *Symbol, replace bool) bool {
++	if i := m.find(name.Text, name.hash); i >= 0 {
+ 		if replace {
+-			m.entries[i].symbol = makeEntry(key, symbol)
++			m.entries[i].symbol = makeEntry(name.Text, symbol)
+ 		}
+ 		return replace
+ 	}
++	m.add(makeEntry(name.Text, symbol), name.hash)
++	return true
++}
++
++// Add is SetHashed for a symbol that has this name, and a table that doesn't have it.
++func (m *SymbolMap) Add(name HashedName, symbol *Symbol) {
++	m.add(symbol, name.hash)
++}
++
++func (m *SymbolMap) add(entry *Symbol, hash uint32) {
+ 	i := len(m.entries)
+ 	if cap(m.entries) == 0 {
+ 		// Most tables hold one or two entries, so start with room for two rather than growing from one.
+ 		m.entries = make([]symbolEntry, 0, 2)
+ 	}
+-	m.entries = append(m.entries, symbolEntry{makeEntry(key, symbol), hash})
++	m.entries = append(m.entries, symbolEntry{entry, hash})
+ 	m.hashes |= 1 << (hash % 64)
+ 	if m.index != nil && len(m.entries)*4 <= len(m.index.slots)*3 {
+ 		m.insertIndex(hash, i)
+ 	} else if len(m.entries) > symbolTableLinearMax {
+ 		m.buildIndex()
+ 	}
+-	return true
+ }
+ 
+ func makeEntry(key string, symbol *Symbol) *Symbol {
+diff --git a/internal/binder/binder.go b/internal/binder/binder.go
+index 4153f70..b8b9ce7 100644
+--- a/internal/binder/binder.go
++++ b/internal/binder/binder.go
+@@ -201,10 +201,11 @@ func (b *Binder) declareSymbolEx(symbolTable ast.SymbolTable, parent *ast.Symbol
+ 		// Otherwise, we'll be merging into a compatible existing symbol (for example when
+ 		// you have multiple 'vars' with the same name in the same container).  In this case
+ 		// just add this node into the declarations list of the symbol.
+-		symbol = symbolTable.Get(name)
++		hashedName := ast.NewHashedName(name)
++		symbol = symbolTable.GetHashed(hashedName)
+ 		if symbol == nil {
+ 			symbol = b.newSymbol(ast.SymbolFlagsNone, name)
+-			symbolTable.Set(name, symbol)
++			symbolTable.Add(hashedName, symbol)
+ 			if isReplaceableByMethod {
+ 				symbol.SetFlags(symbol.Flags() | ast.SymbolFlagsReplaceableByMethod)
+ 			}
+@@ -216,7 +217,7 @@ func (b *Binder) declareSymbolEx(symbolTable ast.SymbolTable, parent *ast.Symbol
+ 				// Javascript constructor-declared symbols can be discarded in favor of
+ 				// prototype symbols like methods.
+ 				symbol = b.newSymbol(ast.SymbolFlagsNone, name)
+-				symbolTable.Set(name, symbol)
++				symbolTable.SetHashed(hashedName, symbol)
+ 			} else if !(includes&ast.SymbolFlagsVariable != 0 && symbol.Flags()&ast.SymbolFlagsAssignment != 0 ||
+ 				includes&ast.SymbolFlagsAssignment != 0 && symbol.Flags()&ast.SymbolFlagsVariable != 0) {
+ 				// Assignment declarations are allowed to merge with variables, no matter what other flags they have.
+diff --git a/internal/checker/checker.go b/internal/checker/checker.go
+index 02d6557..1cd86d6 100644
+--- a/internal/checker/checker.go
++++ b/internal/checker/checker.go
+@@ -21784,7 +21784,8 @@ func (c *Checker) resolveMappedTypeMembers(t *Type) {
+ 			// String enum members from separate enums with identical values
+ 			// are distinct types with the same property name. Make the resulting
+ 			// property symbol's name type be the union of those enum member types.
+-			if existingProp := members.Get(propName); existingProp != nil {
++			hashedName := ast.NewHashedName(propName)
++			if existingProp := members.GetHashed(hashedName); existingProp != nil {
+ 				valueLinks := c.valueSymbolLinks.Get(existingProp)
+ 				valueLinks.setNameType(c, c.getUnionType([]*Type{valueLinks.getNameType(), propNameType}))
+ 				mappedLinks := c.mappedSymbolLinks.Get(existingProp)
+@@ -21814,7 +21815,7 @@ func (c *Checker) resolveMappedTypeMembers(t *Type) {
+ 						prop.SetDeclarationsOf(modifiersProp)
+ 					}
+ 				}
+-				members.Set(propName, prop)
++				members.Add(hashedName, prop)
+ 			}
+ 		} else if c.isValidIndexKeyType(propNameType) || propNameType.flags&(TypeFlagsAny|TypeFlagsEnum) != 0 {
+ 			indexKeyType := propNameType
+@@ -22295,26 +22296,27 @@ func (c *Checker) getPropertyOfUnionOrIntersectionType(t *Type, name string, ski
+ // and do not appear to be present in the union type.
+ func (c *Checker) getUnionOrIntersectionProperty(t *Type, name string, skipObjectFunctionPropertyAugment bool) *ast.Symbol {
+ 	data := t.AsUnionOrIntersectionType()
++	hashedName := ast.NewHashedName(name)
+ 	if skipObjectFunctionPropertyAugment {
+-		if prop := data.propertyCacheWithoutFunctionPropertyAugment.Get(name); prop != nil {
++		if prop := data.propertyCacheWithoutFunctionPropertyAugment.GetHashed(hashedName); prop != nil {
+ 			return prop
+ 		}
+ 	} else {
+-		if prop := data.propertyCache.Get(name); prop != nil {
++		if prop := data.propertyCache.GetHashed(hashedName); prop != nil {
+ 			return prop
+ 		}
+ 		// Complete non-augmented properties are also valid for augmented
+ 		// lookup. Share the entry instead of retaining it in both tables.
+-		if prop := data.propertyCacheWithoutFunctionPropertyAugment.Get(name); prop != nil && prop.CheckFlags()&ast.CheckFlagsPartial == 0 {
++		if prop := data.propertyCacheWithoutFunctionPropertyAugment.GetHashed(hashedName); prop != nil && prop.CheckFlags()&ast.CheckFlagsPartial == 0 {
+ 			return prop
+ 		}
+ 	}
+ 	prop := c.createUnionOrIntersectionProperty(t, name, skipObjectFunctionPropertyAugment)
+ 	if prop != nil {
+ 		if skipObjectFunctionPropertyAugment {
+-			ast.GetSymbolTable(&data.propertyCacheWithoutFunctionPropertyAugment).Set(name, prop)
++			ast.GetSymbolTable(&data.propertyCacheWithoutFunctionPropertyAugment).SetHashed(hashedName, prop)
+ 		} else {
+-			ast.GetSymbolTable(&data.propertyCache).Set(name, prop)
++			ast.GetSymbolTable(&data.propertyCache).SetHashed(hashedName, prop)
+ 		}
+ 	}
+ 	return prop
+diff --git a/internal/checker/links.go b/internal/checker/links.go
+index 9d3c59c..f918176 100644
+--- a/internal/checker/links.go
++++ b/internal/checker/links.go
+@@ -116,11 +116,14 @@ type valueSymbolLinkStore struct {
+ }
+ 
+ func (s *valueSymbolLinkStore) Get(symbol *ast.Symbol) *ValueSymbolLinks {
+-	if symbol.HasOwnLinks() {
++	if !symbol.UsesOwnLinks() {
++		if !symbol.HasOwnLinks() {
++			return s.others.Get(symbol)
++		}
+ 		s.others.gen.GetSymbolId(symbol)
+-		return ast.OwnLinks[ValueSymbolLinks](symbol)
++		symbol.UseOwnLinks()
+ 	}
+-	return s.others.Get(symbol)
++	return ast.OwnLinks[ValueSymbolLinks](symbol)
+ }
+ 
+ func (s *valueSymbolLinkStore) Has(symbol *ast.Symbol) bool {
+@@ -128,14 +131,14 @@ func (s *valueSymbolLinkStore) Has(symbol *ast.Symbol) bool {
+ }
+ 
+ func (s *valueSymbolLinkStore) TryGet(symbol *ast.Symbol) *ValueSymbolLinks {
+-	if symbol.HasOwnLinks() {
+-		s.others.gen.GetSymbolId(symbol)
+-		if !symbol.UsesOwnLinks() {
+-			return nil
+-		}
++	if symbol.UsesOwnLinks() {
+ 		return ast.OwnLinks[ValueSymbolLinks](symbol)
+ 	}
+-	return s.others.TryGet(symbol)
++	if !symbol.HasOwnLinks() {
++		return s.others.TryGet(symbol)
++	}
++	s.others.gen.GetSymbolId(symbol)
++	return nil
+ }
+ 
+ const (
+diff --git a/internal/jsnum/string.go b/internal/jsnum/string.go
+index 919af42..e7f96f1 100644
+--- a/internal/jsnum/string.go
++++ b/internal/jsnum/string.go
+@@ -37,8 +37,28 @@ func (n Number) String() string {
+ 	return string(b)
+ }
+ 
++// FromDigits returns the value of up to 15 digits that are written as String writes them, and false for any other text.
++func FromDigits(s string) (Number, bool) {
++	if len(s) == 0 || len(s) > 15 || s[0] == '0' && len(s) > 1 {
++		return 0, false
++	}
++	var n int64
++	for i := range len(s) {
++		digit := s[i] - '0'
++		if digit > 9 {
++			return 0, false
++		}
++		n = n*10 + int64(digit)
++	}
++	return Number(n), true
++}
++
+ // https://tc39.es/ecma262/2024/multipage/abstract-operations.html#sec-stringtonumber
+ func FromString(s string) Number {
++	if n, ok := FromDigits(s); ok {
++		return n
++	}
++
+ 	// Implementing StringToNumber exactly as written in the spec involves
+ 	// writing a parser, along with the conversion of the parsed AST into the
+ 	// actual value.
+diff --git a/internal/scanner/scanner.go b/internal/scanner/scanner.go
+index f136a0c..b432bf1 100644
+--- a/internal/scanner/scanner.go
++++ b/internal/scanner/scanner.go
+@@ -2311,6 +2311,9 @@ func (s *Scanner) scanBigIntSuffix() ast.Kind {
+ 		s.pos++
+ 		return ast.KindBigIntLiteral
+ 	}
++	if _, ok := jsnum.FromDigits(s.tokenValue); ok {
++		return ast.KindNumericLiteral
++	}
+ 	if s.numberCache == nil {
+ 		s.numberCache = make(map[string]string)
+ 	}

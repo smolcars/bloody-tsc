@@ -27,7 +27,7 @@ pub fn Number_String(n: f64) -> rt.Str needs { rt.Go } {
     return rt.Str.from_bytes(b)
 }
 
-// Go: string.go:100
+// Go: string.go:120
 // IsNumericLiteralName reports whether name is the canonical string form of a number.
 @overflow(wrap)
 pub fn IsNumericLiteralName(name: rt.Str) -> bool needs { rt.Go } {
@@ -55,11 +55,17 @@ pub fn IsNumericLiteralName(name: rt.Str) -> bool needs { rt.Go } {
     return rt.Str.eq(jsnum.Number_String(jsnum.FromString(name)), name)
 }
 
-// Go: string.go:41
+// Go: string.go:57
 // https://tc39.es/ecma262/2024/multipage/abstract-operations.html#sec-stringtonumber
 @overflow(wrap)
 pub fn FromString(s: rt.Str) -> f64 needs { rt.Go } {
     let s = s
+    {
+        let (n, ok) = jsnum.FromDigits(s)
+        if ok {
+            return n
+        }
+    }
     // Implementing StringToNumber exactly as written in the spec involves
     // writing a parser, along with the conversion of the parsed AST into the
     // actual value.
@@ -124,7 +130,30 @@ pub fn FromString(s: rt.Str) -> f64 needs { rt.Go } {
     return go.math.Copysign(f, sign)
 }
 
-// Go: string.go:125
+// Go: string.go:41
+// FromDigits returns the value of up to 15 digits that are written as String writes them, and false for any other text.
+@overflow(wrap)
+pub fn FromDigits(s: rt.Str) -> (f64, bool) needs { rt.Go } {
+    if s.len() == 0 || s.len() > 15 || (s.at(0) == 48 && s.len() > 1) {
+        return (0.0f64, false)
+    }
+    let n: i64 = 0i64
+    {
+        let t1_ = s.len()
+        let i: i64 = 0
+        while i < t1_ {
+            let digit = s.at(i) - 48
+            if digit > 9 {
+                return (0.0f64, false)
+            }
+            n = (n * 10) + digit.to_i64()
+            i += 1
+        }
+    }
+    return (n.to_f64(), true)
+}
+
+// Go: string.go:145
 @overflow(wrap)
 pub fn isStrWhiteSpace(r: i32) -> bool needs { rt.Go } {
     // This is different than stringutil.IsWhiteSpaceLike.
@@ -145,7 +174,7 @@ pub fn isStrWhiteSpace(r: i32) -> bool needs { rt.Go } {
     return go.unicode.Is(go.unicode.Zs.get(), r)
 }
 
-// Go: string.go:348
+// Go: string.go:368
 @overflow(wrap)
 pub fn isNumberRune(r: i32) -> bool needs { rt.Go } {
     if stringutil.IsDigit(r) {
@@ -166,7 +195,7 @@ pub fn isNumberRune(r: i32) -> bool needs { rt.Go } {
     return false
 }
 
-// Go: string.go:146
+// Go: string.go:166
 @overflow(wrap)
 pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
     let frame_ = rt.frame(3)
@@ -241,7 +270,7 @@ pub fn tryParseInt(s: rt.Str) -> (f64, bool) needs { rt.Go } {
     return ret_
 }
 
-// Go: string.go:199
+// Go: string.go:219
 @overflow(wrap)
 pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
     let frame_ = rt.frame(2)
@@ -333,7 +362,7 @@ pub fn parseFloatString(s: rt.Str) -> f64 needs { rt.Go } {
     return ret_
 }
 
-// Go: string.go:270
+// Go: string.go:290
 @overflow(wrap)
 pub fn cutAny(s: rt.Str, cutset: rt.Str) -> (rt.Str, rt.Str, bool) needs { rt.Go } {
     let before: rt.Str = rt.Str {}
@@ -352,7 +381,7 @@ pub fn cutAny(s: rt.Str, cutset: rt.Str) -> (rt.Str, rt.Str, bool) needs { rt.Go
     return (s, rt.Str { v: 0 }, false)
 }
 
-// Go: string.go:281
+// Go: string.go:301
 @overflow(wrap)
 pub fn trimLeadingZeros(s: rt.Str) -> rt.Str needs { rt.Go } {
     let s = s
@@ -365,7 +394,7 @@ pub fn trimLeadingZeros(s: rt.Str) -> rt.Str needs { rt.Go } {
     return s
 }
 
-// Go: string.go:312
+// Go: string.go:332
 @overflow(wrap)
 pub fn isAllDigits(s: rt.Str) -> bool needs { rt.Go } {
     {
@@ -383,7 +412,7 @@ pub fn isAllDigits(s: rt.Str) -> bool needs { rt.Go } {
     return true
 }
 
-// Go: string.go:291
+// Go: string.go:311
 @overflow(wrap)
 pub fn trimTrailingZeros(s: rt.Str) -> rt.Str needs { rt.Go } {
     let s = s
@@ -396,7 +425,7 @@ pub fn trimTrailingZeros(s: rt.Str) -> rt.Str needs { rt.Go } {
     return s
 }
 
-// Go: string.go:301
+// Go: string.go:321
 @overflow(wrap)
 pub fn stringToFloat64(s: rt.Str) -> f64 needs { rt.Go } {
     {
@@ -412,7 +441,7 @@ pub fn stringToFloat64(s: rt.Str) -> f64 needs { rt.Go } {
     return go.math.NaN()
 }
 
-// Go: string.go:321
+// Go: string.go:341
 @overflow(wrap)
 pub fn isAllBinaryDigits(s: rt.Str) -> bool needs { rt.Go } {
     {
@@ -430,7 +459,7 @@ pub fn isAllBinaryDigits(s: rt.Str) -> bool needs { rt.Go } {
     return true
 }
 
-// Go: string.go:330
+// Go: string.go:350
 @overflow(wrap)
 pub fn isAllOctalDigits(s: rt.Str) -> bool needs { rt.Go } {
     {
@@ -448,7 +477,7 @@ pub fn isAllOctalDigits(s: rt.Str) -> bool needs { rt.Go } {
     return true
 }
 
-// Go: string.go:339
+// Go: string.go:359
 @overflow(wrap)
 pub fn isAllHexDigits(s: rt.Str) -> bool needs { rt.Go } {
     {
