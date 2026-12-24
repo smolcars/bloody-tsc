@@ -318,8 +318,9 @@ build of it executes 0.4 % more instructions, and one with a profile 0.3 % more.
 the language server, and code that runs often lies elsewhere: it isn't in the first cache 5.5 % more often. So compare
 instructions (`callgrind`) before you look for a slower function. LTO as one part (`--lto full`) didn't help.
 
-With Blood 0.0.21 the same code is 4 % faster and 13 % smaller than with 0.0.19, so that is made up for. It now puts small functions
-into the branches of a large `match` ([issue 1308](https://github.com/anomalyco/blood/issues/1308)), which may be the reason.
+Blood 0.0.21 made up for most of it. The same code needs 3 to 4 % less processor time than with 0.0.19, and the program is 13 to
+17 % smaller. Small functions now go into the branches of a large `match`
+([issue 1308](https://github.com/anomalyco/blood/issues/1308)), which may be the reason.
 
 What we tried and dropped: a flag for types in a branch of a conditional type, small entries in the relation table, spinning longer
 before a thread sleeps.
