@@ -30,6 +30,8 @@ class Editor:
         self.owners = set()  # The numbers of the servers that have registered something
         self.problems = []
         self.number = 0
+        self.reads = threading.Event()  # Cleared, the editor doesn't read.
+        self.reads.set()
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
 
@@ -56,6 +58,7 @@ class Editor:
             while out.readline() != b"\r\n":
                 pass
             message = json.loads(out.read(length))
+            self.reads.wait()
             if "method" not in message:
                 waiting = self.answers.pop(message["id"], None)
                 if waiting is None:
@@ -139,6 +142,72 @@ def check_api(editor, folder):
                 editor.problems.append(f"a wrong answer to an API client: {answer}")
 
 
+def open_file(program, folder, uri, text, limit):
+    """An editor that has opened a file."""
+    editor = Editor(program, folder, limit)
+    editor.answer(editor.ask("initialize", {
+        "processId": os.getpid(), "rootUri": folder.as_uri(),
+        "workspaceFolders": [{"uri": folder.as_uri(), "name": "test"}],
+        "capabilities": {
+            "textDocument": {"diagnostic": {}, "hover": {"contentFormat": ["plaintext"]}},
+            "window": {"workDoneProgress": True},
+            "workspace": {"configuration": True, "didChangeWatchedFiles": {"dynamicRegistration": True}},
+        },
+    }))
+    editor.tell("initialized", {})
+    editor.tell("textDocument/didOpen",
+                {"textDocument": {"uri": uri, "languageId": "typescript", "version": 1, "text": text}})
+    return editor
+
+
+def check_front(program, folder):
+    """The process that talks to the editor stays small, and still reads when the editor doesn't."""
+    uri = (folder / "large.ts").as_uri()
+    editor = open_file(program, folder, uri, "let n = 0;\n" + "// Two megabytes\n" * 120_000, LIMIT)
+    pid = editor.process.pid
+
+    def edit(version):  # Of the file at uri
+        editor.tell("textDocument/didChange", {
+            "textDocument": {"uri": uri, "version": version},
+            "contentChanges": [{"range": {"start": {"line": 0, "character": 8}, "end": {"line": 0, "character": 9}},
+                                "text": str(version % 10)}]})
+
+    version, sizes = 1, {}
+    while 15 not in sizes and version < MOST:
+        version += 1
+        edit(version)
+        editor.answer(editor.ask("textDocument/diagnostic", {"textDocument": {"uri": uri}}))
+        if sys.platform == "linux":
+            size = int(pathlib.Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+            sizes.setdefault(editor.owner(), size)
+        elif version == 100:
+            break
+    if sys.platform == "linux":
+        # Once, its buffers become as large as they have to be: some 5 MB.
+        grown = (sizes.get(15, 1 << 40) - sizes.get(3, 0)) / 12 / 1e6
+        if grown > 1:
+            editor.problems.append(f"the front grows by {grown:.1f} MB with each server: {sizes}")
+
+    uri = (folder / "small.ts").as_uri()
+    editor.tell("textDocument/didOpen",
+                {"textDocument": {"uri": uri, "languageId": "typescript", "version": 1, "text": "let n = 0;\n"}})
+    editor.reads.clear()
+    writer = threading.Thread(target=lambda: [edit(i) for i in range(2, 8002)], daemon=True)
+    writer.start()
+    writer.join(timeout=20)
+    if writer.is_alive():
+        sys.exit("the server doesn't read while the editor doesn't")
+    editor.reads.set()
+    hover = editor.answer(editor.ask("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 4}}))
+    if "let n: number" not in json.dumps(hover):
+        editor.problems.append(f"after many edits hover says {hover}")
+    editor.answer(editor.ask("shutdown", None))
+    editor.tell("exit", None)
+    editor.process.wait(timeout=20)
+    if editor.problems:
+        sys.exit("\n".join(editor.problems))
+
+
 def main():
     program = str(pathlib.Path(sys.argv[1]).resolve())
     with tempfile.TemporaryDirectory() as folder:
@@ -148,19 +217,8 @@ def main():
         text = 'import { other } from "./other";\nconst é = "\\"}{";\nlet x: string = other;\nlet n0 = 0;\n'
         (folder / "main.ts").write_text("// What is on the disk doesn't matter.\n")
         uri = (folder / "main.ts").as_uri()
-        editor = Editor(program, folder, LIMIT)
-        editor.answer(editor.ask("initialize", {
-            "processId": os.getpid(), "rootUri": folder.as_uri(),
-            "workspaceFolders": [{"uri": folder.as_uri(), "name": "test"}],
-            "capabilities": {
-                "textDocument": {"diagnostic": {}, "hover": {"contentFormat": ["plaintext"]}},
-                "window": {"workDoneProgress": True},
-                "workspace": {"configuration": True, "didChangeWatchedFiles": {"dynamicRegistration": True}},
-            },
-        }))
-        editor.tell("initialized", {})
-        editor.tell("textDocument/didOpen",
-                    {"textDocument": {"uri": uri, "languageId": "typescript", "version": 1, "text": text}})
+        check_front(program, folder)
+        editor = open_file(program, folder, uri, text, LIMIT)
         check_api(editor, folder)
         document = {"textDocument": {"uri": uri}}
         slowest = 0

@@ -14,6 +14,7 @@ import (
 //
 //overlay:was serveLSP
 func runLSP(ctx context.Context, args []string) int {
+	os.Stdout.Direct()
 	if !lsp.HasFront() && slices.Contains(args, "--stdio") {
 		if status, ok := front.Run(ctx, osutil.Args()[1:], stdioStdin, os.Stdout); ok {
 			return status

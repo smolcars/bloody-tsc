@@ -139,9 +139,9 @@ pub fn FrontPtr.start(f: lsp.front.FrontPtr) -> (lsp.front.ServerPtr, rt.Iface) 
     s.set_number(t7_)
     s.set_cmd(t8_)
     s.set_since(t9_)
-    (go.sync.WaitGroupPtr { h: s.h + 10 }).Add(1)
-    rt.go(rt.Func.of(730, { let new_env_ = rt.alloc(24); rt.store<lsp.front.ServerPtr>(rt.addr(new_env_), s); rt.store<rt.Iface>(rt.addr(new_env_) + 8, r#in); new_env_ }))
-    rt.go(rt.Func.of(731, { let new_env_ = rt.alloc(8); rt.store<lsp.front.FrontPtr>(rt.addr(new_env_), f); rt.store<lsp.front.ServerPtr>(rt.addr(new_env_) + 4, s); new_env_ }))
+    (go.sync.WaitGroupPtr { h: s.h + 12 }).Add(1)
+    rt.go(rt.Func.of(731, { let new_env_ = rt.alloc(24); rt.store<lsp.front.ServerPtr>(rt.addr(new_env_), s); rt.store<rt.Iface>(rt.addr(new_env_) + 8, r#in); new_env_ }))
+    rt.go(rt.Func.of(732, { let new_env_ = rt.alloc(8); rt.store<lsp.front.FrontPtr>(rt.addr(new_env_), f); rt.store<lsp.front.ServerPtr>(rt.addr(new_env_) + 4, s); new_env_ }))
     return (s, rt.Iface {})
 }
 
@@ -180,7 +180,7 @@ pub fn FrontPtr.readEditor(f: lsp.front.FrontPtr, r#in: rt.Iface) needs { rt.Go 
 pub fn FrontPtr.end(f: lsp.front.FrontPtr) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: f.h + 7 }).Lock()
-    rt.defer_call(rt.Func.of(732, (go.sync.MutexPtr { h: f.h + 7 }).h))
+    rt.defer_call(rt.Func.of(733, (go.sync.MutexPtr { h: f.h + 7 }).h))
     f.set_closing(true)
     {
         let t2_ = rt.slice_of<lsp.front.ServerPtr>([f.current(), lsp.front.FrontPtr.next(f), f.old()])
@@ -210,7 +210,7 @@ pub fn FrontPtr.kill(f: lsp.front.FrontPtr, s: lsp.front.ServerPtr) needs { rt.G
     }
 }
 
-// Go: front.go:70
+// Go: front.go:71
 // close closes the server's input when it has got everything. It then ends by itself.
 @overflow(wrap)
 pub fn ServerPtr.close(s: lsp.front.ServerPtr) needs { rt.Go } {
@@ -220,7 +220,7 @@ pub fn ServerPtr.close(s: lsp.front.ServerPtr) needs { rt.Go } {
     s.signal()
 }
 
-// Go: front.go:77
+// Go: front.go:78
 @overflow(wrap)
 pub fn ServerPtr.signal(s: lsp.front.ServerPtr) needs { rt.Go } {
     {
@@ -303,7 +303,7 @@ pub fn FrontPtr.fromEditor(f: lsp.front.FrontPtr, raw: rt.Slice<u8>, m: lsp.fron
     }
 }
 
-// Go: front.go:60
+// Go: front.go:61
 // write never waits. A server that doesn't read must not stop the others.
 @overflow(wrap)
 pub fn ServerPtr.write(s: lsp.front.ServerPtr, raw: rt.Slice<u8>) needs { rt.Go } {
@@ -386,14 +386,13 @@ pub fn header(length: i64) -> rt.Str needs { rt.Go } {
     return lit.s_Content_Length__.concat(go.strconv.Itoa(length)).concat(lit.s_x0d0a0d0a)
 }
 
-// Go: front.go:85
+// Go: front.go:86
 // writeAll is the only one that waits for the server to read.
 @overflow(wrap)
 pub fn ServerPtr.writeAll(s: lsp.front.ServerPtr, r#in: rt.Iface) needs { rt.Go } {
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(733, (go.sync.WaitGroupPtr { h: s.h + 10 }).h))
-    rt.defer_call(rt.Func.of(734, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(r#in)); new_env_ }))
-    let now: rt.Slice<u8> = rt.Slice<u8> {}
+    rt.defer_call(rt.Func.of(734, (go.sync.WaitGroupPtr { h: s.h + 12 }).h))
+    rt.defer_call(rt.Func.of(735, { let new_env_ = rt.alloc(16); rt.store<rt.Iface>(rt.addr(new_env_), gen.not_nil(r#in)); new_env_ }))
     {
         let t3_ = s.wake()
         loop {
@@ -401,13 +400,13 @@ pub fn ServerPtr.writeAll(s: lsp.front.ServerPtr, r#in: rt.Iface) needs { rt.Go 
             if !t5_ { break }
             (go.sync.MutexPtr { h: s.h + 6 }).Lock()
             let t6_ = s.pending()
-            let t7_ = now.sub(0, 0)
-            now = t6_
+            let t7_ = s.writing().sub(0, 0)
+            s.set_writing(t6_)
             s.set_pending(t7_)
             let closed = s.closed()
             (go.sync.MutexPtr { h: s.h + 6 }).Unlock()
             {
-                let (_, err) = gen.m_Write_4(r#in, now)
+                let (_, err) = gen.m_Write_4(r#in, s.writing())
                 if !err.is_nil() || closed {
                     rt.defer_end(mark_)
                     return
@@ -485,7 +484,7 @@ pub fn FrontPtr.readServer(f: lsp.front.FrontPtr, s: lsp.front.ServerPtr) needs 
     }
     (go.sync.MutexPtr { h: f.h + 7 }).Unlock()
     f.toEditor(unanswered)
-    (go.sync.WaitGroupPtr { h: s.h + 10 }).Wait()
+    (go.sync.WaitGroupPtr { h: s.h + 12 }).Wait()
     let _ = s.cmd().Wait()
     (go.sync.MutexPtr { h: f.h + 7 }).Lock()
     f.set_free(f.free().push(s))
@@ -574,7 +573,7 @@ pub fn FrontPtr.finish(f: lsp.front.FrontPtr) needs { rt.Go } {
 pub fn FrontPtr.toEditor(f: lsp.front.FrontPtr, raw: rt.Slice<u8>) needs { rt.Go } {
     let mark_ = rt.defer_mark()
     (go.sync.MutexPtr { h: f.h + 3 }).Lock()
-    rt.defer_call(rt.Func.of(735, (go.sync.MutexPtr { h: f.h + 3 }).h))
+    rt.defer_call(rt.Func.of(736, (go.sync.MutexPtr { h: f.h + 3 }).h))
     let (_, _) = gen.m_Write(f.out(), raw)
     rt.defer_end(mark_)
 }

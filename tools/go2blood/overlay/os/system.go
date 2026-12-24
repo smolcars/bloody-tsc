@@ -121,6 +121,7 @@ type file struct {
 	writing    sync.Mutex // one write to a pipe at a time, so that their bytes don't mix
 	appendMode bool
 	waits      bool // reading and writing can take long, as with a pipe
+	direct     bool // see Direct
 }
 
 const (
@@ -212,6 +213,27 @@ func (f *File) read(b []byte) (int, error) {
 	return max(n, 0), failed(n)
 }
 
+// Direct turns off the buffer of standard output, for a program that talks to another one. What is in the buffer is
+// written by the goroutine that waits next. If that is the one that reads, and the other program doesn't read what we
+// write, nobody reads anymore.
+func (f *File) Direct() { f.direct = true }
+
+func (f *File) writeDirect(fd int, b []byte) (n int, err error) {
+	f.writing.Lock()
+	defer f.writing.Unlock()
+	for n < len(b) {
+		wrote, err := syscall.Write(fd, b[n:])
+		if err == syscall.EPIPE {
+			printTo(fd, b[n:]) // Ends the program, as in Go.
+		}
+		if err != nil {
+			return n, err
+		}
+		n += wrote
+	}
+	return n, nil
+}
+
 // Standard output and error have buffers, which the runtime writes out before it waits or ends. So
 // errors of these writes are lost, but for that of a closed pipe, which ends the program as in Go.
 func (f *File) write(b []byte) (n int, err error) {
@@ -220,6 +242,9 @@ func (f *File) write(b []byte) (n int, err error) {
 		return 0, err
 	}
 	defer f.end()
+	if f.direct {
+		return f.writeDirect(fd, b)
+	}
 	if fd == syscall.Stdout || fd == syscall.Stderr {
 		printTo(fd, b)
 		return len(b), nil

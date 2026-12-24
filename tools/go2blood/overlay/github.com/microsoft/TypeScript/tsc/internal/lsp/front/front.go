@@ -51,9 +51,10 @@ type server struct {
 
 	mu      sync.Mutex
 	pending []byte // What it still has to get
+	writing []byte // What it gets now. The two take turns.
 	closed  bool   // Nothing more will come.
 	wake    chan struct{}
-	writing sync.WaitGroup
+	writer  sync.WaitGroup
 }
 
 // write never waits. A server that doesn't read must not stop the others.
@@ -83,15 +84,14 @@ func (s *server) signal() {
 
 // writeAll is the only one that waits for the server to read.
 func (s *server) writeAll(in io.WriteCloser) {
-	defer s.writing.Done()
+	defer s.writer.Done()
 	defer in.Close()
-	var now []byte
 	for range s.wake {
 		s.mu.Lock()
-		now, s.pending = s.pending, now[:0]
+		s.writing, s.pending = s.pending, s.writing[:0]
 		closed := s.closed
 		s.mu.Unlock()
-		if _, err := in.Write(now); err != nil || closed {
+		if _, err := in.Write(s.writing); err != nil || closed {
 			return
 		}
 	}
@@ -211,7 +211,7 @@ func (f *front) start() (*server, error) {
 		s = &server{reader: newReader(out), wake: make(chan struct{}, 1)}
 	}
 	s.number, s.cmd, s.since = number, cmd, time.Now()
-	s.writing.Add(1)
+	s.writer.Add(1)
 	go s.writeAll(in)
 	go f.readServer(s)
 	return s, nil
@@ -335,7 +335,7 @@ func (f *front) readServer(s *server) {
 	}
 	f.mu.Unlock()
 	f.toEditor(unanswered)
-	s.writing.Wait()
+	s.writer.Wait()
 	_ = s.cmd.Wait()
 	f.mu.Lock()
 	f.free = append(f.free, s)

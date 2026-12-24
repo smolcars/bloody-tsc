@@ -152,9 +152,10 @@ pub struct Server {
     pad0_: [u8; 4] = [0; 4],
     mu: go.sync.Mutex = go.sync.Mutex {},
     pending: rt.Slice<u8> = rt.Slice<u8> {},
+    writing: rt.Slice<u8> = rt.Slice<u8> {},
     closed: bool = false,
     wake: rt.Chan<anon.S62> = rt.Chan<anon.S62> {},
-    writing: go.sync.WaitGroup = go.sync.WaitGroup {},
+    writer: go.sync.WaitGroup = go.sync.WaitGroup {},
 }
 /// `*Server`
 @repr(transparent)
@@ -168,7 +169,7 @@ pub fn ServerPtr.get_(p: ServerPtr) -> lsp.front.Server needs { rt.Go } { rt.loa
 pub fn ServerPtr.set_(p: ServerPtr, v: lsp.front.Server) needs { rt.Go } { rt.store<lsp.front.Server>(rt.addr(p.h), v) }
 @inline(always)
 pub fn ServerPtr.new_(v: lsp.front.Server) -> ServerPtr needs { rt.Go } {
-    let p = ServerPtr { h: rt.alloc(88) }
+    let p = ServerPtr { h: rt.alloc(104) }
     p.set_(v)
     p
 }
@@ -186,10 +187,10 @@ pub fn ServerPtr.pending(p: ServerPtr) -> rt.Slice<u8> needs { rt.Go } { rt.load
 pub fn ServerPtr.set_pending(p: ServerPtr, v: rt.Slice<u8>) needs { rt.Go } { rt.store<rt.Slice<u8>>(rt.addr(p.h) + 56, v) }
 @inline(always)
 @overflow(wrap)
-pub fn ServerPtr.closed(p: ServerPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 72) }
+pub fn ServerPtr.closed(p: ServerPtr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 88) }
 @inline(always)
 @overflow(wrap)
-pub fn ServerPtr.set_closed(p: ServerPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 72, v) }
+pub fn ServerPtr.set_closed(p: ServerPtr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 88, v) }
 @inline(always)
 @overflow(wrap)
 pub fn ServerPtr.reader(p: ServerPtr) -> lsp.front.ReaderPtr needs { rt.Go } { rt.load<lsp.front.ReaderPtr>(rt.addr(p.h) + 40) }
@@ -207,7 +208,13 @@ pub fn ServerPtr.since(p: ServerPtr) -> go.time.Time needs { rt.Go } { rt.load<g
 pub fn ServerPtr.set_since(p: ServerPtr, v: go.time.Time) needs { rt.Go } { rt.store<go.time.Time>(rt.addr(p.h) + 16, v) }
 @inline(always)
 @overflow(wrap)
-pub fn ServerPtr.wake(p: ServerPtr) -> rt.Chan<anon.S62> needs { rt.Go } { rt.load<rt.Chan<anon.S62>>(rt.addr(p.h) + 76) }
+pub fn ServerPtr.wake(p: ServerPtr) -> rt.Chan<anon.S62> needs { rt.Go } { rt.load<rt.Chan<anon.S62>>(rt.addr(p.h) + 92) }
+@inline(always)
+@overflow(wrap)
+pub fn ServerPtr.writing(p: ServerPtr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn ServerPtr.set_writing(p: ServerPtr, v: rt.Slice<u8>) needs { rt.Go } { rt.store<rt.Slice<u8>>(rt.addr(p.h) + 72, v) }
 
 // Go: message.go:13
 @repr(C)

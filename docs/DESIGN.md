@@ -276,6 +276,10 @@ large (512 MB, or twice what it used after the first answer if that is more), th
 The editor sees one server that never stops. The code is in the overlays: the package `lsp/front`, and `replaced.go` in `lsp`.
 
 - The front must not grow itself, so it uses its buffers again and only looks for the id, the method and the parameters of a message.
+  About 1 KB stays for each edit and 20 KB for each server.
+- The front and the servers write to standard output without the runtime's buffer (`File.Direct`). What is in the buffer is
+  written by the goroutine that waits next. That could be the one that reads, and an editor that doesn't read for a while
+  would stop it.
 - Each server has its own queue, so one that doesn't read can't stop the others.
 - Each server has a million numbers for its own requests, and its number in the ids of what it registers and of its progress.
 - A server with few edits is large because the project is: its limit grows instead.
