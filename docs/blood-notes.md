@@ -55,6 +55,11 @@ and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and th
   numbers, each in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.
+- **On Windows the compiler's own stack overflows now and then in a large program** (`exception 0xc00000fd`, status 101). Its
+  threads have 8 MiB each. One that waits for a part of the work does other parts meanwhile, on top of the same stack, so how
+  deep it gets is chance. Building our editor tests failed in 11 of 12 tries with 2 threads (`BLOOD_JOBS`), in 9 of 11 with 4,
+  and in about a third with 8 to 64. What was done before the crash stays, and then the next try nearly always works. So CI
+  tries up to three times.
 - **On Windows the compiler is slow because of the system's heap.** With the segment heap, the build of the unit tests takes
   70 s instead of 119 s, and that of the compiler tests 63 s instead of 69 s. As administrator, once:
   `reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\blood.exe" /v

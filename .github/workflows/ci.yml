@@ -168,7 +168,9 @@ jobs:
         timeout-minutes: 6
         run: |
           tools/ci/typescript.sh &
-          (cd tests/${{ matrix.tests.dir }} && blood build app.main ${{ matrix.tests.flags }} -o tests.out)
+          build() (cd tests/${{ matrix.tests.dir }} && blood build app.main ${{ matrix.tests.flags }} -o tests.out)
+          # Status 101: Blood itself has crashed, which it does now and then on Windows. See docs/blood-notes.md.
+          build || { [ $? = 101 ] && build; } || { [ $? = 101 ] && build; }
           wait $!
 
       - name: Test
