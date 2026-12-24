@@ -318,13 +318,17 @@ build of it executes 0.4 % more instructions, and one with a profile 0.3 % more.
 the language server, and code that runs often lies elsewhere: it isn't in the first cache 5.5 % more often. So compare
 instructions (`callgrind`) before you look for a slower function. LTO as one part (`--lto full`) didn't help.
 
+With Blood 0.0.21 the same code is 4 % faster and 13 % smaller than with 0.0.19, so that is made up for. It now puts small functions
+into the branches of a large `match` ([issue 1308](https://github.com/anomalyco/blood/issues/1308)), which may be the reason.
+
 What we tried and dropped: a flag for types in a branch of a conditional type, small entries in the relation table, spinning longer
 before a thread sleeps.
 
 ## Size
 
-The program is 20 MB. Go's `tsc` has 43 MB and does the same. 13 MB are code, and 4.4 MB constants, such as the library
-files (compressed), the messages and the tables of types. The language server and the API are 6 MB of it.
+The program is 17 MB. Go's `tsc` has 43 MB and does the same. 12 MB are code, and 4.6 MB constants, such as the library
+files (compressed), the messages and the tables of types. With Blood 0.0.19 it was 20 MB, 6 MB of them for the language server
+and the API.
 
 What we tried and dropped (December 23, 2026):
 

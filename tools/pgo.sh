@@ -20,13 +20,8 @@ work=$cache/pgo
 profdata=${LLVM_PROFDATA:-$(dirname "$(realpath "$(command -v "${BLOOD_CC:-clang}")")")/llvm-profdata}
 [ -x "$profdata" ] || { echo "no $profdata: set LLVM_PROFDATA" >&2; exit 1; }
 
-# A profile only fits a program with the same names. Those that Blood gives to functions depend on what the store in the
-# folder has seen before. So both programs are built in this folder, or each in a new one.
-[ $mode = both ] || rm -rf "$work/program"
-mkdir -p "$work/program"
-rm -rf "$work/program/rt" "$work/program/tsc"
-cp -R rt tsc workspace.blood "$work/program/"
-build() { (cd "$work/program" && blood build tsc.main --release --lto thin "$@"); }
+mkdir -p "$work"
+build() { blood build tsc.main --release --lto thin "$@"; }
 
 if [ $mode != use ]; then
   for p in trpc t3code effect; do

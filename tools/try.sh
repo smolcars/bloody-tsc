@@ -10,7 +10,7 @@ export PATH=$cache/bin:$HOME/.blood/bin:$PATH
 dir=$cache/try/$1
 mkdir -p "$dir/app" "$dir/rt"
 rsync -a --delete "$here/../rt/" "$dir/rt/"
-printf 'Workspace {\n    members: ["rt", "app"]\n    toolchain: "0.0.19"\n}\n' >"$dir/workspace.blood"
+printf 'Workspace {\n    members: ["rt", "app"]\n    toolchain: "0.0.21"\n}\n' >"$dir/workspace.blood"
 printf 'Package {\n    name: "app"\n    entry: "app.main"\n    deps: [Dep { name: "rt", allow_ffi: true }]\n    ffi: Ffi { symbols: ["rt_call_func0"] }\n}\n' >"$dir/app/package.blood"
 cp "${3:-$here/try_main.blood}" "$dir/app/main.blood"
 FLAGS="-lenient ${FLAGS:-}" "$here/translate.sh" "$2" "$dir/app/gen"

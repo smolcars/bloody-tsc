@@ -1,6 +1,7 @@
 # Blood notes
 
-Things in Blood 0.0.19 that surprised us, and what we do about each.
+Things in Blood that surprised us, and what we do about each. We found them with 0.0.19, tried most again with 0.0.21,
+and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows.
 
 - **A package that uses `rt` needs `Dep { name: "rt", allow_ffi: true }`.** Without it the checker refuses every function
   of `rt` and says that `rt` declares no `ffi`, which is not the cause.
@@ -10,10 +11,6 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   offset with 36 ones, which is one cheap instruction: a loop that only adds up a slice ran 37% faster, other code the same.
   A refined type or a `requires` tells LLVM nothing. The checks that are left cost 3.8% of the time
   ([issue 1309](https://github.com/anomalyco/blood/issues/1309)).
-- **A small function stays out of line where it is called in an arm of a large `match`.** LLVM takes such a call for a rare
-  one. A higher limit would save 6% of the time, but Blood has no setting for it
-  ([issue 1308](https://github.com/anomalyco/blood/issues/1308)). `@inline` changes nothing there. `@inline(always)` works, but
-  on all small functions it made the compiler twice as large and no faster.
 - **Functions of a trait may not have `needs`.** So no trait function can read the heap: `Str` has `eq`, not `==`, and a map
   key lists its parts instead of hashing itself.
 - **`copy` is a reserved name.** Hence `Slice.copy_from`.
@@ -28,8 +25,6 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   from Blood is refused if it has a `provide`.
 - **`x.main` is the start of a program** in every namespace, and nothing may call it. The translator writes `main_`.
 - **`provide { std.sys.Host }` is how a program gets its arguments.** There is no separate layer for the environment.
-- **`blood test` in development mode does not link with GNU ld** ("TLS definition ... mismatches non-TLS reference"). It needs `lld`. Without it,
-  use `blood test --release`.
 - **A benchmark must store something between two calls.** Functions without effects are moved out of the loop, and the loop
   then measures nothing.
 - **Files that end in `_spec.blood`, `_test.blood` or `_tests.blood` are tests.** `blood check` reads them, `blood build`
@@ -54,15 +49,12 @@ Things in Blood 0.0.19 that surprised us, and what we do about each.
   systems, in seconds and without their linkers.
 - **A closure can't be a local variable.** Write a function.
 - **A string constant of more than 8 MiB breaks the checker** (`inconsistent access input for 7:27783`), without a place in
-  the source. So does an array constant of 470,000 numbers; 350,000 work. A file of more than 16 MiB breaks the build
-  (`cannot resolve native inputs for app.main`), while `blood check` accepts it. The translator writes string literals in
-  parts of 4 MiB and data in parts of 2 MiB, each in its own file.
+  the source. A file of more than 16 MiB breaks the build, while `blood check` accepts it. Since 0.0.20, an array constant may
+  have at most 262,141 numbers (`const bake visit limit`). [Issue 2667](https://github.com/anomalyco/blood/issues/2667) has the
+  fix, which came just after 0.0.21. The translator writes string literals in parts of 4 MiB and data in parts of 250,000
+  numbers, each in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.
-- **A profile (`--pgo use`) fits only a program that was built in the same folder.** The names of functions that need a
-  service end in hashes that depend on what the folder's `.blood` has seen before. With a profile from another copy of the
-  same code, LLVM finds almost no function and the build is 5 % faster instead of 25 %. The only sign is `45970 live fn(s)
-  unprofiled` instead of about 17,000. Small programs don't show it. `tools/pgo.sh` builds both programs in one folder.
 - **On Windows the compiler is slow because of the system's heap.** With the segment heap, the build of the unit tests takes
   70 s instead of 119 s, and that of the compiler tests 63 s instead of 69 s. As administrator, once:
   `reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\blood.exe" /v

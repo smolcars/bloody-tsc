@@ -28,19 +28,17 @@ if [ ! -d "$root" ]; then
   version=${archive#blood-}
   version=${version%"-$platform."*}
 
+  fetch "https://github.com/anomalyco/blood/releases/download/v$version/$archive"
+  verify SHA256SUMS.txt
+
   if [ "$platform" = windows-x86_64 ]; then
-    # Blood has no Windows download, so this comes from toolchain-windows.yml.
-    gh release download "blood-v$version-windows" -R "$GITHUB_REPOSITORY" -p "$archive"
     # Unzipping by hand would lose file times that Blood needs to trust its built-in std proofs.
     fetch "https://raw.githubusercontent.com/anomalyco/blood/v$version/tools/install/install.ps1"
     grep ' install\.ps1$' "$pins" > installer.sha256
     verify installer.sha256
-    verify SHA256SUMS.txt
     pwsh -NoProfile -File install.ps1 -ArchivePath "$archive" -ChecksumsPath SHA256SUMS.txt \
       -InstallRoot "$(cygpath -w "$root")" -NoPathUpdate -SkipDoctor
   else
-    fetch "https://github.com/anomalyco/blood/releases/download/v$version/$archive"
-    verify SHA256SUMS.txt
     mkdir unpacked
     tar -xzf "$archive" -C unpacked
     mv unpacked "$root"
