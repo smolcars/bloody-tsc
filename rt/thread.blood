@@ -113,7 +113,7 @@ pub fn go(f: Func) needs { Go } {
 pub fn run() needs { Go } {
     block_signals()
     let own = thread_block()
-    if !start_thread(tb(0) >> 3, 1, alloc(512)) { fatal(NO_THREAD) }
+    if !start_thread(tb(0) >> 3, MAIN, alloc(512)) { fatal(NO_THREAD) }
     provide { Thread.Live(own) } { watch_signals() }
 }
 
@@ -217,7 +217,7 @@ priv fn start_new(word: u64, seen: u32, ns: u64) needs { Go } {
             attr = load<u32>(addr(block) + TB_IDLE)
             store<u32>(addr(block) + TB_IDLE, 0)
         }
-        if start_thread(block.to_u64(), 0, attr) { return }
+        if start_thread(block.to_u64(), WORK, attr) { return }
         store<u32>(addr(block) + TB_IDLE, attr)
         lock(ST_SCHED)
         let running = load<u32>(ST_SCHED + AT_RUNNING) - 1
@@ -296,13 +296,17 @@ priv fn work() needs { Go } {
     }
 }
 
-/// `block` is the block of the new thread, `place` has 512 bytes for the attributes. `main` is 1 for the thread that runs
-/// the program's main. Returns false if the system refuses.
+/// What a thread is for.
+priv const WORK: u64 = 0
+priv const MAIN: u64 = 1
+priv const WATCH_SIGNALS: u64 = 2
+
+/// `block` is the block of the new thread, `place` has 512 bytes for the attributes. Returns false if the system refuses.
 @overflow(wrap)
-priv fn start_thread(block: u64, main: u64, place: u32) -> bool needs { Go } {
+priv fn start_thread(block: u64, task: u64, place: u32) -> bool needs { Go } {
     let entry = C.thread_main()
     let _ = C.call_func0_address()
-    let arg = block | main << 32
+    let arg = block | task << 32
     let ok = false
     let stack = STACK_BYTES
     // Not in the thread's scratch space: the first thread of Go code uses that too, and is running
@@ -355,7 +359,8 @@ priv fn give_stack(attr: u64, bytes: u64) -> u64 needs { Go } {
 priv fn thread_main(arg: u64) -> u64 {
     let block = (arg & 0xffff_ffff).to_u32()
     provide { std.Unsafe, C, Thread.Live(block) } {
-        if arg >> 32 == 0 { work() }
+        if arg >> 32 == WORK { work() }
+        if arg >> 32 == WATCH_SIGNALS { watch_signals() }
         C.call_func0(0, 0, block)
         exit(0)
     }

@@ -1947,979 +1947,6 @@ pub fn newContentMapperHost(init: project.SessionInitPtr) -> rt.Iface needs { rt
     return contentmapper.NewHostWithOptions(init.BackgroundCtx(), init.Spawner(), diagnosticLocale, contentmapper.HostOptions { Logger: init.ContentMapperLogger() })
 }
 
-// Go: session.go:1058
-// getSnapshot flushes pending changes and updates the session's snapshot
-// if needed for the given request. When callerRef is true, the returned
-// snapshot has an extra reference for the caller (taken atomically under
-// snapshotMu), guaranteeing it stays alive until the caller calls Deref.
-@overflow(wrap)
-pub fn SessionPtr.getSnapshot(s: project.SessionPtr, ctx: rt.Iface, request: project.ResourceRequest, callerRef: bool) -> project.SnapshotPtr needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
-    rt.defer_call(rt.Func.of(459, (go.sync.MutexPtr { h: s.h + 195 }).h))
-    s.cancelScheduledSnapshotUpdate()
-    let (fileChanges, overlays, ataChanges, newConfig) = s.flushChanges(ctx)
-    let updateSnapshot = (!fileChanges.IsEmpty()) || ataChanges.len() > 0 || !newConfig.is_nil()
-    if updateSnapshot {
-        // If there are pending file changes, we need to update the snapshot.
-        // Sending the requested URI ensures that the project for this URI is loaded.
-        let ret_: project.SnapshotPtr = s.updateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonRequestedLanguageServicePendingChanges, fileChanges: fileChanges, ataChanges: ataChanges, newConfig: newConfig, ResourceRequest: request }, callerRef)
-        rt.defer_end(mark_)
-        return ret_
-    }
-    // If there are no pending file changes, we can try to use the current snapshot.
-    (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
-    let snapshot = s.snapshot()
-    let updateReason: i64 = 0i64
-    if request.Projects.len() > 0 {
-        updateReason = project.UpdateReasonRequestedLanguageServiceProjectDirty
-    } else if !request.ProjectTree.is_nil() {
-        updateReason = project.UpdateReasonRequestedLoadProjectTree
-    } else if !rt.Str.eq(request.AutoImports, rt.Str { v: 0 }) {
-        updateReason = project.UpdateReasonRequestedLanguageServiceWithAutoImports
-    } else {
-        {
-            let t2_ = request.Documents
-            let t3_: i64 = 0
-            while t3_ < t2_.len() {
-                let document = t2_.at(t3_)
-                let project_ = snapshot.GetDefaultProject(document)
-                if project_.is_nil() {
-                    updateReason = project.UpdateReasonRequestedLanguageServiceProjectNotLoaded
-                } else if project_.dirty() {
-                    updateReason = project.UpdateReasonRequestedLanguageServiceProjectDirty
-                }
-                t3_ += 1
-            }
-        }
-        if updateReason == project.UpdateReasonUnknown {
-            {
-                let t4_ = request.ConfiguredProjectDocuments
-                let t5_: i64 = 0
-                while t5_ < t4_.len() {
-                    let document = t4_.at(t5_)
-                    if snapshot.isOpenFile(lsp.lsproto.DocumentUri_FileName(document)) {
-                        let project_ = snapshot.GetDefaultProject(document)
-                        if project_.is_nil() {
-                            updateReason = project.UpdateReasonRequestedLanguageServiceProjectNotLoaded
-                        } else if project_.dirty() {
-                            updateReason = project.UpdateReasonRequestedLanguageServiceProjectDirty
-                        }
-                    } else {
-                        updateReason = project.UpdateReasonRequestedLanguageServiceForFileNotOpen
-                    }
-                    t5_ += 1
-                }
-            }
-        }
-    }
-    if updateReason == project.UpdateReasonUnknown {
-        if callerRef {
-            snapshot.ref()
-        }
-        (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
-        rt.defer_end(mark_)
-        return snapshot
-    }
-    (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
-    let ret_: project.SnapshotPtr = s.updateSnapshot(ctx, overlays, project.SnapshotChange { reason: updateReason, ResourceRequest: request }, callerRef)
-    rt.defer_end(mark_)
-    return ret_
-}
-
-@overflow(wrap)
-pub fn SessionPtr_getSnapshot_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:346
-// SetContentMapperContributions atomically replaces extension-provided inferred-project mappers and
-// discovers configured projects for matching open documents. Configured projects never consume these mappers.
-@overflow(wrap)
-pub fn SessionPtr.SetContentMapperContributions(s: project.SessionPtr, ctx: rt.Iface, contributions: project.ContentMapperContributions, documentURIs: rt.Slice<rt.Str>) needs { rt.Go } {
-    let contributions = project.ContentMapperContributionsPtr.new_(contributions)
-    let mark_ = rt.defer_mark()
-    if !s.options().RunExternalCode() {
-        rt.defer_end(mark_)
-        return
-    }
-    s.cancelScheduledSnapshotUpdate()
-    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
-    rt.defer_call(rt.Func.of(532, (go.sync.MutexPtr { h: s.h + 195 }).h))
-    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
-    let (changes, overlays) = s.flushChangesLocked(ctx)
-    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
-    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonDidChangeContentMapperContributions, fileChanges: changes, contentMapperContributions: contributions, ResourceRequest: project.ResourceRequest { ConfiguredProjectDocuments: documentURIs } })
-    let _ = s.updateContentMapperRegistrations(ctx, s.Snapshot())
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_SetContentMapperContributions_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:1048
-@overflow(wrap)
-pub fn SessionPtr.Snapshot(s: project.SessionPtr) -> project.SnapshotPtr needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
-    rt.defer_call(rt.Func.of(533, (go.sync.RWMutexPtr { h: s.h + 194 }).h))
-    let ret_: project.SnapshotPtr = s.snapshot()
-    rt.defer_end(mark_)
-    return ret_
-}
-
-@overflow(wrap)
-pub fn SessionPtr_Snapshot_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.RWMutexPtr { h: env }
-    t1_.RUnlock()
-}
-
-// Go: session.go:1156
-@overflow(wrap)
-pub fn SessionPtr.GetLanguageServiceAndProjectsForFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) -> (project.ProjectPtr, ls.LanguageServicePtr, rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
-    let (snapshot, project_, defaultLs, err) = s.getSnapshotAndDefaultProject(ctx, uri, false)
-    // callerRef
-    if !err.is_nil() {
-        return (project.ProjectPtr {}, ls.LanguageServicePtr {}, rt.Slice<rt.Iface> {}, err)
-    }
-    // !!! TODO: sheetal:  Get other projects that contain the file with symlink
-    let allProjects = snapshot.GetLanguageServiceProjectsContainingFile(uri)
-    return (project_, defaultLs, allProjects, rt.Iface {})
-}
-
-// Go: session.go:1129
-@overflow(wrap)
-pub fn SessionPtr.getSnapshotAndDefaultProject(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, callerRef: bool) -> (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) needs { rt.Go } {
-    let frame_ = rt.frame(6)
-    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { Documents: rt.slice_of<rt.Str>([uri]) }, callerRef)
-    let project_ = snapshot.GetDefaultProject(uri)
-    if project_.is_nil() {
-        if callerRef {
-            snapshot.Deref()
-        }
-        {
-            let file = snapshot.GetFile(lsp.lsproto.DocumentUri_FileName(uri))
-            if !file.is_nil() && gen.m_Kind_2(file) == core.ScriptKindUnknown {
-                let ret_: (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) = (project.SnapshotPtr {}, project.ProjectPtr {}, ls.LanguageServicePtr {}, go.fmt.Errorf(lit.s__w__no_project_found_for_URI__s, rt.slice_at<rt.Iface>(frame_.at, [project.ErrNoProjectForUnknownScriptKind.get(), rt.Iface { t: 318, k: 1, d: uri.v }])))
-                rt.unframe(frame_)
-                return ret_
-            }
-        }
-        let ret_: (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) = (project.SnapshotPtr {}, project.ProjectPtr {}, ls.LanguageServicePtr {}, go.fmt.Errorf(lit.s_no_project_found_for_URI__s, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 318, k: 1, d: uri.v }])))
-        rt.unframe(frame_)
-        return ret_
-    }
-    let ret_: (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) = (snapshot, project_, ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, project_.GetProgram(), rt.Iface { t: 449, d: snapshot.h.to_u64() }, tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uri))), rt.Iface {})
-    rt.unframe(frame_)
-    return ret_
-}
-
-// Go: session.go:1148
-@overflow(wrap)
-pub fn SessionPtr.GetLanguageService(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) -> (ls.LanguageServicePtr, rt.Iface) needs { rt.Go } {
-    let (_, _, languageService, err) = s.getSnapshotAndDefaultProject(ctx, uri, false)
-    // callerRef
-    if !err.is_nil() {
-        return (ls.LanguageServicePtr {}, err)
-    }
-    return (languageService, rt.Iface {})
-}
-
-// Go: session.go:2004
-// EnqueuePublishGlobalDiagnostics schedules a background check for new accumulated
-// global diagnostics from checker pools, re-publishing tsconfig diagnostics if changed.
-// Multiple calls are coalesced into a single background task.
-@overflow(wrap)
-pub fn SessionPtr.EnqueuePublishGlobalDiagnostics(s: project.SessionPtr) needs { rt.Go } {
-    if (!s.options().PushDiagnosticsEnabled()) || core.Tristate_IsFalse(s.Config().ValidateEnabled) {
-        return
-    }
-    if (go.sync.atomic.BoolPtr { h: s.h + 220 }).CompareAndSwap(false, true) {
-        let t1_ = s.backgroundContext()
-        s.backgroundQueue().Enqueue(t1_, rt.Func.of(6, s.h))
-    }
-}
-
-// Go: session.go:2013
-@overflow(wrap)
-pub fn SessionPtr.publishGlobalDiagnostics(s: project.SessionPtr, ctx: rt.Iface) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(541, (go.sync.atomic.BoolPtr { h: s.h + 220 }).h))
-    (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
-    let snapshot = s.snapshot()
-    snapshot.ref()
-    (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
-    rt.defer_call(rt.Func.of(542, snapshot.h))
-    {
-        let t3_ = snapshot.ProjectCollection().Projects()
-        let t4_: i64 = 0
-        while t4_ < t3_.len() {
-            let project_ = t3_.at(t4_)
-            if project_.Kind() != project.KindConfigured || project_.checkerPool().is_nil() {
-                t4_ += 1
-                continue
-            }
-            if project_.checkerPool().TakeNewGlobalDiagnostics() {
-                s.publishProjectDiagnostics(ctx, project_.ConfigFileName(), project_.GetProjectDiagnostics(ctx), snapshot.converters())
-            }
-            t4_ += 1
-        }
-    }
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_publishGlobalDiagnostics_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.atomic.BoolPtr { h: env }
-    t1_.Store(false)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_publishGlobalDiagnostics_go2(env: u32) needs { rt.Go } {
-    let t2_ = project.SnapshotPtr { h: env }
-    t2_.Deref()
-}
-
-// Go: session.go:1246
-@overflow(wrap)
-pub fn SessionPtr.WithSnapshotForDocument(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, r#fn: rt.Func) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { Documents: rt.slice_of<rt.Str>([uri]) }, true)
-    // callerRef
-    rt.defer_call(rt.Func.of(575, snapshot.h))
-    gen.call_SnapshotPtr(r#fn, snapshot)
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_WithSnapshotForDocument_go1(env: u32) needs { rt.Go } {
-    let t1_ = project.SnapshotPtr { h: env }
-    t1_.Deref()
-}
-
-// Go: session.go:1232
-// WithSnapshotLoadingProjectTree acquires a ref'd snapshot with the
-// requested project trees loaded, then calls fn. The snapshot stays alive
-// for the duration of fn.
-@overflow(wrap)
-pub fn SessionPtr.WithSnapshotLoadingProjectTree(s: project.SessionPtr, ctx: rt.Iface, requestedProjectTrees: collections.Set_PathKeyPtr, r#fn: rt.Func) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { ProjectTree: project.ProjectTreeRequestPtr.new_(project.ProjectTreeRequest { referencedProjects: requestedProjectTrees }) }, true)
-    // callerRef
-    rt.defer_call(rt.Func.of(576, snapshot.h))
-    gen.call_SnapshotPtr(r#fn, snapshot)
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_WithSnapshotLoadingProjectTree_go1(env: u32) needs { rt.Go } {
-    let t1_ = project.SnapshotPtr { h: env }
-    t1_.Deref()
-}
-
-// Go: session.go:1183
-// GetLanguageServicesForDocumentsLoadingProjectTree returns language services for
-// every project in the snapshot, loading all project trees first so that projects
-// that were never opened but reference the given documents are included. Loading the
-// trees is expensive, so this should only be used by operations that need to touch
-// every project in a solution, like file rename.
-@overflow(wrap)
-pub fn SessionPtr.GetLanguageServicesForDocumentsLoadingProjectTree(s: project.SessionPtr, ctx: rt.Iface, uris: rt.Slice<rt.Str>) -> rt.Slice<ls.LanguageServicePtr> needs { rt.Go } {
-    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { Documents: uris, ProjectTree: project.ProjectTreeRequestPtr.new_(project.ProjectTreeRequest {}) }, false)
-    // callerRef
-    let activeFile = rt.Str { v: 0 }
-    if uris.len() > 0 {
-        activeFile = tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uris.at(0)))
-    }
-    let projects = snapshot.ProjectCollection().LanguageServiceProjects()
-    let services = rt.Slice.make<ls.LanguageServicePtr>(0, projects.len())
-    {
-        let t1_ = projects
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let project_ = t1_.at(t2_)
-            let program = project_.GetProgram()
-            if program.is_nil() {
-                t2_ += 1
-                continue
-            }
-            services = services.push(ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, program, rt.Iface { t: 449, d: snapshot.h.to_u64() }, activeFile))
-            t2_ += 1
-        }
-    }
-    return services
-}
-
-// Go: session.go:1287
-// WithLanguageServiceAndSnapshot synchronously acquires a ref'd snapshot and
-// creates a language service for the given URI. fn receives both the language
-// service and the backing snapshot so it can clone the snapshot (e.g. to
-// enable auto-imports). The snapshot is kept alive until the async work
-// completes.
-//
-// Only use this method when the callback needs direct access to the snapshot.
-// For handlers that only need a LanguageService, use GetLanguageService
-// directly—language services continue to work even after their backing
-// snapshot has been disposed.
-@overflow(wrap)
-pub fn SessionPtr.WithLanguageServiceAndSnapshot(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, r#fn: rt.Func) -> (rt.Func, rt.Iface) needs { rt.Go } {
-    let (snapshot, _, languageService, err) = s.getSnapshotAndDefaultProject(ctx, uri, true)
-    // callerRef
-    if !err.is_nil() {
-        return (rt.Func {}, err)
-    }
-    let (t1_, t2_) = gen.call_LanguageServicePtr_SnapshotPtr__Func_error(r#fn, languageService, snapshot)
-    let asyncWork = t1_
-    err = t2_
-    if !err.is_nil() || asyncWork.is_nil() {
-        snapshot.Deref()
-        return (rt.Func {}, err)
-    }
-    return (rt.Func.of(42, { let new_env_ = rt.alloc(16); rt.store<project.SnapshotPtr>(rt.addr(new_env_), snapshot); rt.store<rt.Func>(rt.addr(new_env_) + 8, asyncWork); new_env_ }), rt.Iface {})
-}
-
-@overflow(wrap)
-pub fn SessionPtr_WithLanguageServiceAndSnapshot_go2(env: u32) needs { rt.Go } {
-    let t3_ = project.SnapshotPtr { h: env }
-    t3_.Deref()
-}
-
-// Go: line 1301
-@overflow(wrap)
-pub fn SessionPtr_WithLanguageServiceAndSnapshot_f1(env: u32) -> rt.Iface needs { rt.Go } {
-    let snapshot = rt.load<project.SnapshotPtr>(rt.addr(env))
-    let asyncWork = rt.load<rt.Func>(rt.addr(env) + 8)
-    let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(603, snapshot.h))
-    let ret_: rt.Iface = gen.call__error(asyncWork)
-    rt.defer_end(mark_)
-    return ret_
-}
-
-// Go: session.go:1311
-// GetLanguageServiceWithAutoImports clones the given snapshot with auto-import
-// preparation for the given URI, without flushing pending file changes.
-// The cloned snapshot will be adopted as the session's current snapshot in the background
-// if other changes haven't been adopted in the meantime.
-@overflow(wrap)
-pub fn SessionPtr.GetLanguageServiceWithAutoImports(s: project.SessionPtr, ctx: rt.Iface, baseSnapshot: project.SnapshotPtr, uri: rt.Str) -> (ls.LanguageServicePtr, rt.Iface) needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    let newSnapshot = s.SnapshotHost().CloneSnapshotWithAutoImports(ctx, baseSnapshot, uri, s.logger())
-    let project_ = newSnapshot.GetDefaultProject(uri)
-    if project_.is_nil() {
-        // Clone's initial ref (1) is released since we won't use this snapshot.
-        newSnapshot.Deref()
-        let ret_: (ls.LanguageServicePtr, rt.Iface) = (ls.LanguageServicePtr {}, go.fmt.Errorf(lit.s_no_project_found_for_URI__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 318, k: 1, d: uri.v }])))
-        rt.unframe(frame_)
-        return ret_
-    }
-    s.tryAdoptSnapshotChangeInBackground(baseSnapshot, newSnapshot)
-    let ret_: (ls.LanguageServicePtr, rt.Iface) = (ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, project_.GetProgram(), rt.Iface { t: 449, d: newSnapshot.h.to_u64() }, tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uri))), rt.Iface {})
-    rt.unframe(frame_)
-    return ret_
-}
-
-// Go: session.go:1325
-@overflow(wrap)
-pub fn SessionPtr.tryAdoptSnapshotChangeInBackground(s: project.SessionPtr, baseSnapshot: project.SnapshotPtr, newSnapshot: project.SnapshotPtr) needs { rt.Go } {
-    // The clone's initial ref (1) is transferred to adoptSnapshotChange,
-    // which will either promote it as the session's current snapshot or
-    // release it if the session has moved on.
-    let t1_ = s.backgroundContext()
-    s.backgroundQueue().Enqueue(t1_, rt.Func.of(7, { let new_env_ = rt.alloc(12); rt.store<project.SessionPtr>(rt.addr(new_env_), s); rt.store<project.SnapshotPtr>(rt.addr(new_env_) + 4, baseSnapshot); rt.store<project.SnapshotPtr>(rt.addr(new_env_) + 8, newSnapshot); new_env_ }))
-}
-
-// Go: line 1329
-@overflow(wrap)
-pub fn SessionPtr_tryAdoptSnapshotChangeInBackground_f1(env: u32, ctx: rt.Iface) needs { rt.Go } {
-    let s = rt.load<project.SessionPtr>(rt.addr(env))
-    let baseSnapshot = rt.load<project.SnapshotPtr>(rt.addr(env) + 4)
-    let newSnapshot = rt.load<project.SnapshotPtr>(rt.addr(env) + 8)
-    s.adoptSnapshotChange(baseSnapshot, newSnapshot)
-}
-
-// Go: session.go:422
-@overflow(wrap)
-pub fn SessionPtr.DidChangeWatchedFiles(s: project.SessionPtr, ctx: rt.Iface, changes: rt.Slice<lsp.lsproto.FileEventPtr>) needs { rt.Go } {
-    let fileChanges = rt.Slice.make<project.FileChange>(0, changes.len())
-    let hasRelevantChange = false
-    let hasConfigChange = false
-    let snapshot = s.Snapshot()
-    let configFileRegistry = snapshot.ConfigFileRegistry()
-    let (contentMapperExtensions, contentMapperWatchedFiles) = snapshot.contentMapperWatchState()
-    {
-        let t1_ = changes
-        let t2_: i64 = 0
-        while t2_ < t1_.len() {
-            let change = t1_.at(t2_)
-            let kind: i64 = 0i64
-            match change.Type() {
-                lsp.lsproto.FileChangeTypeCreated => {
-                    kind = project.FileChangeKindWatchCreate
-                }
-                lsp.lsproto.FileChangeTypeChanged => {
-                    kind = project.FileChangeKindWatchChange
-                }
-                lsp.lsproto.FileChangeTypeDeleted => {
-                    kind = project.FileChangeKindWatchDelete
-                }
-                _ => {
-                    t2_ += 1
-                    continue
-                }
-            }
-            // Ignore unknown change types.
-            fileChanges = fileChanges.push(project.FileChange { Kind: kind, URI: change.Uri() })
-            if (!hasConfigChange) && configFileRegistry.isTracked(lsp.lsproto.DocumentUri_PathKey(change.Uri(), s.caseSensitivity())) {
-                hasConfigChange = true
-            }
-            if !hasRelevantChange {
-                let filePath = lsp.lsproto.DocumentUri_Path(change.Uri())
-                let path = tspath.PathKey_RemoveTrailingDirectorySeparator(tspath.CaseSensitivity_PathKey(s.caseSensitivity(), filePath))
-                if contentMapperWatchedFiles.Has(path) || !rt.Str.eq(tspath.RootedFilePath_LongestExtension(tspath.RootedFilePathFromPath(filePath), contentMapperExtensions, s.caseSensitivity()), rt.Str { v: 0 }) {
-                    hasRelevantChange = true
-                    t2_ += 1
-                    continue
-                }
-                let extension = tspath.PathKey_Extension(path)
-                if rt.Str.eq(extension, rt.Str { v: 0 }) {
-                    // Extensionless paths might be directories.
-                    // For creations/changes, we can check the file system.
-                    // For deletions, consult the current snapshot cache to avoid treating extensionless file deletions as relevant.
-                    if kind != project.FileChangeKindWatchDelete {
-                        let t3_ = tspath.RootedDirectoryPathFromPath(filePath)
-                        hasRelevantChange = s.fs().DirectoryExists(t3_)
-                    } else {
-                        (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
-                        let snapshot = s.snapshot()
-                        (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
-                        {
-                            let (_, ok) = snapshot.fs().cacheDirectories().get2(path)
-                            if ok || snapshot.hasOverlayWithin(path) || project.isNodeModulesPath(path) {
-                                hasRelevantChange = true
-                            }
-                        }
-                    }
-                } else {
-                    if project.isRelevantExtension(extension) {
-                        hasRelevantChange = true
-                    }
-                }
-            }
-            t2_ += 1
-        }
-    }
-    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
-    s.set_pendingFileChanges(s.pendingFileChanges().push_all(fileChanges))
-    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
-    if hasRelevantChange {
-        // Schedule a debounced diagnostics refresh only for paths
-        // that can affect the TypeScript program (relevant extensions or directories).
-        s.ScheduleDiagnosticsRefresh()
-    }
-    if hasConfigChange {
-        // Config file diagnostics are pushed on snapshot updates rather than pulled,
-        // so they must not depend on the client re-pulling diagnostics in response to
-        // the refresh request above.
-        s.ScheduleSnapshotUpdate(project.UpdateReasonDidChangeConfigFile)
-    }
-    s.cancelWarmAutoImportCache()
-    s.scheduleIdleCacheClean()
-}
-
-// Go: session.go:578
-@overflow(wrap)
-pub fn SessionPtr.ScheduleSnapshotUpdate(s: project.SessionPtr, reason: i64) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.MutexPtr { h: s.h + 198 }).Lock()
-    rt.defer_call(rt.Func.of(700, (go.sync.MutexPtr { h: s.h + 198 }).h))
-    // Cancel any existing scheduled snapshot update
-    if !s.scheduledSnapshotUpdateCancel().is_nil() {
-        gen.call(s.scheduledSnapshotUpdateCancel())
-        if s.options().LoggingEnabled() {
-            gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Delaying_scheduled_snapshot_update___.v }]))
-        }
-    } else if s.options().LoggingEnabled() {
-        gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Scheduling_new_snapshot_update___.v }]))
-    }
-    // Create a new cancellable context for the debounce task
-    let (debounceCtx, cancel) = go.context.WithCancel(s.backgroundContext())
-    s.set_scheduledSnapshotUpdateGeneration(s.scheduledSnapshotUpdateGeneration() + 1)
-    let generation = s.scheduledSnapshotUpdateGeneration()
-    s.set_scheduledSnapshotUpdateCancel(cancel)
-    // Enqueue the debounced snapshot update
-    s.backgroundQueue().Enqueue(debounceCtx, rt.Func.of(8, { let new_env_ = rt.alloc(32); rt.store<rt.Func>(rt.addr(new_env_), cancel); rt.store<project.SessionPtr>(rt.addr(new_env_) + 8, s); rt.store<u64>(rt.addr(new_env_) + 16, generation); rt.store<i64>(rt.addr(new_env_) + 24, reason); new_env_ }))
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_ScheduleSnapshotUpdate_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-@overflow(wrap)
-pub fn SessionPtr_ScheduleSnapshotUpdate_go3(env: u32) needs { rt.Go } {
-    let t2_ = rt.load<rt.Func>(rt.addr(env))
-    gen.call(t2_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_ScheduleSnapshotUpdate_go4(env: u32) needs { rt.Go } {
-    let t10_ = go.sync.MutexPtr { h: env }
-    t10_.Unlock()
-}
-
-// Go: line 599
-@overflow(wrap)
-pub fn SessionPtr_ScheduleSnapshotUpdate_f2(env: u32, ctx: rt.Iface) needs { rt.Go } {
-    let cancel = rt.load<rt.Func>(rt.addr(env))
-    let s = rt.load<project.SessionPtr>(rt.addr(env) + 8)
-    let generation = rt.load<u64>(rt.addr(env) + 16)
-    let reason = rt.load<i64>(rt.addr(env) + 24)
-    let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(701, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cancel); new_env_ }))
-    // Sleep for the debounce delay
-    {
-        let t3_ = go.time.After(s.options().DebounceDelay())
-        let t4_ = gen.m_Done(ctx)
-        let t5_: i64 = -1
-        let t6_: (go.time.Time, bool) = (go.time.Time {}, false)
-        let t7_: (anon.S62, bool) = (anon.S62 {}, false)
-        let (t8_, t9_) = rt.select_order(2)
-        loop {
-            let seen_ = rt.chan_ticket()
-            for _ in 0..2 {
-                match t8_ {
-                    0 => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t6_ = (value_, ok_); t5_ = 0 } }
-                    1 => { let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t7_ = (value_, ok_); t5_ = 1 } }
-                    _ => {}
-                }
-                if t5_ >= 0 { break }
-                t8_ = (t8_ + t9_) % 2
-            }
-            if t5_ >= 0 { break }
-            rt.chan_wait(seen_)
-        }
-        match t5_ {
-            0 => {
-            }
-            1 => {
-                // Delay completed, proceed with update
-                // Context was cancelled, newer events arrived or another snapshot update ran
-                rt.defer_end(mark_)
-                return
-            }
-            _ => {
-            }
-        }
-    }
-    // Clear the cancel function since we're about to execute the update
-    (go.sync.MutexPtr { h: s.h + 198 }).Lock()
-    if s.scheduledSnapshotUpdateGeneration() != generation {
-        (go.sync.MutexPtr { h: s.h + 198 }).Unlock()
-        rt.defer_end(mark_)
-        return
-    }
-    s.set_scheduledSnapshotUpdateCancel(rt.Func {})
-    (go.sync.MutexPtr { h: s.h + 198 }).Unlock()
-    if s.options().LoggingEnabled() {
-        gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Running_scheduled_snapshot_update.v }]))
-    }
-    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
-    rt.defer_call(rt.Func.of(702, (go.sync.MutexPtr { h: s.h + 195 }).h))
-    let (fileChanges, overlays, ataChanges, newConfig) = s.flushChanges(ctx)
-    if fileChanges.IsEmpty() && ataChanges.len() == 0 && newConfig.is_nil() {
-        rt.defer_end(mark_)
-        return
-    }
-    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: reason, fileChanges: fileChanges, ataChanges: ataChanges, newConfig: newConfig })
-    rt.defer_end(mark_)
-}
-
-// Go: session.go:653
-@overflow(wrap)
-pub fn SessionPtr.cancelWarmAutoImportCache(s: project.SessionPtr) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.MutexPtr { h: s.h + 211 }).Lock()
-    rt.defer_call(rt.Func.of(703, (go.sync.MutexPtr { h: s.h + 211 }).h))
-    if !s.warmAutoImportCancel().is_nil() {
-        gen.call(s.warmAutoImportCancel())
-        s.set_warmAutoImportCancel(rt.Func {})
-    }
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_cancelWarmAutoImportCache_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:664
-@overflow(wrap)
-pub fn SessionPtr.scheduleIdleCacheClean(s: project.SessionPtr) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.MutexPtr { h: s.h + 213 }).Lock()
-    rt.defer_call(rt.Func.of(704, (go.sync.MutexPtr { h: s.h + 213 }).h))
-    if s.idleCacheCleanClosed() {
-        rt.defer_end(mark_)
-        return
-    }
-    if !s.idleCacheCleanTimer().is_nil() {
-        if s.idleCacheCleanTimer().Stop() {
-            (go.sync.WaitGroupPtr { h: s.h + 214 }).Done()
-        }
-    }
-    (go.sync.WaitGroupPtr { h: s.h + 214 }).Add(1)
-    let timer = rt.Ptr.new<go.time.TimerPtr>(go.time.TimerPtr {})
-    timer.set(go.time.AfterFunc(project.idleCacheCleanDelay, rt.Func.of(708, { let new_env_ = rt.alloc(8); rt.store<project.SessionPtr>(rt.addr(new_env_), s); rt.store<rt.Ptr<go.time.TimerPtr>>(rt.addr(new_env_) + 4, timer); new_env_ })))
-    // Must be stored so cancelIdleCacheClean/closeIdleCacheClean can find and
-    // stop this timer; otherwise it always runs to completion, making Close
-    // block for the full delay instead of returning promptly.
-    s.set_idleCacheCleanTimer(timer.get())
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_scheduleIdleCacheClean_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-@overflow(wrap)
-pub fn SessionPtr_scheduleIdleCacheClean_go3(env: u32) needs { rt.Go } {
-    let t2_ = go.sync.WaitGroupPtr { h: env }
-    t2_.Done()
-}
-
-@overflow(wrap)
-pub fn SessionPtr_scheduleIdleCacheClean_go4(env: u32) needs { rt.Go } {
-    let t3_ = go.sync.MutexPtr { h: env }
-    t3_.Unlock()
-}
-
-// Go: line 701
-@overflow(wrap)
-pub fn SessionPtr_scheduleIdleCacheClean_f5(env: u32) needs { rt.Go } {
-    go.runtime.GC()
-}
-
-// Go: line 679
-@overflow(wrap)
-pub fn SessionPtr_scheduleIdleCacheClean_f2(env: u32) needs { rt.Go } {
-    let s = rt.load<project.SessionPtr>(rt.addr(env))
-    let timer = rt.load<rt.Ptr<go.time.TimerPtr>>(rt.addr(env) + 4)
-    let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(705, (go.sync.WaitGroupPtr { h: s.h + 214 }).h))
-    (go.sync.MutexPtr { h: s.h + 213 }).Lock()
-    if s.idleCacheCleanTimer() == timer.get() {
-        s.set_idleCacheCleanTimer(go.time.TimerPtr {})
-    }
-    (go.sync.MutexPtr { h: s.h + 213 }).Unlock()
-    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
-    rt.defer_call(rt.Func.of(706, (go.sync.MutexPtr { h: s.h + 195 }).h))
-    s.cancelScheduledSnapshotUpdate()
-    let ctx = s.backgroundContext()
-    let (fileChanges, overlays, ataChanges, newConfig) = s.flushChanges(ctx)
-    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonIdleCleanDiskCache, fileChanges: fileChanges, ataChanges: ataChanges, newConfig: newConfig, cleanFileCache: true })
-    rt.go(rt.Func.of(707, 0))
-    rt.defer_end(mark_)
-}
-
-// Go: session.go:365
-@overflow(wrap)
-pub fn SessionPtr.DidCloseFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) needs { rt.Go } {
-    s.cancelWarmAutoImportCache()
-    s.scheduleIdleCacheClean()
-    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
-    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindClose, URI: uri }))
-    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
-    s.ScheduleSnapshotUpdate(project.UpdateReasonDidCloseFile)
-}
-
-// Go: session.go:412
-@overflow(wrap)
-pub fn SessionPtr.DidSaveFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    s.scheduleIdleCacheClean()
-    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
-    rt.defer_call(rt.Func.of(709, (go.sync.MutexPtr { h: s.h + 204 }).h))
-    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindSave, URI: uri }))
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_DidSaveFile_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:377
-@overflow(wrap)
-pub fn SessionPtr.DidChangeFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, version: i32, changes: rt.Slice<lsp.lsproto.TextDocumentContentChangePartialOrWholeDocument>) needs { rt.Go } {
-    s.cancelWarmAutoImportCache()
-    s.scheduleIdleCacheClean()
-    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
-    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindChange, URI: uri, Version: version, Changes: changes }))
-    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
-    // Editing a content-mapped file changes the program like any source edit, but the client's
-    // pull-diagnostics machinery won't re-request diagnostics for dependent files: the content-mapped file is not
-    // in the diagnostic provider's document selector, so a change to it never triggers the client's
-    // inter-file re-pull. Prompt a workspace refresh so dependents update. We skip the debounce here so the
-    // edit doesn't feel sluggish (normal source edits are pulled per-keystroke client-side); the refresh is
-    // still coalesced. Ordinary source files are handled entirely client-side, so we cancel any pending
-    // refresh for them as before.
-    if s.isContentMapperFile(uri) {
-        s.scheduleDiagnosticsRefresh(0)
-    } else {
-        s.cancelDiagnosticsRefresh()
-    }
-}
-
-// Go: session.go:405
-// isContentMapperFile reports whether uri is a content-mapped file handled by a configured content mapper, based
-// on the extensions currently registered with the client for text document synchronization.
-@overflow(wrap)
-pub fn SessionPtr.isContentMapperFile(s: project.SessionPtr, uri: rt.Str) -> bool needs { rt.Go } {
-    let snapshot = s.Snapshot()
-    let configured = snapshot.ConfigFileRegistry().contentMappers()
-    let extensions = go.slices.Clone_Slice_Str_Str(configured.extensions()).push_all(snapshot.inferredProjectContentMapperExtensions())
-    return tspath.RootedFilePath_ExtensionIsOneOf(lsp.lsproto.DocumentUri_FileName(uri), extensions)
-}
-
-// Go: session.go:567
-@overflow(wrap)
-pub fn SessionPtr.cancelDiagnosticsRefresh(s: project.SessionPtr) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.MutexPtr { h: s.h + 209 }).Lock()
-    rt.defer_call(rt.Func.of(710, (go.sync.MutexPtr { h: s.h + 209 }).h))
-    if !s.diagnosticsRefreshCancel().is_nil() {
-        gen.call(s.diagnosticsRefreshCancel())
-        gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Canceled_scheduled_diagnostics_refresh.v }]))
-        s.set_diagnosticsRefreshCancel(rt.Func {})
-        s.set_diagnosticsRefreshGeneration(s.diagnosticsRefreshGeneration() + 1)
-    }
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_cancelDiagnosticsRefresh_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:321
-@overflow(wrap)
-pub fn SessionPtr.DidOpenFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, version: i32, content: rt.Str, languageKind: rt.Str) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    s.cancelWarmAutoImportCache()
-    s.scheduleIdleCacheClean()
-    s.cancelScheduledSnapshotUpdate()
-    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
-    rt.defer_call(rt.Func.of(711, (go.sync.MutexPtr { h: s.h + 195 }).h))
-    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
-    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindOpen, URI: uri, Version: version, Content: content, LanguageKind: languageKind }))
-    let (changes, overlays) = s.flushChangesLocked(ctx)
-    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
-    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonDidOpenFile, fileChanges: changes, ResourceRequest: project.ResourceRequest { Documents: rt.slice_of<rt.Str>([uri]) } })
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_DidOpenFile_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:289
-@overflow(wrap)
-pub fn SessionPtr.Configure(s: project.SessionPtr, config: ls.lsutil.UserPreferences) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    (go.sync.MutexPtr { h: s.h + 200 }).Lock()
-    rt.defer_call(rt.Func.of(712, (go.sync.MutexPtr { h: s.h + 200 }).h))
-    (go.sync.MutexPtr { h: s.h + 201 }).Lock()
-    s.set_pendingUserConfigChanges(true)
-    let oldConfig = s.workspaceUserPreferences()
-    s.set_workspaceUserPreferences(config)
-    (go.sync.MutexPtr { h: s.h + 201 }).Unlock()
-    if !rt.Str.eq(config.Locale, rt.Str { v: 0 }) {
-        let oldLocale = gen.m_GetLocale(s.client())
-        gen.m_SetLocale(s.client(), config.Locale)
-        let newLocale = gen.m_GetLocale(s.client())
-        if !rt.Str.eq(oldLocale.String(), newLocale.String()) {
-            if !s.SnapshotHost().contentMapperHost().is_nil() {
-                gen.m_SetLocale_2(s.SnapshotHost().contentMapperHost(), newLocale)
-            }
-        }
-    }
-    // Tell the client to re-request certain commands depending on user preference changes.
-    s.refreshInlayHintsIfNeeded(oldConfig, config)
-    s.refreshCodeLensIfNeeded(oldConfig, config)
-    s.refreshDiagnosticsIfNeeded(oldConfig, config)
-    s.refreshATAIfNeeded(oldConfig, config)
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_Configure_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:1875
-@overflow(wrap)
-pub fn SessionPtr.refreshInlayHintsIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
-    if !ls.lsutil.InlayHintsPreferences.same(oldPrefs.InlayHintsPreferences, newPrefs.InlayHintsPreferences) {
-        {
-            let t1_ = s.backgroundContext()
-            let err = gen.m_RefreshInlayHints(s.client(), t1_)
-            if !err.is_nil() && s.options().LoggingEnabled() {
-                gen.m_Logf(s.logger(), lit.s_Error_refreshing_inlay_hints___v, rt.slice_of<rt.Iface>([err]))
-            }
-        }
-    }
-}
-
-// Go: session.go:1883
-@overflow(wrap)
-pub fn SessionPtr.refreshCodeLensIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
-    if !ls.lsutil.CodeLensUserPreferences.same(oldPrefs.CodeLensUserPreferences, newPrefs.CodeLensUserPreferences) {
-        {
-            let t1_ = s.backgroundContext()
-            let err = gen.m_RefreshCodeLens(s.client(), t1_)
-            if !err.is_nil() && s.options().LoggingEnabled() {
-                gen.m_Logf(s.logger(), lit.s_Error_refreshing_code_lens___v, rt.slice_of<rt.Iface>([err]))
-            }
-        }
-    }
-}
-
-// Go: session.go:1891
-@overflow(wrap)
-pub fn SessionPtr.refreshDiagnosticsIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
-    if !rt.Str.eq(oldPrefs.CustomConfigFileName, newPrefs.CustomConfigFileName) || oldPrefs.ReportStyleChecksAsWarnings != newPrefs.ReportStyleChecksAsWarnings || oldPrefs.ValidateEnabled != newPrefs.ValidateEnabled {
-        s.ScheduleDiagnosticsRefresh()
-    }
-}
-
-// Go: session.go:1899
-@overflow(wrap)
-pub fn SessionPtr.refreshATAIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
-    if oldPrefs.IsATADisabled() && (!newPrefs.IsATADisabled()) {
-        // ATA was re-enabled; schedule a diagnostics refresh so the next snapshot update
-        // re-triggers ATA for existing projects with the new setting.
-        s.ScheduleDiagnosticsRefresh()
-    }
-}
-
-// Go: session.go:1715
-@overflow(wrap)
-pub fn SessionPtr.Close(s: project.SessionPtr) needs { rt.Go } {
-    let mark_ = rt.defer_mark()
-    // Cancel any pending scheduled snapshot update
-    s.cancelScheduledSnapshotUpdate()
-    // Cancel any pending diagnostics refresh
-    s.cancelDiagnosticsRefresh()
-    // Cancel any pending auto-import cache warming
-    s.cancelWarmAutoImportCache()
-    // Cancel any pending idle cache clean
-    s.closeIdleCacheClean()
-    // Cancel periodic performance telemetry
-    s.stopPerformanceTelemetry()
-    gen.call(s.backgroundCancel())
-    s.backgroundQueue().Close()
-    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
-    rt.defer_call(rt.Func.of(713, (go.sync.MutexPtr { h: s.h + 195 }).h))
-    (go.sync.RWMutexPtr { h: s.h + 194 }).Lock()
-    let snapshot = s.snapshot()
-    s.set_snapshot(project.SnapshotPtr {})
-    (go.sync.RWMutexPtr { h: s.h + 194 }).Unlock()
-    if !snapshot.is_nil() {
-        snapshot.Deref()
-    }
-    s.SnapshotHost().Close()
-    rt.defer_end(mark_)
-}
-
-@overflow(wrap)
-pub fn SessionPtr_Close_go1(env: u32) needs { rt.Go } {
-    let t1_ = go.sync.MutexPtr { h: env }
-    t1_.Unlock()
-}
-
-// Go: session.go:720
-@overflow(wrap)
-pub fn SessionPtr.closeIdleCacheClean(s: project.SessionPtr) needs { rt.Go } {
-    (go.sync.MutexPtr { h: s.h + 213 }).Lock()
-    s.set_idleCacheCleanClosed(true)
-    if !s.idleCacheCleanTimer().is_nil() {
-        if s.idleCacheCleanTimer().Stop() {
-            (go.sync.WaitGroupPtr { h: s.h + 214 }).Done()
-        }
-        s.set_idleCacheCleanTimer(go.time.TimerPtr {})
-    }
-    (go.sync.MutexPtr { h: s.h + 213 }).Unlock()
-    (go.sync.WaitGroupPtr { h: s.h + 214 }).Wait()
-}
-
-// Go: session.go:760
-@overflow(wrap)
-pub fn SessionPtr.stopPerformanceTelemetry(s: project.SessionPtr) needs { rt.Go } {
-    if !s.performanceTelemetryCancel().is_nil() {
-        gen.call(s.performanceTelemetryCancel())
-        s.set_performanceTelemetryCancel(rt.Func {})
-    }
-}
-
-// Go: session.go:216
-@overflow(wrap)
-pub fn NewSession(init: project.SessionInitPtr) -> project.SessionPtr needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    let snapshotHost = project.NewSnapshotHost(init)
-    let (backgroundCtx, backgroundCancel) = go.context.WithCancel(init.BackgroundCtx())
-    let sessionLogger = init.Logger()
-    if sessionLogger.is_nil() {
-        sessionLogger = project.logging.NewNopLogger()
-    }
-    let t1_ = project.newOverlayFS(snapshotHost.fs(), rt.Map.make<rt.Str, project.OverlayPtr>(0), init.Options().PositionEncoding())
-    let t2_ = project.background.NewQueue()
-    let t3_ = go.time.Now()
-    let t4_ = lsp.lsproto.GetClientCapabilities(init.BackgroundCtx())
-    let t5_ = snapshotHost.newRootSnapshot(0, t4_.Workspace_DidChangeWatchedFiles_RelativePatternSupport())
-    let t6_ = ls.lsutil.NewDefaultUserPreferences()
-    let t7_ = ls.lsutil.NewDefaultUserPreferences()
-    let t8_ = project.newWatchRegistry()
-    let session = project.SessionPtr.new_(project.Session { SnapshotHost: snapshotHost, options: init.Options(), logger: sessionLogger, backgroundCtx: backgroundCtx, backgroundCancel: backgroundCancel, caseSensitivity: snapshotHost.caseSensitivity(), client: init.Client(), npmExecutor: init.NpmExecutor(), fs: t1_, backgroundQueue: t2_, startTime: t3_, snapshot: t5_, initialUserPreferences: t6_, workspaceUserPreferences: t7_, pendingATAChanges: rt.Map.make<rt.Str, project.ATAStateChangePtr>(0), watches: t8_ })
-    if !rt.Str.eq(init.Options().TypingsLocation(), rt.Str { v: 0 }) && !init.NpmExecutor().is_nil() {
-        let t9_ = session.FS()
-        session.set_typingsInstaller(project.ata.NewTypingsInstaller({ let t10_ = project.ata.TypingsInstallerOptionsPtr { h: frame_.at }; t10_.set_(project.ata.TypingsInstallerOptions { TypingsLocation: init.Options().TypingsLocation(), ThrottleLimit: 5 }); t10_ }, t9_, rt.Iface { t: 585, d: session.h.to_u64() }))
-    }
-    if !snapshotHost.contentMapperHost().is_nil() {
-        session.set_contentMapperTimings(gen.m_Timings(snapshotHost.contentMapperHost()))
-    }
-    rt.unframe(frame_)
-    return session
-}
-
-// Go: session.go:316
-@overflow(wrap)
-pub fn SessionPtr.InitializeWithUserConfig(s: project.SessionPtr, config: ls.lsutil.UserPreferences) needs { rt.Go } {
-    s.set_initialUserPreferences(config)
-    s.Configure(config)
-}
-
-// Go: session.go:500
-@overflow(wrap)
-pub fn SessionPtr.DidChangeCompilerOptionsForInferredProjects(s: project.SessionPtr, ctx: rt.Iface, options: core.CompilerOptionsPtr) needs { rt.Go } {
-    s.set_compilerOptionsForInferredProjects(options)
-    s.UpdateSnapshot(ctx, s.fs().Overlays(), project.SnapshotChange { reason: project.UpdateReasonDidChangeCompilerOptionsForInferredProjects, compilerOptionsForInferredProjects: options })
-}
-
 // Go: session.go:737
 // StartPerformanceTelemetry begins periodic collection and sending of performance
 // telemetry. It should be called once after the session is initialized.
@@ -2930,7 +1957,7 @@ pub fn SessionPtr.StartPerformanceTelemetry(s: project.SessionPtr) needs { rt.Go
     }
     let (ctx, cancel) = go.context.WithCancel(s.backgroundContext())
     s.set_performanceTelemetryCancel(cancel)
-    s.backgroundQueue().Enqueue(ctx, rt.Func.of(9, s.h))
+    s.backgroundQueue().Enqueue(ctx, rt.Func.of(6, s.h))
 }
 
 @overflow(wrap)
@@ -2945,7 +1972,7 @@ pub fn SessionPtr_StartPerformanceTelemetry_f1(env: u32, ctx: rt.Iface) needs { 
     let s = project.SessionPtr { h: env }
     let mark_ = rt.defer_mark()
     let ticker = go.time.NewTicker(project.performanceTelemetryInterval)
-    rt.defer_call(rt.Func.of(716, ticker.h))
+    rt.defer_call(rt.Func.of(443, ticker.h))
     while true {
         {
             let t2_ = gen.m_Done(ctx)
@@ -3105,6 +2132,979 @@ pub fn SessionPtr_sendPerformanceTelemetry_f2(env: u32, s: go.runtime.metrics.Sa
     return 0.0f64
 }
 
+// Go: session.go:1058
+// getSnapshot flushes pending changes and updates the session's snapshot
+// if needed for the given request. When callerRef is true, the returned
+// snapshot has an extra reference for the caller (taken atomically under
+// snapshotMu), guaranteeing it stays alive until the caller calls Deref.
+@overflow(wrap)
+pub fn SessionPtr.getSnapshot(s: project.SessionPtr, ctx: rt.Iface, request: project.ResourceRequest, callerRef: bool) -> project.SnapshotPtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
+    rt.defer_call(rt.Func.of(448, (go.sync.MutexPtr { h: s.h + 195 }).h))
+    s.cancelScheduledSnapshotUpdate()
+    let (fileChanges, overlays, ataChanges, newConfig) = s.flushChanges(ctx)
+    let updateSnapshot = (!fileChanges.IsEmpty()) || ataChanges.len() > 0 || !newConfig.is_nil()
+    if updateSnapshot {
+        // If there are pending file changes, we need to update the snapshot.
+        // Sending the requested URI ensures that the project for this URI is loaded.
+        let ret_: project.SnapshotPtr = s.updateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonRequestedLanguageServicePendingChanges, fileChanges: fileChanges, ataChanges: ataChanges, newConfig: newConfig, ResourceRequest: request }, callerRef)
+        rt.defer_end(mark_)
+        return ret_
+    }
+    // If there are no pending file changes, we can try to use the current snapshot.
+    (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
+    let snapshot = s.snapshot()
+    let updateReason: i64 = 0i64
+    if request.Projects.len() > 0 {
+        updateReason = project.UpdateReasonRequestedLanguageServiceProjectDirty
+    } else if !request.ProjectTree.is_nil() {
+        updateReason = project.UpdateReasonRequestedLoadProjectTree
+    } else if !rt.Str.eq(request.AutoImports, rt.Str { v: 0 }) {
+        updateReason = project.UpdateReasonRequestedLanguageServiceWithAutoImports
+    } else {
+        {
+            let t2_ = request.Documents
+            let t3_: i64 = 0
+            while t3_ < t2_.len() {
+                let document = t2_.at(t3_)
+                let project_ = snapshot.GetDefaultProject(document)
+                if project_.is_nil() {
+                    updateReason = project.UpdateReasonRequestedLanguageServiceProjectNotLoaded
+                } else if project_.dirty() {
+                    updateReason = project.UpdateReasonRequestedLanguageServiceProjectDirty
+                }
+                t3_ += 1
+            }
+        }
+        if updateReason == project.UpdateReasonUnknown {
+            {
+                let t4_ = request.ConfiguredProjectDocuments
+                let t5_: i64 = 0
+                while t5_ < t4_.len() {
+                    let document = t4_.at(t5_)
+                    if snapshot.isOpenFile(lsp.lsproto.DocumentUri_FileName(document)) {
+                        let project_ = snapshot.GetDefaultProject(document)
+                        if project_.is_nil() {
+                            updateReason = project.UpdateReasonRequestedLanguageServiceProjectNotLoaded
+                        } else if project_.dirty() {
+                            updateReason = project.UpdateReasonRequestedLanguageServiceProjectDirty
+                        }
+                    } else {
+                        updateReason = project.UpdateReasonRequestedLanguageServiceForFileNotOpen
+                    }
+                    t5_ += 1
+                }
+            }
+        }
+    }
+    if updateReason == project.UpdateReasonUnknown {
+        if callerRef {
+            snapshot.ref()
+        }
+        (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
+        rt.defer_end(mark_)
+        return snapshot
+    }
+    (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
+    let ret_: project.SnapshotPtr = s.updateSnapshot(ctx, overlays, project.SnapshotChange { reason: updateReason, ResourceRequest: request }, callerRef)
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn SessionPtr_getSnapshot_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:1048
+@overflow(wrap)
+pub fn SessionPtr.Snapshot(s: project.SessionPtr) -> project.SnapshotPtr needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
+    rt.defer_call(rt.Func.of(453, (go.sync.RWMutexPtr { h: s.h + 194 }).h))
+    let ret_: project.SnapshotPtr = s.snapshot()
+    rt.defer_end(mark_)
+    return ret_
+}
+
+@overflow(wrap)
+pub fn SessionPtr_Snapshot_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.RWMutexPtr { h: env }
+    t1_.RUnlock()
+}
+
+// Go: session.go:760
+@overflow(wrap)
+pub fn SessionPtr.stopPerformanceTelemetry(s: project.SessionPtr) needs { rt.Go } {
+    if !s.performanceTelemetryCancel().is_nil() {
+        gen.call(s.performanceTelemetryCancel())
+        s.set_performanceTelemetryCancel(rt.Func {})
+    }
+}
+
+// Go: session.go:377
+@overflow(wrap)
+pub fn SessionPtr.DidChangeFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, version: i32, changes: rt.Slice<lsp.lsproto.TextDocumentContentChangePartialOrWholeDocument>) needs { rt.Go } {
+    s.cancelWarmAutoImportCache()
+    s.scheduleIdleCacheClean()
+    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
+    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindChange, URI: uri, Version: version, Changes: changes }))
+    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
+    // Editing a content-mapped file changes the program like any source edit, but the client's
+    // pull-diagnostics machinery won't re-request diagnostics for dependent files: the content-mapped file is not
+    // in the diagnostic provider's document selector, so a change to it never triggers the client's
+    // inter-file re-pull. Prompt a workspace refresh so dependents update. We skip the debounce here so the
+    // edit doesn't feel sluggish (normal source edits are pulled per-keystroke client-side); the refresh is
+    // still coalesced. Ordinary source files are handled entirely client-side, so we cancel any pending
+    // refresh for them as before.
+    if s.isContentMapperFile(uri) {
+        s.scheduleDiagnosticsRefresh(0)
+    } else {
+        s.cancelDiagnosticsRefresh()
+    }
+}
+
+// Go: session.go:422
+@overflow(wrap)
+pub fn SessionPtr.DidChangeWatchedFiles(s: project.SessionPtr, ctx: rt.Iface, changes: rt.Slice<lsp.lsproto.FileEventPtr>) needs { rt.Go } {
+    let fileChanges = rt.Slice.make<project.FileChange>(0, changes.len())
+    let hasRelevantChange = false
+    let hasConfigChange = false
+    let snapshot = s.Snapshot()
+    let configFileRegistry = snapshot.ConfigFileRegistry()
+    let (contentMapperExtensions, contentMapperWatchedFiles) = snapshot.contentMapperWatchState()
+    {
+        let t1_ = changes
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let change = t1_.at(t2_)
+            let kind: i64 = 0i64
+            match change.Type() {
+                lsp.lsproto.FileChangeTypeCreated => {
+                    kind = project.FileChangeKindWatchCreate
+                }
+                lsp.lsproto.FileChangeTypeChanged => {
+                    kind = project.FileChangeKindWatchChange
+                }
+                lsp.lsproto.FileChangeTypeDeleted => {
+                    kind = project.FileChangeKindWatchDelete
+                }
+                _ => {
+                    t2_ += 1
+                    continue
+                }
+            }
+            // Ignore unknown change types.
+            fileChanges = fileChanges.push(project.FileChange { Kind: kind, URI: change.Uri() })
+            if (!hasConfigChange) && configFileRegistry.isTracked(lsp.lsproto.DocumentUri_PathKey(change.Uri(), s.caseSensitivity())) {
+                hasConfigChange = true
+            }
+            if !hasRelevantChange {
+                let filePath = lsp.lsproto.DocumentUri_Path(change.Uri())
+                let path = tspath.PathKey_RemoveTrailingDirectorySeparator(tspath.CaseSensitivity_PathKey(s.caseSensitivity(), filePath))
+                if contentMapperWatchedFiles.Has(path) || !rt.Str.eq(tspath.RootedFilePath_LongestExtension(tspath.RootedFilePathFromPath(filePath), contentMapperExtensions, s.caseSensitivity()), rt.Str { v: 0 }) {
+                    hasRelevantChange = true
+                    t2_ += 1
+                    continue
+                }
+                let extension = tspath.PathKey_Extension(path)
+                if rt.Str.eq(extension, rt.Str { v: 0 }) {
+                    // Extensionless paths might be directories.
+                    // For creations/changes, we can check the file system.
+                    // For deletions, consult the current snapshot cache to avoid treating extensionless file deletions as relevant.
+                    if kind != project.FileChangeKindWatchDelete {
+                        let t3_ = tspath.RootedDirectoryPathFromPath(filePath)
+                        hasRelevantChange = s.fs().DirectoryExists(t3_)
+                    } else {
+                        (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
+                        let snapshot = s.snapshot()
+                        (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
+                        {
+                            let (_, ok) = snapshot.fs().cacheDirectories().get2(path)
+                            if ok || snapshot.hasOverlayWithin(path) || project.isNodeModulesPath(path) {
+                                hasRelevantChange = true
+                            }
+                        }
+                    }
+                } else {
+                    if project.isRelevantExtension(extension) {
+                        hasRelevantChange = true
+                    }
+                }
+            }
+            t2_ += 1
+        }
+    }
+    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
+    s.set_pendingFileChanges(s.pendingFileChanges().push_all(fileChanges))
+    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
+    if hasRelevantChange {
+        // Schedule a debounced diagnostics refresh only for paths
+        // that can affect the TypeScript program (relevant extensions or directories).
+        s.ScheduleDiagnosticsRefresh()
+    }
+    if hasConfigChange {
+        // Config file diagnostics are pushed on snapshot updates rather than pulled,
+        // so they must not depend on the client re-pulling diagnostics in response to
+        // the refresh request above.
+        s.ScheduleSnapshotUpdate(project.UpdateReasonDidChangeConfigFile)
+    }
+    s.cancelWarmAutoImportCache()
+    s.scheduleIdleCacheClean()
+}
+
+// Go: session.go:567
+@overflow(wrap)
+pub fn SessionPtr.cancelDiagnosticsRefresh(s: project.SessionPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.MutexPtr { h: s.h + 209 }).Lock()
+    rt.defer_call(rt.Func.of(469, (go.sync.MutexPtr { h: s.h + 209 }).h))
+    if !s.diagnosticsRefreshCancel().is_nil() {
+        gen.call(s.diagnosticsRefreshCancel())
+        gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Canceled_scheduled_diagnostics_refresh.v }]))
+        s.set_diagnosticsRefreshCancel(rt.Func {})
+        s.set_diagnosticsRefreshGeneration(s.diagnosticsRefreshGeneration() + 1)
+    }
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_cancelDiagnosticsRefresh_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:578
+@overflow(wrap)
+pub fn SessionPtr.ScheduleSnapshotUpdate(s: project.SessionPtr, reason: i64) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.MutexPtr { h: s.h + 198 }).Lock()
+    rt.defer_call(rt.Func.of(470, (go.sync.MutexPtr { h: s.h + 198 }).h))
+    // Cancel any existing scheduled snapshot update
+    if !s.scheduledSnapshotUpdateCancel().is_nil() {
+        gen.call(s.scheduledSnapshotUpdateCancel())
+        if s.options().LoggingEnabled() {
+            gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Delaying_scheduled_snapshot_update___.v }]))
+        }
+    } else if s.options().LoggingEnabled() {
+        gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Scheduling_new_snapshot_update___.v }]))
+    }
+    // Create a new cancellable context for the debounce task
+    let (debounceCtx, cancel) = go.context.WithCancel(s.backgroundContext())
+    s.set_scheduledSnapshotUpdateGeneration(s.scheduledSnapshotUpdateGeneration() + 1)
+    let generation = s.scheduledSnapshotUpdateGeneration()
+    s.set_scheduledSnapshotUpdateCancel(cancel)
+    // Enqueue the debounced snapshot update
+    s.backgroundQueue().Enqueue(debounceCtx, rt.Func.of(7, { let new_env_ = rt.alloc(32); rt.store<rt.Func>(rt.addr(new_env_), cancel); rt.store<project.SessionPtr>(rt.addr(new_env_) + 8, s); rt.store<u64>(rt.addr(new_env_) + 16, generation); rt.store<i64>(rt.addr(new_env_) + 24, reason); new_env_ }))
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_ScheduleSnapshotUpdate_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+@overflow(wrap)
+pub fn SessionPtr_ScheduleSnapshotUpdate_go3(env: u32) needs { rt.Go } {
+    let t2_ = rt.load<rt.Func>(rt.addr(env))
+    gen.call(t2_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_ScheduleSnapshotUpdate_go4(env: u32) needs { rt.Go } {
+    let t10_ = go.sync.MutexPtr { h: env }
+    t10_.Unlock()
+}
+
+// Go: line 599
+@overflow(wrap)
+pub fn SessionPtr_ScheduleSnapshotUpdate_f2(env: u32, ctx: rt.Iface) needs { rt.Go } {
+    let cancel = rt.load<rt.Func>(rt.addr(env))
+    let s = rt.load<project.SessionPtr>(rt.addr(env) + 8)
+    let generation = rt.load<u64>(rt.addr(env) + 16)
+    let reason = rt.load<i64>(rt.addr(env) + 24)
+    let mark_ = rt.defer_mark()
+    rt.defer_call(rt.Func.of(471, { let new_env_ = rt.alloc(8); rt.store<rt.Func>(rt.addr(new_env_), cancel); new_env_ }))
+    // Sleep for the debounce delay
+    {
+        let t3_ = go.time.After(s.options().DebounceDelay())
+        let t4_ = gen.m_Done(ctx)
+        let t5_: i64 = -1
+        let t6_: (go.time.Time, bool) = (go.time.Time {}, false)
+        let t7_: (anon.S62, bool) = (anon.S62 {}, false)
+        let (t8_, t9_) = rt.select_order(2)
+        loop {
+            let seen_ = rt.chan_ticket()
+            for _ in 0..2 {
+                match t8_ {
+                    0 => { let (ready_, value_, ok_) = t3_.try_receive(); if ready_ { t6_ = (value_, ok_); t5_ = 0 } }
+                    1 => { let (ready_, value_, ok_) = t4_.try_receive(); if ready_ { t7_ = (value_, ok_); t5_ = 1 } }
+                    _ => {}
+                }
+                if t5_ >= 0 { break }
+                t8_ = (t8_ + t9_) % 2
+            }
+            if t5_ >= 0 { break }
+            rt.chan_wait(seen_)
+        }
+        match t5_ {
+            0 => {
+            }
+            1 => {
+                // Delay completed, proceed with update
+                // Context was cancelled, newer events arrived or another snapshot update ran
+                rt.defer_end(mark_)
+                return
+            }
+            _ => {
+            }
+        }
+    }
+    // Clear the cancel function since we're about to execute the update
+    (go.sync.MutexPtr { h: s.h + 198 }).Lock()
+    if s.scheduledSnapshotUpdateGeneration() != generation {
+        (go.sync.MutexPtr { h: s.h + 198 }).Unlock()
+        rt.defer_end(mark_)
+        return
+    }
+    s.set_scheduledSnapshotUpdateCancel(rt.Func {})
+    (go.sync.MutexPtr { h: s.h + 198 }).Unlock()
+    if s.options().LoggingEnabled() {
+        gen.m_Log(s.logger(), rt.slice_of<rt.Iface>([rt.Iface { t: 9, k: 1, d: lit.s_Running_scheduled_snapshot_update.v }]))
+    }
+    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
+    rt.defer_call(rt.Func.of(472, (go.sync.MutexPtr { h: s.h + 195 }).h))
+    let (fileChanges, overlays, ataChanges, newConfig) = s.flushChanges(ctx)
+    if fileChanges.IsEmpty() && ataChanges.len() == 0 && newConfig.is_nil() {
+        rt.defer_end(mark_)
+        return
+    }
+    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: reason, fileChanges: fileChanges, ataChanges: ataChanges, newConfig: newConfig })
+    rt.defer_end(mark_)
+}
+
+// Go: session.go:653
+@overflow(wrap)
+pub fn SessionPtr.cancelWarmAutoImportCache(s: project.SessionPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.MutexPtr { h: s.h + 211 }).Lock()
+    rt.defer_call(rt.Func.of(473, (go.sync.MutexPtr { h: s.h + 211 }).h))
+    if !s.warmAutoImportCancel().is_nil() {
+        gen.call(s.warmAutoImportCancel())
+        s.set_warmAutoImportCancel(rt.Func {})
+    }
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_cancelWarmAutoImportCache_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:664
+@overflow(wrap)
+pub fn SessionPtr.scheduleIdleCacheClean(s: project.SessionPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.MutexPtr { h: s.h + 213 }).Lock()
+    rt.defer_call(rt.Func.of(474, (go.sync.MutexPtr { h: s.h + 213 }).h))
+    if s.idleCacheCleanClosed() {
+        rt.defer_end(mark_)
+        return
+    }
+    if !s.idleCacheCleanTimer().is_nil() {
+        if s.idleCacheCleanTimer().Stop() {
+            (go.sync.WaitGroupPtr { h: s.h + 214 }).Done()
+        }
+    }
+    (go.sync.WaitGroupPtr { h: s.h + 214 }).Add(1)
+    let timer = rt.Ptr.new<go.time.TimerPtr>(go.time.TimerPtr {})
+    timer.set(go.time.AfterFunc(project.idleCacheCleanDelay, rt.Func.of(478, { let new_env_ = rt.alloc(8); rt.store<project.SessionPtr>(rt.addr(new_env_), s); rt.store<rt.Ptr<go.time.TimerPtr>>(rt.addr(new_env_) + 4, timer); new_env_ })))
+    // Must be stored so cancelIdleCacheClean/closeIdleCacheClean can find and
+    // stop this timer; otherwise it always runs to completion, making Close
+    // block for the full delay instead of returning promptly.
+    s.set_idleCacheCleanTimer(timer.get())
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_scheduleIdleCacheClean_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+@overflow(wrap)
+pub fn SessionPtr_scheduleIdleCacheClean_go3(env: u32) needs { rt.Go } {
+    let t2_ = go.sync.WaitGroupPtr { h: env }
+    t2_.Done()
+}
+
+@overflow(wrap)
+pub fn SessionPtr_scheduleIdleCacheClean_go4(env: u32) needs { rt.Go } {
+    let t3_ = go.sync.MutexPtr { h: env }
+    t3_.Unlock()
+}
+
+// Go: line 701
+@overflow(wrap)
+pub fn SessionPtr_scheduleIdleCacheClean_f5(env: u32) needs { rt.Go } {
+    go.runtime.GC()
+}
+
+// Go: line 679
+@overflow(wrap)
+pub fn SessionPtr_scheduleIdleCacheClean_f2(env: u32) needs { rt.Go } {
+    let s = rt.load<project.SessionPtr>(rt.addr(env))
+    let timer = rt.load<rt.Ptr<go.time.TimerPtr>>(rt.addr(env) + 4)
+    let mark_ = rt.defer_mark()
+    rt.defer_call(rt.Func.of(475, (go.sync.WaitGroupPtr { h: s.h + 214 }).h))
+    (go.sync.MutexPtr { h: s.h + 213 }).Lock()
+    if s.idleCacheCleanTimer() == timer.get() {
+        s.set_idleCacheCleanTimer(go.time.TimerPtr {})
+    }
+    (go.sync.MutexPtr { h: s.h + 213 }).Unlock()
+    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
+    rt.defer_call(rt.Func.of(476, (go.sync.MutexPtr { h: s.h + 195 }).h))
+    s.cancelScheduledSnapshotUpdate()
+    let ctx = s.backgroundContext()
+    let (fileChanges, overlays, ataChanges, newConfig) = s.flushChanges(ctx)
+    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonIdleCleanDiskCache, fileChanges: fileChanges, ataChanges: ataChanges, newConfig: newConfig, cleanFileCache: true })
+    rt.go(rt.Func.of(477, 0))
+    rt.defer_end(mark_)
+}
+
+// Go: session.go:321
+@overflow(wrap)
+pub fn SessionPtr.DidOpenFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, version: i32, content: rt.Str, languageKind: rt.Str) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    s.cancelWarmAutoImportCache()
+    s.scheduleIdleCacheClean()
+    s.cancelScheduledSnapshotUpdate()
+    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
+    rt.defer_call(rt.Func.of(479, (go.sync.MutexPtr { h: s.h + 195 }).h))
+    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
+    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindOpen, URI: uri, Version: version, Content: content, LanguageKind: languageKind }))
+    let (changes, overlays) = s.flushChangesLocked(ctx)
+    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
+    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonDidOpenFile, fileChanges: changes, ResourceRequest: project.ResourceRequest { Documents: rt.slice_of<rt.Str>([uri]) } })
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_DidOpenFile_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:365
+@overflow(wrap)
+pub fn SessionPtr.DidCloseFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) needs { rt.Go } {
+    s.cancelWarmAutoImportCache()
+    s.scheduleIdleCacheClean()
+    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
+    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindClose, URI: uri }))
+    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
+    s.ScheduleSnapshotUpdate(project.UpdateReasonDidCloseFile)
+}
+
+// Go: session.go:405
+// isContentMapperFile reports whether uri is a content-mapped file handled by a configured content mapper, based
+// on the extensions currently registered with the client for text document synchronization.
+@overflow(wrap)
+pub fn SessionPtr.isContentMapperFile(s: project.SessionPtr, uri: rt.Str) -> bool needs { rt.Go } {
+    let snapshot = s.Snapshot()
+    let configured = snapshot.ConfigFileRegistry().contentMappers()
+    let extensions = go.slices.Clone_Slice_Str_Str(configured.extensions()).push_all(snapshot.inferredProjectContentMapperExtensions())
+    return tspath.RootedFilePath_ExtensionIsOneOf(lsp.lsproto.DocumentUri_FileName(uri), extensions)
+}
+
+// Go: session.go:346
+// SetContentMapperContributions atomically replaces extension-provided inferred-project mappers and
+// discovers configured projects for matching open documents. Configured projects never consume these mappers.
+@overflow(wrap)
+pub fn SessionPtr.SetContentMapperContributions(s: project.SessionPtr, ctx: rt.Iface, contributions: project.ContentMapperContributions, documentURIs: rt.Slice<rt.Str>) needs { rt.Go } {
+    let contributions = project.ContentMapperContributionsPtr.new_(contributions)
+    let mark_ = rt.defer_mark()
+    if !s.options().RunExternalCode() {
+        rt.defer_end(mark_)
+        return
+    }
+    s.cancelScheduledSnapshotUpdate()
+    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
+    rt.defer_call(rt.Func.of(553, (go.sync.MutexPtr { h: s.h + 195 }).h))
+    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
+    let (changes, overlays) = s.flushChangesLocked(ctx)
+    (go.sync.MutexPtr { h: s.h + 204 }).Unlock()
+    s.UpdateSnapshot(ctx, overlays, project.SnapshotChange { reason: project.UpdateReasonDidChangeContentMapperContributions, fileChanges: changes, contentMapperContributions: contributions, ResourceRequest: project.ResourceRequest { ConfiguredProjectDocuments: documentURIs } })
+    let _ = s.updateContentMapperRegistrations(ctx, s.Snapshot())
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_SetContentMapperContributions_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:1156
+@overflow(wrap)
+pub fn SessionPtr.GetLanguageServiceAndProjectsForFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) -> (project.ProjectPtr, ls.LanguageServicePtr, rt.Slice<rt.Iface>, rt.Iface) needs { rt.Go } {
+    let (snapshot, project_, defaultLs, err) = s.getSnapshotAndDefaultProject(ctx, uri, false)
+    // callerRef
+    if !err.is_nil() {
+        return (project.ProjectPtr {}, ls.LanguageServicePtr {}, rt.Slice<rt.Iface> {}, err)
+    }
+    // !!! TODO: sheetal:  Get other projects that contain the file with symlink
+    let allProjects = snapshot.GetLanguageServiceProjectsContainingFile(uri)
+    return (project_, defaultLs, allProjects, rt.Iface {})
+}
+
+// Go: session.go:1129
+@overflow(wrap)
+pub fn SessionPtr.getSnapshotAndDefaultProject(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, callerRef: bool) -> (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(6)
+    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { Documents: rt.slice_of<rt.Str>([uri]) }, callerRef)
+    let project_ = snapshot.GetDefaultProject(uri)
+    if project_.is_nil() {
+        if callerRef {
+            snapshot.Deref()
+        }
+        {
+            let file = snapshot.GetFile(lsp.lsproto.DocumentUri_FileName(uri))
+            if !file.is_nil() && gen.m_Kind_2(file) == core.ScriptKindUnknown {
+                let ret_: (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) = (project.SnapshotPtr {}, project.ProjectPtr {}, ls.LanguageServicePtr {}, go.fmt.Errorf(lit.s__w__no_project_found_for_URI__s, rt.slice_at<rt.Iface>(frame_.at, [project.ErrNoProjectForUnknownScriptKind.get(), rt.Iface { t: 318, k: 1, d: uri.v }])))
+                rt.unframe(frame_)
+                return ret_
+            }
+        }
+        let ret_: (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) = (project.SnapshotPtr {}, project.ProjectPtr {}, ls.LanguageServicePtr {}, go.fmt.Errorf(lit.s_no_project_found_for_URI__s, rt.slice_at<rt.Iface>(frame_.at + 4, [rt.Iface { t: 318, k: 1, d: uri.v }])))
+        rt.unframe(frame_)
+        return ret_
+    }
+    let ret_: (project.SnapshotPtr, project.ProjectPtr, ls.LanguageServicePtr, rt.Iface) = (snapshot, project_, ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, project_.GetProgram(), rt.Iface { t: 452, d: snapshot.h.to_u64() }, tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uri))), rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: session.go:1148
+@overflow(wrap)
+pub fn SessionPtr.GetLanguageService(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) -> (ls.LanguageServicePtr, rt.Iface) needs { rt.Go } {
+    let (_, _, languageService, err) = s.getSnapshotAndDefaultProject(ctx, uri, false)
+    // callerRef
+    if !err.is_nil() {
+        return (ls.LanguageServicePtr {}, err)
+    }
+    return (languageService, rt.Iface {})
+}
+
+// Go: session.go:2004
+// EnqueuePublishGlobalDiagnostics schedules a background check for new accumulated
+// global diagnostics from checker pools, re-publishing tsconfig diagnostics if changed.
+// Multiple calls are coalesced into a single background task.
+@overflow(wrap)
+pub fn SessionPtr.EnqueuePublishGlobalDiagnostics(s: project.SessionPtr) needs { rt.Go } {
+    if (!s.options().PushDiagnosticsEnabled()) || core.Tristate_IsFalse(s.Config().ValidateEnabled) {
+        return
+    }
+    if (go.sync.atomic.BoolPtr { h: s.h + 220 }).CompareAndSwap(false, true) {
+        let t1_ = s.backgroundContext()
+        s.backgroundQueue().Enqueue(t1_, rt.Func.of(8, s.h))
+    }
+}
+
+// Go: session.go:2013
+@overflow(wrap)
+pub fn SessionPtr.publishGlobalDiagnostics(s: project.SessionPtr, ctx: rt.Iface) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    rt.defer_call(rt.Func.of(561, (go.sync.atomic.BoolPtr { h: s.h + 220 }).h))
+    (go.sync.RWMutexPtr { h: s.h + 194 }).RLock()
+    let snapshot = s.snapshot()
+    snapshot.ref()
+    (go.sync.RWMutexPtr { h: s.h + 194 }).RUnlock()
+    rt.defer_call(rt.Func.of(562, snapshot.h))
+    {
+        let t3_ = snapshot.ProjectCollection().Projects()
+        let t4_: i64 = 0
+        while t4_ < t3_.len() {
+            let project_ = t3_.at(t4_)
+            if project_.Kind() != project.KindConfigured || project_.checkerPool().is_nil() {
+                t4_ += 1
+                continue
+            }
+            if project_.checkerPool().TakeNewGlobalDiagnostics() {
+                s.publishProjectDiagnostics(ctx, project_.ConfigFileName(), project_.GetProjectDiagnostics(ctx), snapshot.converters())
+            }
+            t4_ += 1
+        }
+    }
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_publishGlobalDiagnostics_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.atomic.BoolPtr { h: env }
+    t1_.Store(false)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_publishGlobalDiagnostics_go2(env: u32) needs { rt.Go } {
+    let t2_ = project.SnapshotPtr { h: env }
+    t2_.Deref()
+}
+
+// Go: session.go:1246
+@overflow(wrap)
+pub fn SessionPtr.WithSnapshotForDocument(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, r#fn: rt.Func) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { Documents: rt.slice_of<rt.Str>([uri]) }, true)
+    // callerRef
+    rt.defer_call(rt.Func.of(595, snapshot.h))
+    gen.call_SnapshotPtr(r#fn, snapshot)
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_WithSnapshotForDocument_go1(env: u32) needs { rt.Go } {
+    let t1_ = project.SnapshotPtr { h: env }
+    t1_.Deref()
+}
+
+// Go: session.go:1232
+// WithSnapshotLoadingProjectTree acquires a ref'd snapshot with the
+// requested project trees loaded, then calls fn. The snapshot stays alive
+// for the duration of fn.
+@overflow(wrap)
+pub fn SessionPtr.WithSnapshotLoadingProjectTree(s: project.SessionPtr, ctx: rt.Iface, requestedProjectTrees: collections.Set_PathKeyPtr, r#fn: rt.Func) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { ProjectTree: project.ProjectTreeRequestPtr.new_(project.ProjectTreeRequest { referencedProjects: requestedProjectTrees }) }, true)
+    // callerRef
+    rt.defer_call(rt.Func.of(596, snapshot.h))
+    gen.call_SnapshotPtr(r#fn, snapshot)
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_WithSnapshotLoadingProjectTree_go1(env: u32) needs { rt.Go } {
+    let t1_ = project.SnapshotPtr { h: env }
+    t1_.Deref()
+}
+
+// Go: session.go:1183
+// GetLanguageServicesForDocumentsLoadingProjectTree returns language services for
+// every project in the snapshot, loading all project trees first so that projects
+// that were never opened but reference the given documents are included. Loading the
+// trees is expensive, so this should only be used by operations that need to touch
+// every project in a solution, like file rename.
+@overflow(wrap)
+pub fn SessionPtr.GetLanguageServicesForDocumentsLoadingProjectTree(s: project.SessionPtr, ctx: rt.Iface, uris: rt.Slice<rt.Str>) -> rt.Slice<ls.LanguageServicePtr> needs { rt.Go } {
+    let snapshot = s.getSnapshot(ctx, project.ResourceRequest { Documents: uris, ProjectTree: project.ProjectTreeRequestPtr.new_(project.ProjectTreeRequest {}) }, false)
+    // callerRef
+    let activeFile = rt.Str { v: 0 }
+    if uris.len() > 0 {
+        activeFile = tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uris.at(0)))
+    }
+    let projects = snapshot.ProjectCollection().LanguageServiceProjects()
+    let services = rt.Slice.make<ls.LanguageServicePtr>(0, projects.len())
+    {
+        let t1_ = projects
+        let t2_: i64 = 0
+        while t2_ < t1_.len() {
+            let project_ = t1_.at(t2_)
+            let program = project_.GetProgram()
+            if program.is_nil() {
+                t2_ += 1
+                continue
+            }
+            services = services.push(ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, program, rt.Iface { t: 452, d: snapshot.h.to_u64() }, activeFile))
+            t2_ += 1
+        }
+    }
+    return services
+}
+
+// Go: session.go:1287
+// WithLanguageServiceAndSnapshot synchronously acquires a ref'd snapshot and
+// creates a language service for the given URI. fn receives both the language
+// service and the backing snapshot so it can clone the snapshot (e.g. to
+// enable auto-imports). The snapshot is kept alive until the async work
+// completes.
+//
+// Only use this method when the callback needs direct access to the snapshot.
+// For handlers that only need a LanguageService, use GetLanguageService
+// directly—language services continue to work even after their backing
+// snapshot has been disposed.
+@overflow(wrap)
+pub fn SessionPtr.WithLanguageServiceAndSnapshot(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str, r#fn: rt.Func) -> (rt.Func, rt.Iface) needs { rt.Go } {
+    let (snapshot, _, languageService, err) = s.getSnapshotAndDefaultProject(ctx, uri, true)
+    // callerRef
+    if !err.is_nil() {
+        return (rt.Func {}, err)
+    }
+    let (t1_, t2_) = gen.call_LanguageServicePtr_SnapshotPtr__Func_error(r#fn, languageService, snapshot)
+    let asyncWork = t1_
+    err = t2_
+    if !err.is_nil() || asyncWork.is_nil() {
+        snapshot.Deref()
+        return (rt.Func {}, err)
+    }
+    return (rt.Func.of(45, { let new_env_ = rt.alloc(16); rt.store<project.SnapshotPtr>(rt.addr(new_env_), snapshot); rt.store<rt.Func>(rt.addr(new_env_) + 8, asyncWork); new_env_ }), rt.Iface {})
+}
+
+@overflow(wrap)
+pub fn SessionPtr_WithLanguageServiceAndSnapshot_go2(env: u32) needs { rt.Go } {
+    let t3_ = project.SnapshotPtr { h: env }
+    t3_.Deref()
+}
+
+// Go: line 1301
+@overflow(wrap)
+pub fn SessionPtr_WithLanguageServiceAndSnapshot_f1(env: u32) -> rt.Iface needs { rt.Go } {
+    let snapshot = rt.load<project.SnapshotPtr>(rt.addr(env))
+    let asyncWork = rt.load<rt.Func>(rt.addr(env) + 8)
+    let mark_ = rt.defer_mark()
+    rt.defer_call(rt.Func.of(623, snapshot.h))
+    let ret_: rt.Iface = gen.call__error(asyncWork)
+    rt.defer_end(mark_)
+    return ret_
+}
+
+// Go: session.go:1311
+// GetLanguageServiceWithAutoImports clones the given snapshot with auto-import
+// preparation for the given URI, without flushing pending file changes.
+// The cloned snapshot will be adopted as the session's current snapshot in the background
+// if other changes haven't been adopted in the meantime.
+@overflow(wrap)
+pub fn SessionPtr.GetLanguageServiceWithAutoImports(s: project.SessionPtr, ctx: rt.Iface, baseSnapshot: project.SnapshotPtr, uri: rt.Str) -> (ls.LanguageServicePtr, rt.Iface) needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let newSnapshot = s.SnapshotHost().CloneSnapshotWithAutoImports(ctx, baseSnapshot, uri, s.logger())
+    let project_ = newSnapshot.GetDefaultProject(uri)
+    if project_.is_nil() {
+        // Clone's initial ref (1) is released since we won't use this snapshot.
+        newSnapshot.Deref()
+        let ret_: (ls.LanguageServicePtr, rt.Iface) = (ls.LanguageServicePtr {}, go.fmt.Errorf(lit.s_no_project_found_for_URI__s, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 318, k: 1, d: uri.v }])))
+        rt.unframe(frame_)
+        return ret_
+    }
+    s.tryAdoptSnapshotChangeInBackground(baseSnapshot, newSnapshot)
+    let ret_: (ls.LanguageServicePtr, rt.Iface) = (ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, project_.GetProgram(), rt.Iface { t: 452, d: newSnapshot.h.to_u64() }, tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uri))), rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: session.go:1325
+@overflow(wrap)
+pub fn SessionPtr.tryAdoptSnapshotChangeInBackground(s: project.SessionPtr, baseSnapshot: project.SnapshotPtr, newSnapshot: project.SnapshotPtr) needs { rt.Go } {
+    // The clone's initial ref (1) is transferred to adoptSnapshotChange,
+    // which will either promote it as the session's current snapshot or
+    // release it if the session has moved on.
+    let t1_ = s.backgroundContext()
+    s.backgroundQueue().Enqueue(t1_, rt.Func.of(9, { let new_env_ = rt.alloc(12); rt.store<project.SessionPtr>(rt.addr(new_env_), s); rt.store<project.SnapshotPtr>(rt.addr(new_env_) + 4, baseSnapshot); rt.store<project.SnapshotPtr>(rt.addr(new_env_) + 8, newSnapshot); new_env_ }))
+}
+
+// Go: line 1329
+@overflow(wrap)
+pub fn SessionPtr_tryAdoptSnapshotChangeInBackground_f1(env: u32, ctx: rt.Iface) needs { rt.Go } {
+    let s = rt.load<project.SessionPtr>(rt.addr(env))
+    let baseSnapshot = rt.load<project.SnapshotPtr>(rt.addr(env) + 4)
+    let newSnapshot = rt.load<project.SnapshotPtr>(rt.addr(env) + 8)
+    s.adoptSnapshotChange(baseSnapshot, newSnapshot)
+}
+
+// Go: session.go:412
+@overflow(wrap)
+pub fn SessionPtr.DidSaveFile(s: project.SessionPtr, ctx: rt.Iface, uri: rt.Str) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    s.scheduleIdleCacheClean()
+    (go.sync.MutexPtr { h: s.h + 204 }).Lock()
+    rt.defer_call(rt.Func.of(721, (go.sync.MutexPtr { h: s.h + 204 }).h))
+    s.set_pendingFileChanges(s.pendingFileChanges().push(project.FileChange { Kind: project.FileChangeKindSave, URI: uri }))
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_DidSaveFile_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:289
+@overflow(wrap)
+pub fn SessionPtr.Configure(s: project.SessionPtr, config: ls.lsutil.UserPreferences) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    (go.sync.MutexPtr { h: s.h + 200 }).Lock()
+    rt.defer_call(rt.Func.of(722, (go.sync.MutexPtr { h: s.h + 200 }).h))
+    (go.sync.MutexPtr { h: s.h + 201 }).Lock()
+    s.set_pendingUserConfigChanges(true)
+    let oldConfig = s.workspaceUserPreferences()
+    s.set_workspaceUserPreferences(config)
+    (go.sync.MutexPtr { h: s.h + 201 }).Unlock()
+    if !rt.Str.eq(config.Locale, rt.Str { v: 0 }) {
+        let oldLocale = gen.m_GetLocale(s.client())
+        gen.m_SetLocale(s.client(), config.Locale)
+        let newLocale = gen.m_GetLocale(s.client())
+        if !rt.Str.eq(oldLocale.String(), newLocale.String()) {
+            if !s.SnapshotHost().contentMapperHost().is_nil() {
+                gen.m_SetLocale_2(s.SnapshotHost().contentMapperHost(), newLocale)
+            }
+        }
+    }
+    // Tell the client to re-request certain commands depending on user preference changes.
+    s.refreshInlayHintsIfNeeded(oldConfig, config)
+    s.refreshCodeLensIfNeeded(oldConfig, config)
+    s.refreshDiagnosticsIfNeeded(oldConfig, config)
+    s.refreshATAIfNeeded(oldConfig, config)
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_Configure_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:1875
+@overflow(wrap)
+pub fn SessionPtr.refreshInlayHintsIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
+    if !ls.lsutil.InlayHintsPreferences.same(oldPrefs.InlayHintsPreferences, newPrefs.InlayHintsPreferences) {
+        {
+            let t1_ = s.backgroundContext()
+            let err = gen.m_RefreshInlayHints(s.client(), t1_)
+            if !err.is_nil() && s.options().LoggingEnabled() {
+                gen.m_Logf(s.logger(), lit.s_Error_refreshing_inlay_hints___v, rt.slice_of<rt.Iface>([err]))
+            }
+        }
+    }
+}
+
+// Go: session.go:1883
+@overflow(wrap)
+pub fn SessionPtr.refreshCodeLensIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
+    if !ls.lsutil.CodeLensUserPreferences.same(oldPrefs.CodeLensUserPreferences, newPrefs.CodeLensUserPreferences) {
+        {
+            let t1_ = s.backgroundContext()
+            let err = gen.m_RefreshCodeLens(s.client(), t1_)
+            if !err.is_nil() && s.options().LoggingEnabled() {
+                gen.m_Logf(s.logger(), lit.s_Error_refreshing_code_lens___v, rt.slice_of<rt.Iface>([err]))
+            }
+        }
+    }
+}
+
+// Go: session.go:1891
+@overflow(wrap)
+pub fn SessionPtr.refreshDiagnosticsIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
+    if !rt.Str.eq(oldPrefs.CustomConfigFileName, newPrefs.CustomConfigFileName) || oldPrefs.ReportStyleChecksAsWarnings != newPrefs.ReportStyleChecksAsWarnings || oldPrefs.ValidateEnabled != newPrefs.ValidateEnabled {
+        s.ScheduleDiagnosticsRefresh()
+    }
+}
+
+// Go: session.go:1899
+@overflow(wrap)
+pub fn SessionPtr.refreshATAIfNeeded(s: project.SessionPtr, oldPrefs: ls.lsutil.UserPreferences, newPrefs: ls.lsutil.UserPreferences) needs { rt.Go } {
+    if oldPrefs.IsATADisabled() && (!newPrefs.IsATADisabled()) {
+        // ATA was re-enabled; schedule a diagnostics refresh so the next snapshot update
+        // re-triggers ATA for existing projects with the new setting.
+        s.ScheduleDiagnosticsRefresh()
+    }
+}
+
+// Go: session.go:1715
+@overflow(wrap)
+pub fn SessionPtr.Close(s: project.SessionPtr) needs { rt.Go } {
+    let mark_ = rt.defer_mark()
+    // Cancel any pending scheduled snapshot update
+    s.cancelScheduledSnapshotUpdate()
+    // Cancel any pending diagnostics refresh
+    s.cancelDiagnosticsRefresh()
+    // Cancel any pending auto-import cache warming
+    s.cancelWarmAutoImportCache()
+    // Cancel any pending idle cache clean
+    s.closeIdleCacheClean()
+    // Cancel periodic performance telemetry
+    s.stopPerformanceTelemetry()
+    gen.call(s.backgroundCancel())
+    s.backgroundQueue().Close()
+    (go.sync.MutexPtr { h: s.h + 195 }).Lock()
+    rt.defer_call(rt.Func.of(723, (go.sync.MutexPtr { h: s.h + 195 }).h))
+    (go.sync.RWMutexPtr { h: s.h + 194 }).Lock()
+    let snapshot = s.snapshot()
+    s.set_snapshot(project.SnapshotPtr {})
+    (go.sync.RWMutexPtr { h: s.h + 194 }).Unlock()
+    if !snapshot.is_nil() {
+        snapshot.Deref()
+    }
+    s.SnapshotHost().Close()
+    rt.defer_end(mark_)
+}
+
+@overflow(wrap)
+pub fn SessionPtr_Close_go1(env: u32) needs { rt.Go } {
+    let t1_ = go.sync.MutexPtr { h: env }
+    t1_.Unlock()
+}
+
+// Go: session.go:720
+@overflow(wrap)
+pub fn SessionPtr.closeIdleCacheClean(s: project.SessionPtr) needs { rt.Go } {
+    (go.sync.MutexPtr { h: s.h + 213 }).Lock()
+    s.set_idleCacheCleanClosed(true)
+    if !s.idleCacheCleanTimer().is_nil() {
+        if s.idleCacheCleanTimer().Stop() {
+            (go.sync.WaitGroupPtr { h: s.h + 214 }).Done()
+        }
+        s.set_idleCacheCleanTimer(go.time.TimerPtr {})
+    }
+    (go.sync.MutexPtr { h: s.h + 213 }).Unlock()
+    (go.sync.WaitGroupPtr { h: s.h + 214 }).Wait()
+}
+
+// Go: session.go:216
+@overflow(wrap)
+pub fn NewSession(init: project.SessionInitPtr) -> project.SessionPtr needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    let snapshotHost = project.NewSnapshotHost(init)
+    let (backgroundCtx, backgroundCancel) = go.context.WithCancel(init.BackgroundCtx())
+    let sessionLogger = init.Logger()
+    if sessionLogger.is_nil() {
+        sessionLogger = project.logging.NewNopLogger()
+    }
+    let t1_ = project.newOverlayFS(snapshotHost.fs(), rt.Map.make<rt.Str, project.OverlayPtr>(0), init.Options().PositionEncoding())
+    let t2_ = project.background.NewQueue()
+    let t3_ = go.time.Now()
+    let t4_ = lsp.lsproto.GetClientCapabilities(init.BackgroundCtx())
+    let t5_ = snapshotHost.newRootSnapshot(0, t4_.Workspace_DidChangeWatchedFiles_RelativePatternSupport())
+    let t6_ = ls.lsutil.NewDefaultUserPreferences()
+    let t7_ = ls.lsutil.NewDefaultUserPreferences()
+    let t8_ = project.newWatchRegistry()
+    let session = project.SessionPtr.new_(project.Session { SnapshotHost: snapshotHost, options: init.Options(), logger: sessionLogger, backgroundCtx: backgroundCtx, backgroundCancel: backgroundCancel, caseSensitivity: snapshotHost.caseSensitivity(), client: init.Client(), npmExecutor: init.NpmExecutor(), fs: t1_, backgroundQueue: t2_, startTime: t3_, snapshot: t5_, initialUserPreferences: t6_, workspaceUserPreferences: t7_, pendingATAChanges: rt.Map.make<rt.Str, project.ATAStateChangePtr>(0), watches: t8_ })
+    if !rt.Str.eq(init.Options().TypingsLocation(), rt.Str { v: 0 }) && !init.NpmExecutor().is_nil() {
+        let t9_ = session.FS()
+        session.set_typingsInstaller(project.ata.NewTypingsInstaller({ let t10_ = project.ata.TypingsInstallerOptionsPtr { h: frame_.at }; t10_.set_(project.ata.TypingsInstallerOptions { TypingsLocation: init.Options().TypingsLocation(), ThrottleLimit: 5 }); t10_ }, t9_, rt.Iface { t: 588, d: session.h.to_u64() }))
+    }
+    if !snapshotHost.contentMapperHost().is_nil() {
+        session.set_contentMapperTimings(gen.m_Timings(snapshotHost.contentMapperHost()))
+    }
+    rt.unframe(frame_)
+    return session
+}
+
+// Go: session.go:316
+@overflow(wrap)
+pub fn SessionPtr.InitializeWithUserConfig(s: project.SessionPtr, config: ls.lsutil.UserPreferences) needs { rt.Go } {
+    s.set_initialUserPreferences(config)
+    s.Configure(config)
+}
+
+// Go: session.go:500
+@overflow(wrap)
+pub fn SessionPtr.DidChangeCompilerOptionsForInferredProjects(s: project.SessionPtr, ctx: rt.Iface, options: core.CompilerOptionsPtr) needs { rt.Go } {
+    s.set_compilerOptionsForInferredProjects(options)
+    s.UpdateSnapshot(ctx, s.fs().Overlays(), project.SnapshotChange { reason: project.UpdateReasonDidChangeCompilerOptionsForInferredProjects, compilerOptionsForInferredProjects: options })
+}
+
 // Go: session.go:258
 @overflow(wrap)
 pub fn SessionPtr.FS(s: project.SessionPtr) -> rt.Iface needs { rt.Go } {
@@ -3150,7 +3150,7 @@ pub fn SessionPtr.GetLanguageServiceForProjectWithFile(s: project.SessionPtr, ct
     if !project_.HasFile(lsp.lsproto.DocumentUri_FileName(uri)) {
         return ls.LanguageServicePtr {}
     }
-    return ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, project_.GetProgram(), rt.Iface { t: 449, d: snapshot.h.to_u64() }, tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uri)))
+    return ls.NewLanguageService(rt.Iface { t: 320, k: 1, d: project_.ID().v }, project_.GetProgram(), rt.Iface { t: 452, d: snapshot.h.to_u64() }, tspath.RootedFilePath_AsString(lsp.lsproto.DocumentUri_FileName(uri)))
 }
 
 // Go: session.go:267
@@ -3184,7 +3184,7 @@ pub fn SessionPtr.WithLanguageServiceAndSnapshot_with2_1(s: project.SessionPtr, 
         snapshot.Deref()
         return (rt.Func {}, err)
     }
-    return (rt.Func.of(46, { let new_env_ = rt.alloc(16); rt.store<project.SnapshotPtr>(rt.addr(new_env_), snapshot); rt.store<rt.Func>(rt.addr(new_env_) + 8, asyncWork); new_env_ }), rt.Iface {})
+    return (rt.Func.of(49, { let new_env_ = rt.alloc(16); rt.store<project.SnapshotPtr>(rt.addr(new_env_), snapshot); rt.store<rt.Func>(rt.addr(new_env_) + 8, asyncWork); new_env_ }), rt.Iface {})
 }
 
 @overflow(wrap)
@@ -3199,7 +3199,7 @@ pub fn SessionPtr_WithLanguageServiceAndSnapshot_with2_1_f1(env: u32) -> rt.Ifac
     let snapshot = rt.load<project.SnapshotPtr>(rt.addr(env))
     let asyncWork = rt.load<rt.Func>(rt.addr(env) + 8)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(1115, snapshot.h))
+    rt.defer_call(rt.Func.of(1120, snapshot.h))
     let ret_: rt.Iface = gen.call__error(asyncWork)
     rt.defer_end(mark_)
     return ret_
@@ -3230,7 +3230,7 @@ pub fn SessionPtr.WithLanguageServiceAndSnapshot_with2_2(s: project.SessionPtr, 
         snapshot.Deref()
         return (rt.Func {}, err)
     }
-    return (rt.Func.of(47, { let new_env_ = rt.alloc(16); rt.store<project.SnapshotPtr>(rt.addr(new_env_), snapshot); rt.store<rt.Func>(rt.addr(new_env_) + 8, asyncWork); new_env_ }), rt.Iface {})
+    return (rt.Func.of(50, { let new_env_ = rt.alloc(16); rt.store<project.SnapshotPtr>(rt.addr(new_env_), snapshot); rt.store<rt.Func>(rt.addr(new_env_) + 8, asyncWork); new_env_ }), rt.Iface {})
 }
 
 @overflow(wrap)
@@ -3245,7 +3245,7 @@ pub fn SessionPtr_WithLanguageServiceAndSnapshot_with2_2_f1(env: u32) -> rt.Ifac
     let snapshot = rt.load<project.SnapshotPtr>(rt.addr(env))
     let asyncWork = rt.load<rt.Func>(rt.addr(env) + 8)
     let mark_ = rt.defer_mark()
-    rt.defer_call(rt.Func.of(1116, snapshot.h))
+    rt.defer_call(rt.Func.of(1121, snapshot.h))
     let ret_: rt.Iface = gen.call__error(asyncWork)
     rt.defer_end(mark_)
     return ret_

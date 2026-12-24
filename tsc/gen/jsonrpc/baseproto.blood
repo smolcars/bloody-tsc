@@ -15,30 +15,6 @@ pub fn NewWriter(w: rt.Iface) -> jsonrpc.WriterPtr needs { rt.Go } {
     return jsonrpc.WriterPtr.new_(jsonrpc.Writer { w: go.bufio.NewWriter(w) })
 }
 
-// Go: baseproto.go:91
-// Write writes a message payload with Content-Length header.
-@overflow(wrap)
-pub fn WriterPtr.Write(w: jsonrpc.WriterPtr, data: rt.Slice<u8>) -> rt.Iface needs { rt.Go } {
-    let frame_ = rt.frame(2)
-    {
-        let (_, err) = go.fmt.Fprintf(rt.Iface { t: 265, d: w.w().h.to_u64() }, lit.s_Content_Length___d____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 22, d: data.len().to_u64() }]))
-        if !err.is_nil() {
-            rt.unframe(frame_)
-            return err
-        }
-    }
-    {
-        let (_, err) = w.w().Write(data)
-        if !err.is_nil() {
-            rt.unframe(frame_)
-            return err
-        }
-    }
-    let ret_: rt.Iface = w.w().Flush()
-    rt.unframe(frame_)
-    return ret_
-}
-
 // Go: baseproto.go:34
 // Read reads the next message payload.
 @overflow(wrap)
@@ -97,6 +73,30 @@ pub fn ReaderPtr.Read(r: jsonrpc.ReaderPtr) -> (rt.Slice<u8>, rt.Iface) needs { 
         }
     }
     let ret_: (rt.Slice<u8>, rt.Iface) = (data, rt.Iface {})
+    rt.unframe(frame_)
+    return ret_
+}
+
+// Go: baseproto.go:91
+// Write writes a message payload with Content-Length header.
+@overflow(wrap)
+pub fn WriterPtr.Write(w: jsonrpc.WriterPtr, data: rt.Slice<u8>) -> rt.Iface needs { rt.Go } {
+    let frame_ = rt.frame(2)
+    {
+        let (_, err) = go.fmt.Fprintf(rt.Iface { t: 265, d: w.w().h.to_u64() }, lit.s_Content_Length___d____, rt.slice_at<rt.Iface>(frame_.at, [rt.Iface { t: 22, d: data.len().to_u64() }]))
+        if !err.is_nil() {
+            rt.unframe(frame_)
+            return err
+        }
+    }
+    {
+        let (_, err) = w.w().Write(data)
+        if !err.is_nil() {
+            rt.unframe(frame_)
+            return err
+        }
+    }
+    let ret_: rt.Iface = w.w().Flush()
     rt.unframe(frame_)
     return ret_
 }

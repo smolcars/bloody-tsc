@@ -25,6 +25,7 @@ var alarms struct {
 	list    []*alarm // sorted by when
 	changed uint32   // the first one is another one
 	running bool
+	stopped int64 // when StopTimers was
 }
 
 // start puts the alarm into the list. The caller holds the lock.
@@ -109,6 +110,31 @@ func ClockChanged() {
 	alarms.changed++
 	wakeWord(&alarms.changed)
 	alarms.Unlock()
+}
+
+// StopTimers holds all timers, for a process that stands still from now on: see lsp/picture.go.
+func StopTimers() {
+	alarms.Lock()
+	alarms.stopped = runtimeNano()
+}
+
+// StartTimers lets them go on. The time since StopTimers doesn't count. A copy of the process needs a new goroutine for them.
+func StartTimers(inCopy bool) {
+	now := runtimeNano()
+	for _, a := range alarms.list {
+		a.when += now - alarms.stopped
+	}
+	if inCopy && alarms.running {
+		go serveAlarms()
+	}
+	alarms.Unlock()
+}
+
+// TimersRun reports whether there is a goroutine for the timers.
+func TimersRun() bool {
+	alarms.Lock()
+	defer alarms.Unlock()
+	return alarms.running
 }
 
 func when(d Duration) int64 {

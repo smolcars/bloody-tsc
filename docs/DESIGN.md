@@ -261,9 +261,46 @@ What a user can notice, compared with Go:
 ### The language server is replaced
 
 An editor asks for the messages of a file after every key, and each time there is a new program with new type checkers.
-That memory is never given back, so a server alone would grow without end. So `tsc --lsp` is two processes. The first one,
-the front, has the connection to the editor and passes the messages on to the second one, the server. When the server is too
-large (512 MB, or twice what it used after the first answer if that is more), the front starts another one:
+That memory is never given back, so a server alone would grow without end. So `tsc --lsp` is more than one process. The first
+one, the front, has the connection to the editor and passes the messages on to the second one, the server. A server that is
+too large goes away, and another one takes its place. There are two ways. The editor sees one server that never stops.
+
+**A copy of a picture**, on Linux and macOS (`lsp/picture.go`, `rt/fork.blood`):
+
+1. After the first answer, when the server has nothing to do for a moment, it stops for good. It is the picture of a server
+   that knows the project. A copy of it (`fork`) goes on with the same input and output. The two share all memory that
+   neither of them changes. Of VS Code's 1.4 GB, 40 edits and completions change some 65 MB.
+2. When the copy has grown by 128 MB, it waits for such a moment again. It writes to a pipe what is different now: the open
+   files with their text, which files have changed on the disk, and what it had already read of the next messages. Then it ends.
+3. The picture sees that and starts the next copy, which reads the pipe and then goes on with the editor's messages. The
+   next edit in VS Code takes some 25 ms longer than the others, and nothing is loaded again.
+
+- To know that nothing is in the middle of its work, the server sends `bloody/pause` to the front and gets it back. What came
+  before that has been read by then. If only the goroutines that never end are left (`isQuiet`), the loops stop. Else it goes
+  on and tries again after the next answer.
+- A copy has only the goroutine that called `fork`. It starts the ones that never end again (`wakeUp`). The time that the
+  picture stood still doesn't count for timers.
+- When the server knows an eighth more files or names to import than its picture, another project was opened, or the first
+  completion has made the index for imports. Then it stops and is the next picture itself. It does the same instead of step 2
+  if it can't tell what has changed: it has registered something else with the editor, the settings are different, or more
+  than 1,000 files are.
+- The picture waits for its copy, ends with the same status, and passes signals on. If the picture is gone, its copy goes on
+  alone.
+- Add up the *proportional* sizes (`Pss` in `/proc/PID/smaps_rollup`) to see how much memory all of them need. Most tools show
+  shared memory once for each process.
+- `BLOODY_TSC_SERVER_GROWTH` sets the 128 MB, in bytes, for `tools/ci/server.py`. With 0 there are no pictures.
+
+Other limits, on a Ryzen 9 7900X (December 24, 2026), with 40 edits in Excalidraw and 60 in VS Code:
+
+| Growth | Excalidraw | | VS Code | |
+|---|--:|--:|--:|--:|
+| 64 MB | 218 MB | 6.2 s of processor time | 1882 MB | 9.0 s |
+| 128 MB | 282 MB | 6.0 s | 1928 MB | 8.3 s |
+| 256 MB | 415 MB | 5.9 s | 2057 MB | 8.0 s |
+
+**A new server that starts from nothing**, on Windows, which has no `fork`, and where there is no picture. The front starts it
+when the old one is too large (512 MB, or twice what it used after the first answer if that is more). For a moment there are
+two that know the project, which needs the most memory.
 
 1. The new server gets the editor's `initialize` message and settings again. The old one lists the open files with their text
    (`bloody/documents`), and the new one gets them as `textDocument/didOpen`. Meanwhile the old one still answers.
@@ -273,7 +310,7 @@ large (512 MB, or twice what it used after the first answer if that is more), th
    When the editor has done that, the old one takes back what it has registered (`bloody/retire`), finishes its requests
    and ends. If the editor refuses, what the old one has registered stays.
 
-The editor sees one server that never stops. The code is in the overlays: the package `lsp/front`, and `replaced.go` in `lsp`.
+The front is the package `lsp/front`, and what a server does for it is in `lsp/replaced.go`.
 
 - The front must not grow itself, so it uses its buffers again and only looks for the id, the method and the parameters of a message.
   About 1 KB stays for each edit and 20 KB for each server.

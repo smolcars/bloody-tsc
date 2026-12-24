@@ -35,6 +35,7 @@ const (
 	MethodKeep      = "bloody/keep"      // From it: it can't be replaced now
 	MethodServe     = "bloody/serve"     // To its successor: the editor listens to you now, so register what you need
 	MethodRetire    = "bloody/retire"    // To it: take back what you have registered
+	MethodPause     = "bloody/pause"     // From a server: send this back, so that it knows what came before. See lsp/picture.go.
 
 	// A server that needs longer than this to get ready, or to finish its requests, never will.
 	patience = 5 * time.Minute
@@ -166,6 +167,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out io.Writer) (int, 
 func (f *front) kill(s *server) {
 	if s != nil {
 		_ = s.cmd.Process.Kill()
+		s.close() // A copy of the process ends by itself then.
 	}
 }
 
@@ -358,6 +360,8 @@ func (f *front) fromServer(s *server, m message) {
 		what = strings.Trim(string(m.id[len(f.own):]), `"`)
 	}
 	switch {
+	case what == MethodPause:
+		f.send(s, "", MethodPause, nil)
 	case what == MethodLarge && s == f.current:
 		f.replace()
 	case what == MethodKeep && s == f.current:

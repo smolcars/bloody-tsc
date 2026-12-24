@@ -195,3 +195,28 @@ test "channels" {
         }
     }
 }
+
+test "a copy of the process" {
+    if std.os.target() is .Windows { return }
+    provide { std.Unsafe, C } {
+        let t = boot("", 4096)
+        provide { Thread.Live(t) } {
+            store<Chan<u64>>(T_CHAN, Chan.make<u64>(0))
+            for _ in 0u64..10 { go(Func.of(4, 0)) }
+            while goroutines() != 11 || load<u32>(ST_SCHED + AT_RUNNING) != 1 { sleep(50000) }
+            for want in 1i64..3 {
+                let copy = fork()
+                if copy == 0 {
+                    let alone = goroutines() == 1
+                    for _ in 0u64..200 { test_go(1, 0) }
+                    group_wait(T_GROUP)
+                    exit_now(if alone && load<u64>(T_COUNT) == 20000 { want } else { 99 })
+                }
+                assert copy > 0
+                assert process_wait(copy) == want << 8
+                // What the copy did is not to be seen here.
+                assert load<u64>(T_COUNT) == 0 && goroutines() == 11
+            }
+        }
+    }
+}

@@ -77,6 +77,96 @@ pub fn NewWriterSize(w: rt.Iface, size: i64) -> go.bufio.WriterPtr needs { rt.Go
     return go.bufio.WriterPtr.new_(go.bufio.Writer { r#buf: rt.Slice.make<u8>(size, size), wr: w })
 }
 
+// Go: bufio.go:143
+// Peek returns the next n bytes without advancing the reader. The bytes stop
+// being valid at the next read call. If necessary, Peek will read more bytes
+// into the buffer in order to make n bytes available. If Peek returns fewer
+// than n bytes, it also returns an error explaining why the read is short.
+// The error is [ErrBufferFull] if n is larger than b's buffer size.
+//
+// Calling Peek prevents a [Reader.UnreadByte] or [Reader.UnreadRune] call from succeeding
+// until the next read operation.
+@overflow(wrap)
+pub fn ReaderPtr.Peek(b: go.bufio.ReaderPtr, n: i64) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
+    let n = n
+    if n < 0 {
+        return (rt.Slice<u8> {}, go.bufio.ErrNegativeCount.get())
+    }
+    b.set_lastByte(-1)
+    b.set_lastRuneSize(-1)
+    while (b.w() - b.r()) < n && (b.w() - b.r()) < b.r#buf().len() && b.err().is_nil() {
+        b.fill()
+        // b.w-b.r < len(b.buf) => buffer is not full
+    }
+    if n > b.r#buf().len() {
+        return (b.r#buf().sub(b.r(), b.w()), go.bufio.ErrBufferFull.get())
+    }
+    // 0 <= n <= len(b.buf)
+    let err: rt.Iface = rt.Iface {}
+    {
+        let avail = b.w() - b.r()
+        if avail < n {
+            // not enough data in buffer
+            n = avail
+            err = b.readErr()
+            if err.is_nil() {
+                err = go.bufio.ErrBufferFull.get()
+            }
+        }
+    }
+    return (b.r#buf().sub(b.r(), b.r() + n), err)
+}
+
+// Go: bufio.go:336
+// Buffered returns the number of bytes that can be read from the current buffer.
+@overflow(wrap)
+pub fn ReaderPtr.Buffered(b: go.bufio.ReaderPtr) -> i64 needs { rt.Go } {
+    return b.w() - b.r()
+}
+
+// Go: bufio.go:99
+// fill reads a new chunk into the buffer.
+@overflow(wrap)
+pub fn ReaderPtr.fill(b: go.bufio.ReaderPtr) needs { rt.Go } {
+    // Slide existing data to beginning.
+    if b.r() > 0 {
+        let _ = rt.Slice.copy_from<u8>(b.r#buf(), b.r#buf().sub(b.r(), b.w()))
+        b.set_w(b.w() - b.r())
+        b.set_r(0)
+    }
+    if b.w() >= b.r#buf().len() {
+        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_bufio__tried_to_fill_full_buffer.v })
+    }
+    // Read new data: try a limited number of times.
+    {
+        let i = 100i64
+        while i > 0 {
+            let (n, err) = gen.m_Read(b.rd(), b.r#buf().from(b.w()))
+            if n < 0 {
+                gen.panic_value({ let v_ = go.bufio.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 37, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
+            }
+            b.set_w(b.w() + n)
+            if !err.is_nil() {
+                b.set_err(err)
+                return
+            }
+            if n > 0 {
+                return
+            }
+            i -= 1
+        }
+    }
+    b.set_err(go.io.ErrNoProgress.get())
+}
+
+// Go: bufio.go:129
+@overflow(wrap)
+pub fn ReaderPtr.readErr(b: go.bufio.ReaderPtr) -> rt.Iface needs { rt.Go } {
+    let err = b.err()
+    b.set_err(rt.Iface {})
+    return err
+}
+
 // Go: bufio.go:348
 // ReadSlice reads until the first occurrence of delim in the input,
 // returning a slice pointing at the bytes in the buffer.
@@ -133,56 +223,6 @@ pub fn ReaderPtr.ReadSlice(b: go.bufio.ReaderPtr, delim: u8) -> (rt.Slice<u8>, r
         }
     }
     return (line, err)
-}
-
-// Go: bufio.go:129
-@overflow(wrap)
-pub fn ReaderPtr.readErr(b: go.bufio.ReaderPtr) -> rt.Iface needs { rt.Go } {
-    let err = b.err()
-    b.set_err(rt.Iface {})
-    return err
-}
-
-// Go: bufio.go:336
-// Buffered returns the number of bytes that can be read from the current buffer.
-@overflow(wrap)
-pub fn ReaderPtr.Buffered(b: go.bufio.ReaderPtr) -> i64 needs { rt.Go } {
-    return b.w() - b.r()
-}
-
-// Go: bufio.go:99
-// fill reads a new chunk into the buffer.
-@overflow(wrap)
-pub fn ReaderPtr.fill(b: go.bufio.ReaderPtr) needs { rt.Go } {
-    // Slide existing data to beginning.
-    if b.r() > 0 {
-        let _ = rt.Slice.copy_from<u8>(b.r#buf(), b.r#buf().sub(b.r(), b.w()))
-        b.set_w(b.w() - b.r())
-        b.set_r(0)
-    }
-    if b.w() >= b.r#buf().len() {
-        gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_bufio__tried_to_fill_full_buffer.v })
-    }
-    // Read new data: try a limited number of times.
-    {
-        let i = 100i64
-        while i > 0 {
-            let (n, err) = gen.m_Read(b.rd(), b.r#buf().from(b.w()))
-            if n < 0 {
-                gen.panic_value({ let v_ = go.bufio.errNegativeRead.get(); if v_.t == 0 { rt.Iface { t: 37, d: rt.Ptr.new<u64>(0).h.to_u64() } } else { v_ } })
-            }
-            b.set_w(b.w() + n)
-            if !err.is_nil() {
-                b.set_err(err)
-                return
-            }
-            if n > 0 {
-                return
-            }
-            i -= 1
-        }
-    }
-    b.set_err(go.io.ErrNoProgress.get())
 }
 
 // Go: bufio.go:676

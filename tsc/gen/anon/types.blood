@@ -135,16 +135,21 @@ pub fn S63Ptr.new_(v: anon.S63) -> S63Ptr needs { rt.Go } {
 @repr(C)
 @derive(Copy)
 pub struct S216 {
-    number: i64 = 0,
-    waiting: go.sync.atomic.Bool = go.sync.atomic.Bool {},
-    retired: go.sync.atomic.Bool = go.sync.atomic.Bool {},
-    mu: go.sync.Mutex = go.sync.Mutex {},
-    documents: rt.Slice<lsp.Document> = rt.Slice<lsp.Document> {},
-    registered: rt.Slice<lsp.lsproto.RegistrationPtr> = rt.Slice<lsp.lsproto.RegistrationPtr> {},
-    hidden: rt.Str = rt.Str {},
-    shown: rt.Str = rt.Str {},
-    edits: i64 = 0,
-    limit: u64 = 0,
+    possible: bool = false,
+    growth: u64 = 0,
+    copies: i64 = 0,
+    next: go.os.FilePtr = go.os.FilePtr {},
+    paused: bool = false,
+    verdict: rt.Chan<bool> = rt.Chan<bool> {},
+    others: i64 = 0,
+    editor: i64 = 0,
+    watch: rt.Func = rt.Func {},
+    size: u64 = 0,
+    knows: i64 = 0,
+    asked: bool = false,
+    refused: bool = false,
+    told: bool = false,
+    changed: rt.Slice<lsp.FileChangePtr> = rt.Slice<lsp.FileChangePtr> {},
 }
 /// `*S216`
 @repr(transparent)
@@ -158,102 +163,195 @@ pub fn S216Ptr.get_(p: S216Ptr) -> anon.S216 needs { rt.Go } { rt.load<anon.S216
 pub fn S216Ptr.set_(p: S216Ptr, v: anon.S216) needs { rt.Go } { rt.store<anon.S216>(rt.addr(p.h), v) }
 @inline(always)
 pub fn S216Ptr.new_(v: anon.S216) -> S216Ptr needs { rt.Go } {
-    let p = S216Ptr { h: rt.alloc(96) }
+    let p = S216Ptr { h: rt.alloc(104) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.number(p: S216Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h)) }
+pub fn S216Ptr.watch(p: S216Ptr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 56) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.registered(p: S216Ptr) -> rt.Slice<lsp.lsproto.RegistrationPtr> needs { rt.Go } { rt.load<rt.Slice<lsp.lsproto.RegistrationPtr>>(rt.addr(p.h) + 48) }
+pub fn S216Ptr.set_watch(p: S216Ptr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 56, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.set_registered(p: S216Ptr, v: rt.Slice<lsp.lsproto.RegistrationPtr>) needs { rt.Go } { rt.store<rt.Slice<lsp.lsproto.RegistrationPtr>>(rt.addr(p.h) + 48, v) }
+pub fn S216Ptr.editor(p: S216Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 48) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.hidden(p: S216Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 64) }
+pub fn S216Ptr.set_editor(p: S216Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 48, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.set_hidden(p: S216Ptr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 64, v) }
+pub fn S216Ptr.growth(p: S216Ptr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.shown(p: S216Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 72) }
+pub fn S216Ptr.set_growth(p: S216Ptr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 8, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.set_shown(p: S216Ptr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 72, v) }
+pub fn S216Ptr.possible(p: S216Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.documents(p: S216Ptr) -> rt.Slice<lsp.Document> needs { rt.Go } { rt.load<rt.Slice<lsp.Document>>(rt.addr(p.h) + 32) }
+pub fn S216Ptr.set_possible(p: S216Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h), v) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.set_documents(p: S216Ptr, v: rt.Slice<lsp.Document>) needs { rt.Go } { rt.store<rt.Slice<lsp.Document>>(rt.addr(p.h) + 32, v) }
+pub fn S216Ptr.others(p: S216Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 40) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.limit(p: S216Ptr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 88) }
+pub fn S216Ptr.set_others(p: S216Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 40, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.set_limit(p: S216Ptr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 88, v) }
+pub fn S216Ptr.next(p: S216Ptr) -> go.os.FilePtr needs { rt.Go } { rt.load<go.os.FilePtr>(rt.addr(p.h) + 24) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.edits(p: S216Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 80) }
+pub fn S216Ptr.set_next(p: S216Ptr, v: go.os.FilePtr) needs { rt.Go } { rt.store<go.os.FilePtr>(rt.addr(p.h) + 24, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S216Ptr.set_edits(p: S216Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 80, v) }
+pub fn S216Ptr.told(p: S216Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 82) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_told(p: S216Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 82, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.size(p: S216Ptr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 64) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_size(p: S216Ptr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 64, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.asked(p: S216Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 80) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_asked(p: S216Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 80, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.refused(p: S216Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 81) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_refused(p: S216Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 81, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.knows(p: S216Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_knows(p: S216Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 72, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.changed(p: S216Ptr) -> rt.Slice<lsp.FileChangePtr> needs { rt.Go } { rt.load<rt.Slice<lsp.FileChangePtr>>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_changed(p: S216Ptr, v: rt.Slice<lsp.FileChangePtr>) needs { rt.Go } { rt.store<rt.Slice<lsp.FileChangePtr>>(rt.addr(p.h) + 88, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.copies(p: S216Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 16) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_copies(p: S216Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 16, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.paused(p: S216Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 28) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.set_paused(p: S216Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 28, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S216Ptr.verdict(p: S216Ptr) -> rt.Chan<bool> needs { rt.Go } { rt.load<rt.Chan<bool>>(rt.addr(p.h) + 32) }
 
 @repr(C)
 @derive(Copy)
-pub struct S890 {
+pub struct S217 {
+    number: i64 = 0,
+    waiting: go.sync.atomic.Bool = go.sync.atomic.Bool {},
+    retired: go.sync.atomic.Bool = go.sync.atomic.Bool {},
+    mu: go.sync.Mutex = go.sync.Mutex {},
+    documents: rt.Slice<lsp.Document> = rt.Slice<lsp.Document> {},
+    registered: rt.Slice<lsp.lsproto.RegistrationPtr> = rt.Slice<lsp.lsproto.RegistrationPtr> {},
+    hidden: rt.Str = rt.Str {},
+    shown: rt.Str = rt.Str {},
+    edits: i64 = 0,
+    limit: u64 = 0,
+}
+/// `*S217`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct S217Ptr { h: u32 = 0 }
+@inline(always)
+pub fn S217Ptr.is_nil(p: S217Ptr) -> bool { p.h == 0 }
+@inline(always)
+pub fn S217Ptr.get_(p: S217Ptr) -> anon.S217 needs { rt.Go } { rt.load<anon.S217>(rt.addr(p.h)) }
+@inline(always)
+pub fn S217Ptr.set_(p: S217Ptr, v: anon.S217) needs { rt.Go } { rt.store<anon.S217>(rt.addr(p.h), v) }
+@inline(always)
+pub fn S217Ptr.new_(v: anon.S217) -> S217Ptr needs { rt.Go } {
+    let p = S217Ptr { h: rt.alloc(96) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.number(p: S217Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h)) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.shown(p: S217Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 72) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.set_shown(p: S217Ptr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 72, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.documents(p: S217Ptr) -> rt.Slice<lsp.Document> needs { rt.Go } { rt.load<rt.Slice<lsp.Document>>(rt.addr(p.h) + 32) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.set_documents(p: S217Ptr, v: rt.Slice<lsp.Document>) needs { rt.Go } { rt.store<rt.Slice<lsp.Document>>(rt.addr(p.h) + 32, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.registered(p: S217Ptr) -> rt.Slice<lsp.lsproto.RegistrationPtr> needs { rt.Go } { rt.load<rt.Slice<lsp.lsproto.RegistrationPtr>>(rt.addr(p.h) + 48) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.set_registered(p: S217Ptr, v: rt.Slice<lsp.lsproto.RegistrationPtr>) needs { rt.Go } { rt.store<rt.Slice<lsp.lsproto.RegistrationPtr>>(rt.addr(p.h) + 48, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.hidden(p: S217Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 64) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.set_hidden(p: S217Ptr, v: rt.Str) needs { rt.Go } { rt.store<rt.Str>(rt.addr(p.h) + 64, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.limit(p: S217Ptr) -> u64 needs { rt.Go } { rt.load<u64>(rt.addr(p.h) + 88) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.set_limit(p: S217Ptr, v: u64) needs { rt.Go } { rt.store<u64>(rt.addr(p.h) + 88, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.edits(p: S217Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 80) }
+@inline(always)
+@overflow(wrap)
+pub fn S217Ptr.set_edits(p: S217Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 80, v) }
+
+@repr(C)
+@derive(Copy)
+pub struct S891 {
     Mutex: go.sync.Mutex = go.sync.Mutex {},
     table: [go.math.big.Divisor; 64] = [go.math.big.Divisor {}; 64],
 }
-/// `*S890`
+/// `*S891`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S890Ptr { h: u32 = 0 }
+pub struct S891Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S890Ptr.is_nil(p: S890Ptr) -> bool { p.h == 0 }
+pub fn S891Ptr.is_nil(p: S891Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S890Ptr.get_(p: S890Ptr) -> anon.S890 needs { rt.Go } { rt.load<anon.S890>(rt.addr(p.h)) }
+pub fn S891Ptr.get_(p: S891Ptr) -> anon.S891 needs { rt.Go } { rt.load<anon.S891>(rt.addr(p.h)) }
 @inline(always)
-pub fn S890Ptr.set_(p: S890Ptr, v: anon.S890) needs { rt.Go } { rt.store<anon.S890>(rt.addr(p.h), v) }
+pub fn S891Ptr.set_(p: S891Ptr, v: anon.S891) needs { rt.Go } { rt.store<anon.S891>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S890Ptr.new_(v: anon.S890) -> S890Ptr needs { rt.Go } {
-    let p = S890Ptr { h: rt.alloc(2056) }
+pub fn S891Ptr.new_(v: anon.S891) -> S891Ptr needs { rt.Go } {
+    let p = S891Ptr { h: rt.alloc(2056) }
     p.set_(v)
     p
 }
-
-@repr(C)
-@derive(Copy)
-pub struct S942 {
-    MarshalerTo: rt.Iface = rt.Iface {},
-}
-/// `*S942`
-@repr(transparent)
-@derive(Copy, Eq)
-pub struct S942Ptr { h: u32 = 0 }
-@inline(always)
-pub fn S942Ptr.is_nil(p: S942Ptr) -> bool { p.h == 0 }
-@inline(always)
-pub fn S942Ptr.get_(p: S942Ptr) -> anon.S942 needs { rt.Go } { rt.load<anon.S942>(rt.addr(p.h)) }
-@inline(always)
-pub fn S942Ptr.set_(p: S942Ptr, v: anon.S942) needs { rt.Go } { rt.store<anon.S942>(rt.addr(p.h), v) }
-@inline(always)
-pub fn S942Ptr.new_(v: anon.S942) -> S942Ptr needs { rt.Go } {
-    let p = S942Ptr { h: rt.alloc(16) }
-    p.set_(v)
-    p
-}
-@inline(always)
-@overflow(wrap)
-pub fn S942Ptr.MarshalerTo(p: S942Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
 
 @repr(C)
 @derive(Copy)
 pub struct S943 {
-    Marshaler: rt.Iface = rt.Iface {},
+    MarshalerTo: rt.Iface = rt.Iface {},
 }
 /// `*S943`
 @repr(transparent)
@@ -273,12 +371,12 @@ pub fn S943Ptr.new_(v: anon.S943) -> S943Ptr needs { rt.Go } {
 }
 @inline(always)
 @overflow(wrap)
-pub fn S943Ptr.Marshaler(p: S943Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
+pub fn S943Ptr.MarshalerTo(p: S943Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
 
 @repr(C)
 @derive(Copy)
 pub struct S944 {
-    TextAppender: rt.Iface = rt.Iface {},
+    Marshaler: rt.Iface = rt.Iface {},
 }
 /// `*S944`
 @repr(transparent)
@@ -298,12 +396,12 @@ pub fn S944Ptr.new_(v: anon.S944) -> S944Ptr needs { rt.Go } {
 }
 @inline(always)
 @overflow(wrap)
-pub fn S944Ptr.TextAppender(p: S944Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
+pub fn S944Ptr.Marshaler(p: S944Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
 
 @repr(C)
 @derive(Copy)
 pub struct S945 {
-    TextMarshaler: rt.Iface = rt.Iface {},
+    TextAppender: rt.Iface = rt.Iface {},
 }
 /// `*S945`
 @repr(transparent)
@@ -323,421 +421,453 @@ pub fn S945Ptr.new_(v: anon.S945) -> S945Ptr needs { rt.Go } {
 }
 @inline(always)
 @overflow(wrap)
-pub fn S945Ptr.TextMarshaler(p: S945Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
+pub fn S945Ptr.TextAppender(p: S945Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1101 {
+pub struct S946 {
+    TextMarshaler: rt.Iface = rt.Iface {},
+}
+/// `*S946`
+@repr(transparent)
+@derive(Copy, Eq)
+pub struct S946Ptr { h: u32 = 0 }
+@inline(always)
+pub fn S946Ptr.is_nil(p: S946Ptr) -> bool { p.h == 0 }
+@inline(always)
+pub fn S946Ptr.get_(p: S946Ptr) -> anon.S946 needs { rt.Go } { rt.load<anon.S946>(rt.addr(p.h)) }
+@inline(always)
+pub fn S946Ptr.set_(p: S946Ptr, v: anon.S946) needs { rt.Go } { rt.store<anon.S946>(rt.addr(p.h), v) }
+@inline(always)
+pub fn S946Ptr.new_(v: anon.S946) -> S946Ptr needs { rt.Go } {
+    let p = S946Ptr { h: rt.alloc(16) }
+    p.set_(v)
+    p
+}
+@inline(always)
+@overflow(wrap)
+pub fn S946Ptr.TextMarshaler(p: S946Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
+
+@repr(C)
+@derive(Copy)
+pub struct S1102 {
     once: go.sync.Once = go.sync.Once {},
     categories: rt.Map<rt.Str, rt.Str> = rt.Map<rt.Str, rt.Str> {},
     scripts: rt.Map<rt.Str, rt.Str> = rt.Map<rt.Str, rt.Str> {},
 }
-/// `*S1101`
+/// `*S1102`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1101Ptr { h: u32 = 0 }
+pub struct S1102Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1101Ptr.is_nil(p: S1101Ptr) -> bool { p.h == 0 }
+pub fn S1102Ptr.is_nil(p: S1102Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1101Ptr.get_(p: S1101Ptr) -> anon.S1101 needs { rt.Go } { rt.load<anon.S1101>(rt.addr(p.h)) }
+pub fn S1102Ptr.get_(p: S1102Ptr) -> anon.S1102 needs { rt.Go } { rt.load<anon.S1102>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1101Ptr.set_(p: S1101Ptr, v: anon.S1101) needs { rt.Go } { rt.store<anon.S1101>(rt.addr(p.h), v) }
+pub fn S1102Ptr.set_(p: S1102Ptr, v: anon.S1102) needs { rt.Go } { rt.store<anon.S1102>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1101Ptr.new_(v: anon.S1101) -> S1101Ptr needs { rt.Go } {
-    let p = S1101Ptr { h: rt.alloc(24) }
+pub fn S1102Ptr.new_(v: anon.S1102) -> S1102Ptr needs { rt.Go } {
+    let p = S1102Ptr { h: rt.alloc(24) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1101Ptr.categories(p: S1101Ptr) -> rt.Map<rt.Str, rt.Str> needs { rt.Go } { rt.load<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 16) }
+pub fn S1102Ptr.categories(p: S1102Ptr) -> rt.Map<rt.Str, rt.Str> needs { rt.Go } { rt.load<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
-pub fn S1101Ptr.set_categories(p: S1101Ptr, v: rt.Map<rt.Str, rt.Str>) needs { rt.Go } { rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 16, v) }
+pub fn S1102Ptr.set_categories(p: S1102Ptr, v: rt.Map<rt.Str, rt.Str>) needs { rt.Go } { rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 16, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1101Ptr.scripts(p: S1101Ptr) -> rt.Map<rt.Str, rt.Str> needs { rt.Go } { rt.load<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 20) }
+pub fn S1102Ptr.scripts(p: S1102Ptr) -> rt.Map<rt.Str, rt.Str> needs { rt.Go } { rt.load<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 20) }
 @inline(always)
 @overflow(wrap)
-pub fn S1101Ptr.set_scripts(p: S1101Ptr, v: rt.Map<rt.Str, rt.Str>) needs { rt.Go } { rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 20, v) }
+pub fn S1102Ptr.set_scripts(p: S1102Ptr, v: rt.Map<rt.Str, rt.Str>) needs { rt.Go } { rt.store<rt.Map<rt.Str, rt.Str>>(rt.addr(p.h) + 20, v) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1232 {
+pub struct S1233 {
     reason: compiler.FileIncludeReason = compiler.FileIncludeReason {},
     data: compiler.ReferencedFileData = compiler.ReferencedFileData {},
 }
-/// `*S1232`
+/// `*S1233`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1232Ptr { h: u32 = 0 }
+pub struct S1233Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1232Ptr.is_nil(p: S1232Ptr) -> bool { p.h == 0 }
+pub fn S1233Ptr.is_nil(p: S1233Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1232Ptr.get_(p: S1232Ptr) -> anon.S1232 needs { rt.Go } { rt.load<anon.S1232>(rt.addr(p.h)) }
+pub fn S1233Ptr.get_(p: S1233Ptr) -> anon.S1233 needs { rt.Go } { rt.load<anon.S1233>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1232Ptr.set_(p: S1232Ptr, v: anon.S1232) needs { rt.Go } { rt.store<anon.S1232>(rt.addr(p.h), v) }
+pub fn S1233Ptr.set_(p: S1233Ptr, v: anon.S1233) needs { rt.Go } { rt.store<anon.S1233>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1232Ptr.new_(v: anon.S1232) -> S1232Ptr needs { rt.Go } {
-    let p = S1232Ptr { h: rt.alloc(56) }
+pub fn S1233Ptr.new_(v: anon.S1233) -> S1233Ptr needs { rt.Go } {
+    let p = S1233Ptr { h: rt.alloc(56) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1232Ptr.set_reason_referencedFile(p: S1232Ptr, v: compiler.ReferencedFileDataPtr) needs { rt.Go } { rt.store<compiler.ReferencedFileDataPtr>(rt.addr(p.h) + 16, v) }
+pub fn S1233Ptr.set_reason_referencedFile(p: S1233Ptr, v: compiler.ReferencedFileDataPtr) needs { rt.Go } { rt.store<compiler.ReferencedFileDataPtr>(rt.addr(p.h) + 16, v) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1243 {
+pub struct S1244 {
     parent: ast.NodePtr = ast.NodePtr {},
     visit: rt.Func = rt.Func {},
 }
-/// `*S1243`
+/// `*S1244`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1243Ptr { h: u32 = 0 }
+pub struct S1244Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1243Ptr.is_nil(p: S1243Ptr) -> bool { p.h == 0 }
+pub fn S1244Ptr.is_nil(p: S1244Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1243Ptr.get_(p: S1243Ptr) -> anon.S1243 needs { rt.Go } { rt.load<anon.S1243>(rt.addr(p.h)) }
+pub fn S1244Ptr.get_(p: S1244Ptr) -> anon.S1244 needs { rt.Go } { rt.load<anon.S1244>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1243Ptr.set_(p: S1243Ptr, v: anon.S1243) needs { rt.Go } { rt.store<anon.S1243>(rt.addr(p.h), v) }
+pub fn S1244Ptr.set_(p: S1244Ptr, v: anon.S1244) needs { rt.Go } { rt.store<anon.S1244>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1243Ptr.new_(v: anon.S1243) -> S1243Ptr needs { rt.Go } {
-    let p = S1243Ptr { h: rt.alloc(16) }
+pub fn S1244Ptr.new_(v: anon.S1244) -> S1244Ptr needs { rt.Go } {
+    let p = S1244Ptr { h: rt.alloc(16) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1243Ptr.parent(p: S1243Ptr) -> ast.NodePtr needs { rt.Go } { rt.load<ast.NodePtr>(rt.addr(p.h)) }
+pub fn S1244Ptr.parent(p: S1244Ptr) -> ast.NodePtr needs { rt.Go } { rt.load<ast.NodePtr>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S1243Ptr.set_parent(p: S1243Ptr, v: ast.NodePtr) needs { rt.Go } { rt.store<ast.NodePtr>(rt.addr(p.h), v) }
+pub fn S1244Ptr.set_parent(p: S1244Ptr, v: ast.NodePtr) needs { rt.Go } { rt.store<ast.NodePtr>(rt.addr(p.h), v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1243Ptr.visit(p: S1243Ptr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 8) }
+pub fn S1244Ptr.visit(p: S1244Ptr) -> rt.Func needs { rt.Go } { rt.load<rt.Func>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S1243Ptr.set_visit(p: S1243Ptr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 8, v) }
+pub fn S1244Ptr.set_visit(p: S1244Ptr, v: rt.Func) needs { rt.Go } { rt.store<rt.Func>(rt.addr(p.h) + 8, v) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1257 {
+pub struct S1258 {
     HeaderFields: packagejson.HeaderFields = packagejson.HeaderFields {},
     PathFields: packagejson.PathFields = packagejson.PathFields {},
     DependencyFields: packagejson.DependencyFields = packagejson.DependencyFields {},
     TypeScript: packagejson.Expected_TypeScriptFields = packagejson.Expected_TypeScriptFields {},
 }
-/// `*S1257`
+/// `*S1258`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1257Ptr { h: u32 = 0 }
+pub struct S1258Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1257Ptr.is_nil(p: S1257Ptr) -> bool { p.h == 0 }
+pub fn S1258Ptr.is_nil(p: S1258Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1257Ptr.get_(p: S1257Ptr) -> anon.S1257 needs { rt.Go } { rt.load<anon.S1257>(rt.addr(p.h)) }
+pub fn S1258Ptr.get_(p: S1258Ptr) -> anon.S1258 needs { rt.Go } { rt.load<anon.S1258>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1257Ptr.set_(p: S1257Ptr, v: anon.S1257) needs { rt.Go } { rt.store<anon.S1257>(rt.addr(p.h), v) }
+pub fn S1258Ptr.set_(p: S1258Ptr, v: anon.S1258) needs { rt.Go } { rt.store<anon.S1258>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1257Ptr.new_(v: anon.S1257) -> S1257Ptr needs { rt.Go } {
-    let p = S1257Ptr { h: rt.alloc(528) }
+pub fn S1258Ptr.new_(v: anon.S1258) -> S1258Ptr needs { rt.Go } {
+    let p = S1258Ptr { h: rt.alloc(528) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1257Ptr.HeaderFields(p: S1257Ptr) -> packagejson.HeaderFields needs { rt.Go } { rt.load<packagejson.HeaderFields>(rt.addr(p.h)) }
+pub fn S1258Ptr.HeaderFields(p: S1258Ptr) -> packagejson.HeaderFields needs { rt.Go } { rt.load<packagejson.HeaderFields>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S1257Ptr.PathFields(p: S1257Ptr) -> packagejson.PathFields needs { rt.Go } { rt.load<packagejson.PathFields>(rt.addr(p.h) + 72) }
+pub fn S1258Ptr.PathFields(p: S1258Ptr) -> packagejson.PathFields needs { rt.Go } { rt.load<packagejson.PathFields>(rt.addr(p.h) + 72) }
 @inline(always)
 @overflow(wrap)
-pub fn S1257Ptr.DependencyFields(p: S1257Ptr) -> packagejson.DependencyFields needs { rt.Go } { rt.load<packagejson.DependencyFields>(rt.addr(p.h) + 256) }
+pub fn S1258Ptr.DependencyFields(p: S1258Ptr) -> packagejson.DependencyFields needs { rt.Go } { rt.load<packagejson.DependencyFields>(rt.addr(p.h) + 256) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1295 {
+pub struct S1296 {
     Mutex: go.sync.Mutex = go.sync.Mutex {},
     list: rt.Slice<go.time.AlarmPtr> = rt.Slice<go.time.AlarmPtr> {},
     changed: u32 = 0,
     running: bool = false,
+    stopped: i64 = 0,
 }
-/// `*S1295`
+/// `*S1296`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1295Ptr { h: u32 = 0 }
+pub struct S1296Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1295Ptr.is_nil(p: S1295Ptr) -> bool { p.h == 0 }
+pub fn S1296Ptr.is_nil(p: S1296Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1295Ptr.get_(p: S1295Ptr) -> anon.S1295 needs { rt.Go } { rt.load<anon.S1295>(rt.addr(p.h)) }
+pub fn S1296Ptr.get_(p: S1296Ptr) -> anon.S1296 needs { rt.Go } { rt.load<anon.S1296>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1295Ptr.set_(p: S1295Ptr, v: anon.S1295) needs { rt.Go } { rt.store<anon.S1295>(rt.addr(p.h), v) }
+pub fn S1296Ptr.set_(p: S1296Ptr, v: anon.S1296) needs { rt.Go } { rt.store<anon.S1296>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1295Ptr.new_(v: anon.S1295) -> S1295Ptr needs { rt.Go } {
-    let p = S1295Ptr { h: rt.alloc(32) }
+pub fn S1296Ptr.new_(v: anon.S1296) -> S1296Ptr needs { rt.Go } {
+    let p = S1296Ptr { h: rt.alloc(40) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1295Ptr.list(p: S1295Ptr) -> rt.Slice<go.time.AlarmPtr> needs { rt.Go } { rt.load<rt.Slice<go.time.AlarmPtr>>(rt.addr(p.h) + 8) }
+pub fn S1296Ptr.list(p: S1296Ptr) -> rt.Slice<go.time.AlarmPtr> needs { rt.Go } { rt.load<rt.Slice<go.time.AlarmPtr>>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S1295Ptr.set_list(p: S1295Ptr, v: rt.Slice<go.time.AlarmPtr>) needs { rt.Go } { rt.store<rt.Slice<go.time.AlarmPtr>>(rt.addr(p.h) + 8, v) }
+pub fn S1296Ptr.set_list(p: S1296Ptr, v: rt.Slice<go.time.AlarmPtr>) needs { rt.Go } { rt.store<rt.Slice<go.time.AlarmPtr>>(rt.addr(p.h) + 8, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1295Ptr.running(p: S1295Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 28) }
+pub fn S1296Ptr.running(p: S1296Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 28) }
 @inline(always)
 @overflow(wrap)
-pub fn S1295Ptr.set_running(p: S1295Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 28, v) }
+pub fn S1296Ptr.set_running(p: S1296Ptr, v: bool) needs { rt.Go } { rt.store<bool>(rt.addr(p.h) + 28, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1295Ptr.changed(p: S1295Ptr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h) + 24) }
+pub fn S1296Ptr.changed(p: S1296Ptr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h) + 24) }
 @inline(always)
 @overflow(wrap)
-pub fn S1295Ptr.set_changed(p: S1295Ptr, v: u32) needs { rt.Go } { rt.store<u32>(rt.addr(p.h) + 24, v) }
+pub fn S1296Ptr.set_changed(p: S1296Ptr, v: u32) needs { rt.Go } { rt.store<u32>(rt.addr(p.h) + 24, v) }
+@inline(always)
+@overflow(wrap)
+pub fn S1296Ptr.stopped(p: S1296Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 32) }
+@inline(always)
+@overflow(wrap)
+pub fn S1296Ptr.set_stopped(p: S1296Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 32, v) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1369 {
+pub struct S1370 {
     Mutex: go.sync.Mutex = go.sync.Mutex {},
     m: rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr> = rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr> {},
     ref: [i64; 65] = [0; 65],
     stopping: rt.Slice<go.os.signal.Stopping> = rt.Slice<go.os.signal.Stopping> {},
 }
-/// `*S1369`
+/// `*S1370`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1369Ptr { h: u32 = 0 }
+pub struct S1370Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1369Ptr.is_nil(p: S1369Ptr) -> bool { p.h == 0 }
+pub fn S1370Ptr.is_nil(p: S1370Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1369Ptr.get_(p: S1369Ptr) -> anon.S1369 needs { rt.Go } { rt.load<anon.S1369>(rt.addr(p.h)) }
+pub fn S1370Ptr.get_(p: S1370Ptr) -> anon.S1370 needs { rt.Go } { rt.load<anon.S1370>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1369Ptr.set_(p: S1369Ptr, v: anon.S1369) needs { rt.Go } { rt.store<anon.S1369>(rt.addr(p.h), v) }
+pub fn S1370Ptr.set_(p: S1370Ptr, v: anon.S1370) needs { rt.Go } { rt.store<anon.S1370>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1369Ptr.new_(v: anon.S1369) -> S1369Ptr needs { rt.Go } {
-    let p = S1369Ptr { h: rt.alloc(552) }
+pub fn S1370Ptr.new_(v: anon.S1370) -> S1370Ptr needs { rt.Go } {
+    let p = S1370Ptr { h: rt.alloc(552) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1369Ptr.m(p: S1369Ptr) -> rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr> needs { rt.Go } { rt.load<rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr>>(rt.addr(p.h) + 8) }
+pub fn S1370Ptr.m(p: S1370Ptr) -> rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr> needs { rt.Go } { rt.load<rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr>>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S1369Ptr.set_m(p: S1369Ptr, v: rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr>) needs { rt.Go } { rt.store<rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr>>(rt.addr(p.h) + 8, v) }
+pub fn S1370Ptr.set_m(p: S1370Ptr, v: rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr>) needs { rt.Go } { rt.store<rt.Map<rt.Chan<rt.Iface>, go.os.signal.HandlerPtr>>(rt.addr(p.h) + 8, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1369Ptr.stopping(p: S1369Ptr) -> rt.Slice<go.os.signal.Stopping> needs { rt.Go } { rt.load<rt.Slice<go.os.signal.Stopping>>(rt.addr(p.h) + 536) }
+pub fn S1370Ptr.stopping(p: S1370Ptr) -> rt.Slice<go.os.signal.Stopping> needs { rt.Go } { rt.load<rt.Slice<go.os.signal.Stopping>>(rt.addr(p.h) + 536) }
 @inline(always)
 @overflow(wrap)
-pub fn S1369Ptr.set_stopping(p: S1369Ptr, v: rt.Slice<go.os.signal.Stopping>) needs { rt.Go } { rt.store<rt.Slice<go.os.signal.Stopping>>(rt.addr(p.h) + 536, v) }
+pub fn S1370Ptr.set_stopping(p: S1370Ptr, v: rt.Slice<go.os.signal.Stopping>) needs { rt.Go } { rt.store<rt.Slice<go.os.signal.Stopping>>(rt.addr(p.h) + 536, v) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1390 {
+pub struct S1391 {
     to: rt.Iface = rt.Iface {},
     start: go.time.Time = go.time.Time {},
     used: i64 = 0,
 }
-/// `*S1390`
+/// `*S1391`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1390Ptr { h: u32 = 0 }
+pub struct S1391Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1390Ptr.is_nil(p: S1390Ptr) -> bool { p.h == 0 }
+pub fn S1391Ptr.is_nil(p: S1391Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1390Ptr.get_(p: S1390Ptr) -> anon.S1390 needs { rt.Go } { rt.load<anon.S1390>(rt.addr(p.h)) }
+pub fn S1391Ptr.get_(p: S1391Ptr) -> anon.S1391 needs { rt.Go } { rt.load<anon.S1391>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1390Ptr.set_(p: S1390Ptr, v: anon.S1390) needs { rt.Go } { rt.store<anon.S1390>(rt.addr(p.h), v) }
+pub fn S1391Ptr.set_(p: S1391Ptr, v: anon.S1391) needs { rt.Go } { rt.store<anon.S1391>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1390Ptr.new_(v: anon.S1390) -> S1390Ptr needs { rt.Go } {
-    let p = S1390Ptr { h: rt.alloc(48) }
+pub fn S1391Ptr.new_(v: anon.S1391) -> S1391Ptr needs { rt.Go } {
+    let p = S1391Ptr { h: rt.alloc(48) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1390Ptr.to(p: S1390Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
+pub fn S1391Ptr.to(p: S1391Ptr) -> rt.Iface needs { rt.Go } { rt.load<rt.Iface>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S1390Ptr.set_to(p: S1390Ptr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h), v) }
+pub fn S1391Ptr.set_to(p: S1391Ptr, v: rt.Iface) needs { rt.Go } { rt.store<rt.Iface>(rt.addr(p.h), v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1390Ptr.start(p: S1390Ptr) -> go.time.Time needs { rt.Go } { rt.load<go.time.Time>(rt.addr(p.h) + 16) }
+pub fn S1391Ptr.start(p: S1391Ptr) -> go.time.Time needs { rt.Go } { rt.load<go.time.Time>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
-pub fn S1390Ptr.set_start(p: S1390Ptr, v: go.time.Time) needs { rt.Go } { rt.store<go.time.Time>(rt.addr(p.h) + 16, v) }
+pub fn S1391Ptr.set_start(p: S1391Ptr, v: go.time.Time) needs { rt.Go } { rt.store<go.time.Time>(rt.addr(p.h) + 16, v) }
 @inline(always)
 @overflow(wrap)
-pub fn S1390Ptr.used(p: S1390Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 40) }
+pub fn S1391Ptr.used(p: S1391Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 40) }
 @inline(always)
 @overflow(wrap)
-pub fn S1390Ptr.set_used(p: S1390Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 40, v) }
+pub fn S1391Ptr.set_used(p: S1391Ptr, v: i64) needs { rt.Go } { rt.store<i64>(rt.addr(p.h) + 40, v) }
 
 @repr(C)
 @derive(Copy)
-pub struct S1751 {
+pub struct S1752 {
     head: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
     tails: rt.Slice<rt.Slice<rt.Str>> = rt.Slice<rt.Slice<rt.Str>> {},
 }
-/// `*S1751`
+/// `*S1752`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1751Ptr { h: u32 = 0 }
+pub struct S1752Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1751Ptr.is_nil(p: S1751Ptr) -> bool { p.h == 0 }
+pub fn S1752Ptr.is_nil(p: S1752Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1751Ptr.get_(p: S1751Ptr) -> anon.S1751 needs { rt.Go } { rt.load<anon.S1751>(rt.addr(p.h)) }
+pub fn S1752Ptr.get_(p: S1752Ptr) -> anon.S1752 needs { rt.Go } { rt.load<anon.S1752>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1751Ptr.set_(p: S1751Ptr, v: anon.S1751) needs { rt.Go } { rt.store<anon.S1751>(rt.addr(p.h), v) }
+pub fn S1752Ptr.set_(p: S1752Ptr, v: anon.S1752) needs { rt.Go } { rt.store<anon.S1752>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1751Ptr.new_(v: anon.S1751) -> S1751Ptr needs { rt.Go } {
-    let p = S1751Ptr { h: rt.alloc(32) }
+pub fn S1752Ptr.new_(v: anon.S1752) -> S1752Ptr needs { rt.Go } {
+    let p = S1752Ptr { h: rt.alloc(32) }
     p.set_(v)
     p
 }
 
 @repr(C)
 @derive(Copy)
-pub struct S1789 {
+pub struct S1790 {
     r#in: rt.Str = rt.Str {},
     out: rt.Str = rt.Str {},
 }
-/// `*S1789`
+/// `*S1790`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1789Ptr { h: u32 = 0 }
+pub struct S1790Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1789Ptr.is_nil(p: S1789Ptr) -> bool { p.h == 0 }
+pub fn S1790Ptr.is_nil(p: S1790Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1789Ptr.get_(p: S1789Ptr) -> anon.S1789 needs { rt.Go } { rt.load<anon.S1789>(rt.addr(p.h)) }
+pub fn S1790Ptr.get_(p: S1790Ptr) -> anon.S1790 needs { rt.Go } { rt.load<anon.S1790>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1789Ptr.set_(p: S1789Ptr, v: anon.S1789) needs { rt.Go } { rt.store<anon.S1789>(rt.addr(p.h), v) }
+pub fn S1790Ptr.set_(p: S1790Ptr, v: anon.S1790) needs { rt.Go } { rt.store<anon.S1790>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1789Ptr.new_(v: anon.S1789) -> S1789Ptr needs { rt.Go } {
-    let p = S1789Ptr { h: rt.alloc(16) }
+pub fn S1790Ptr.new_(v: anon.S1790) -> S1790Ptr needs { rt.Go } {
+    let p = S1790Ptr { h: rt.alloc(16) }
     p.set_(v)
     p
 }
 
 @repr(C)
 @derive(Copy)
-pub struct S1939 {
+pub struct S1954 {
     Method: rt.Str = rt.Str {},
 }
-/// `*S1939`
+/// `*S1954`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S1939Ptr { h: u32 = 0 }
+pub struct S1954Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S1939Ptr.is_nil(p: S1939Ptr) -> bool { p.h == 0 }
+pub fn S1954Ptr.is_nil(p: S1954Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S1939Ptr.get_(p: S1939Ptr) -> anon.S1939 needs { rt.Go } { rt.load<anon.S1939>(rt.addr(p.h)) }
+pub fn S1954Ptr.get_(p: S1954Ptr) -> anon.S1954 needs { rt.Go } { rt.load<anon.S1954>(rt.addr(p.h)) }
 @inline(always)
-pub fn S1939Ptr.set_(p: S1939Ptr, v: anon.S1939) needs { rt.Go } { rt.store<anon.S1939>(rt.addr(p.h), v) }
+pub fn S1954Ptr.set_(p: S1954Ptr, v: anon.S1954) needs { rt.Go } { rt.store<anon.S1954>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S1939Ptr.new_(v: anon.S1939) -> S1939Ptr needs { rt.Go } {
-    let p = S1939Ptr { h: rt.alloc(8) }
+pub fn S1954Ptr.new_(v: anon.S1954) -> S1954Ptr needs { rt.Go } {
+    let p = S1954Ptr { h: rt.alloc(8) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S1939Ptr.Method(p: S1939Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+pub fn S1954Ptr.Method(p: S1954Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
 
 @repr(C)
 @derive(Copy)
-pub struct S2188 {
+pub struct S2201 {
     name: rt.Str = rt.Str {},
     kind: u32 = 0,
     pad0_: [u8; 4] = [0; 4],
     rng: lsp.lsproto.Range = lsp.lsproto.Range {},
 }
-/// `*S2188`
+/// `*S2201`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2188Ptr { h: u32 = 0 }
+pub struct S2201Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2188Ptr.is_nil(p: S2188Ptr) -> bool { p.h == 0 }
+pub fn S2201Ptr.is_nil(p: S2201Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2188Ptr.get_(p: S2188Ptr) -> anon.S2188 needs { rt.Go } { rt.load<anon.S2188>(rt.addr(p.h)) }
+pub fn S2201Ptr.get_(p: S2201Ptr) -> anon.S2201 needs { rt.Go } { rt.load<anon.S2201>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2188Ptr.set_(p: S2188Ptr, v: anon.S2188) needs { rt.Go } { rt.store<anon.S2188>(rt.addr(p.h), v) }
+pub fn S2201Ptr.set_(p: S2201Ptr, v: anon.S2201) needs { rt.Go } { rt.store<anon.S2201>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2188Ptr.new_(v: anon.S2188) -> S2188Ptr needs { rt.Go } {
-    let p = S2188Ptr { h: rt.alloc(48) }
+pub fn S2201Ptr.new_(v: anon.S2201) -> S2201Ptr needs { rt.Go } {
+    let p = S2201Ptr { h: rt.alloc(48) }
     p.set_(v)
     p
 }
 
 @repr(C)
 @derive(Copy)
-pub struct S2313 {
+pub struct S2317 {
     mu: go.sync.Mutex = go.sync.Mutex {},
     val: bool = false,
     pad0_: [u8; 7] = [0; 7],
 }
-/// `*S2313`
+/// `*S2317`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2313Ptr { h: u32 = 0 }
+pub struct S2317Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2313Ptr.is_nil(p: S2313Ptr) -> bool { p.h == 0 }
+pub fn S2317Ptr.is_nil(p: S2317Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2313Ptr.get_(p: S2313Ptr) -> anon.S2313 needs { rt.Go } { rt.load<anon.S2313>(rt.addr(p.h)) }
+pub fn S2317Ptr.get_(p: S2317Ptr) -> anon.S2317 needs { rt.Go } { rt.load<anon.S2317>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2313Ptr.set_(p: S2313Ptr, v: anon.S2313) needs { rt.Go } { rt.store<anon.S2313>(rt.addr(p.h), v) }
+pub fn S2317Ptr.set_(p: S2317Ptr, v: anon.S2317) needs { rt.Go } { rt.store<anon.S2317>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2313Ptr.new_(v: anon.S2313) -> S2313Ptr needs { rt.Go } {
-    let p = S2313Ptr { h: rt.alloc(16) }
+pub fn S2317Ptr.new_(v: anon.S2317) -> S2317Ptr needs { rt.Go } {
+    let p = S2317Ptr { h: rt.alloc(16) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S2313Ptr.val(p: S2313Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 8) }
+pub fn S2317Ptr.val(p: S2317Ptr) -> bool needs { rt.Go } { rt.load<bool>(rt.addr(p.h) + 8) }
 
 @repr(C)
 @derive(Copy)
-pub struct S2346 {
+pub struct S2351 {
     JSONRPC: jsonrpc.JSONRPCVersion = jsonrpc.JSONRPCVersion {},
     ID: jsonrpc.IDPtr = jsonrpc.IDPtr {},
     Method: rt.Str = rt.Str {},
     Params: rt.Slice<u8> = rt.Slice<u8> {},
 }
-/// `*S2346`
+/// `*S2351`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2346Ptr { h: u32 = 0 }
+pub struct S2351Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2346Ptr.is_nil(p: S2346Ptr) -> bool { p.h == 0 }
+pub fn S2351Ptr.is_nil(p: S2351Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2346Ptr.get_(p: S2346Ptr) -> anon.S2346 needs { rt.Go } { rt.load<anon.S2346>(rt.addr(p.h)) }
+pub fn S2351Ptr.get_(p: S2351Ptr) -> anon.S2351 needs { rt.Go } { rt.load<anon.S2351>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2346Ptr.set_(p: S2346Ptr, v: anon.S2346) needs { rt.Go } { rt.store<anon.S2346>(rt.addr(p.h), v) }
+pub fn S2351Ptr.set_(p: S2351Ptr, v: anon.S2351) needs { rt.Go } { rt.store<anon.S2351>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2346Ptr.new_(v: anon.S2346) -> S2346Ptr needs { rt.Go } {
-    let p = S2346Ptr { h: rt.alloc(32) }
+pub fn S2351Ptr.new_(v: anon.S2351) -> S2351Ptr needs { rt.Go } {
+    let p = S2351Ptr { h: rt.alloc(32) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S2346Ptr.ID(p: S2346Ptr) -> jsonrpc.IDPtr needs { rt.Go } { rt.load<jsonrpc.IDPtr>(rt.addr(p.h)) }
+pub fn S2351Ptr.ID(p: S2351Ptr) -> jsonrpc.IDPtr needs { rt.Go } { rt.load<jsonrpc.IDPtr>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S2346Ptr.Method(p: S2346Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
+pub fn S2351Ptr.Method(p: S2351Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S2346Ptr.Params(p: S2346Ptr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 16) }
+pub fn S2351Ptr.Params(p: S2351Ptr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 16) }
 
 @repr(C)
 @derive(Copy)
-pub struct S2347 {
+pub struct S2352 {
     JSONRPC: jsonrpc.JSONRPCVersion = jsonrpc.JSONRPCVersion {},
     Method: rt.Str = rt.Str {},
     ID: jsonrpc.IDPtr = jsonrpc.IDPtr {},
@@ -745,150 +875,150 @@ pub struct S2347 {
     Result: rt.Slice<u8> = rt.Slice<u8> {},
     Error: jsonrpc.ResponseErrorPtr = jsonrpc.ResponseErrorPtr {},
 }
-/// `*S2347`
+/// `*S2352`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2347Ptr { h: u32 = 0 }
+pub struct S2352Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2347Ptr.is_nil(p: S2347Ptr) -> bool { p.h == 0 }
+pub fn S2352Ptr.is_nil(p: S2352Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2347Ptr.get_(p: S2347Ptr) -> anon.S2347 needs { rt.Go } { rt.load<anon.S2347>(rt.addr(p.h)) }
+pub fn S2352Ptr.get_(p: S2352Ptr) -> anon.S2352 needs { rt.Go } { rt.load<anon.S2352>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2347Ptr.set_(p: S2347Ptr, v: anon.S2347) needs { rt.Go } { rt.store<anon.S2347>(rt.addr(p.h), v) }
+pub fn S2352Ptr.set_(p: S2352Ptr, v: anon.S2352) needs { rt.Go } { rt.store<anon.S2352>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2347Ptr.new_(v: anon.S2347) -> S2347Ptr needs { rt.Go } {
-    let p = S2347Ptr { h: rt.alloc(56) }
+pub fn S2352Ptr.new_(v: anon.S2352) -> S2352Ptr needs { rt.Go } {
+    let p = S2352Ptr { h: rt.alloc(56) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S2347Ptr.Method(p: S2347Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
+pub fn S2352Ptr.Method(p: S2352Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S2347Ptr.ID(p: S2347Ptr) -> jsonrpc.IDPtr needs { rt.Go } { rt.load<jsonrpc.IDPtr>(rt.addr(p.h) + 8) }
+pub fn S2352Ptr.ID(p: S2352Ptr) -> jsonrpc.IDPtr needs { rt.Go } { rt.load<jsonrpc.IDPtr>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S2347Ptr.Result(p: S2347Ptr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 32) }
+pub fn S2352Ptr.Result(p: S2352Ptr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 32) }
 @inline(always)
 @overflow(wrap)
-pub fn S2347Ptr.Error(p: S2347Ptr) -> jsonrpc.ResponseErrorPtr needs { rt.Go } { rt.load<jsonrpc.ResponseErrorPtr>(rt.addr(p.h) + 48) }
+pub fn S2352Ptr.Error(p: S2352Ptr) -> jsonrpc.ResponseErrorPtr needs { rt.Go } { rt.load<jsonrpc.ResponseErrorPtr>(rt.addr(p.h) + 48) }
 @inline(always)
 @overflow(wrap)
-pub fn S2347Ptr.Params(p: S2347Ptr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 16) }
+pub fn S2352Ptr.Params(p: S2352Ptr) -> rt.Slice<u8> needs { rt.Go } { rt.load<rt.Slice<u8>>(rt.addr(p.h) + 16) }
 
 @repr(C)
 @derive(Copy)
-pub struct S2440 {
+pub struct S2445 {
     Path: rt.Str = rt.Str {},
     Data: rt.Str = rt.Str {},
 }
-/// `*S2440`
+/// `*S2445`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2440Ptr { h: u32 = 0 }
+pub struct S2445Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2440Ptr.is_nil(p: S2440Ptr) -> bool { p.h == 0 }
+pub fn S2445Ptr.is_nil(p: S2445Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2440Ptr.get_(p: S2440Ptr) -> anon.S2440 needs { rt.Go } { rt.load<anon.S2440>(rt.addr(p.h)) }
+pub fn S2445Ptr.get_(p: S2445Ptr) -> anon.S2445 needs { rt.Go } { rt.load<anon.S2445>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2440Ptr.set_(p: S2440Ptr, v: anon.S2440) needs { rt.Go } { rt.store<anon.S2440>(rt.addr(p.h), v) }
+pub fn S2445Ptr.set_(p: S2445Ptr, v: anon.S2445) needs { rt.Go } { rt.store<anon.S2445>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2440Ptr.new_(v: anon.S2440) -> S2440Ptr needs { rt.Go } {
-    let p = S2440Ptr { h: rt.alloc(16) }
+pub fn S2445Ptr.new_(v: anon.S2445) -> S2445Ptr needs { rt.Go } {
+    let p = S2445Ptr { h: rt.alloc(16) }
     p.set_(v)
     p
 }
 
 @repr(C)
 @derive(Copy)
-pub struct S2441 {
+pub struct S2446 {
     Files: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
     Directories: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
     Symlinks: rt.Slice<rt.Str> = rt.Slice<rt.Str> {},
 }
-/// `*S2441`
+/// `*S2446`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2441Ptr { h: u32 = 0 }
+pub struct S2446Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2441Ptr.is_nil(p: S2441Ptr) -> bool { p.h == 0 }
+pub fn S2446Ptr.is_nil(p: S2446Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2441Ptr.get_(p: S2441Ptr) -> anon.S2441 needs { rt.Go } { rt.load<anon.S2441>(rt.addr(p.h)) }
+pub fn S2446Ptr.get_(p: S2446Ptr) -> anon.S2446 needs { rt.Go } { rt.load<anon.S2446>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2441Ptr.set_(p: S2441Ptr, v: anon.S2441) needs { rt.Go } { rt.store<anon.S2441>(rt.addr(p.h), v) }
+pub fn S2446Ptr.set_(p: S2446Ptr, v: anon.S2446) needs { rt.Go } { rt.store<anon.S2446>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2441Ptr.new_(v: anon.S2441) -> S2441Ptr needs { rt.Go } {
-    let p = S2441Ptr { h: rt.alloc(48) }
+pub fn S2446Ptr.new_(v: anon.S2446) -> S2446Ptr needs { rt.Go } {
+    let p = S2446Ptr { h: rt.alloc(48) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S2441Ptr.Files(p: S2441Ptr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h)) }
+pub fn S2446Ptr.Files(p: S2446Ptr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S2441Ptr.Directories(p: S2441Ptr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 16) }
+pub fn S2446Ptr.Directories(p: S2446Ptr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 16) }
 @inline(always)
 @overflow(wrap)
-pub fn S2441Ptr.Symlinks(p: S2441Ptr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 32) }
+pub fn S2446Ptr.Symlinks(p: S2446Ptr) -> rt.Slice<rt.Str> needs { rt.Go } { rt.load<rt.Slice<rt.Str>>(rt.addr(p.h) + 32) }
 
 @repr(C)
 @derive(Copy)
-pub struct S2553 {
+pub struct S2558 {
     Mode: u32 = 0,
     Size: i64 = 0,
     MTime: rt.Str = rt.Str {},
 }
-/// `*S2553`
+/// `*S2558`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2553Ptr { h: u32 = 0 }
+pub struct S2558Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2553Ptr.is_nil(p: S2553Ptr) -> bool { p.h == 0 }
+pub fn S2558Ptr.is_nil(p: S2558Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2553Ptr.get_(p: S2553Ptr) -> anon.S2553 needs { rt.Go } { rt.load<anon.S2553>(rt.addr(p.h)) }
+pub fn S2558Ptr.get_(p: S2558Ptr) -> anon.S2558 needs { rt.Go } { rt.load<anon.S2558>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2553Ptr.set_(p: S2553Ptr, v: anon.S2553) needs { rt.Go } { rt.store<anon.S2553>(rt.addr(p.h), v) }
+pub fn S2558Ptr.set_(p: S2558Ptr, v: anon.S2558) needs { rt.Go } { rt.store<anon.S2558>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2553Ptr.new_(v: anon.S2553) -> S2553Ptr needs { rt.Go } {
-    let p = S2553Ptr { h: rt.alloc(24) }
+pub fn S2558Ptr.new_(v: anon.S2558) -> S2558Ptr needs { rt.Go } {
+    let p = S2558Ptr { h: rt.alloc(24) }
     p.set_(v)
     p
 }
 @inline(always)
 @overflow(wrap)
-pub fn S2553Ptr.Mode(p: S2553Ptr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h)) }
+pub fn S2558Ptr.Mode(p: S2558Ptr) -> u32 needs { rt.Go } { rt.load<u32>(rt.addr(p.h)) }
 @inline(always)
 @overflow(wrap)
-pub fn S2553Ptr.Size(p: S2553Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
+pub fn S2558Ptr.Size(p: S2558Ptr) -> i64 needs { rt.Go } { rt.load<i64>(rt.addr(p.h) + 8) }
 @inline(always)
 @overflow(wrap)
-pub fn S2553Ptr.MTime(p: S2553Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 16) }
+pub fn S2558Ptr.MTime(p: S2558Ptr) -> rt.Str needs { rt.Go } { rt.load<rt.Str>(rt.addr(p.h) + 16) }
 
 @repr(C)
 @derive(Copy)
-pub struct S2735 {
+pub struct S2740 {
     primitive: rt.Str = rt.Str {},
     builtin: rt.Str = rt.Str {},
 }
-/// `*S2735`
+/// `*S2740`
 @repr(transparent)
 @derive(Copy, Eq)
-pub struct S2735Ptr { h: u32 = 0 }
+pub struct S2740Ptr { h: u32 = 0 }
 @inline(always)
-pub fn S2735Ptr.is_nil(p: S2735Ptr) -> bool { p.h == 0 }
+pub fn S2740Ptr.is_nil(p: S2740Ptr) -> bool { p.h == 0 }
 @inline(always)
-pub fn S2735Ptr.get_(p: S2735Ptr) -> anon.S2735 needs { rt.Go } { rt.load<anon.S2735>(rt.addr(p.h)) }
+pub fn S2740Ptr.get_(p: S2740Ptr) -> anon.S2740 needs { rt.Go } { rt.load<anon.S2740>(rt.addr(p.h)) }
 @inline(always)
-pub fn S2735Ptr.set_(p: S2735Ptr, v: anon.S2735) needs { rt.Go } { rt.store<anon.S2735>(rt.addr(p.h), v) }
+pub fn S2740Ptr.set_(p: S2740Ptr, v: anon.S2740) needs { rt.Go } { rt.store<anon.S2740>(rt.addr(p.h), v) }
 @inline(always)
-pub fn S2735Ptr.new_(v: anon.S2735) -> S2735Ptr needs { rt.Go } {
-    let p = S2735Ptr { h: rt.alloc(16) }
+pub fn S2740Ptr.new_(v: anon.S2740) -> S2740Ptr needs { rt.Go } {
+    let p = S2740Ptr { h: rt.alloc(16) }
     p.set_(v)
     p
 }
-impl rt.Key for S2188 {
+impl rt.Key for S2201 {
     @inline(always) fn parts(_k: Self) -> u64 { 6 }
     @inline(always) fn part(k: Self, i: u64) -> rt.Part {
         match i {

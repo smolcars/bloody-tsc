@@ -47,7 +47,8 @@ func GOMAXPROCS(n int) int
 
 func SetDefaultGOMAXPROCS() { GOMAXPROCS(NumCPU()) }
 
-func NumGoroutine() int { return 1 }
+//blood:rt.goroutines
+func NumGoroutine() int
 
 func NumCgoCall() int64 { return 0 }
 

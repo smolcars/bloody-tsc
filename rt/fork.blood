@@ -1,0 +1,60 @@
+/// A copy of the process, for the language server: docs/DESIGN.md, "The language server is replaced".
+namespace rt
+
+/// Unix's fork. The copy has the same memory, and each page of it is shared until one of the two writes there. But it has
+/// only the goroutine that calls this. The others must wait for something that doesn't happen anymore, without a lock.
+/// Whoever needs them there starts them again.
+///
+/// From now on the signals that this process gets are for the copy, which ends as the system does it by default.
+/// Returns the id of the copy, 0 in the copy, or an error.
+@overflow(wrap)
+pub fn fork() -> i64 needs { Go } {
+    if std.os.target() is .Windows { return 0 - ENOSYS }
+    flush()
+    // No thread is in the middle of something with these.
+    lock(ST_SCHED)
+    lock(ST_CHAN)
+    let r = try { C.fork()?.to_i64() } catch { std.os.Errno { code } => error(code) }
+    if r == 0 {
+        store<u32>(ST_SCHED + AT_RUNNING, 1)
+        store<u32>(ST_SCHED + AT_THREADS, 0)
+        store<u32>(ST_SCHED + AT_IDLE, 0)
+        store<u32>(ST_SCHED + AT_STARTING, 0)
+        store<u32>(ST_SCHED + AT_SPARE, 0)
+        store<u64>(ST_SIGNAL + AT_SIGNALS, 0)
+        store<u64>(ST_SIGNAL + AT_CAUGHT, 0)
+        store<u32>(ST_SIGNAL + AT_ARRIVED, 0)
+        store<u32>(ST_SIGNAL + AT_BUSY, 0)
+    }
+    if r >= 0 { store<u32>(ST_SIGNAL + AT_COPY, r.to_u32()) }
+    unlock(ST_CHAN)
+    unlock(ST_SCHED)
+    if r == 0 && !start_thread(thread_block().to_u64(), WATCH_SIGNALS, alloc(512)) { fatal(NO_THREAD) }
+    r
+}
+
+/// How many goroutines there are, for runtime.NumGoroutine.
+@overflow(wrap)
+pub fn goroutines() -> i64 needs { Go } {
+    lock(ST_SCHED)
+    // The threads don't include the one of main.
+    let n = load<u32>(ST_SCHED + AT_THREADS).to_i64() + 1 - load<u32>(ST_SCHED + AT_STARTING).to_i64()
+    let block = load<u32>(ST_SCHED + AT_IDLE)
+    while block != 0 {
+        n -= 1
+        block = load<u32>(addr(block) + TB_IDLE)
+    }
+    let task = load<u32>(ST_SCHED + AT_FIRST)
+    while task != 0 {
+        n += 1
+        task = load<Task>(addr(task)).next
+    }
+    unlock(ST_SCHED)
+    n
+}
+
+/// The end, at once: whoever waits for it knows that the memory is free.
+pub fn exit_now(code: i64) needs { Go } {
+    flush()
+    C.exit_now(code.to_i32())
+}

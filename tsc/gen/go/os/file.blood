@@ -170,21 +170,6 @@ pub fn Chmod(name: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
     return go.os.chmod(name, mode)
 }
 
-// Go: file.go:487
-// TempDir returns the default directory to use for temporary files.
-//
-// On Unix systems, it returns $TMPDIR if non-empty, else /tmp.
-// On Windows, it uses GetTempPath, returning the first non-empty
-// value from %TMP%, %TEMP%, %USERPROFILE%, or the Windows directory.
-// On Plan 9, it returns /tmp.
-//
-// The directory is neither guaranteed to exist nor have accessible
-// permissions.
-@overflow(wrap)
-pub fn TempDir() -> rt.Str needs { rt.Go } {
-    return go.os.tempDir()
-}
-
 // Go: file.go:389
 // Open opens the named file for reading. If successful, methods on
 // the returned file can be used for reading; the associated file
@@ -193,17 +178,6 @@ pub fn TempDir() -> rt.Str needs { rt.Go } {
 @overflow(wrap)
 pub fn Open(name: rt.Str) -> (go.os.FilePtr, rt.Iface) needs { rt.Go } {
     return go.os.OpenFile(name, go.os.O_RDONLY, 0)
-}
-
-// Go: file.go:319
-// WriteString is like Write, but writes the contents of string s rather than
-// a slice of bytes.
-@overflow(wrap)
-pub fn FilePtr.WriteString(f: go.os.FilePtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
-    let n: i64 = 0i64
-    let err: rt.Iface = rt.Iface {}
-    let b = s.unsafe_bytes().first(s.len())
-    return f.Write(b)
 }
 
 // Go: file.go:211
@@ -252,6 +226,52 @@ pub fn FilePtr.wrapErr(f: go.os.FilePtr, op: rt.Str, err: rt.Iface) -> rt.Iface 
         gen.panic_value(rt.Iface { t: 9, k: 1, d: lit.s_unexpected_error_wrapping_poll_ErrFileCl.concat(gen.m_Error(err)).v })
     }
     return rt.Iface { t: 15, d: go.io.fs.PathErrorPtr.new_(go.io.fs.PathError { Op: op, Path: f.file().name(), Err: err }).h.to_u64() }
+}
+
+// Go: file.go:140
+// Read reads up to len(b) bytes from the File and stores them in b.
+// It returns the number of bytes read and any error encountered.
+// At end of file, Read returns 0, io.EOF.
+@overflow(wrap)
+pub fn FilePtr.Read(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
+    let n: i64 = 0i64
+    let err: rt.Iface = rt.Iface {}
+    {
+        let err = f.checkValid(lit.s_read)
+        if !err.is_nil() {
+            return (0i64, err)
+        }
+    }
+    let (t1_, t2_) = go.os.FilePtr.read(f, b)
+    n = t1_
+    let e = t2_
+    return (n, f.wrapErr(lit.s_read, e))
+}
+
+// Go: file.go:487
+// TempDir returns the default directory to use for temporary files.
+//
+// On Unix systems, it returns $TMPDIR if non-empty, else /tmp.
+// On Windows, it uses GetTempPath, returning the first non-empty
+// value from %TMP%, %TEMP%, %USERPROFILE%, or the Windows directory.
+// On Plan 9, it returns /tmp.
+//
+// The directory is neither guaranteed to exist nor have accessible
+// permissions.
+@overflow(wrap)
+pub fn TempDir() -> rt.Str needs { rt.Go } {
+    return go.os.tempDir()
+}
+
+// Go: file.go:319
+// WriteString is like Write, but writes the contents of string s rather than
+// a slice of bytes.
+@overflow(wrap)
+pub fn FilePtr.WriteString(f: go.os.FilePtr, s: rt.Str) -> (i64, rt.Iface) needs { rt.Go } {
+    let n: i64 = 0i64
+    let err: rt.Iface = rt.Iface {}
+    let b = s.unsafe_bytes().first(s.len())
+    return f.Write(b)
 }
 
 // Go: file.go:504
@@ -318,26 +338,6 @@ pub fn LinkErrorPtr.Unwrap(e: go.os.LinkErrorPtr) -> rt.Iface needs { rt.Go } {
     return e.Err()
 }
 
-// Go: file.go:140
-// Read reads up to len(b) bytes from the File and stores them in b.
-// It returns the number of bytes read and any error encountered.
-// At end of file, Read returns 0, io.EOF.
-@overflow(wrap)
-pub fn FilePtr.Read(f: go.os.FilePtr, b: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
-    let n: i64 = 0i64
-    let err: rt.Iface = rt.Iface {}
-    {
-        let err = f.checkValid(lit.s_read)
-        if !err.is_nil() {
-            return (0i64, err)
-        }
-    }
-    let (t1_, t2_) = go.os.FilePtr.read(f, b)
-    n = t1_
-    let e = t2_
-    return (n, f.wrapErr(lit.s_read, e))
-}
-
 // Go: file.go:265
 // WriteTo implements io.WriterTo.
 @overflow(wrap)
@@ -387,13 +387,13 @@ pub fn FilePtr.ReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs 
 // Go: file.go:204
 @overflow(wrap)
 pub fn genericReadFrom(f: go.os.FilePtr, r: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    return go.io.Copy(rt.Iface { t: 1225, k: 3, d: rt.Ptr.new<go.os.FileWithoutReadFrom>(go.os.FileWithoutReadFrom { File: f }).h.to_u64() }, r)
+    return go.io.Copy(rt.Iface { t: 1229, k: 3, d: rt.Ptr.new<go.os.FileWithoutReadFrom>(go.os.FileWithoutReadFrom { File: f }).h.to_u64() }, r)
 }
 
 // Go: file.go:294
 @overflow(wrap)
 pub fn genericWriteTo(f: go.os.FilePtr, w: rt.Iface) -> (i64, rt.Iface) needs { rt.Go } {
-    return go.io.Copy(w, rt.Iface { t: 1226, k: 3, d: rt.Ptr.new<go.os.FileWithoutWriteTo>(go.os.FileWithoutWriteTo { File: f }).h.to_u64() })
+    return go.io.Copy(w, rt.Iface { t: 1230, k: 3, d: rt.Ptr.new<go.os.FileWithoutWriteTo>(go.os.FileWithoutWriteTo { File: f }).h.to_u64() })
 }
 
 // Go: file.go:446
@@ -551,7 +551,7 @@ pub fn ReadFile(name: rt.Str) -> (rt.Slice<u8>, rt.Iface) needs { rt.Go } {
         rt.defer_end(mark_)
         return ret_
     }
-    rt.defer_call(rt.Func.of(1063, f.h))
+    rt.defer_call(rt.Func.of(1068, f.h))
     let ret_: (rt.Slice<u8>, rt.Iface) = go.os.readFileContents_with1_1(go.os.statOrZero(f), rt.Func.of(1, f.h))
     rt.defer_end(mark_)
     return ret_

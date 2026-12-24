@@ -20,8 +20,11 @@ import (
 
 // What a language server does that can be replaced by another one: see the package front.
 
-// For tests: how many bytes are too many.
-const limitName = "BLOODY_TSC_SERVER_LIMIT"
+// For tests: how many bytes are too many, and how many more than in the picture. With 0 there is no picture.
+const (
+	limitName  = "BLOODY_TSC_SERVER_LIMIT"
+	growthName = "BLOODY_TSC_SERVER_GROWTH"
+)
 
 const (
 	leastLimit = 1 << 29
@@ -62,10 +65,22 @@ func HasFront() bool { return self.number >= 0 }
 
 //overlay:was newServer
 func NewServer(opts *ServerOptions) *Server {
+	if picture.watch = opts.SetParentProcessID; picture.watch != nil {
+		opts.SetParentProcessID = func(editor int) {
+			if editor > 0 {
+				picture.editor = editor
+			}
+			picture.watch(editor)
+		}
+	}
 	s := newServer(opts)
 	if HasFront() {
 		s.clientSeq.Store(int32(self.number * front.RequestsPerServer))
 		self.waiting.Store(self.number > 0)
+		if n, err := strconv.ParseUint(os.Getenv(growthName), 10, 64); err == nil {
+			picture.growth = n
+			picture.possible = picture.possible && n > 0
+		}
 	}
 	return s
 }
@@ -82,6 +97,15 @@ func (s *Server) handleRequestOrNotification(ctx context.Context, req *lsproto.R
 		return s.serve(ctx, req)
 	case front.MethodRetire:
 		return s.retire(ctx, req)
+	case front.MethodPause:
+		s.pause()
+		return nil, nil
+	case methodInherit:
+		return nil, s.inherit(ctx, req)
+	case lsproto.MethodWorkspaceDidChangeConfiguration, lsproto.MethodSetTrace, lsproto.MethodCustomSetLogVerbosity, lsproto.MethodCustomSetContentMapperContributions:
+		self.mu.Lock()
+		picture.told = true
+		self.mu.Unlock()
 	}
 	work, err := s.handle(ctx, req)
 	if err != nil || !strings.HasPrefix(string(req.Method), "textDocument/") {
@@ -254,6 +278,7 @@ func (s *Server) send(msg *lsproto.Message) error {
 			r.Id = ownID(r.Id)
 		}
 		self.registered = append(self.registered, params.Registrations...)
+		picture.told = true
 		if waiting {
 			s.accept(req.ID)
 			return nil
@@ -266,6 +291,7 @@ func (s *Server) send(msg *lsproto.Message) error {
 			u.Id = ownID(u.Id)
 			self.registered = slices.DeleteFunc(self.registered, func(r *lsproto.Registration) bool { return r.Id == u.Id })
 		}
+		picture.told = true
 		if waiting {
 			s.accept(req.ID)
 			return nil
@@ -314,6 +340,9 @@ func ownID(id string) string {
 
 func ownToken(token lsproto.IntegerOrString) lsproto.IntegerOrString {
 	id := ownID(*token.String)
+	if picture.copies > 0 {
+		id += "." + strconv.Itoa(picture.copies)
+	}
 	return lsproto.IntegerOrString{String: &id}
 }
 
@@ -327,7 +356,7 @@ func (s *Server) hasClients() bool {
 // checkSize asks the front for another server if this one is too large. The first answer to a request shows how much the
 // project needs.
 func (s *Server) checkSize(answered bool) {
-	busy := s.hasClients()
+	busy, more := s.hasClients(), picture.possible && s.knowsMore()
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	self.mu.Lock()
@@ -341,7 +370,7 @@ func (s *Server) checkSize(answered bool) {
 			self.limit = n
 		}
 	}
-	if m.HeapInuse <= self.limit || busy || self.waiting.Load() || self.retired.Load() {
+	if busy || self.waiting.Load() || self.retired.Load() || s.wantPause(m.HeapInuse, more) || m.HeapInuse <= self.limit {
 		return
 	}
 	if self.edits < leastEdits {

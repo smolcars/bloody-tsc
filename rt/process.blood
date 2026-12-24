@@ -266,6 +266,8 @@ priv const AT_BUSY: u64 = 32
 priv const AT_HOLD: u64 = 36
 /// One bit for each signal that the parent said to ignore, and that the program wanted to get.
 priv const AT_WAS_IGNORED: u64 = 40
+/// The id of the process that gets the signals in our place, or 0: see fork.blood.
+priv const AT_COPY: u64 = 48
 priv const SIGALRM: i64 = 14
 /// SIGHUP, SIGINT, SIGQUIT, SIGUSR1, SIGUSR2, SIGALRM and SIGTERM, which the program can catch.
 priv const CATCHABLE: u64 = 0xd40e
@@ -311,7 +313,10 @@ priv fn watch_signals() needs { Go } {
             continue
         }
         if atomic_load_u64(ST_SIGNAL + AT_IGNORED) >> sig & 1 != 0 { continue }
-        if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) >> sig & 1 != 0 {
+        let copy = atomic_load_u32(ST_SIGNAL + AT_COPY)
+        if copy != 0 {
+            let _ = process_signal(copy.to_i64(), sig.to_i64())
+        } else if atomic_load_u64(ST_SIGNAL + AT_CAUGHT) >> sig & 1 != 0 {
             note_signal(sig)
         } else {
             flush_or_give_up()

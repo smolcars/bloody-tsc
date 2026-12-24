@@ -3846,6 +3846,93 @@ pub fn Index_Slice_PositionEncodingKind_PositionEncodingKind(s: rt.Slice<rt.Str>
 // The result may have additional unused capacity.
 // The result preserves the nilness of s.
 @overflow(wrap)
+pub fn Clone_Slice_Document_Document(s: rt.Slice<lsp.Document>) -> rt.Slice<lsp.Document> needs { rt.Go } {
+    // Preserve nilness in case it matters.
+    if s.is_nil() {
+        return rt.Slice<lsp.Document> {}
+    }
+    // Avoid s[:0:0] as it leads to unwanted liveness when cloning a
+    // zero-length slice of a large array; see https://go.dev/issue/68488.
+    return rt.Slice.make<lsp.Document>(0, 0).push_all(s)
+}
+
+// Go: slices.go:107
+// IndexFunc returns the first index i satisfying f(s[i]),
+// or -1 if none do.
+@overflow(wrap)
+pub fn IndexFunc_Slice_Document_Document(s: rt.Slice<lsp.Document>, f: rt.Func) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            if gen.call_Document__bool(f, s.at(i)) {
+                return i
+            }
+            i += 1
+        }
+    }
+    return -1i64
+}
+
+// Go: slices.go:224
+// Delete modifies s in place by removing the elements s[i:j],
+// and returns the modified slice.
+// Delete panics if j > len(s) or s[i:j] is not a valid slice of s.
+// Delete is O(len(s)-i), so if many items must be deleted, it is better to
+// make a single call deleting them all together than to delete one at a time.
+// Delete zeroes the elements s[len(s)-(j-i):len(s)].
+// If the result is empty, it has the same nilness as s.
+@overflow(wrap)
+pub fn Delete_Slice_Document_Document(s: rt.Slice<lsp.Document>, i: i64, j: i64) -> rt.Slice<lsp.Document> needs { rt.Go } {
+    let s = s
+    let _ = s.sub3(i, j, s.len())
+    // bounds check
+    if i == j {
+        return s
+    }
+    let oldlen = s.len()
+    s = s.sub(0, i).push_all(s.from(j))
+    s.sub(s.len(), oldlen).clear()
+    // zero/nil out the obsolete elements, for GC
+    return s
+}
+
+// Go: slices.go:241
+// DeleteFunc modifies s in place by removing any elements for which del returns true,
+// and returns the modified slice.
+// DeleteFunc zeroes the elements between the new length and the original length.
+// If the result is empty, it has the same nilness as s.
+@overflow(wrap)
+pub fn DeleteFunc_Slice_Document_Document(s: rt.Slice<lsp.Document>, del: rt.Func) -> rt.Slice<lsp.Document> needs { rt.Go } {
+    let i = go.slices.IndexFunc_Slice_Document_Document(s, del)
+    if i == (-1) {
+        return s
+    }
+    // Don't start copying elements until we find one to delete.
+    {
+        let j = i + 1
+        while j < s.len() {
+            {
+                let v = s.at(j)
+                if !gen.call_Document__bool(del, v) {
+                    s.set(i, v)
+                    i += 1
+                }
+            }
+            j += 1
+        }
+    }
+    s.from(i).clear()
+    // zero/nil out the obsolete elements, for GC
+    return s.sub(0, i)
+}
+
+// Go: slices.go:355
+// Clone returns a copy of the slice.
+// The elements are copied using assignment, so this is a shallow clone.
+// The result may have additional unused capacity.
+// The result preserves the nilness of s.
+@overflow(wrap)
 pub fn Clone_Slice_RegistrationPtr_RegistrationPtr(s: rt.Slice<lsp.lsproto.RegistrationPtr>) -> rt.Slice<lsp.lsproto.RegistrationPtr> needs { rt.Go } {
     // Preserve nilness in case it matters.
     if s.is_nil() {
@@ -4780,54 +4867,6 @@ pub fn Reverse_Slice_NodePtr_NodePtr(s: rt.Slice<ast.NodePtr>) needs { rt.Go } {
             j = t4_
         }
     }
-}
-
-// Go: slices.go:241
-// DeleteFunc modifies s in place by removing any elements for which del returns true,
-// and returns the modified slice.
-// DeleteFunc zeroes the elements between the new length and the original length.
-// If the result is empty, it has the same nilness as s.
-@overflow(wrap)
-pub fn DeleteFunc_Slice_Document_Document(s: rt.Slice<lsp.Document>, del: rt.Func) -> rt.Slice<lsp.Document> needs { rt.Go } {
-    let i = go.slices.IndexFunc_Slice_Document_Document(s, del)
-    if i == (-1) {
-        return s
-    }
-    // Don't start copying elements until we find one to delete.
-    {
-        let j = i + 1
-        while j < s.len() {
-            {
-                let v = s.at(j)
-                if !gen.call_Document__bool(del, v) {
-                    s.set(i, v)
-                    i += 1
-                }
-            }
-            j += 1
-        }
-    }
-    s.from(i).clear()
-    // zero/nil out the obsolete elements, for GC
-    return s.sub(0, i)
-}
-
-// Go: slices.go:107
-// IndexFunc returns the first index i satisfying f(s[i]),
-// or -1 if none do.
-@overflow(wrap)
-pub fn IndexFunc_Slice_Document_Document(s: rt.Slice<lsp.Document>, f: rt.Func) -> i64 needs { rt.Go } {
-    {
-        let t1_ = s
-        let i: i64 = 0
-        while i < t1_.len() {
-            if gen.call_Document__bool(f, s.at(i)) {
-                return i
-            }
-            i += 1
-        }
-    }
-    return -1i64
 }
 
 // Go: slices.go:224
@@ -6215,14 +6254,32 @@ pub fn DeleteFunc_Slice_RegistrationPtr_RegistrationPtr_with1_1(s: rt.Slice<lsp.
     return s.sub(0, i)
 }
 
+// Go: slices.go:107
+// IndexFunc returns the first index i satisfying f(s[i]),
+// or -1 if none do.
+@overflow(wrap)
+pub fn IndexFunc_Slice_Document_Document_with1_1(s: rt.Slice<lsp.Document>, f: rt.Func) -> i64 needs { rt.Go } {
+    {
+        let t1_ = s
+        let i: i64 = 0
+        while i < t1_.len() {
+            if ({ let t2_: lsp.Document = s.at(i); lsp.ServerPtr_inherit_f1(f.env(), t2_) }) {
+                return i
+            }
+            i += 1
+        }
+    }
+    return -1i64
+}
+
 // Go: slices.go:241
 // DeleteFunc modifies s in place by removing any elements for which del returns true,
 // and returns the modified slice.
 // DeleteFunc zeroes the elements between the new length and the original length.
 // If the result is empty, it has the same nilness as s.
 @overflow(wrap)
-pub fn DeleteFunc_Slice_Document_Document_with1_1(s: rt.Slice<lsp.Document>, del: rt.Func) -> rt.Slice<lsp.Document> needs { rt.Go } {
-    let i = go.slices.IndexFunc_Slice_Document_Document_with1_1(s, rt.Func.of(1, del.env()))
+pub fn DeleteFunc_Slice_Document_Document_with1_2(s: rt.Slice<lsp.Document>, del: rt.Func) -> rt.Slice<lsp.Document> needs { rt.Go } {
+    let i = go.slices.IndexFunc_Slice_Document_Document_with1_2(s, rt.Func.of(2, del.env()))
     if i == (-1) {
         return s
     }
@@ -7263,7 +7320,7 @@ pub fn IndexFunc_Slice_RegistrationPtr_RegistrationPtr_with1_1(s: rt.Slice<lsp.l
 // IndexFunc returns the first index i satisfying f(s[i]),
 // or -1 if none do.
 @overflow(wrap)
-pub fn IndexFunc_Slice_Document_Document_with1_1(s: rt.Slice<lsp.Document>, f: rt.Func) -> i64 needs { rt.Go } {
+pub fn IndexFunc_Slice_Document_Document_with1_2(s: rt.Slice<lsp.Document>, f: rt.Func) -> i64 needs { rt.Go } {
     {
         let t1_ = s
         let i: i64 = 0

@@ -187,6 +187,14 @@ pub fn Mkdir(path: rt.Str, mode: u32) -> rt.Iface needs { rt.Go } {
     return err
 }
 
+// Go: syscall.go:226
+@overflow(wrap)
+pub fn Write(fd: i64, p: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
+    let n: i64 = 0i64
+    let err: rt.Iface = rt.Iface {}
+    return go.syscall.check(rt.native.plain_write(fd, p))
+}
+
 // Go: syscall.go:92
 // Is maps the errors to those of package io/fs. On Windows, 5 is ERROR_ACCESS_DENIED, 53 BAD_NETPATH,
 // 80 FILE_EXISTS, 145 DIR_NOT_EMPTY, 183 ALREADY_EXISTS, 50 NOT_SUPPORTED and 120 CALL_NOT_IMPLEMENTED.
@@ -211,14 +219,6 @@ pub fn Errno_Is(e: u64, target: rt.Iface) -> bool needs { rt.Go } {
         return e == go.syscall.ENOSYS || e == go.syscall.ENOTSUP || e == go.syscall.EOPNOTSUPP || win == 50 || win == 120
     }
     return false
-}
-
-// Go: syscall.go:226
-@overflow(wrap)
-pub fn Write(fd: i64, p: rt.Slice<u8>) -> (i64, rt.Iface) needs { rt.Go } {
-    let n: i64 = 0i64
-    let err: rt.Iface = rt.Iface {}
-    return go.syscall.check(rt.native.plain_write(fd, p))
 }
 
 // Go: syscall.go:62

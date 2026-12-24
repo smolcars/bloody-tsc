@@ -59,12 +59,12 @@ class Server:
 
 
 def resident(pid):
-    """MB in memory, with the processes that this one has started."""
+    """MB in memory, with the processes that this one has started. What several of them share counts once."""
     try:
-        size = int(pathlib.Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE") / (1 << 20)
+        size = int(pathlib.Path(f"/proc/{pid}/smaps_rollup").read_text().split("Pss:")[1].split()[0]) / 1024
         children = [c for t in pathlib.Path(f"/proc/{pid}/task").iterdir() for c in (t / "children").read_text().split()]
-    except (FileNotFoundError, ProcessLookupError):
-        return 0
+    except (FileNotFoundError, ProcessLookupError, IndexError):
+        return 0  # It has just ended.
     return size + sum(map(resident, children))
 
 
