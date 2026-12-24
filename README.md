@@ -43,6 +43,27 @@ Seconds to check a project, lower is better:
 
 <sub>Best of 7 runs on a Ryzen 9 7900X with Linux, December 23, 2026. tsc-rs follows a newer TypeScript, 7.2.0-dev.</sub>
 
+### Language server
+
+Milliseconds until an editor has its answer, lower is better:
+
+| Project | What | `tsc` 7.1.2 (Go) | **bloody-tsc** | tsc-rs 0.9.0 (Rust) |
+|---|---|--:|--:|--:|
+| VS Code | Start and find a file's errors | 853 | **264** | 599 |
+| | Errors after typing | 33 | **19** | 7 |
+| | Completion | 27 | **28** | 17 |
+| | Find references | 56 | **52** | 42 |
+| | *Memory* | *3.7 GB* | ***4.3 GB*** | *1.6 GB* |
+| Excalidraw | Start and find a file's errors | 237 | **132** | 110 |
+| | Errors after typing | 172 | **98** | 60 |
+| | Completion | 11 | **12** | 6 |
+| | Find references | 5 | **5** | 3 |
+| | *Memory* | *0.4 GB* | ***0.7 GB*** | *0.1 GB* |
+
+<sub>Median of 5 sessions with 40 edits each, measured by [`tools/editor.py`](tools/editor.py) without an editor's own delays, on
+the same computer and day. Memory is the most in a session with 300 edits. When our server grows too large, a new one takes
+over, and for a moment both are there.</sub>
+
 ## Try it
 
 On Linux, or on a Mac with `macos-arm64` instead of `linux-x64`:
