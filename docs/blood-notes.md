@@ -1,7 +1,8 @@
 # Blood notes
 
 Things in Blood that surprised us, and what we do about each. We found them with 0.0.19, tried most again with 0.0.21,
-and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows.
+and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows. With 0.0.22 we only tried
+the limits of constants again, and the crash on Windows still happens.
 
 - **A package that uses `rt` needs `Dep { name: "rt", allow_ffi: true }`.** Without it the checker refuses every function
   of `rt` and says that `rt` declares no `ffi`, which is not the cause.
@@ -49,10 +50,10 @@ and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and th
   systems, in seconds and without their linkers.
 - **A closure can't be a local variable.** Write a function.
 - **A string constant of more than 8 MiB breaks the checker** (`inconsistent access input for 7:27783`), without a place in
-  the source. A file of more than 16 MiB breaks the build, while `blood check` accepts it. Since 0.0.20, an array constant may
-  have at most 262,141 numbers (`const bake visit limit`). [Issue 2667](https://github.com/anomalyco/blood/issues/2667) has the
-  fix, which came just after 0.0.21. The translator writes string literals in parts of 4 MiB and data in parts of 250,000
-  numbers, each in its own file.
+  the source. An array constant of 400,000 large numbers fails in the same way, and one of 350,000 works. The cause is
+  probably [issue 3006](https://github.com/anomalyco/blood/issues/3006). A file of more than 16 MiB breaks the build, while
+  `blood check` accepts it. The translator writes string literals in parts of 4 MiB and data in parts of 250,000 numbers, each
+  in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.
 - **On Windows the compiler's own stack overflows now and then in a large program** (`exception 0xc00000fd`, status 101). Its

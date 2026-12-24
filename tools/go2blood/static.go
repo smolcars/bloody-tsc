@@ -385,7 +385,7 @@ func (s *static) finish(f *File, boxes int64) {
 }
 
 // How much one constant gets, in bytes of text and in words of data. Blood fails for a text of more than
-// 8 MiB, for more than 262,141 words, and for a file of more than 16 MiB.
+// 8 MiB, for 400,000 words (350,000 work), and for a file of more than 16 MiB.
 const (
 	maxText = 4 << 20
 	maxData = 250_000
