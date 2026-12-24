@@ -49,28 +49,28 @@ Milliseconds until an editor has its answer, lower is better:
 
 | Project | What | `tsc` 7.1.2 (Go) | **bloody-tsc** | tsc-rs 0.9.0 (Rust) |
 |---|---|--:|--:|--:|
-| VS Code | Start and find a file's errors | 853 | **264** | 599 |
-| | Errors after typing | 33 | **19** | 7 |
-| | Completion | 27 | **28** | 17 |
-| | Find references | 56 | **52** | 42 |
-| | *Memory* | *3.7 GB* | ***4.3 GB*** | *1.6 GB* |
-| Excalidraw | Start and find a file's errors | 237 | **132** | 110 |
-| | Errors after typing | 172 | **98** | 60 |
-| | Completion | 11 | **12** | 6 |
-| | Find references | 5 | **5** | 3 |
-| | *Memory* | *0.4 GB* | ***0.7 GB*** | *0.1 GB* |
+| VS Code | Start and find a file's errors | 863 | **272** | 604 |
+| | Errors after typing | 34 | **21** | 7 |
+| | Completion | 29 | **35** | 17 |
+| | Find references | 57 | **77** | 43 |
+| | *Memory* | *3.7 GB* | ***1.9 GB*** | *1.6 GB* |
+| Excalidraw | Start and find a file's errors | 242 | **132** | 101 |
+| | Errors after typing | 172 | **99** | 57 |
+| | Completion | 12 | **12** | 6 |
+| | Find references | 5 | **6** | 3 |
+| | *Memory* | *0.4 GB* | ***0.3 GB*** | *0.1 GB* |
 
 <sub>Median of 5 sessions with 40 edits each, measured by [`tools/editor.py`](tools/editor.py) without an editor's own delays, on
 the same computer and day. Memory is the most in a session with 300 edits. When our server grows too large, a new one takes
-over, and for a moment both are there.</sub>
+over that shares most of its memory. Windows can't do that, so it needs more there.</sub>
 
 ## Try it
 
 On Linux, or on a Mac with `macos-arm64` instead of `linux-x64`:
 
 ```sh
-curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.1/bloody-tsc-v0.2.1-linux-x64.tar.gz | tar xz
-bloody-tsc-v0.2.1-linux-x64/bloody-tsc --noEmit -p path/to/your/project
+curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.2/bloody-tsc-v0.2.2-linux-x64.tar.gz | tar xz
+bloody-tsc-v0.2.2-linux-x64/bloody-tsc --noEmit -p path/to/your/project
 ```
 
 For Windows, unpack `windows-x64.zip` from the [releases](https://github.com/smolcars/bloody-tsc/releases).
