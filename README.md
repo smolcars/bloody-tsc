@@ -24,7 +24,7 @@ It does what `tsc` does and gives the same answers. We made it to find out how f
 | ✅ **`tsc`** | Checks types and writes `.js`, `.d.ts` and source maps. `--build` and `--watch` work too |
 | ✅ **Tests** | All 139,974 of TypeScript's own compiler tests pass on Linux, macOS and Windows. We skip only the 1,729 that TypeScript skips |
 | ✅ **Real projects** | Same messages and same files as `tsc` 7.1.2 for VS Code, Sentry, Playwright, TypeORM, Excalidraw, tRPC, T3 Code, TanStack Query and Effect |
-| ✅ **Downloads** | [For Linux, macOS and Windows](https://github.com/smolcars/bloody-tsc/releases), 20 MB without anything else to install. No npm package yet |
+| ✅ **Downloads** | [For Linux, macOS and Windows](https://github.com/smolcars/bloody-tsc/releases), 17 MB without anything else to install. No npm package yet |
 | 🚧 **Speed** | More than twice as fast as `tsc`, but 1.7 times slower than tsc-rs, the fastest one we know |
 | ✅ **Editor support** | [The language server](#in-an-editor) and the API server work too. All 4,338 of TypeScript's own editor tests pass |
 
@@ -48,8 +48,8 @@ Seconds to check a project, lower is better:
 On Linux, or on a Mac with `macos-arm64` instead of `linux-x64`:
 
 ```sh
-curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.0/bloody-tsc-v0.2.0-linux-x64.tar.gz | tar xz
-bloody-tsc-v0.2.0-linux-x64/bloody-tsc --noEmit -p path/to/your/project
+curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.1/bloody-tsc-v0.2.1-linux-x64.tar.gz | tar xz
+bloody-tsc-v0.2.1-linux-x64/bloody-tsc --noEmit -p path/to/your/project
 ```
 
 For Windows, unpack `windows-x64.zip` from the [releases](https://github.com/smolcars/bloody-tsc/releases).
