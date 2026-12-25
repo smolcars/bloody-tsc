@@ -29,7 +29,7 @@ A run that has started finishes. Of the pushes that wait for it, only the newest
 - Each program is built in the way that is fastest together with its tests: with ThinLTO for the compiler tests, and
   without for the others.
 - Every process of the compiler tests first reads all 13,000 test files, so there are only as many as needed.
-- Blood's own store (`.blood`) isn't cached: after a change of `rt/`, a check with an old store takes longer than one
+- Blood's own store isn't cached: after a change of `rt/`, a check with an old store takes longer than one
   without.
 
 `tools/ci/blood.sha256` pins the Blood version and the hash of each archive. `tools/ci/install-blood.sh` reads it

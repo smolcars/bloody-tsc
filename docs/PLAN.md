@@ -6,7 +6,7 @@ suite, then find out how fast and how small it can get.
 | Pin | Version |
 |---|---|
 | TypeScript | 7.1.2, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7`, Go source under `tsc/` |
-| Blood | v0.0.22 |
+| Blood | v0.0.23 |
 | Reference `tsc` | built from that commit with Go 1.27 |
 
 No other dependencies. `blood` needs Clang to link.

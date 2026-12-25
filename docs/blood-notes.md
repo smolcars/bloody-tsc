@@ -1,11 +1,13 @@
 # Blood notes
 
 Things in Blood that surprised us, and what we do about each. We found them with 0.0.19, tried most again with 0.0.21,
-and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows. With 0.0.22 we only tried
-the limits of constants again, and the crash on Windows still happens.
+and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows. With 0.0.22 and 0.0.23
+we only tried the limits of constants again, which are the same in both. The crash on Windows still happened with 0.0.22.
 
 - **A package that uses `rt` needs `Dep { name: "rt", allow_ffi: true }`.** Without it the checker refuses every function
   of `rt` and says that `rt` declares no `ffi`, which is not the cause.
+- **Since 0.0.23 the store is in the user's cache** (`~/.cache/blood` on Linux), not in `.blood`. If others may write to that
+  folder, Blood says so and uses `/tmp`, which is memory on some computers. `chmod go-w ~/.cache/blood` helps.
 - **A package folder may not be a symbolic link.** The checker says so and stops.
 - **`Ptr.read` and `MutPtr.write` test for null**, and LLVM drops the test only if it can prove that the address is not 0.
   It can for `BASE + handle * 8` with a `u32` handle. It cannot for `BASE +` an unknown `u64`. So `Slice.start` masks the
