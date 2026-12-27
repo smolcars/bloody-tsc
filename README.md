@@ -69,8 +69,8 @@ over that shares most of its memory. Windows can't do that, so it needs more the
 On Linux, or on a Mac with `macos-arm64` instead of `linux-x64`:
 
 ```sh
-curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.2/bloody-tsc-v0.2.2-linux-x64.tar.gz | tar xz
-bloody-tsc-v0.2.2-linux-x64/bloody-tsc --noEmit -p path/to/your/project
+curl -L https://github.com/smolcars/bloody-tsc/releases/download/v0.2.3/bloody-tsc-v0.2.3-linux-x64.tar.gz | tar xz
+bloody-tsc-v0.2.3-linux-x64/bloody-tsc --noEmit -p path/to/your/project
 ```
 
 For Windows, unpack `windows-x64.zip` from the [releases](https://github.com/smolcars/bloody-tsc/releases).
