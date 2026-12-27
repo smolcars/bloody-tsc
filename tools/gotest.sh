@@ -12,7 +12,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}
-export LC_ALL=C PATH=$cache/bin:$HOME/.blood/bin:$PATH MEMORY=${MEMORY:-14G}
+export LC_ALL=C MEMORY=${MEMORY:-14G}
 src=$("$here/source.sh")
 
 # Nothing is freed, so tests can need a lot. The limit protects the rest of the machine. If several

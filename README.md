@@ -98,7 +98,8 @@ vim.lsp.enable("bloody-tsc")
 
 ### Build it yourself
 
-You need [Blood](https://github.com/anomalyco/blood) 0.0.23, Clang 16 or later, and about 4 GB of free memory.
+You need [Blood](https://github.com/anomalyco/blood) 0.0.24, Clang 16 or later, and about 4 GB of free memory. On Linux x64 and
+Apple silicon, [Nix](https://nixos.org) gives you both, and all that our tools need, in the right versions: `nix develop`.
 
 ```sh
 blood build tsc.main --release --lto thin -o out/tsc

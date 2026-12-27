@@ -8,7 +8,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=${BLOODY_TSC_CACHE:-$HOME/.cache/bloody-tsc}
-export PATH=$cache/bin:$HOME/.blood/bin:$PATH
 src=$("$here/source.sh")
 export here cache src
 

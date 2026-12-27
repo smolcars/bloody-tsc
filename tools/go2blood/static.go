@@ -384,8 +384,8 @@ func (s *static) finish(f *File, boxes int64) {
 	fmt.Fprintf(&f.body, "\n/// The bytes behind TEXT and DATA: their other parts, and the variables that start as zero.\npub const BSS: u64 = %d\n", s.bss)
 }
 
-// How much one constant gets, in bytes of text and in words of data. Blood fails for a text of more than
-// 8 MiB, for 400,000 words (350,000 work), and for a file of more than 16 MiB.
+// How much one constant gets, in bytes of text and in words of data. Blood refuses a file of more than
+// 16 MiB. Before 0.0.24 it also failed for a text of more than 8 MiB and for 400,000 words.
 const (
 	maxText = 4 << 20
 	maxData = 250_000

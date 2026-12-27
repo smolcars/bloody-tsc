@@ -18,7 +18,7 @@ EXTRA_OVERLAY=$work/overlay${EXTRA_OVERLAY:+:$EXTRA_OVERLAY} "$here/try.sh" "$na
 wait $!
 cd "$cache/try/$name"
 grep -q '^ok: check' check.txt || exit 1
-PATH=$cache/bin:$HOME/.blood/bin:$PATH blood build app.main ${OPT:---opt 0 --symbols} -o "$work/blood.out"
+blood build app.main ${OPT:---opt 0 --symbols} -o "$work/blood.out"
 timeout 60 "$work/go.out" >"$work/go.txt" 2>&1
 timeout 60 "$work/blood.out" >"$work/blood.txt" 2>&1 || echo "the Blood program ended with status $?"
 diff "$work/go.txt" "$work/blood.txt" && echo "same: $(wc -l <"$work/go.txt") lines"

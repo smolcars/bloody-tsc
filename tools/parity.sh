@@ -22,7 +22,7 @@ if [ "$1" = build ]; then
   cd "$cache/try/parity"
   rm -f "$work/blood.out"
   grep -q '^ok: check' check.txt || exit 1
-  PATH=$cache/bin:$HOME/.blood/bin:$PATH blood build app.main ${OPT:---opt 0 --symbols} -o "$work/blood.out"
+  blood build app.main ${OPT:---opt 0 --symbols} -o "$work/blood.out"
   exit
 fi
 "$work/go.out" "$@" >"$work/go.txt"

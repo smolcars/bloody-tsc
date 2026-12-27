@@ -29,6 +29,7 @@ Work in this order: the complete port with every test passing, then speed, then 
 
 - Use Blood for the compiler and the runtime, Go for the translator, and Bash or Python's standard library for tools.
 - Add no external dependencies. The shipped program is one file that needs only the system's C library.
+- `nix develop` has Blood, Clang, Go and all other tools in the pinned versions. Run the commands below in it, or each with `nix develop -c`.
 - The versions of TypeScript, Blood and Go are pinned. Changing one is a task of its own.
 - Blood is pre-alpha. Work around its bugs and write them down in `docs/blood-notes.md`. Don't open issues or comment in other people's repositories unless asked.
 - [ts-rust](https://github.com/pingdotgg/ts-rust) is a good source of ideas. Measure an idea here before keeping it, and name the source where you copy more than the idea.

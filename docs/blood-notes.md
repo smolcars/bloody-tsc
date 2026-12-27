@@ -1,13 +1,16 @@
 # Blood notes
 
 Things in Blood that surprised us, and what we do about each. We found them with 0.0.19, tried most again with 0.0.21,
-and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows. With 0.0.22 and 0.0.23
-we only tried the limits of constants again, which are the same in both. The crash on Windows still happened with 0.0.22.
+and took out what is fixed. Not tried again: `@c_fn`, nested allocations, and the heap of Windows. Since
+0.0.22 we only try the limits of constants again. The crash on Windows still happened with 0.0.22.
 
 - **A package that uses `rt` needs `Dep { name: "rt", allow_ffi: true }`.** Without it the checker refuses every function
   of `rt` and says that `rt` declares no `ffi`, which is not the cause.
 - **Since 0.0.23 the store is in the user's cache** (`~/.cache/blood` on Linux), not in `.blood`. If others may write to that
-  folder, Blood says so and uses `/tmp`, which is memory on some computers. `chmod go-w ~/.cache/blood` helps.
+  folder, Blood says so and uses `/tmp`, which is memory on some computers. `chmod go-w ~/.cache/blood` helps, and the same for the folders in it.
+- **Blood takes the `clang-NN` and the `ld.lld-NN` with the highest number on `PATH`**, also if a plain `clang` or `ld.lld` comes
+  first. In a shell of Nix those are the wrong ones, and an older LLD can't read what Clang writes for ThinLTO. So `flake.nix` sets
+  `BLOOD_CC` and puts LLD beside that Clang, where Blood looks first ([issue 6743](https://github.com/anomalyco/blood/issues/6743)).
 - **A package folder may not be a symbolic link.** The checker says so and stops.
 - **`Ptr.read` and `MutPtr.write` test for null**, and LLVM drops the test only if it can prove that the address is not 0.
   It can for `BASE + handle * 8` with a `u32` handle. It cannot for `BASE +` an unknown `u64`. So `Slice.start` masks the
@@ -51,11 +54,9 @@ we only tried the limits of constants again, which are the same in both. The cra
 - **`blood build --target x86_64-pc-windows-msvc --emit ir`** (or `aarch64-apple-darwin`) finds what does not compile for the other
   systems, in seconds and without their linkers.
 - **A closure can't be a local variable.** Write a function.
-- **A string constant of more than 8 MiB breaks the checker** (`inconsistent access input for 7:27783`), without a place in
-  the source. An array constant of 400,000 large numbers fails in the same way, and one of 350,000 works. The cause is
-  probably [issue 3006](https://github.com/anomalyco/blood/issues/3006). A file of more than 16 MiB breaks the build, while
-  `blood check` accepts it. The translator writes string literals in parts of 4 MiB and data in parts of 250,000 numbers, each
-  in its own file.
+- **A file of more than 16 MiB is refused** (`this declaration's slot form does not decode`). Until 0.0.23 a string constant of
+  more than 8 MiB or an array of 400,000 large numbers broke the checker too. With 0.0.24, 15 MiB and 780,000 numbers work.
+  The translator still writes string literals in parts of 4 MiB and data in parts of 250,000 numbers, each in its own file.
 - **A function with some hundred nested allocations overflows the stack of the compiler** in `blood build`, with a backtrace
   but no name. Ours set lists of 265 structs, each with two pointers to new values. In three functions it works.
 - **On Windows the compiler's own stack overflows now and then in a large program** (`exception 0xc00000fd`, status 101). Its

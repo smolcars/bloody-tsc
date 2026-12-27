@@ -33,7 +33,8 @@ A run that has started finishes. Of the pushes that wait for it, only the newest
   without.
 
 `tools/ci/blood.sha256` pins the Blood version and the hash of each archive. `tools/ci/install-blood.sh` reads it
-and installs into `~/blood-toolchain`. Changing either file starts a new cache.
+and installs into `~/blood-toolchain`. Changing either file starts a new cache. `flake.nix` reads the same file, for `nix develop` on
+our own computers. CI doesn't use Nix: there is none for Windows, and a release must not need the C library of Nix.
 
 ## Release
 
