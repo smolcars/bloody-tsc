@@ -7,6 +7,7 @@
 </h1>
 
 [![CI](https://github.com/smolcars/bloody-tsc/actions/workflows/ci.yml/badge.svg)](https://github.com/smolcars/bloody-tsc/actions/workflows/ci.yml)
+[![BloodPkg](https://bloodpkg.org/badge/smolcars/bloody-tsc.svg)](https://bloodpkg.org/pkg/smolcars/bloody-tsc/)
 
 **The TypeScript 7 compiler in [Blood](https://github.com/anomalyco/blood), a new programming language.**
 
